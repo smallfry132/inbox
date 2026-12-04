@@ -7,11 +7,19 @@ struct InboxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = MailStore()
 
+    init() {
+        // Build step, not a launch: draws the icon set and quits.
+        if let i = CommandLine.arguments.firstIndex(of: "--render-icon"), i + 1 < CommandLine.arguments.count {
+            AppIcon.renderIconset(to: CommandLine.arguments[i + 1])
+            exit(0)
+        }
+    }
+
     var body: some Scene {
         WindowGroup("Inbox") {
             ContentView()
                 .environment(store)
-                .onAppear { Live.store = store }
+                .onAppear { Live.store = store; Live.flush() }
                 .frame(minWidth: 960, minHeight: 600)
         }
         .windowStyle(.hiddenTitleBar)
@@ -52,6 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
+        AppIcon.apply(AppIcon.chosen)
+    }
+
+    /// mailto: links and .ics files, from other apps and Finder.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated { Live.open(urls) }
     }
 
     /// Shown even while Inbox is in front: a code is wanted now.

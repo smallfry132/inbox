@@ -42,9 +42,7 @@ struct HTMLView: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             // The document itself loads; anything the reader clicks goes to the browser.
             if action.navigationType == .other, action.request.url?.scheme == "about" { return .allow }
-            if let url = action.request.url, ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
-                NSWorkspace.shared.open(url)
-            }
+            if let url = action.request.url { LinkOpener.open(url) }
             return .cancel
         }
 

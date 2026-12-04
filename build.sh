@@ -16,6 +16,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Inbox"
 
+# The icon, drawn by the app itself (AppIcon.swift), so it's never out of date.
+ICONSET="$(mktemp -d)/Inbox.iconset"
+"$BIN" --render-icon "$ICONSET"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Inbox.icns"
+
 VERSION="$(cat VERSION)"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -26,14 +31,26 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>Inbox</string>
   <key>CFBundleIdentifier</key><string>io.github.smallfry132.inbox</string>
   <key>CFBundleExecutable</key><string>Inbox</string>
+  <key>CFBundleIconFile</key><string>Inbox</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>Email address</string>
+    <key>CFBundleURLSchemes</key><array><string>mailto</string></array>
+  </dict></array>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>Calendar invitation</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>com.apple.ical.ics</string></array>
+  </dict></array>
   <key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask. It never reads your calendar.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Inbox shows your calendars next to your mail, on this Mac only.</string>
+  <key>NSContactsUsageDescription</key><string>Inbox shows the photos you already have in Contacts next to their mail, on this Mac only.</string>
   <key>NSCalendarsUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask.</string>
 </dict>
 </plist>

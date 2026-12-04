@@ -38,3 +38,14 @@ import Foundation
         #expect(r.first?.count == 3)
     }
 }
+
+@Suite struct SenderSiteTests {
+    @Test func companiesYesMailProvidersNo() {
+        #expect(SenderSite.of("noreply@github.com") == "github.com")
+        #expect(SenderSite.of("news@mail.shop.co.uk") == "shop.co.uk")
+        #expect(SenderSite.of("friend@gmail.com") == nil)
+        #expect(SenderSite.of("friend@hotmail.de") == nil)
+        #expect(SenderSite.of("alias@privaterelay.appleid.com") == nil)
+        #expect(SenderSite.of("broken") == nil)
+    }
+}

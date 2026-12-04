@@ -69,3 +69,20 @@ public enum Leaks {
         .sorted { ($0.relay && $0.others > 0 ? 0 : 1, -$0.others, -$0.count) < ($1.relay && $1.others > 0 ? 0 : 1, -$1.others, -$1.count) }
     }
 }
+
+/// Whose website icon may stand for a sender: a company's own domain,
+/// never a mail provider's (a Gmail address is a person, not Google).
+public enum SenderSite {
+    static let providers: Set<String> = [
+        "gmail.com", "googlemail.com", "icloud.com", "me.com", "mac.com", "appleid.com", "outlook.com", "hotmail.com",
+        "live.com", "msn.com", "yahoo.com", "ymail.com", "aol.com", "yandex.ru", "yandex.com", "ya.ru", "mail.ru", "gmx.de", "gmx.net",
+        "gmx.com", "web.de", "t-online.de", "proton.me", "protonmail.com", "pm.me", "fastmail.com", "zoho.com", "hey.com", "tutanota.com",
+    ]
+
+    public static func of(_ email: String) -> String? {
+        let site = Leaks.site(email)
+        guard site.contains("."), !providers.contains(site),
+              !site.hasPrefix("hotmail."), !site.hasPrefix("yahoo."), !site.hasPrefix("outlook.") else { return nil }
+        return site
+    }
+}

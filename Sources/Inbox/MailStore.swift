@@ -26,6 +26,14 @@ final class MailStore {
     var notice: String?
     var selectedMessage: String?
     /// The calendar page instead of the mail columns.
+    /// Sites of people you've written to: website icons are fetched only for them.
+    var writtenToSites: Set<String> {
+        let mine = Set(accounts.map { $0.email.lowercased() })
+        return Set(messages.filter { mine.contains($0.from.email.lowercased()) }.flatMap { $0.to }.compactMap { SenderSite.of($0.email) })
+    }
+
+    /// An .ics file opened from outside, shown as Add to Calendar.
+    var openedInvite: OpenedInvite?
     var calendarOpen = false { didSet { if calendarOpen { selectedMessage = nil } } }
     var filter = "" { didSet { updateSearch() } }
     /// Ids matching `filter` in the local index; nil when not searching.

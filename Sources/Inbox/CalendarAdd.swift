@@ -58,7 +58,8 @@ struct DateChips: View {
 /// and as written), length, alert.
 struct AddEventView: View {
     let found: FoundDate
-    let message: MessageSummary
+    /// nil for an .ics file opened from Finder.
+    let message: MessageSummary?
     /// From an invitation: its own title, end and place.
     var title0: String? = nil
     var end: Date? = nil
@@ -106,7 +107,7 @@ struct AddEventView: View {
         .padding(24)
         .frame(width: 460)
         .onAppear {
-            title = title0 ?? message.subject.replacingOccurrences(of: #"^(re|fwd?|aw|wg):\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            title = title0 ?? (message?.subject ?? "").replacingOccurrences(of: #"^(re|fwd?|aw|wg):\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
             start = found.start
             allDay = found.allDay
             if let end, end > found.start { minutes = max(5, Int(end.timeIntervalSince(found.start) / 60)) }
@@ -130,7 +131,7 @@ struct AddEventView: View {
             event.endDate = allDay ? start : start.addingTimeInterval(TimeInterval(minutes * 60))
             if let zone = found.zone, !allDay { event.timeZone = zone }
             event.location = location
-            event.notes = "From \(message.from.display) <\(message.from.email)>, \u{201C}\(message.subject)\u{201D}"
+            if let message { event.notes = "From \(message.from.display) <\(message.from.email)>, \u{201C}\(message.subject)\u{201D}" }
             if alert, !allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
             event.calendar = events.defaultCalendarForNewEvents
             try events.save(event, span: .thisEvent)

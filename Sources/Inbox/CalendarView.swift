@@ -197,7 +197,7 @@ struct EventRow: View {
             }
             Spacer()
             if let join {
-                Button("Join") { NSWorkspace.shared.open(join) }
+                Button("Join") { LinkOpener.open(join) }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 12).frame(height: 26)

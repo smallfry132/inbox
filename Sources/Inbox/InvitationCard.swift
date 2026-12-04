@@ -37,7 +37,7 @@ struct InvitationCard: View {
                 }
                 Spacer()
                 if let join, invite.method != .cancel {
-                    Button("Join") { NSWorkspace.shared.open(join) }
+                    Button("Join") { LinkOpener.open(join) }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 14).frame(height: 28)
                         .background(Palette.ground, in: Capsule())

@@ -65,6 +65,11 @@ struct ContentView: View {
         .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
         .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
         .sheet(isPresented: $showingAddresses) { AddressesSheet() }
+        .sheet(item: Binding(get: { store.openedInvite }, set: { store.openedInvite = $0 })) { opened in
+            let i = opened.invite
+            AddEventView(found: FoundDate(text: i.title, start: i.start, allDay: i.allDay, zone: i.zone),
+                         message: nil, title0: i.title, end: i.end, location: i.location)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
         .overlay(alignment: .bottom) { UndoToast() }
@@ -647,11 +652,7 @@ struct MessageView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .textSelection(.enabled)
                     HStack(spacing: 12) {
-                        Text(m.from.initials)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Palette.muted)
-                            .frame(width: 34, height: 34)
-                            .background(Palette.wash, in: Circle())
+                        Avatar(person: m.from, size: 34)
                         VStack(alignment: .leading, spacing: 1) {
                             SenderName(message: m)
                             Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
@@ -901,11 +902,7 @@ struct Conversation: View {
                     }
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
-                        Text(m.from.initials)
-                            .font(.system(size: index == 0 ? 10.5 : 8.5, weight: .semibold))
-                            .foregroundStyle(Palette.muted)
-                            .frame(width: index == 0 ? 28 : 22, height: index == 0 ? 28 : 22)
-                            .background(Palette.wash, in: Circle())
+                        Avatar(person: m.from, size: index == 0 ? 28 : 22)
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 8) {
                                 Text(m.from.email.lowercased() == m.accountID ? "You" : m.from.display).font(.system(size: 12.5, weight: .semibold))

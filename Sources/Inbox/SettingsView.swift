@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import EventKit
+import Contacts
 import InboxCore
 
 /// ⌘, — Search's settings: panes down the side, each a title, a line on
@@ -10,19 +11,19 @@ struct SettingsView: View {
     @AppStorage("settingsPane") private var pane = Pane.general
 
     enum Pane: String, CaseIterable, Identifiable {
-        case general, accounts, codes, calendar, look, privacy, data, keyboard, about
+        case general, accounts, codes, calendar, links, look, privacy, data, keyboard, about
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .general: "General"; case .accounts: "Accounts"; case .codes: "Codes"; case .calendar: "Calendar"
+            case .general: "General"; case .accounts: "Accounts"; case .codes: "Codes"; case .calendar: "Calendar"; case .links: "Links & apps"
             case .look: "Look"; case .privacy: "Privacy"; case .data: "Your data"; case .keyboard: "Keyboard"; case .about: "About"
             }
         }
 
         var icon: String {
             switch self {
-            case .general: "gearshape"; case .accounts: "at"; case .codes: "number"; case .calendar: "calendar"
+            case .general: "gearshape"; case .accounts: "at"; case .codes: "number"; case .calendar: "calendar"; case .links: "link"
             case .look: "paintbrush"; case .privacy: "hand.raised"; case .data: "folder"; case .keyboard: "keyboard"; case .about: "info.circle"
             }
         }
@@ -33,7 +34,8 @@ struct SettingsView: View {
             case .accounts: "Your accounts and their servers. App passwords stay in your keychain."
             case .codes: "Sign-in codes: found on this Mac, shown at the notch, copied safely."
             case .calendar: "Dates in your mail, invitations, and your calendars through Apple Calendar."
-            case .look: "How Inbox looks."
+            case .links: "Where links open, and which app handles mail and invitations on this Mac."
+            case .look: "How Inbox looks: its icon and its appearance."
             case .privacy: "Everything that could reach past your Mac and your mail provider, each one switchable."
             case .data: "Where everything Inbox keeps lives, and how to remove it."
             case .keyboard: "Every shortcut, and ⌘K for everything else."
@@ -101,6 +103,7 @@ struct SettingsView: View {
         case .accounts: AccountsPane()
         case .codes: CodesPane()
         case .calendar: CalendarPane()
+        case .links: LinksPane()
         case .look: LookPane()
         case .privacy: PrivacyPane()
         case .data: DataPane()
@@ -331,10 +334,124 @@ struct CalendarPane: View {
     }
 }
 
-struct LookPane: View {
-    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+struct LinksPane: View {
+    @AppStorage("browser") private var browser = ""
+    @AppStorage("cleanLinks") private var cleanLinks = true
+    /// Re-read after asking macOS, which may show its own confirmation first.
+    @State private var mailApp = LinkOpener.mailApp
+    @State private var icsApp = LinkOpener.icsApp
+    @State private var problem: String?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Default apps", footer: problem ?? "macOS may ask you to confirm. Change it back here or in the other app's settings.") {
+                SettingRow(icon: "envelope", title: "Default mail app",
+                           detail: "Now \(LinkOpener.name(of: mailApp)). mailto: links and Share › Mail open it", top: false) {
+                    if LinkOpener.isInbox(mailApp) {
+                        Label("Inbox", systemImage: "checkmark").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    } else {
+                        Button("Use Inbox") {
+                            NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "mailto") { error in
+                                Task { @MainActor in problem = error?.localizedDescription; mailApp = LinkOpener.mailApp }
+                            }
+                        }
+                    }
+                }
+                SettingRow(icon: "calendar.badge.plus", title: "Invitation files (.ics)",
+                           detail: "Now \(LinkOpener.name(of: icsApp)). With Inbox, opening one shows Add to Calendar") {
+                    if LinkOpener.isInbox(icsApp) {
+                        Label("Inbox", systemImage: "checkmark").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    } else {
+                        Button("Use Inbox") {
+                            NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: LinkOpener.icsType) { error in
+                                Task { @MainActor in problem = error?.localizedDescription; icsApp = LinkOpener.icsApp }
+                            }
+                        }
+                    }
+                }
+            }
+            SettingGroup(title: "Web links", footer: "Links in messages, invitations and the calendar, meeting links included: a Zoom or Teams link opens its app from the browser.") {
+                SettingRow(icon: "safari", title: "Open web links in", detail: "Only links from Inbox; your Mac's default stays as it is", top: false) {
+                    Picker("Open web links in", selection: $browser) {
+                        Text("Default browser").tag("")
+                        ForEach(LinkOpener.browsers, id: \.path) { Text(LinkOpener.name(of: $0)).tag($0.path) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                ToggleRow(icon: "wand.and.stars", title: "Clean tracking before opening",
+                          detail: "Takes utm_, fbclid, mc_eid and the like off the link, as Search does", isOn: $cleanLinks)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            mailApp = LinkOpener.mailApp; icsApp = LinkOpener.icsApp
+        }
+    }
+}
+
+struct LookPane: View {
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("appIcon") private var appIcon = AppIcon.paper.rawValue
+    @AppStorage("photosFromContacts") private var fromContacts = false
+    @AppStorage("websiteIcons") private var websiteIcons = false
+    @AppStorage("iconsOnlyKnown") private var onlyKnown = true
+    @State private var contactsNote: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+        SettingGroup(title: "App icon",
+                     footer: "Changes the Dock icon at once. While Inbox is closed, Finder and the Dock show Paper: changing the app's own file would break its signature.") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 14) {
+                ForEach(AppIcon.allCases) { icon in
+                    let on = appIcon == icon.rawValue
+                    Button {
+                        appIcon = icon.rawValue
+                        AppIcon.apply(icon)
+                    } label: {
+                        VStack(spacing: 6) {
+                            AppIconView(icon: icon, size: 56, margin: false)
+                                .padding(3)
+                                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2))
+                            Text(icon.name).font(.system(size: 11.5, weight: on ? .semibold : .regular))
+                                .foregroundStyle(on ? Palette.ink : Palette.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(icon.name) icon")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(14)
+        }
+        SettingGroup(title: "Sender pictures",
+                     footer: contactsNote ?? "Without them, senders show their initials. Inbox never asks Gravatar or any other service.") {
+            ToggleRow(icon: "person.crop.circle", title: "From Contacts", detail: "Photos you already have. Nothing leaves the Mac.",
+                      isOn: $fromContacts, top: false)
+            ToggleRow(icon: "globe", title: "Website icons",
+                      detail: "A company's own icon, fetched once from its site (not for Gmail, iCloud and other mail providers' addresses), then kept here",
+                      isOn: $websiteIcons)
+            ToggleRow(icon: "person.2", title: "Only for people you've written to",
+                      detail: "Off: any company that mails you learns when you first opened one of its mails", isOn: $onlyKnown, indent: true, disabled: !websiteIcons)
+            SettingRow(icon: "trash", title: "Fetched icons", detail: "Kept in Inbox's cache") {
+                Button("Forget") {
+                    try? FileManager.default.removeItem(at: Avatars.iconFolder)
+                    Avatars.shared.reset()
+                }
+            }
+        }
+        .onChange(of: fromContacts) { _, on in
+            Avatars.shared.reset()
+            guard on else { return }
+            CNContactStore().requestAccess(for: .contacts) { granted, _ in
+                Task { @MainActor in
+                    contactsNote = granted ? nil : "Inbox isn't allowed to read Contacts. Allow it in System Settings › Privacy & Security › Contacts."
+                    Avatars.shared.reset()
+                }
+            }
+        }
+        .onChange(of: websiteIcons) { Avatars.shared.reset() }
+        .onChange(of: onlyKnown) { Avatars.shared.reset() }
         SettingGroup(title: "Appearance") {
             SettingRow(icon: "circle.lefthalf.filled", title: "Appearance", detail: "The window, the cards and every message follow it", top: false) {
                 Picker("Appearance", selection: $appearance) {
@@ -343,6 +460,7 @@ struct LookPane: View {
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
             }
+        }
         }
     }
 }

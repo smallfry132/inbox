@@ -80,9 +80,7 @@ struct SenderCard: View {
         let files = store.allAttachments().filter { $0.message.from.email.lowercased() == person.email.lowercased() }.prefix(4)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Text(person.initials)
-                    .font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.muted)
-                    .frame(width: 52, height: 52).background(Palette.wash, in: Circle())
+                Avatar(person: person, size: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person.display).font(.system(size: 15, weight: .semibold))
                     Text(person.email).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)

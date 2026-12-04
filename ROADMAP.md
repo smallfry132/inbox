@@ -46,18 +46,19 @@ the parts that aren't UI.
 - [x] Events: repeat shown, meeting links with Join
 - [x] Invitations (.ics in mail): Accept / Maybe / Decline, Join, add to Calendar [15]
 
-## 6 · Settings and look — in progress
+## 6 · Settings and look — done
 
-- [x] Search-style Settings window: General, Accounts, Codes, Calendar, Look, Privacy, Your data, Keyboard, About
-- Rules & VIPs, Links & apps, Focus panes, with their features [13, 23–26]
-- App icon and the icon picker [00], sender pictures and favicons, opt-in [09]
-- Default mail app, links to the right app [13]
+- [x] Search-style Settings window: General, Accounts, Codes, Calendar, Links & apps, Look, Privacy, Your data, Keyboard, About
+- [x] App icon after Search's, drawn in code, and nine to choose from [00]
+- [x] Sender pictures from Contacts and website icons, both off until turned on [09]
+- [x] Default mail app (mailto:), .ics files, links in the browser you choose, cleaned of tracking [13]
 
 ## 7 · Everyday tools
 
 - Screener, unsubscribe, phishing warnings [19]
 - Snooze, send later, follow-up reminders [18]
-- Rules and VIPs [24], snippets, templates, Save as PDF [22]
+- Rules and VIPs, with their Settings pane [24], snippets, templates, Save as PDF [22]
+- Focus: what each Focus shows, with its Settings pane [25]
 
 ## 8 · iPhone, iPad, Watch, widgets
 
