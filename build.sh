@@ -33,6 +33,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask. It never reads your calendar.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Inbox shows your calendars next to your mail, on this Mac only.</string>
   <key>NSCalendarsUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask.</string>
 </dict>
 </plist>

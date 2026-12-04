@@ -33,6 +33,9 @@ struct ContentView: View {
                 Welcome(addingAccount: $addingAccount)
                     .card()
                     .padding(.top, Metrics.cardGap)
+            } else if store.calendarOpen {
+                CalendarPage()
+                    .padding(.top, Metrics.cardGap)
             } else {
                 // Gives way down to 260 when the window is too narrow for every width at once.
                 MessageList()
@@ -51,9 +54,10 @@ struct ContentView: View {
         .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(Palette.ink)
         .background(LightsAnchor(vertical: compact, stackX: Metrics.iconColumn / 2))
-        .background(ArrowKeys(step: { delta in Task { await store.step(delta) } },
+        // Not on the calendar page: ⌫ there must not delete a mail out of sight.
+        .background(ArrowKeys(step: { delta in if !store.calendarOpen { Task { await store.step(delta) } } },
                               delete: {
-                                  if let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) { store.requestDelete(m) }
+                                  if !store.calendarOpen, let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) { store.requestDelete(m) }
                               }))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
@@ -184,6 +188,7 @@ struct Sidebar: View {
     @Binding var showingOutbox: Bool
     /// The icon strip: everything the column has, as icons in one line down.
     var compact = false
+    @AppStorage("showCalendar") private var showCalendar = true
 
     var body: some View {
         if compact { strip } else { column }
@@ -208,7 +213,7 @@ struct Sidebar: View {
             ForEach(store.roles, id: \.self) { role in
                 Button { store.show(.role(role)) } label: {
                     row(role.title, icon: role.symbol, count: role == .inbox || role == .junk ? store.unread(role) : 0,
-                        live: store.place == .role(role))
+                        live: store.place == .role(role) && !store.calendarOpen)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -237,6 +242,12 @@ struct Sidebar: View {
                 Text("Pick an account above to see its folders.")
                     .font(.system(size: 11)).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).padding(.top, 10)
+            }
+            if showCalendar {
+                Button { store.calendarOpen = true } label: {
+                    row("Calendar", icon: "calendar", count: 0, live: store.calendarOpen).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             Button { NotificationCenter.default.post(name: .showAttachments, object: nil) } label: {
                 row("Attachments", icon: "paperclip", count: 0, live: false).contentShape(Rectangle())
@@ -326,6 +337,18 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .help(role.title)
                 .accessibilityLabel(role == .inbox ? "Inbox, \(store.unread(.inbox)) unread" : role.title)
+            }
+            if showCalendar {
+                Button { store.calendarOpen = true } label: {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 14))
+                        .foregroundStyle(store.calendarOpen ? Palette.ink : Palette.muted)
+                        .frame(width: Metrics.pin, height: Metrics.pin)
+                        .background(store.calendarOpen ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help("Calendar")
+                .accessibilityLabel("Calendar")
             }
             if !store.outbox.isEmpty {
                 Door(icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up",

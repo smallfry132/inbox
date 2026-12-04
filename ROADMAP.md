@@ -41,9 +41,10 @@ the parts that aren't UI.
 
 ## 5 · Calendar — next
 
-- EventKit: your calendars, colours, groups, birthdays, holidays [11, 14]
+- [x] EventKit: your calendars, colours, groups, birthdays, holidays [11, 14]
 - [x] Dates found in mail, add with one click, every time zone [10, 12]
-- Events: repeat, meeting links with Join, invitations [15]
+- [x] Events: repeat shown, meeting links with Join
+- Invitations (.ics in mail: accept / decline) [15]
 
 ## 6 · Settings and look
 

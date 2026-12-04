@@ -111,6 +111,9 @@ struct CommandBar: View {
             Entry(id: "flagged", section: "Actions", icon: "flag", title: "Show flagged", detail: "", shortcut: "") {
                 store.filter = "is:flagged"
             },
+            Entry(id: "calendar", section: "Actions", icon: "calendar", title: "Calendar", detail: "", shortcut: "") {
+                store.calendarOpen = true
+            },
             Entry(id: "files", section: "Actions", icon: "paperclip", title: "All attachments", detail: "", shortcut: "") {
                 NotificationCenter.default.post(name: .showAttachments, object: nil)
             },

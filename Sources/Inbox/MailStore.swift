@@ -25,6 +25,8 @@ final class MailStore {
     /// A short message about an action that didn't go through.
     var notice: String?
     var selectedMessage: String?
+    /// The calendar page instead of the mail columns.
+    var calendarOpen = false { didSet { if calendarOpen { selectedMessage = nil } } }
     var filter = "" { didSet { updateSearch() } }
     /// Ids matching `filter` in the local index; nil when not searching.
     private var searchIDs: Set<String>?
@@ -174,6 +176,7 @@ final class MailStore {
     /// Shows a place and fetches what's new in it.
     func show(_ place: Place) {
         self.place = place
+        calendarOpen = false
         selectedMessage = nil
         guard place != .role(.inbox) else { return }
         Task {

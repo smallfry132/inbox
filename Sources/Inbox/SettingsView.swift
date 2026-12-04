@@ -34,6 +34,7 @@ struct GeneralSettings: View {
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
     @AppStorage("undoSendSeconds") private var undoSeconds = 10.0
+    @AppStorage("showCalendar") private var showCalendar = true
 
     var body: some View {
         Form {
@@ -57,6 +58,13 @@ struct GeneralSettings: View {
                 Toggle("Load images from the web in every mail", isOn: $loadRemoteImages)
             } footer: {
                 Text("Off: senders can't see when, where or whether you opened their mail. You can still load images for one message at a time.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Calendar in the sidebar", isOn: $showCalendar)
+            } footer: {
+                Text("Inbox reads your calendars only after you allow it on the Calendar page, and only on this Mac. Off hides the page; access is withdrawn in System Settings › Privacy & Security › Calendars.")
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
         }
