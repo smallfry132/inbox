@@ -146,8 +146,9 @@ public actor IMAPClient {
     /// The raw message, up to 1 MB: enough for the text and HTML of nearly every
     /// mail. shortcut: large attachments are cut off; fetch parts by
     /// BODYSTRUCTURE when attachments become downloadable.
-    public func fetchRaw(uid: UInt32) async throws -> Data {
-        let untagged = try await command("UID FETCH \(uid) (BODY.PEEK[]<0.1048576>)")
+    public func fetchRaw(uid: UInt32, whole: Bool = false) async throws -> Data {
+        // `whole`: the entire message, for saving an attachment.
+        let untagged = try await command("UID FETCH \(uid) (BODY.PEEK[]\(whole ? "" : "<0.1048576>"))")
         for response in untagged {
             let nodes = try IMAPParser.parse(response)
             guard nodes.count >= 4 else { continue }

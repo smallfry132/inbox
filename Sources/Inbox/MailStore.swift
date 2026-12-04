@@ -97,6 +97,38 @@ final class MailStore {
         composing = ComposeRequest(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account)))
     }
 
+    // MARK: Attachments
+
+    /// Attachments named in mail kept on the Mac, newest first.
+    func allAttachments() -> [(message: MessageSummary, name: String)] {
+        let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return db.attachments().compactMap { entry in byID[entry.id].map { ($0, entry.name) } }
+    }
+
+    /// Fetches the whole mail, takes the attachment out, writes it to
+    /// ~/Library/Caches/Inbox/Attachments/<new folder>/ marked as a
+    /// download (so Gatekeeper checks it), and opens it or shows it.
+    func openAttachment(_ name: String, of m: MessageSummary, reveal: Bool = false) {
+        Task {
+            do {
+                let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+                guard let data = MIME.attachment(named: name, in: raw) else { throw IMAPError.badInput("\(name) isn't in this mail any more.") }
+                let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("Inbox/Attachments/\(UUID().uuidString)", isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                var file = folder.appendingPathComponent(MIME.safeFileName(name))
+                try data.write(to: file, options: .atomic)
+                var values = URLResourceValues()
+                values.quarantineProperties = [kLSQuarantineAgentNameKey as String: "Inbox",
+                                               kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload]
+                try file.setResourceValues(values)
+                if reveal { NSWorkspace.shared.activateFileViewerSelecting([file]) } else { NSWorkspace.shared.open(file) }
+            } catch {
+                notice = "Couldn't open \(name): \(error.localizedDescription)"
+            }
+        }
+    }
+
     /// The conversation a message belongs to, newest first, it included.
     func conversation(of m: MessageSummary) -> [MessageSummary] {
         Threads.conversation(of: m, in: messages.filter { $0.accountID == m.accountID })
@@ -383,7 +415,8 @@ final class MailStore {
     // MARK: Archive, delete, flag, move
 
     /// Runs `change` on the message's mailbox in a connection of its own.
-    private func onServer(_ m: MessageSummary, _ change: @escaping @Sendable (IMAPClient) async throws -> Void) async throws {
+    @discardableResult
+    private func onServer<T: Sendable>(_ m: MessageSummary, _ change: @escaping @Sendable (IMAPClient) async throws -> T) async throws -> T {
         guard let account = account(m.accountID), let password = await password(account.id) else {
             throw IMAPError.badInput("The account or its app password is gone.")
         }
@@ -392,8 +425,9 @@ final class MailStore {
             try await client.connect()
             try await client.login(user: account.username, password: password)
             _ = try await client.select(m.mailbox)
-            try await change(client)
+            let result = try await change(client)
             await client.logout()
+            return result
         } catch {
             await client.close()
             throw error

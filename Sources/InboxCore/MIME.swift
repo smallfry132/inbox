@@ -89,6 +89,25 @@ public enum MIME {
                     auth: MailAuth.check(raw))
     }
 
+    /// The bytes of the attachment called `name`, decoded.
+    public static func attachment(named name: String, in raw: Data) -> Data? {
+        var found: Data?
+        Part(raw).walk { p in
+            if found == nil, p.filename == name { found = p.decoded }
+        }
+        return found
+    }
+
+    /// A name safe to write in a folder of its own: no path, no hidden file,
+    /// nothing a file system refuses, never empty.
+    public static func safeFileName(_ name: String) -> String {
+        let last = name.replacingOccurrences(of: "\\", with: "/").split(separator: "/").last.map(String.init) ?? ""
+        var clean = String(last.unicodeScalars.filter { $0.value >= 0x20 && $0 != ":" }.map(Character.init))
+        while clean.hasPrefix(".") { clean.removeFirst() }
+        clean = String(clean.prefix(200)).trimmingCharacters(in: .whitespaces)
+        return clean.isEmpty ? "attachment" : clean
+    }
+
     static func string(_ data: Data, charset: String) -> String? {
         let cf = CFStringConvertIANACharSetNameToEncoding(charset.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) as CFString)
         if cf != kCFStringEncodingInvalidId {

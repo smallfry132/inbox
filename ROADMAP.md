@@ -31,7 +31,7 @@ the parts that aren't UI.
 - Notifications with Copy and Delete; delete after copy [i3]
 - Settings › Codes and Privacy [08]
 
-## 4 · Reading — next
+## 4 · Reading — done (0.7.0)
 
 - HTML in WKWebView with JavaScript off, remote images and tracking pixels blocked [08]
 - Verified-sender chip from Authentication-Results (DKIM, SPF, DMARC) [01]
@@ -39,7 +39,7 @@ the parts that aren't UI.
 - Search, filter chips, saved searches [17], ⌘K [03]
 - Sender card, all attachments, Quick Look [21]
 
-## 5 · Calendar
+## 5 · Calendar — next
 
 - EventKit: your calendars, colours, groups, birthdays, holidays [11, 14]
 - Dates found in mail, add with one click, every time zone [10, 12]

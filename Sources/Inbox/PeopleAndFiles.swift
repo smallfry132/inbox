@@ -1,0 +1,135 @@
+import SwiftUI
+import InboxCore
+
+/// Every attachment in mail kept on the Mac, newest first; filter by
+/// name or sender; open, or show the mail it came in.
+struct AttachmentsSheet: View {
+    @Environment(MailStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed = ""
+
+    var body: some View {
+        let all = store.allAttachments().filter { entry in
+            let t = typed.trimmingCharacters(in: .whitespaces).lowercased()
+            return t.isEmpty || entry.name.lowercased().contains(t) || entry.message.from.display.lowercased().contains(t)
+        }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Attachments").font(.system(size: 18, weight: .semibold))
+                Spacer()
+                TextField("Name or sender", text: $typed).textFieldStyle(.roundedBorder).frame(width: 200)
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(Array(all.enumerated()), id: \.offset) { _, entry in
+                        HStack(spacing: 12) {
+                            Image(systemName: Self.icon(entry.name)).frame(width: 22).foregroundStyle(Palette.muted)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.name).font(.system(size: 13)).lineLimit(1)
+                                Text("\(entry.message.from.display) · \(MessageRow.time(entry.message.date)) · \(entry.message.subject)")
+                                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                            }
+                            Spacer()
+                            Button("Show Mail") { dismiss(); store.reveal(entry.message.id) }
+                            Button("Open") { store.openAttachment(entry.name, of: entry.message) }
+                        }
+                        .controlSize(.small)
+                        .padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(Palette.tile, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                }
+            }
+            .overlay {
+                if all.isEmpty {
+                    Text(typed.isEmpty ? "Attachments of mails you've opened show here." : "Nothing matches.")
+                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                }
+            }
+            Text("Opened files are marked as downloads, so macOS checks them before they run.")
+                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+        }
+        .padding(24)
+        .frame(width: 640, height: 520)
+        .background(Palette.ground)
+    }
+
+    static func icon(_ name: String) -> String {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "pdf": "doc.richtext"
+        case "jpg", "jpeg", "png", "heic", "gif", "webp": "photo"
+        case "zip", "gz", "7z", "rar": "doc.zipper"
+        case "ics": "calendar"
+        case "mp3", "m4a", "wav": "waveform"
+        case "mov", "mp4": "film"
+        default: "doc"
+        }
+    }
+}
+
+/// Who a mail is from: their addresses, how much you've had from them,
+/// recent subjects and files, and a quick way to write or see it all.
+struct SenderCard: View {
+    @Environment(MailStore.self) private var store
+    let person: Address
+    let account: String
+    @Binding var shown: Bool
+
+    var body: some View {
+        let theirs = store.messages.filter { $0.from.email.lowercased() == person.email.lowercased() }
+        let files = store.allAttachments().filter { $0.message.from.email.lowercased() == person.email.lowercased() }.prefix(4)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Text(person.initials)
+                    .font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.muted)
+                    .frame(width: 52, height: 52).background(Palette.wash, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(person.display).font(.system(size: 15, weight: .semibold))
+                    Text(person.email).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)
+                }
+            }
+            HStack(spacing: 8) {
+                Button("Write") {
+                    shown = false
+                    if let a = store.account(account) {
+                        store.composing = ComposeRequest(account: a.id, message: OutgoingMessage(from: store.me(a), to: [person], subject: "", body: ""))
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("All their mail") { shown = false; store.filter = "from:\(person.email)" }
+            }
+            Text(theirs.count == 1 ? "1 mail kept" : "\(theirs.count) mails kept")
+                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+            if !theirs.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Recent").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    ForEach(theirs.prefix(4)) { m in
+                        Button { shown = false; store.reveal(m.id) } label: {
+                            HStack {
+                                Text(m.subject.isEmpty ? "(no subject)" : m.subject).lineLimit(1)
+                                Spacer()
+                                Text(MessageRow.time(m.date)).foregroundStyle(Palette.muted)
+                            }
+                            .font(.system(size: 12.5))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if !files.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Files").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    ForEach(Array(files.enumerated()), id: \.offset) { _, f in
+                        Button { store.openAttachment(f.name, of: f.message) } label: {
+                            Label(f.name, systemImage: AttachmentsSheet.icon(f.name)).font(.system(size: 12.5)).lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 320)
+    }
+}

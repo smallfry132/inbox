@@ -190,6 +190,23 @@ public final class MailDB {
         return out
     }
 
+    // MARK: Attachments
+
+    /// Every attachment named in a kept body: the message's id and the
+    /// file's name, newest mail first.
+    public func attachments(limit: Int = 2000) -> [(id: String, name: String)] {
+        var out: [(String, String)] = []
+        query("""
+            SELECT b.account, b.mailbox, b.uid, b.attachments FROM body b
+            JOIN message m ON m.account = b.account AND m.mailbox = b.mailbox AND m.uid = b.uid
+            WHERE b.attachments != '[]' ORDER BY m.date DESC LIMIT ?
+            """, [Int64(limit)]) { row in
+            let names = (try? JSONDecoder().decode([String].self, from: Data(row.text(3).utf8))) ?? []
+            for name in names { out.append(("\(row.text(0))/\(row.text(1))/\(row.int(2))", name)) }
+        }
+        return out
+    }
+
     // MARK: Outbox
 
     /// Mail waiting to go: queued with a short delay for Undo, kept across

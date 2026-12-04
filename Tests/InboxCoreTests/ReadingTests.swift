@@ -109,3 +109,45 @@ import SQLite3
         #expect(db.messages().first?.inReplyTo == nil)
     }
 }
+
+@Suite struct AttachmentTests {
+    let raw = Data("""
+        Content-Type: multipart/mixed; boundary=XX\r
+        \r
+        --XX\r
+        Content-Type: text/plain\r
+        \r
+        See attached.\r
+        --XX\r
+        Content-Type: application/pdf; name="floor-plan.pdf"\r
+        Content-Disposition: attachment; filename="floor-plan.pdf"\r
+        Content-Transfer-Encoding: base64\r
+        \r
+        JVBERi0xLjQK\r
+        --XX--\r
+        """.utf8)
+
+    @Test func extractsByName() {
+        #expect(MIME.attachment(named: "floor-plan.pdf", in: raw) == Data("%PDF-1.4\n".utf8))
+        #expect(MIME.attachment(named: "other.pdf", in: raw) == nil)
+    }
+
+    @Test func namesCantEscapeTheirFolder() {
+        #expect(MIME.safeFileName("../../Library/LaunchAgents/evil.plist") == "evil.plist")
+        #expect(MIME.safeFileName("..\\..\\x.exe") == "x.exe")
+        #expect(MIME.safeFileName(".hidden") == "hidden")
+        #expect(MIME.safeFileName("a:b\u{0}c.txt") == "abc.txt")
+        #expect(MIME.safeFileName("..") == "attachment")
+        #expect(MIME.safeFileName("Grundriss Büro.pdf") == "Grundriss Büro.pdf")
+    }
+
+    @Test func listsKeptAttachments() throws {
+        let db = try MailDB(path: ":memory:")
+        let m = MessageSummary(accountID: "a", uid: 3, from: Address(name: "", email: "x@y.z"), to: [], subject: "s",
+                               date: Date(), seen: true, flagged: false, messageID: "")
+        db.upsert([m])
+        db.saveBody(MIME.Body(text: "", attachments: ["a.pdf", "b.jpg"]), for: m)
+        #expect(db.attachments().map(\.name) == ["a.pdf", "b.jpg"])
+        #expect(db.attachments().first?.id == "a/INBOX/3")
+    }
+}

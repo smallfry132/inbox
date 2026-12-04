@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var addingAccount = false
     @State private var showingOutbox = false
     @State private var commandBar = false
+    @State private var showingAttachments = false
     // Widths the reader dragged to, kept between launches.
     @AppStorage("sidebarWidth") private var sidebarWidth = Double(Metrics.side)
     @AppStorage("listWidth") private var listWidth = 360.0
@@ -56,6 +57,8 @@ struct ContentView: View {
                               }))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
+        .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
         .overlay(alignment: .bottom) { UndoToast() }
         .overlay(alignment: .bottom) { NoticeToast() }
@@ -235,6 +238,10 @@ struct Sidebar: View {
                     .font(.system(size: 11)).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).padding(.top, 10)
             }
+            Button { NotificationCenter.default.post(name: .showAttachments, object: nil) } label: {
+                row("Attachments", icon: "paperclip", count: 0, live: false).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             if !store.outbox.isEmpty {
                 Button { showingOutbox = true } label: {
                     row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false)
@@ -613,7 +620,7 @@ struct MessageView: View {
                             .frame(width: 34, height: 34)
                             .background(Palette.wash, in: Circle())
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(m.from.display).font(.system(size: 13, weight: .semibold))
+                            SenderName(message: m)
                             Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
@@ -638,10 +645,19 @@ struct MessageView: View {
                             PlainBody(text: body.text, stripQuotes: !thread.isEmpty)
                         }
                         ForEach(body.attachments, id: \.self) { name in
-                            Label(name, systemImage: "paperclip")
-                                .font(.system(size: 12.5))
-                                .padding(.horizontal, 12).frame(height: 30)
-                                .overlay(Capsule().strokeBorder(Palette.hairline))
+                            Button { store.openAttachment(name, of: m) } label: {
+                                Label(name, systemImage: AttachmentsSheet.icon(name))
+                                    .font(.system(size: 12.5))
+                                    .padding(.horizontal, 12).frame(height: 30)
+                                    .overlay(Capsule().strokeBorder(Palette.hairline))
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open \(name)")
+                            .contextMenu {
+                                Button("Open") { store.openAttachment(name, of: m) }
+                                Button("Show in Finder") { store.openAttachment(name, of: m, reveal: true) }
+                            }
                         }
                         if !thread.isEmpty { Conversation(messages: thread) }
                     } else {
@@ -880,6 +896,28 @@ struct Conversation: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(expanded ? "Folds this message" : "Opens this message here")
             }
+        }
+    }
+}
+
+
+extension Notification.Name {
+    static let showAttachments = Notification.Name("InboxShowAttachments")
+}
+
+/// The sender's name; a click shows their card.
+struct SenderName: View {
+    let message: MessageSummary
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown.toggle() } label: {
+            Text(message.from.display).font(.system(size: 13, weight: .semibold))
+        }
+        .buttonStyle(.plain)
+        .help("About \(message.from.display)")
+        .popover(isPresented: $shown, arrowEdge: .bottom) {
+            SenderCard(person: message.from, account: message.accountID, shown: $shown)
         }
     }
 }
