@@ -1,0 +1,91 @@
+import Foundation
+
+/// A date written in a mail, read on the Mac.
+public struct FoundDate: Equatable, Sendable {
+    /// As written: "Wednesday 17 December at 15:00 Tokyo time".
+    public var text: String
+    public var start: Date
+    /// No time was written: an all-day event.
+    public var allDay: Bool
+    /// The zone written next to it, when there was one.
+    public var zone: TimeZone?
+}
+
+/// Dates and times in text: NSDataDetector, plus the zone written next
+/// to them ("CET", "UTC+9", "Tokyo time"), which wins over the Mac's own.
+public enum DateFinder {
+    public static func find(in text: String, now: Date = Date(), calendar: Calendar = .current) -> [FoundDate] {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return [] }
+        let ns = text as NSString
+        var out: [FoundDate] = []
+        for match in detector.matches(in: text, range: NSRange(location: 0, length: min(ns.length, 20_000))) {
+            guard var date = match.date else { continue }
+            let written = ns.substring(with: match.range)
+            let allDay = !hasTime(written)
+            // The few words after the date may name its zone.
+            let tail = ns.substring(with: NSRange(location: match.range.upperBound,
+                                                  length: min(24, ns.length - match.range.upperBound)))
+            let writtenZone = match.timeZone ?? Self.zone(in: written) ?? Self.zone(in: tail)
+            if let zone = writtenZone, match.timeZone == nil, !allDay {
+                // The detector read the clock time as the Mac's; read it again in the written zone.
+                var local = calendar
+                local.timeZone = .current
+                var c = local.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+                c.timeZone = zone
+                date = Calendar(identifier: .gregorian).date(from: c) ?? date
+            }
+            // Only what's still ahead (from an hour ago), and each once.
+            guard date > now.addingTimeInterval(-3600), !out.contains(where: { $0.start == date }) else { continue }
+            let named = writtenZone != nil && Self.zone(in: written) == nil && match.timeZone == nil
+            out.append(FoundDate(text: written + (named ? zoneWords(in: tail) : ""), start: date, allDay: allDay, zone: writtenZone))
+            if out.count == 5 { break }
+        }
+        return out
+    }
+
+    static func hasTime(_ s: String) -> Bool {
+        s.range(of: #"\d{1,2}[:.]\d{2}|\b\d{1,2}\s?(am|pm|a\.m\.|p\.m\.)|\bUhr\b|\bnoon\b|\bmidnight\b"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private static let cities: [String: String] = [
+        "tokyo": "Asia/Tokyo", "berlin": "Europe/Berlin", "london": "Europe/London", "paris": "Europe/Paris",
+        "new york": "America/New_York", "san francisco": "America/Los_Angeles", "los angeles": "America/Los_Angeles",
+        "moscow": "Europe/Moscow", "moskau": "Europe/Moscow", "москв": "Europe/Moscow", "sydney": "Australia/Sydney",
+        "singapore": "Asia/Singapore", "hong kong": "Asia/Hong_Kong", "seoul": "Asia/Seoul", "dubai": "Asia/Dubai",
+        "stockholm": "Europe/Stockholm", "vienna": "Europe/Vienna", "zurich": "Europe/Zurich", "chicago": "America/Chicago",
+    ]
+
+    private static let abbreviations: [String: String] = [
+        "CET": "Europe/Berlin", "CEST": "Europe/Berlin", "MEZ": "Europe/Berlin", "MESZ": "Europe/Berlin",
+        "GMT": "GMT", "UTC": "UTC", "BST": "Europe/London", "WET": "Europe/Lisbon", "EET": "Europe/Athens",
+        "MSK": "Europe/Moscow", "JST": "Asia/Tokyo", "KST": "Asia/Seoul", "IST": "Asia/Kolkata", "SGT": "Asia/Singapore",
+        "EST": "America/New_York", "EDT": "America/New_York", "CST": "America/Chicago", "CDT": "America/Chicago",
+        "MST": "America/Denver", "MDT": "America/Denver", "PST": "America/Los_Angeles", "PDT": "America/Los_Angeles",
+        "PT": "America/Los_Angeles", "ET": "America/New_York", "AEST": "Australia/Sydney", "AEDT": "Australia/Sydney",
+    ]
+
+    /// "UTC+9", "GMT-5", "CET", "Tokyo time", "по московскому времени".
+    static func zone(in s: String) -> TimeZone? {
+        if let r = s.range(of: #"\b(UTC|GMT)\s?([+-−])\s?(\d{1,2})(?::?(\d{2}))?"#, options: .regularExpression) {
+            let m = String(s[r]).replacingOccurrences(of: "−", with: "-")
+            let sign = m.contains("-") ? -1 : 1
+            let numbers = m.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+            if let h = numbers.first { return TimeZone(secondsFromGMT: sign * (h * 3600 + (numbers.dropFirst().first ?? 0) * 60)) }
+        }
+        for word in s.split(whereSeparator: { !$0.isLetter }) where word.count >= 2 && word == word.uppercased() {
+            if let id = abbreviations[String(word)] { return TimeZone(identifier: id) }
+        }
+        let lower = s.lowercased()
+        for (city, id) in cities where lower.contains(city) && (lower.contains("time") || lower.contains("zeit") || lower.contains("врем")) {
+            return TimeZone(identifier: id)
+        }
+        return nil
+    }
+
+    /// The words naming a zone at the start of `tail`, to show with the date.
+    private static func zoneWords(in tail: String) -> String {
+        let words = tail.split(separator: " ", omittingEmptySubsequences: false).prefix(3).joined(separator: " ")
+        return " " + words.trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespaces))
+    }
+}

@@ -32,6 +32,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask. It never reads your calendar.</string>
+  <key>NSCalendarsUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask.</string>
 </dict>
 </plist>
 PLIST
