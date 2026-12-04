@@ -27,3 +27,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+The traffic-light placement in `Sources/Inbox/Lights.swift` is adapted from Search's `Lights.swift`, under the same licence.

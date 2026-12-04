@@ -43,6 +43,7 @@ struct ContentView: View {
         .background(Palette.frame)
         .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(Palette.ink)
+        .background(LightsAnchor(vertical: compact, stackX: Metrics.strip76 / 2))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .task { await store.refresh() }
     }
@@ -153,7 +154,8 @@ struct Sidebar: View {
     /// Below the traffic lights, one column of icons; names show on hover.
     private var strip: some View {
         VStack(spacing: 6) {
-            Color.clear.frame(height: Metrics.strip - 8)
+            // The window's three buttons stand here, one above the other (Lights).
+            Color.clear.frame(height: Lights.stackedHeight)
             refreshDoor
             Door(icon: "plus", help: "Add an account") { addingAccount = true }
             Divider().frame(width: 24).padding(.vertical, 4)
