@@ -103,14 +103,28 @@ public actor IMAPClient {
         return out
     }
 
+    /// The selected mailbox's UIDVALIDITY: its UIDs only mean something
+    /// together with it.
+    public private(set) var uidValidity: UInt32?
+
     /// Opens a mailbox and returns how many messages it holds.
     public func select(_ mailbox: String = "INBOX") async throws -> Int {
         let untagged = try await command("SELECT \(try Self.quote(mailbox))")
+        var exists = 0
+        uidValidity = nil
         for response in untagged {
+            let line = String(decoding: response, as: UTF8.self)
+            if let v = Self.uidValidity(in: line) { uidValidity = v }
             let nodes = try IMAPParser.parse(response)
-            if nodes.count >= 3, nodes[2].text?.uppercased() == "EXISTS", let n = nodes[1].text.flatMap(Int.init) { return n }
+            if nodes.count >= 3, nodes[2].text?.uppercased() == "EXISTS", let n = nodes[1].text.flatMap(Int.init) { exists = n }
         }
-        return 0
+        return exists
+    }
+
+    /// `* OK [UIDVALIDITY 3857529045] UIDs valid` → 3857529045.
+    static func uidValidity(in line: String) -> UInt32? {
+        guard let r = line.range(of: "[UIDVALIDITY ", options: .caseInsensitive) else { return nil }
+        return UInt32(line[r.upperBound...].prefix { $0.isNumber })
     }
 
     /// The newest `count` messages of the selected mailbox, newest first.

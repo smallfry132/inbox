@@ -1,11 +1,11 @@
 import Foundation
 import AppKit
 import Network
+import Observation
 import os
+import InboxCore
 
 let log = Logger(subsystem: "io.github.smallfry132.inbox", category: "sync")
-import Observation
-import InboxCore
 
 /// What the window shows: accounts, the newest mail of each, the open
 /// message. Passwords are read from the keychain each time they're needed.
@@ -19,24 +19,45 @@ final class MailStore {
     private(set) var lastRefresh: Date?
     var selectedAccount: String?     // nil = all accounts
     var selectedMessage: String?
-    var filter = ""
+    var filter = "" { didSet { updateSearch() } }
+    /// Ids matching `filter` in the local index; nil when not searching.
+    private var searchIDs: Set<String>?
     /// Messages whose web images the reader chose to load, this session.
     var remoteAllowed: Set<String> = []
 
     private static let accountsKey = "accounts"
+
+    /// Mail kept on the Mac: ~/Library/Application Support/Inbox/mail.sqlite.
+    /// In memory only if the file can't be opened, so the app still works.
+    private let db: MailDB = {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox")
+        if let db = try? MailDB(path: dir.appendingPathComponent("mail.sqlite").path) { return db }
+        log.error("mail.sqlite can't be opened; keeping mail in memory")
+        return try! MailDB(path: ":memory:")
+    }()
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.accountsKey),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved
         }
+        // What was there last time, before any network: the list shows at once.
+        reloadMessages()
+    }
+
+    private func reloadMessages() {
+        let known = Set(accounts.map(\.id))
+        messages = db.messages().filter { known.contains($0.accountID) }
+    }
+
+    private func updateSearch() {
+        let typed = filter.trimmingCharacters(in: .whitespaces)
+        searchIDs = typed.isEmpty ? nil : Set(db.search(typed))
     }
 
     var visibleMessages: [MessageSummary] {
-        let needle = filter.trimmingCharacters(in: .whitespaces).lowercased()
-        return messages.filter { m in
-            (selectedAccount == nil || m.accountID == selectedAccount) &&
-            (needle.isEmpty || m.subject.lowercased().contains(needle) || m.from.display.lowercased().contains(needle))
+        messages.filter { m in
+            (selectedAccount == nil || m.accountID == selectedAccount) && (searchIDs?.contains(m.id) ?? true)
         }
     }
 
@@ -46,7 +67,7 @@ final class MailStore {
 
     /// The sign-in code in a message: from its body once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
-        CodeDetector.find(subject: m.subject, body: bodies[m.id]?.text ?? "")
+        CodeDetector.find(subject: m.subject, body: (bodies[m.id] ?? db.body(account: m.accountID, uid: m.uid))?.text ?? "")
     }
 
     // MARK: Accounts
@@ -70,7 +91,9 @@ final class MailStore {
         live.remove(id)
         Keychain.delete(for: id)
         accounts.removeAll { $0.id == id }
+        db.removeAccount(id)
         messages.removeAll { $0.accountID == id }
+        bodies = bodies.filter { !$0.key.hasPrefix(id + "/") }
         errors[id] = nil
         if selectedAccount == id { selectedAccount = nil }
         save()
@@ -93,32 +116,44 @@ final class MailStore {
         await prefetchCodes()
     }
 
-    /// One account's newest 50, on a connection of its own.
+    /// One account, on a connection of its own: the newest 500 the first
+    /// time, then the newest 50 (new mail, read and flag changes,
+    /// deletions), merged into what's kept on the Mac.
     func refresh(_ account: Account) async {
         guard let password = Keychain.password(for: account.id) else {
             errors[account.id] = "No app password in the keychain."
             return
         }
         do {
-            let list = try await Self.fetchList(account, password: password)
+            let started = Date()
+            let fetched = try await Self.fetchList(account, password: password, firstSync: db.count(account: account.id) == 0)
+            log.info("refresh \(account.providerID, privacy: .public): \(fetched.list.count) in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s")
             errors[account.id] = nil
-            messages.removeAll { $0.accountID == account.id }
-            messages.append(contentsOf: list)
-            messages.sort { $0.date > $1.date }
+            if let validity = fetched.uidValidity, db.resetIfChanged(account: account.id, uidValidity: validity) {
+                bodies = bodies.filter { !$0.key.hasPrefix(account.id + "/") }
+            }
+            db.upsert(fetched.list)
+            // The window fetched runs from its lowest UID to the newest; what's
+            // missing inside it was deleted or moved on the server.
+            db.deleteMissing(account: account.id, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
+            reloadMessages()
+            updateSearch()
             lastRefresh = Date()
         } catch {
             errors[account.id] = error.localizedDescription
         }
     }
 
-    nonisolated private static func fetchList(_ account: Account, password: String) async throws -> [MessageSummary] {
+    nonisolated private static func fetchList(_ account: Account, password: String, firstSync: Bool) async throws
+        -> (list: [MessageSummary], uidValidity: UInt32?) {
         let client = account.client()
         try await client.connect()
         try await client.login(user: account.username, password: password)
         let total = try await client.select()
-        let list = try await client.fetchRecent(count: 50, total: total, accountID: account.id)
+        let list = try await client.fetchRecent(count: firstSync ? 500 : 50, total: total, accountID: account.id)
+        let validity = await client.uidValidity
         await client.logout()
-        return list
+        return (list, validity)
     }
 
     // MARK: Real time
@@ -242,12 +277,33 @@ final class MailStore {
         await open(list[next].id)
     }
 
-    /// Opens a message: its body, and marks it read.
+    /// Opens a message: its body from the Mac if kept, else from the
+    /// server, and marks it read in both places.
     func open(_ id: String?) async {
         selectedMessage = id
         guard let id, let m = messages.first(where: { $0.id == id }) else { return }
-        if bodies[id] == nil { await loadBody(m, markSeen: true) }
+        if bodies[id] == nil, let kept = db.body(account: m.accountID, uid: m.uid) { bodies[id] = kept }
+        if bodies[id] == nil {
+            await loadBody(m, markSeen: true)
+        } else if !m.seen {
+            Task { await markSeenOnServer(m) }
+        }
+        db.setSeen(account: m.accountID, uid: m.uid, true)
         if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].seen = true }
+    }
+
+    private func markSeenOnServer(_ m: MessageSummary) async {
+        guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else { return }
+        let client = account.client()
+        do {
+            try await client.connect()
+            try await client.login(user: account.username, password: password)
+            _ = try await client.select()
+            try await client.markSeen(uid: m.uid)
+        } catch {
+            log.error("mark read failed: \(String(describing: error), privacy: .public)")
+        }
+        await client.logout()
     }
 
     /// Bodies of a few new mails that sound like codes, so the chip shows
@@ -255,7 +311,8 @@ final class MailStore {
     private func prefetchCodes() async {
         let keywords = ["code", "verif", "sign-in", "login", "код", "kod"]
         let candidates = messages.filter { m in
-            !m.seen && bodies[m.id] == nil && Date().timeIntervalSince(m.date) < 3600 &&
+            !m.seen && bodies[m.id] == nil && db.body(account: m.accountID, uid: m.uid) == nil &&
+            Date().timeIntervalSince(m.date) < 3600 &&
             keywords.contains { m.subject.lowercased().contains($0) }
         }.prefix(5)
         for m in candidates { await loadBody(m, markSeen: false) }
@@ -271,7 +328,11 @@ final class MailStore {
             let raw = try await client.fetchRaw(uid: m.uid)
             if markSeen { try await client.markSeen(uid: m.uid) }
             await client.logout()
-            bodies[m.id] = MIME.body(of: raw)
+            let body = MIME.body(of: raw)
+            bodies[m.id] = body
+            db.saveBody(body, for: m)
+            if markSeen { db.setSeen(account: m.accountID, uid: m.uid, true) }
+            updateSearch()
         } catch {
             bodies[m.id] = MIME.Body(text: "Couldn't load this message. \(error.localizedDescription)", attachments: [])
         }

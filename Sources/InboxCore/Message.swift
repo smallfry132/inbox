@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Address: Equatable, Sendable, Hashable {
+public struct Address: Codable, Equatable, Sendable, Hashable {
     public var name: String
     public var email: String
 

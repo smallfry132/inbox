@@ -1,0 +1,229 @@
+import Foundation
+import SQLite3
+
+/// Mail kept on the Mac: the list, opened bodies, and a full-text index.
+/// SQLite with FTS5, both part of macOS. Used from one thread (the app's
+/// main actor); `:memory:` for tests.
+public final class MailDB {
+    private var db: OpaquePointer?
+
+    public struct Failure: Error, CustomStringConvertible { public let description: String }
+
+    public init(path: String) throws {
+        if path != ":memory:" {
+            try FileManager.default.createDirectory(at: URL(fileURLWithPath: path).deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+        }
+        guard sqlite3_open(path, &db) == SQLITE_OK else { throw Failure(description: "Can't open \(path)") }
+        try exec("""
+            PRAGMA journal_mode = WAL;
+            CREATE TABLE IF NOT EXISTS message (
+              account TEXT NOT NULL, uid INTEGER NOT NULL,
+              from_name TEXT, from_email TEXT, recipients TEXT, subject TEXT,
+              date REAL, seen INTEGER, flagged INTEGER, message_id TEXT,
+              PRIMARY KEY (account, uid));
+            CREATE INDEX IF NOT EXISTS message_date ON message (date DESC);
+            CREATE TABLE IF NOT EXISTS body (
+              account TEXT NOT NULL, uid INTEGER NOT NULL,
+              text TEXT, html TEXT, attachments TEXT,
+              PRIMARY KEY (account, uid));
+            CREATE TABLE IF NOT EXISTS mailbox (account TEXT PRIMARY KEY, uidvalidity INTEGER);
+            CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
+              account UNINDEXED, uid UNINDEXED, sender, subject, body,
+              tokenize = 'unicode61 remove_diacritics 2');
+            """)
+    }
+
+    deinit { sqlite3_close(db) }
+
+    // MARK: Messages
+
+    public func upsert(_ messages: [MessageSummary]) {
+        transaction {
+            for m in messages {
+                run("""
+                    INSERT INTO message VALUES (?,?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT (account, uid) DO UPDATE SET seen = excluded.seen, flagged = excluded.flagged,
+                      subject = excluded.subject, from_name = excluded.from_name, from_email = excluded.from_email
+                    """, m.accountID, Int64(m.uid), m.from.name, m.from.email, Self.json(m.to), m.subject,
+                    m.date.timeIntervalSince1970, m.seen ? 1 : 0, m.flagged ? 1 : 0, m.messageID)
+                index(m, body: nil)
+            }
+        }
+    }
+
+    /// Newest first.
+    public func messages(account: String? = nil, limit: Int = 5000) -> [MessageSummary] {
+        var out: [MessageSummary] = []
+        let sql = "SELECT account, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id FROM message"
+            + (account == nil ? "" : " WHERE account = ?") + " ORDER BY date DESC LIMIT ?"
+        let args: [Any?] = account.map { [$0, Int64(limit)] } ?? [Int64(limit)]
+        query(sql, args) { row in
+            out.append(MessageSummary(
+                accountID: row.text(0), uid: UInt32(row.int(1)),
+                from: Address(name: row.text(2), email: row.text(3)),
+                to: (try? JSONDecoder().decode([Address].self, from: Data(row.text(4).utf8))) ?? [],
+                subject: row.text(5), date: Date(timeIntervalSince1970: row.double(6)),
+                seen: row.int(7) != 0, flagged: row.int(8) != 0, messageID: row.text(9)))
+        }
+        return out
+    }
+
+    public func count(account: String) -> Int {
+        var n = 0
+        query("SELECT count(*) FROM message WHERE account = ?", [account]) { n = Int($0.int(0)) }
+        return n
+    }
+
+    /// Messages the server no longer has: among UIDs from `lowest` up, any
+    /// not in `present` were deleted or moved elsewhere.
+    public func deleteMissing(account: String, from lowest: UInt32, present: Set<UInt32>) {
+        var gone: [Int64] = []
+        query("SELECT uid FROM message WHERE account = ? AND uid >= ?", [account, Int64(lowest)]) { row in
+            if !present.contains(UInt32(row.int(0))) { gone.append(row.int(0)) }
+        }
+        transaction { for uid in gone { delete(account: account, uid: uid) } }
+    }
+
+    public func setSeen(account: String, uid: UInt32, _ seen: Bool) {
+        run("UPDATE message SET seen = ? WHERE account = ? AND uid = ?", seen ? 1 : 0, account, Int64(uid))
+    }
+
+    /// UIDs only mean something within one UIDVALIDITY. When the server
+    /// starts a new one, everything kept for the account is dropped.
+    /// Returns whether it was.
+    @discardableResult
+    public func resetIfChanged(account: String, uidValidity: UInt32) -> Bool {
+        var stored: Int64?
+        query("SELECT uidvalidity FROM mailbox WHERE account = ?", [account]) { stored = $0.int(0) }
+        run("INSERT INTO mailbox VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET uidvalidity = excluded.uidvalidity",
+            account, Int64(uidValidity))
+        guard let stored, stored != Int64(uidValidity) else { return false }
+        removeMail(account: account)
+        return true
+    }
+
+    /// Everything kept for an account, its UIDVALIDITY included.
+    public func removeAccount(_ account: String) {
+        removeMail(account: account)
+        run("DELETE FROM mailbox WHERE account = ?", account)
+    }
+
+    private func removeMail(account: String) {
+        transaction {
+            for table in ["message", "body", "search"] { run("DELETE FROM \(table) WHERE account = ?", account) }
+        }
+    }
+
+    private func delete(account: String, uid: Int64) {
+        for table in ["message", "body", "search"] { run("DELETE FROM \(table) WHERE account = ? AND uid = ?", account, uid) }
+    }
+
+    // MARK: Bodies
+
+    public func saveBody(_ body: MIME.Body, for m: MessageSummary) {
+        transaction {
+            run("INSERT OR REPLACE INTO body VALUES (?,?,?,?,?)", m.accountID, Int64(m.uid), body.text, body.html,
+                Self.json(body.attachments))
+            index(m, body: body.text)
+        }
+    }
+
+    public func body(account: String, uid: UInt32) -> MIME.Body? {
+        var out: MIME.Body?
+        query("SELECT text, html, attachments FROM body WHERE account = ? AND uid = ?", [account, Int64(uid)]) { row in
+            out = MIME.Body(text: row.text(0), html: row.optionalText(1),
+                            attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [])
+        }
+        return out
+    }
+
+    // MARK: Search
+
+    /// Ids ("account/uid") of messages whose sender, subject or opened body
+    /// match every word typed, as a prefix, newest first.
+    public func search(_ typed: String, limit: Int = 500) -> [String] {
+        guard let match = Self.ftsQuery(typed) else { return [] }
+        var out: [String] = []
+        query("""
+            SELECT s.account, s.uid FROM search s JOIN message m ON m.account = s.account AND m.uid = s.uid
+            WHERE search MATCH ? ORDER BY m.date DESC LIMIT ?
+            """, [match, Int64(limit)]) { row in out.append("\(row.text(0))/\(row.int(1))") }
+        return out
+    }
+
+    /// Each word quoted (so FTS operators and quotes in what was typed are
+    /// just text) and matched as a prefix: `floor pl` → `"floor"* "pl"*`.
+    static func ftsQuery(_ typed: String) -> String? {
+        let words = typed.split(whereSeparator: { $0.isWhitespace }).map { w in
+            "\"" + w.replacingOccurrences(of: "\"", with: "\"\"") + "\"*"
+        }
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+
+    private func index(_ m: MessageSummary, body: String?) {
+        // Keep an indexed body when only the headers are written again.
+        var kept: String?
+        if body == nil {
+            query("SELECT body FROM search WHERE account = ? AND uid = ?", [m.accountID, Int64(m.uid)]) { kept = $0.optionalText(0) }
+        }
+        run("DELETE FROM search WHERE account = ? AND uid = ?", m.accountID, Int64(m.uid))
+        run("INSERT INTO search VALUES (?,?,?,?,?)", m.accountID, Int64(m.uid),
+            "\(m.from.name) \(m.from.email)", m.subject, body ?? kept ?? "")
+    }
+
+    // MARK: SQLite
+
+    private static func json<T: Encodable>(_ value: T) -> String {
+        (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+    }
+
+    private func exec(_ sql: String) throws {
+        var error: UnsafeMutablePointer<CChar>?
+        guard sqlite3_exec(db, sql, nil, nil, &error) == SQLITE_OK else {
+            let message = error.map { String(cString: $0) } ?? "unknown"
+            sqlite3_free(error)
+            throw Failure(description: message)
+        }
+    }
+
+    private func transaction(_ body: () -> Void) {
+        sqlite3_exec(db, "BEGIN", nil, nil, nil)
+        body()
+        sqlite3_exec(db, "COMMIT", nil, nil, nil)
+    }
+
+    private func run(_ sql: String, _ args: Any?...) {
+        query(sql, args) { _ in }
+    }
+
+    struct Row {
+        let statement: OpaquePointer?
+        func text(_ i: Int32) -> String { optionalText(i) ?? "" }
+        func optionalText(_ i: Int32) -> String? { sqlite3_column_text(statement, i).map { String(cString: $0) } }
+        func int(_ i: Int32) -> Int64 { sqlite3_column_int64(statement, i) }
+        func double(_ i: Int32) -> Double { sqlite3_column_double(statement, i) }
+    }
+
+    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private func query(_ sql: String, _ args: [Any?], row: (Row) -> Void) {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+            assertionFailure("SQL: \(String(cString: sqlite3_errmsg(db))) in \(sql)")
+            return
+        }
+        defer { sqlite3_finalize(statement) }
+        for (i, arg) in args.enumerated() {
+            let n = Int32(i + 1)
+            switch arg {
+            case let v as String: sqlite3_bind_text(statement, n, v, -1, Self.transient)
+            case let v as Int64: sqlite3_bind_int64(statement, n, v)
+            case let v as Int: sqlite3_bind_int64(statement, n, Int64(v))
+            case let v as Double: sqlite3_bind_double(statement, n, v)
+            default: sqlite3_bind_null(statement, n)
+            }
+        }
+        while sqlite3_step(statement) == SQLITE_ROW { row(Row(statement: statement)) }
+    }
+}

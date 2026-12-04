@@ -21,7 +21,7 @@ the parts that aren't UI.
 ## 2 · Real time and sending — next
 
 - One IMAP connection per account kept open with IDLE; reconnect after sleep and network changes — done (0.2.0)
-- Local store (SQLite + FTS5): instant start, offline reading, offline search
+- Local store (SQLite + FTS5): instant start, offline reading, offline search — done (0.2.1)
 - SMTP: compose, reply, forward [02]; Outbox with retries, undo send [18, 20]
 - Folders and Gmail labels in the column; archive, delete, flag, move
 
