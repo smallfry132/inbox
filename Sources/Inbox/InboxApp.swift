@@ -14,6 +14,10 @@ struct InboxApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
+
+        Settings {
+            SettingsView().environment(store)
+        }
     }
 }
 
@@ -23,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // background tool; make it a regular app with a Dock icon.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
     }
 }
 

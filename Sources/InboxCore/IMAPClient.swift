@@ -108,11 +108,11 @@ public actor IMAPClient {
         }.sorted { $0.date > $1.date }
     }
 
-    /// The raw message, up to 256 KB: enough for the text of nearly every
+    /// The raw message, up to 1 MB: enough for the text and HTML of nearly every
     /// mail. shortcut: large attachments are cut off; fetch parts by
     /// BODYSTRUCTURE when attachments become downloadable.
     public func fetchRaw(uid: UInt32) async throws -> Data {
-        let untagged = try await command("UID FETCH \(uid) (BODY.PEEK[]<0.262144>)")
+        let untagged = try await command("UID FETCH \(uid) (BODY.PEEK[]<0.1048576>)")
         for response in untagged {
             let nodes = try IMAPParser.parse(response)
             guard nodes.count >= 4 else { continue }

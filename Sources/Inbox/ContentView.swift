@@ -76,10 +76,21 @@ struct Sidebar: View {
             }
 
             Spacer()
-            Text(footer)
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 4)
+            HStack(spacing: 6) {
+                SettingsLink {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Palette.muted)
+                        .frame(width: Metrics.door, height: Metrics.door)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Settings (⌘,)")
+                .accessibilityLabel("Settings")
+                Text(footer)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.muted)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
@@ -280,10 +291,14 @@ struct MessageView: View {
                         .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     if let body = store.bodies[m.id] {
-                        Text(body.text.isEmpty ? "This message has no text." : body.text)
-                            .font(.system(size: 14))
-                            .lineSpacing(5)
-                            .textSelection(.enabled)
+                        if let html = body.html {
+                            MailHTMLBody(id: m.id, html: html)
+                        } else {
+                            Text(body.text.isEmpty ? "This message has no text." : body.text)
+                                .font(.system(size: 14))
+                                .lineSpacing(5)
+                                .textSelection(.enabled)
+                        }
                         ForEach(body.attachments, id: \.self) { name in
                             Label(name, systemImage: "paperclip")
                                 .font(.system(size: 12.5))
@@ -324,5 +339,42 @@ struct Welcome: View {
                 .keyboardShortcut(.defaultAction)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The sender's HTML on its own white paper, with the choice to load
+/// what it would fetch from the web.
+struct MailHTMLBody: View {
+    @Environment(MailStore.self) private var store
+    @AppStorage("loadRemoteImages") private var alwaysLoad = false
+    let id: String
+    let html: String
+    @State private var height: CGFloat = 40
+
+    var body: some View {
+        let allowed = alwaysLoad || store.remoteAllowed.contains(id)
+        VStack(alignment: .leading, spacing: 10) {
+            if !allowed, MailHTML.hasRemoteContent(html) {
+                HStack(spacing: 10) {
+                    Image(systemName: "eye.slash").foregroundStyle(Palette.muted)
+                    Text("Images from the web are off, so the sender can't see that you opened this.")
+                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    Spacer(minLength: 8)
+                    Button("Load images") { store.remoteAllowed.insert(id) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 12).frame(height: 26)
+                        .background(Palette.ground, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Palette.hairline))
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            HTMLView(html: html, allowRemote: allowed, height: $height)
+                .frame(height: height)
+                .padding(16)
+                .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .id(id)
     }
 }

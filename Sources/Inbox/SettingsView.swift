@@ -1,0 +1,96 @@
+import SwiftUI
+import AppKit
+import InboxCore
+
+/// ⌘, — General and Accounts for now; the rest of the canvas's settings
+/// (Look, Privacy, Calendar, Rules…) arrive with their features.
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
+            AccountSettings().tabItem { Label("Accounts", systemImage: "at") }
+        }
+        .frame(width: 560, height: 420)
+    }
+}
+
+/// Light, dark, or the Mac's own: set on the app, so every window agrees.
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var title: String { rawValue.capitalized }
+
+    @MainActor func apply() {
+        NSApp.appearance = switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+struct GeneralSettings: View {
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("loadRemoteImages") private var loadRemoteImages = false
+
+    var body: some View {
+        Form {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(Appearance.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
+
+            Section {
+                Toggle("Load images from the web in every mail", isOn: $loadRemoteImages)
+            } footer: {
+                Text("Off: senders can't see when, where or whether you opened their mail. You can still load images for one message at a time.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct AccountSettings: View {
+    @Environment(MailStore.self) private var store
+    @State private var adding = false
+    @State private var removing: Account?
+
+    var body: some View {
+        Form {
+            Section {
+                if store.accounts.isEmpty {
+                    Text("No accounts yet.").foregroundStyle(.secondary)
+                }
+                ForEach(store.accounts) { a in
+                    HStack(spacing: 12) {
+                        Mark(text: a.provider.mark, size: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.email).font(.system(size: 13, weight: .medium))
+                            Text("\(a.username) · \(a.imapHost):\(a.imapPort) · \(a.security == .tls ? "SSL/TLS" : "STARTTLS")")
+                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            if let error = store.errors[a.id] {
+                                Text(error).font(.system(size: 11.5)).foregroundStyle(Palette.unsafe)
+                            }
+                        }
+                        Spacer()
+                        Button("Remove…") { removing = a }
+                    }
+                    .padding(.vertical, 2)
+                }
+            } footer: {
+                Text("App passwords are in your Mac's keychain. Removing an account deletes its password and what Inbox shows of it; nothing changes on the server.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+            Button("Add account…") { adding = true }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $adding) { AddAccountView() }
+        .confirmationDialog("Remove \(removing?.email ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button("Remove", role: .destructive) { if let a = removing { store.removeAccount(a.id) }; removing = nil }
+        } message: {
+            Text("Its app password is deleted from the keychain. Your mail stays on the server.")
+        }
+    }
+}

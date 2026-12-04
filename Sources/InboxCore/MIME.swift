@@ -56,11 +56,16 @@ public enum QuotedPrintable {
 /// and charset. Attachments are listed by name.
 public enum MIME {
     public struct Body: Equatable, Sendable {
+        /// Plain text: the text/plain part, or the HTML with its tags taken out.
+        /// Used for code detection and as the fallback view.
         public var text: String
+        /// The text/html part as the sender wrote it, when there is one.
+        public var html: String?
         public var attachments: [String]
 
-        public init(text: String, attachments: [String]) {
+        public init(text: String, html: String? = nil, attachments: [String]) {
             self.text = text
+            self.html = html
             self.attachments = attachments
         }
     }
@@ -77,7 +82,7 @@ public enum MIME {
             if type == "text/html", html == nil { html = p.decodedText }
         }
         let text = plain ?? html.map(stripHTML) ?? ""
-        return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments)
+        return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments)
     }
 
     static func string(_ data: Data, charset: String) -> String? {

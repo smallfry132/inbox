@@ -15,6 +15,8 @@ final class MailStore {
     var selectedAccount: String?     // nil = all accounts
     var selectedMessage: String?
     var filter = ""
+    /// Messages whose web images the reader chose to load, this session.
+    var remoteAllowed: Set<String> = []
 
     private static let accountsKey = "accounts"
 

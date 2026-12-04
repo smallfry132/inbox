@@ -110,6 +110,7 @@ import Testing
         """
         let body = MIME.body(of: Data(raw.utf8))
         #expect(body.text == "Hello — code 482913")
+        #expect(body.html?.contains("<p>Hello</p>") == true)
     }
 
     @Test func listsAttachmentsAndStripsHTML() {
@@ -201,5 +202,24 @@ struct LiveIMAPTests {
 
     @Test func ownServersHaveNoLink() {
         #expect(Provider.detect("q@studio.de")?.appPasswordURL == nil)
+    }
+}
+
+@Suite struct MailHTMLTests {
+    @Test func blocksScriptsAndWebByDefault() {
+        let doc = MailHTML.document("<img src=\"https://t.example/p.gif\">", allowRemote: false)
+        #expect(doc.contains("script-src 'none'"))
+        #expect(doc.contains("img-src data: cid:;"))
+        #expect(!doc.contains("https:;"))
+    }
+
+    @Test func allowsWebImagesWhenAsked() {
+        #expect(MailHTML.document("x", allowRemote: true).contains("img-src data: cid: https: http:"))
+    }
+
+    @Test func findsRemoteContent() {
+        #expect(MailHTML.hasRemoteContent(#"<img src="https://t.example/p.gif">"#))
+        #expect(MailHTML.hasRemoteContent(#"<td style="background:url('http://x/y.png')">"#))
+        #expect(!MailHTML.hasRemoteContent(#"<a href="https://example.com">link</a><img src="cid:logo">"#))
     }
 }
