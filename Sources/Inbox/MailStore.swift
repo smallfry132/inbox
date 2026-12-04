@@ -82,6 +82,21 @@ final class MailStore {
         filter = words.joined(separator: " ")
     }
 
+    /// Ids in the full-text index for some words, for the ⌘K bar.
+    func searchIndex(_ words: String) -> [String] { db.search(words, limit: 20) }
+
+    /// Opens compose to answer a message from the account it came to, quoting it.
+    func answer(_ m: MessageSummary, all: Bool) {
+        guard let account = account(m.accountID) else { return }
+        composing = ComposeRequest(account: account.id,
+                                   message: .reply(to: m, body: bodies[m.id]?.text ?? "", from: me(account), all: all))
+    }
+
+    func forward(_ m: MessageSummary) {
+        guard let account = account(m.accountID) else { return }
+        composing = ComposeRequest(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account)))
+    }
+
     /// The conversation a message belongs to, newest first, it included.
     func conversation(of m: MessageSummary) -> [MessageSummary] {
         Threads.conversation(of: m, in: messages.filter { $0.accountID == m.accountID })
@@ -332,7 +347,16 @@ final class MailStore {
     func reveal(_ id: String) {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        place = .role(.inbox)
+        // Show the folder it's in, so the list holds it.
+        if let m = messages.first(where: { $0.id == id }) {
+            filter = ""
+            if let role = folders.first(where: { $0.account == m.accountID && $0.name == m.mailbox })?.role ?? (m.mailbox == "INBOX" ? .inbox : nil) {
+                place = .role(role)
+            } else {
+                selectedAccount = m.accountID
+                place = .folder("\(m.accountID)/\(m.mailbox)")
+            }
+        }
         Task { await open(id) }
     }
 

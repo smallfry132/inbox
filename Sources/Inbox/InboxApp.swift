@@ -16,10 +16,18 @@ struct InboxApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
+        .commands {
+            // ⌘F is Forward here; finding is search (⌥⌘F) and ⌘K.
+            CommandGroup(replacing: .textEditing) {}
+            CommandGroup(replacing: .help) { ShortcutsMenu() }
+        }
 
         Settings {
             SettingsView().environment(store)
         }
+
+        Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView() }
+            .windowResizability(.contentSize)
     }
 }
 

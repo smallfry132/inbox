@@ -5,6 +5,7 @@ struct ContentView: View {
     @Environment(MailStore.self) private var store
     @State private var addingAccount = false
     @State private var showingOutbox = false
+    @State private var commandBar = false
     // Widths the reader dragged to, kept between launches.
     @AppStorage("sidebarWidth") private var sidebarWidth = Double(Metrics.side)
     @AppStorage("listWidth") private var listWidth = 360.0
@@ -58,6 +59,17 @@ struct ContentView: View {
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
         .overlay(alignment: .bottom) { UndoToast() }
         .overlay(alignment: .bottom) { NoticeToast() }
+        .overlay(alignment: .top) {
+            if commandBar {
+                ZStack(alignment: .top) {
+                    Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { commandBar = false }
+                    CommandBar(shown: $commandBar).padding(.top, 90)
+                }
+            }
+        }
+        .background {
+            Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
+        }
         .confirmationDialog("Delete this message for good?",
                             isPresented: Binding(get: { store.confirmDelete != nil }, set: { if !$0 { store.confirmDelete = nil } })) {
             Button("Delete", role: .destructive) {
@@ -332,7 +344,7 @@ struct Sidebar: View {
 
     private var refreshDoor: some View {
         Door(icon: "arrow.clockwise", help: "Check for new mail") { Task { await store.refresh() } }
-            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .keyboardShortcut("n", modifiers: [.command, .shift])
     }
 
     private var settingsDoor: some View {
@@ -391,6 +403,7 @@ struct Sidebar: View {
 
 struct MessageList: View {
     @Environment(MailStore.self) private var store
+    @FocusState private var searching: Bool
 
     var body: some View {
         @Bindable var store = store
@@ -405,6 +418,11 @@ struct MessageList: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Palette.muted)
                     TextField("Search", text: $store.filter).textFieldStyle(.plain).font(.system(size: 12))
+                        .focused($searching)
+                        .onKeyPress(.escape) { store.filter = ""; searching = false; return .handled }
+                        .background {
+                            Button("Search") { searching = true }.keyboardShortcut("f", modifiers: [.command, .option]).hidden()
+                        }
                     Menu {
                         Toggle("Unread", isOn: Binding(get: { store.query.unread }, set: { _ in store.toggle("is:unread") }))
                         Toggle("Flagged", isOn: Binding(get: { store.query.flagged }, set: { _ in store.toggle("is:flagged") }))
@@ -548,15 +566,11 @@ struct MessageView: View {
 
     /// Opens compose from the account the mail came to, quoting its text.
     private func answer(_ m: MessageSummary, _ kind: Answer) {
-        guard let account = store.account(m.accountID) else { return }
-        let text = store.bodies[m.id]?.text ?? ""
-        let me = store.me(account)
-        let draft: OutgoingMessage = switch kind {
-        case .reply: .reply(to: m, body: text, from: me, all: false)
-        case .replyAll: .reply(to: m, body: text, from: me, all: true)
-        case .forward: .forward(m, body: text, from: me)
+        switch kind {
+        case .reply: store.answer(m, all: false)
+        case .replyAll: store.answer(m, all: true)
+        case .forward: store.forward(m)
         }
-        store.composing = ComposeRequest(account: account.id, message: draft)
     }
 
     var body: some View {
@@ -586,7 +600,7 @@ struct MessageView: View {
                         Door(icon: "arrowshape.turn.up.left.2", help: "Reply All") { answer(m, .replyAll) }
                             .keyboardShortcut("r", modifiers: [.command, .shift])
                         Door(icon: "arrowshape.turn.up.right", help: "Forward") { answer(m, .forward) }
-                            .keyboardShortcut("f", modifiers: [.command, .shift])
+                            .keyboardShortcut("f", modifiers: .command)
                     }
                     .padding(.top, -20)
                     Text(m.subject.isEmpty ? "(no subject)" : m.subject)
