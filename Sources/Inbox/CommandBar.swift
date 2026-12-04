@@ -114,6 +114,9 @@ struct CommandBar: View {
             Entry(id: "calendar", section: "Actions", icon: "calendar", title: "Calendar", detail: "", shortcut: "") {
                 store.calendarOpen = true
             },
+            Entry(id: "addresses", section: "Actions", icon: "eye.slash", title: "Your addresses", detail: "· leaked aliases", shortcut: "") {
+                NotificationCenter.default.post(name: .showAddresses, object: nil)
+            },
             Entry(id: "files", section: "Actions", icon: "paperclip", title: "All attachments", detail: "", shortcut: "") {
                 NotificationCenter.default.post(name: .showAttachments, object: nil)
             },

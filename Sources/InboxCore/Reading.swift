@@ -112,6 +112,8 @@ public enum Quotes {
 public struct SearchQuery: Equatable, Sendable {
     public var words: String = ""
     public var from: String?
+    /// "to:alias@icloud.com": mail sent to that address.
+    public var to: String?
     public var unread = false
     public var flagged = false
 
@@ -122,15 +124,17 @@ public struct SearchQuery: Equatable, Sendable {
             if lower == "is:unread" { unread = true }
             else if lower == "is:flagged" { flagged = true }
             else if lower.hasPrefix("from:"), word.count > 5 { from = String(word.dropFirst(5)).lowercased() }
+            else if lower.hasPrefix("to:"), word.count > 3 { to = String(word.dropFirst(3)).lowercased() }
             else { rest.append(word) }
         }
         words = rest.joined(separator: " ")
     }
 
-    public var isEmpty: Bool { words.isEmpty && from == nil && !unread && !flagged }
+    public var isEmpty: Bool { words.isEmpty && from == nil && to == nil && !unread && !flagged }
 
     public func matches(_ m: MessageSummary) -> Bool {
         (!unread || !m.seen) && (!flagged || m.flagged)
             && (from.map { m.from.email.lowercased().contains($0) || m.from.name.lowercased().contains($0) } ?? true)
+            && (to.map { t in m.to.contains { $0.email.lowercased() == t } } ?? true)
     }
 }

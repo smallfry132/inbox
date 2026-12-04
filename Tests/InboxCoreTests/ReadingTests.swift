@@ -71,6 +71,8 @@ import SQLite3
         #expect(q.words == "floor plan" && q.from == "mara" && q.unread && !q.flagged)
         #expect(SearchQuery("is:flagged").words.isEmpty)
         #expect(SearchQuery("  ").isEmpty)
+        let to = SearchQuery("to:Quick-Fox@icloud.com")
+        #expect(to.to == "quick-fox@icloud.com" && to.words.isEmpty && !to.isEmpty)
     }
 
     @Test func matchesFilters() {

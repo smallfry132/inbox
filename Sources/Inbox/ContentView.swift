@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var showingOutbox = false
     @State private var commandBar = false
     @State private var showingAttachments = false
+    @State private var showingAddresses = false
     // Widths the reader dragged to, kept between launches.
     @AppStorage("sidebarWidth") private var sidebarWidth = Double(Metrics.side)
     @AppStorage("listWidth") private var listWidth = 360.0
@@ -63,6 +64,8 @@ struct ContentView: View {
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
         .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
         .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
+        .sheet(isPresented: $showingAddresses) { AddressesSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
         .overlay(alignment: .bottom) { UndoToast() }
         .overlay(alignment: .bottom) { NoticeToast() }
@@ -253,6 +256,11 @@ struct Sidebar: View {
                 row("Attachments", icon: "paperclip", count: 0, live: false).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            Button { NotificationCenter.default.post(name: .showAddresses, object: nil) } label: {
+                row("Addresses", icon: "eye.slash", count: 0, live: false).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Which address got which mail, to spot a leaked alias")
             if !store.outbox.isEmpty {
                 Button { showingOutbox = true } label: {
                     row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false)
@@ -646,6 +654,7 @@ struct MessageView: View {
                             SenderName(message: m)
                             Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            ReceivedAt(message: m)
                         }
                         Spacer(minLength: 8)
                         if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
@@ -933,6 +942,7 @@ struct Conversation: View {
 
 extension Notification.Name {
     static let showAttachments = Notification.Name("InboxShowAttachments")
+    static let showAddresses = Notification.Name("InboxShowAddresses")
 }
 
 /// The sender's name; a click shows their card.
@@ -948,6 +958,34 @@ struct SenderName: View {
         .help("About \(message.from.display)")
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             SenderCard(person: message.from, account: message.accountID, shown: $shown)
+        }
+    }
+}
+
+/// "To quick-fox-12@icloud.com": the address of yours this came to; an
+/// alias gets the Hide My Email mark, and a click lists its mail.
+struct ReceivedAt: View {
+    @Environment(MailStore.self) private var store
+    let message: MessageSummary
+
+    var body: some View {
+        let me = store.account(message.accountID)?.email ?? ""
+        if let at = Leaks.receivedAt(message, me: me) {
+            let alias = at != me.lowercased() && Leaks.isRelay(at)
+            Button { store.filter = "to:\(at)" } label: {
+                HStack(spacing: 4) {
+                    if alias { Image(systemName: "eye.slash").font(.system(size: 10)) }
+                    Text("To \(at)")
+                }
+                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(alias ? "Sent to this Hide My Email address. Click to see all its mail." : "Click to see all mail sent to this address.")
+            .contextMenu {
+                Button("Copy Address") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(at, forType: .string) }
+                Button("Show All Mail to This Address") { store.filter = "to:\(at)" }
+            }
         }
     }
 }
