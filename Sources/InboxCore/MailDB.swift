@@ -15,25 +15,35 @@ public final class MailDB {
                                                     withIntermediateDirectories: true)
         }
         guard sqlite3_open(path, &db) == SQLITE_OK else { throw Failure(description: "Can't open \(path)") }
+        // A cache from before folders (0.2.x) knows no mailbox column: it is
+        // only a copy of the server, so it's dropped and fetched again.
+        var columns: [String] = []
+        query("PRAGMA table_info(message)", []) { columns.append($0.text(1)) }
+        if !columns.isEmpty, !columns.contains("mailbox") {
+            try exec("DROP TABLE message; DROP TABLE IF EXISTS body; DROP TABLE IF EXISTS search; DROP TABLE IF EXISTS mailbox;")
+        }
         try exec("""
             PRAGMA journal_mode = WAL;
             CREATE TABLE IF NOT EXISTS message (
-              account TEXT NOT NULL, uid INTEGER NOT NULL,
+              account TEXT NOT NULL, mailbox TEXT NOT NULL, uid INTEGER NOT NULL,
               from_name TEXT, from_email TEXT, recipients TEXT, subject TEXT,
               date REAL, seen INTEGER, flagged INTEGER, message_id TEXT,
-              PRIMARY KEY (account, uid));
+              PRIMARY KEY (account, mailbox, uid));
             CREATE INDEX IF NOT EXISTS message_date ON message (date DESC);
             CREATE TABLE IF NOT EXISTS body (
-              account TEXT NOT NULL, uid INTEGER NOT NULL,
+              account TEXT NOT NULL, mailbox TEXT NOT NULL, uid INTEGER NOT NULL,
               text TEXT, html TEXT, attachments TEXT,
-              PRIMARY KEY (account, uid));
-            CREATE TABLE IF NOT EXISTS mailbox (account TEXT PRIMARY KEY, uidvalidity INTEGER);
+              PRIMARY KEY (account, mailbox, uid));
+            CREATE TABLE IF NOT EXISTS mailbox (
+              account TEXT NOT NULL, name TEXT NOT NULL, uidvalidity INTEGER,
+              PRIMARY KEY (account, name));
+            CREATE TABLE IF NOT EXISTS folder (account TEXT NOT NULL, list TEXT NOT NULL, PRIMARY KEY (account));
             CREATE TABLE IF NOT EXISTS outbox (
               id TEXT PRIMARY KEY, account TEXT NOT NULL, message TEXT NOT NULL,
               send_after REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
               last_error TEXT, failed INTEGER NOT NULL DEFAULT 0);
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
-              account UNINDEXED, uid UNINDEXED, sender, subject, body,
+              account UNINDEXED, mailbox UNINDEXED, uid UNINDEXED, sender, subject, body,
               tokenize = 'unicode61 remove_diacritics 2');
             """)
     }
@@ -46,102 +56,121 @@ public final class MailDB {
         transaction {
             for m in messages {
                 run("""
-                    INSERT INTO message VALUES (?,?,?,?,?,?,?,?,?,?)
-                    ON CONFLICT (account, uid) DO UPDATE SET seen = excluded.seen, flagged = excluded.flagged,
+                    INSERT INTO message VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT (account, mailbox, uid) DO UPDATE SET seen = excluded.seen, flagged = excluded.flagged,
                       subject = excluded.subject, from_name = excluded.from_name, from_email = excluded.from_email
-                    """, m.accountID, Int64(m.uid), m.from.name, m.from.email, Self.json(m.to), m.subject,
+                    """, m.accountID, m.mailbox, Int64(m.uid), m.from.name, m.from.email, Self.json(m.to), m.subject,
                     m.date.timeIntervalSince1970, m.seen ? 1 : 0, m.flagged ? 1 : 0, m.messageID)
                 index(m, body: nil)
             }
         }
     }
 
-    /// Newest first.
-    public func messages(account: String? = nil, limit: Int = 5000) -> [MessageSummary] {
+    /// Newest first, every mailbox.
+    public func messages(limit: Int = 10000) -> [MessageSummary] {
         var out: [MessageSummary] = []
-        let sql = "SELECT account, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id FROM message"
-            + (account == nil ? "" : " WHERE account = ?") + " ORDER BY date DESC LIMIT ?"
-        let args: [Any?] = account.map { [$0, Int64(limit)] } ?? [Int64(limit)]
-        query(sql, args) { row in
+        query("""
+            SELECT account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id
+            FROM message ORDER BY date DESC LIMIT ?
+            """, [Int64(limit)]) { row in
             out.append(MessageSummary(
-                accountID: row.text(0), uid: UInt32(row.int(1)),
-                from: Address(name: row.text(2), email: row.text(3)),
-                to: (try? JSONDecoder().decode([Address].self, from: Data(row.text(4).utf8))) ?? [],
-                subject: row.text(5), date: Date(timeIntervalSince1970: row.double(6)),
-                seen: row.int(7) != 0, flagged: row.int(8) != 0, messageID: row.text(9)))
+                accountID: row.text(0), mailbox: row.text(1), uid: UInt32(row.int(2)),
+                from: Address(name: row.text(3), email: row.text(4)),
+                to: (try? JSONDecoder().decode([Address].self, from: Data(row.text(5).utf8))) ?? [],
+                subject: row.text(6), date: Date(timeIntervalSince1970: row.double(7)),
+                seen: row.int(8) != 0, flagged: row.int(9) != 0, messageID: row.text(10)))
         }
         return out
     }
 
-    public func count(account: String) -> Int {
+    public func count(account: String, mailbox: String = "INBOX") -> Int {
         var n = 0
-        query("SELECT count(*) FROM message WHERE account = ?", [account]) { n = Int($0.int(0)) }
+        query("SELECT count(*) FROM message WHERE account = ? AND mailbox = ?", [account, mailbox]) { n = Int($0.int(0)) }
         return n
     }
 
     /// Messages the server no longer has: among UIDs from `lowest` up, any
     /// not in `present` were deleted or moved elsewhere.
-    public func deleteMissing(account: String, from lowest: UInt32, present: Set<UInt32>) {
+    public func deleteMissing(account: String, mailbox: String = "INBOX", from lowest: UInt32, present: Set<UInt32>) {
         var gone: [Int64] = []
-        query("SELECT uid FROM message WHERE account = ? AND uid >= ?", [account, Int64(lowest)]) { row in
+        query("SELECT uid FROM message WHERE account = ? AND mailbox = ? AND uid >= ?", [account, mailbox, Int64(lowest)]) { row in
             if !present.contains(UInt32(row.int(0))) { gone.append(row.int(0)) }
         }
-        transaction { for uid in gone { delete(account: account, uid: uid) } }
+        transaction { for uid in gone { delete(account: account, mailbox: mailbox, uid: uid) } }
     }
 
-    public func setSeen(account: String, uid: UInt32, _ seen: Bool) {
-        run("UPDATE message SET seen = ? WHERE account = ? AND uid = ?", seen ? 1 : 0, account, Int64(uid))
+    public func setSeen(_ m: MessageSummary, _ seen: Bool) {
+        run("UPDATE message SET seen = ? WHERE account = ? AND mailbox = ? AND uid = ?", seen ? 1 : 0, m.accountID, m.mailbox, Int64(m.uid))
+    }
+
+    public func setFlagged(_ m: MessageSummary, _ on: Bool) {
+        run("UPDATE message SET flagged = ? WHERE account = ? AND mailbox = ? AND uid = ?", on ? 1 : 0, m.accountID, m.mailbox, Int64(m.uid))
+    }
+
+    /// Gone from this mailbox (moved, deleted); its body and index entry too.
+    public func remove(_ m: MessageSummary) {
+        transaction { delete(account: m.accountID, mailbox: m.mailbox, uid: Int64(m.uid)) }
     }
 
     /// UIDs only mean something within one UIDVALIDITY. When the server
-    /// starts a new one, everything kept for the account is dropped.
+    /// starts a new one for a mailbox, everything kept for it is dropped.
     /// Returns whether it was.
     @discardableResult
-    public func resetIfChanged(account: String, uidValidity: UInt32) -> Bool {
+    public func resetIfChanged(account: String, mailbox: String = "INBOX", uidValidity: UInt32) -> Bool {
         var stored: Int64?
-        query("SELECT uidvalidity FROM mailbox WHERE account = ?", [account]) { stored = $0.int(0) }
-        run("INSERT INTO mailbox VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET uidvalidity = excluded.uidvalidity",
-            account, Int64(uidValidity))
+        query("SELECT uidvalidity FROM mailbox WHERE account = ? AND name = ?", [account, mailbox]) { stored = $0.int(0) }
+        run("INSERT INTO mailbox VALUES (?, ?, ?) ON CONFLICT (account, name) DO UPDATE SET uidvalidity = excluded.uidvalidity",
+            account, mailbox, Int64(uidValidity))
         guard let stored, stored != Int64(uidValidity) else { return false }
-        removeMail(account: account)
+        transaction {
+            for table in ["message", "body", "search"] { run("DELETE FROM \(table) WHERE account = ? AND mailbox = ?", account, mailbox) }
+        }
         return true
     }
 
-    /// Everything kept for an account, its UIDVALIDITY included.
+    /// Everything kept for an account: mail, folders, UIDVALIDITYs, unsent mail.
     public func removeAccount(_ account: String) {
-        removeMail(account: account)
-        removeOutbox(account: account)
-        run("DELETE FROM mailbox WHERE account = ?", account)
-    }
-
-    private func removeMail(account: String) {
         transaction {
-            for table in ["message", "body", "search"] { run("DELETE FROM \(table) WHERE account = ?", account) }
+            for table in ["message", "body", "search", "mailbox", "folder", "outbox"] {
+                run("DELETE FROM \(table) WHERE account = ?", account)
+            }
         }
     }
 
-    /// Unsent mail goes with its account.
-    private func removeOutbox(account: String) {
-        run("DELETE FROM outbox WHERE account = ?", account)
+    private func delete(account: String, mailbox: String, uid: Int64) {
+        for table in ["message", "body", "search"] {
+            run("DELETE FROM \(table) WHERE account = ? AND mailbox = ? AND uid = ?", account, mailbox, uid)
+        }
     }
 
-    private func delete(account: String, uid: Int64) {
-        for table in ["message", "body", "search"] { run("DELETE FROM \(table) WHERE account = ? AND uid = ?", account, uid) }
+    // MARK: Folders
+
+    public func saveFolders(_ folders: [Folder], account: String) {
+        run("INSERT OR REPLACE INTO folder VALUES (?, ?)", account, Self.json(folders))
+    }
+
+    public func folders() -> [Folder] {
+        var out: [Folder] = []
+        query("SELECT list FROM folder", []) { row in
+            out += (try? JSONDecoder().decode([Folder].self, from: Data(row.text(0).utf8))) ?? []
+        }
+        return out
     }
 
     // MARK: Bodies
 
     public func saveBody(_ body: MIME.Body, for m: MessageSummary) {
         transaction {
-            run("INSERT OR REPLACE INTO body VALUES (?,?,?,?,?)", m.accountID, Int64(m.uid), body.text, body.html,
+            run("INSERT OR REPLACE INTO body VALUES (?,?,?,?,?,?)", m.accountID, m.mailbox, Int64(m.uid), body.text, body.html,
                 Self.json(body.attachments))
             index(m, body: body.text)
         }
     }
 
-    public func body(account: String, uid: UInt32) -> MIME.Body? {
+    public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
-        query("SELECT text, html, attachments FROM body WHERE account = ? AND uid = ?", [account, Int64(uid)]) { row in
+        query("SELECT text, html, attachments FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
+              [m.accountID, m.mailbox, Int64(m.uid)]) { row in
             out = MIME.Body(text: row.text(0), html: row.optionalText(1),
                             attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [])
         }
@@ -180,15 +209,16 @@ public final class MailDB {
 
     // MARK: Search
 
-    /// Ids ("account/uid") of messages whose sender, subject or opened body
+    /// Ids ("account/mailbox/uid") of messages whose sender, subject or opened body
     /// match every word typed, as a prefix, newest first.
     public func search(_ typed: String, limit: Int = 500) -> [String] {
         guard let match = Self.ftsQuery(typed) else { return [] }
         var out: [String] = []
         query("""
-            SELECT s.account, s.uid FROM search s JOIN message m ON m.account = s.account AND m.uid = s.uid
+            SELECT s.account, s.mailbox, s.uid FROM search s
+            JOIN message m ON m.account = s.account AND m.mailbox = s.mailbox AND m.uid = s.uid
             WHERE search MATCH ? ORDER BY m.date DESC LIMIT ?
-            """, [match, Int64(limit)]) { row in out.append("\(row.text(0))/\(row.int(1))") }
+            """, [match, Int64(limit)]) { row in out.append("\(row.text(0))/\(row.text(1))/\(row.int(2))") }
         return out
     }
 
@@ -205,10 +235,12 @@ public final class MailDB {
         // Keep an indexed body when only the headers are written again.
         var kept: String?
         if body == nil {
-            query("SELECT body FROM search WHERE account = ? AND uid = ?", [m.accountID, Int64(m.uid)]) { kept = $0.optionalText(0) }
+            query("SELECT body FROM search WHERE account = ? AND mailbox = ? AND uid = ?", [m.accountID, m.mailbox, Int64(m.uid)]) {
+                kept = $0.optionalText(0)
+            }
         }
-        run("DELETE FROM search WHERE account = ? AND uid = ?", m.accountID, Int64(m.uid))
-        run("INSERT INTO search VALUES (?,?,?,?,?)", m.accountID, Int64(m.uid),
+        run("DELETE FROM search WHERE account = ? AND mailbox = ? AND uid = ?", m.accountID, m.mailbox, Int64(m.uid))
+        run("INSERT INTO search VALUES (?,?,?,?,?,?)", m.accountID, m.mailbox, Int64(m.uid),
             "\(m.from.name) \(m.from.email)", m.subject, body ?? kept ?? "")
     }
 

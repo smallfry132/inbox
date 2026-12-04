@@ -18,14 +18,14 @@ the parts that aren't UI.
 - Settings window: appearance, web images, accounts (0.1.3)
 - Resizable column and list; the column folds to an icon strip (0.1.4) [01]
 
-## 2 · Real time and sending — next
+## 2 · Real time and sending — done (0.4.0)
 
 - One IMAP connection per account kept open with IDLE; reconnect after sleep and network changes — done (0.2.0)
 - Local store (SQLite + FTS5): instant start, offline reading, offline search — done (0.2.1)
 - SMTP: compose, reply, forward [02]; Outbox with retries, undo send [18, 20] — done (0.3.0)
-- Folders and Gmail labels in the column; archive, delete, flag, move
+- Folders and Gmail labels in the column; archive, delete, flag, move — done (0.4.0)
 
-## 3 · Codes everywhere
+## 3 · Codes everywhere — next
 
 - Dynamic Island panel at the notch, a drawn pill on other Macs [07]
 - Notifications with Copy and Delete; delete after copy [i3]

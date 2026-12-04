@@ -36,5 +36,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - "$APP" >/dev/null
-echo "Built $APP ($VERSION)"
+# A stable identity keeps the keychain's "Always Allow" across builds; an
+# ad-hoc signature is a new app to macOS every time, and asks again.
+IDENTITY="${INBOX_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
+  | awk -F'"' '/Apple Development|Developer ID Application/ { print $2; exit }')}"
+codesign --force --sign "${IDENTITY:--}" "$APP" >/dev/null
+if [ -n "$IDENTITY" ]; then HOW="with a stable identity"; else HOW="ad hoc"; fi
+echo "Built $APP ($VERSION), signed $HOW"

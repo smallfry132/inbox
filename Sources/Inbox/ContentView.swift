@@ -49,11 +49,24 @@ struct ContentView: View {
         .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(Palette.ink)
         .background(LightsAnchor(vertical: compact, stackX: Metrics.iconColumn / 2))
-        .background(ArrowKeys { delta in Task { await store.step(delta) } })
+        .background(ArrowKeys(step: { delta in Task { await store.step(delta) } },
+                              delete: {
+                                  if let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) { store.requestDelete(m) }
+                              }))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
         .overlay(alignment: .bottom) { UndoToast() }
+        .overlay(alignment: .bottom) { NoticeToast() }
+        .confirmationDialog("Delete this message for good?",
+                            isPresented: Binding(get: { store.confirmDelete != nil }, set: { if !$0 { store.confirmDelete = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let m = store.confirmDelete { store.delete(m) }
+                store.confirmDelete = nil
+            }
+        } message: {
+            Text("It's in Trash already, or this account has none. It can't be brought back.")
+        }
         .task {
             await store.refresh()
             store.goLive()
@@ -62,12 +75,15 @@ struct ContentView: View {
 }
 
 /// ↑ and ↓ go to the previous and next mail from anywhere in the window,
-/// the open mail included, except while typing in a field.
+/// the open mail included, and Delete deletes it; never while typing in a
+/// field, where those keys are the text's.
 struct ArrowKeys: NSViewRepresentable {
     let step: (Int) -> Void
+    var delete: () -> Void = {}
 
     final class Catcher: NSView {
         var step: ((Int) -> Void)?
+        var delete: (() -> Void)?
         private var monitor: Any?
 
         override func viewDidMoveToWindow() {
@@ -82,6 +98,7 @@ struct ArrowKeys: NSViewRepresentable {
                 switch event.keyCode {
                 case 125: self.step?(1); return nil   // ↓
                 case 126: self.step?(-1); return nil  // ↑
+                case 51, 117: self.delete?(); return nil // ⌫, ⌦
                 default: return event
                 }
             }
@@ -91,10 +108,14 @@ struct ArrowKeys: NSViewRepresentable {
     func makeNSView(context: Context) -> Catcher {
         let view = Catcher()
         view.step = step
+        view.delete = delete
         return view
     }
 
-    func updateNSView(_ view: Catcher, context: Context) { view.step = step }
+    func updateNSView(_ view: Catcher, context: Context) {
+        view.step = step
+        view.delete = delete
+    }
 }
 
 /// The edge between two columns: the gap itself takes the pointer, a short
@@ -169,7 +190,39 @@ struct Sidebar: View {
             }
             .padding(.bottom, 10)
 
-            row("Inbox", icon: "tray", count: store.unreadCount, live: true)
+            ForEach(store.roles, id: \.self) { role in
+                Button { store.show(.role(role)) } label: {
+                    row(role.title, icon: role.symbol, count: role == .inbox || role == .junk ? store.unread(role) : 0,
+                        live: store.place == .role(role))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if let id = store.selectedAccount {
+                let own = store.otherFolders(of: id)
+                if !own.isEmpty {
+                    Text(store.account(id)?.providerID == "gmail" ? "Labels" : "Folders")
+                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 10).padding(.top, 12)
+                    ScrollView {
+                        VStack(spacing: 2) {
+                            ForEach(own) { f in
+                                Button { store.show(.folder(f.id)) } label: {
+                                    row(f.display, icon: store.account(id)?.providerID == "gmail" ? "tag" : "folder", count: 0,
+                                        live: store.place == .folder(f.id))
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 280)
+                }
+            } else if store.folders.contains(where: { $0.role == nil && $0.name != "INBOX" }) {
+                Text("Pick an account above to see its folders.")
+                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 10).padding(.top, 10)
+            }
             if !store.outbox.isEmpty {
                 Button { showingOutbox = true } label: {
                     row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false)
@@ -231,22 +284,30 @@ struct Sidebar: View {
                     }
             }
             Divider().frame(width: 24).padding(.vertical, 4)
-            Image(systemName: "tray")
-                .font(.system(size: 14))
-                .frame(width: Metrics.pin, height: Metrics.pin)
-                .background(Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if store.unreadCount > 0 {
-                        Text("\(min(store.unreadCount, 99))")
-                            .font(.system(size: 9, weight: .bold)).monospacedDigit()
-                            .foregroundStyle(Palette.ground)
-                            .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
-                            .background(Palette.ink, in: Capsule())
-                            .offset(x: 6, y: -6)
-                    }
+            ForEach(store.roles, id: \.self) { role in
+                Button { store.show(.role(role)) } label: {
+                    Image(systemName: role.symbol)
+                        .font(.system(size: 14))
+                        .foregroundStyle(store.place == .role(role) ? Palette.ink : Palette.muted)
+                        .frame(width: Metrics.pin, height: Metrics.pin)
+                        .background(store.place == .role(role) ? Palette.hairline : Palette.wash,
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(alignment: .topTrailing) {
+                            let n = role == .inbox ? store.unread(.inbox) : 0
+                            if n > 0 {
+                                Text("\(min(n, 99))")
+                                    .font(.system(size: 9, weight: .bold)).monospacedDigit()
+                                    .foregroundStyle(Palette.ground)
+                                    .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
+                                    .background(Palette.ink, in: Capsule())
+                                    .offset(x: 6, y: -6)
+                            }
+                        }
                 }
-                .help("Inbox · \(store.unreadCount) unread")
-                .accessibilityLabel("Inbox, \(store.unreadCount) unread")
+                .buttonStyle(.plain)
+                .help(role.title)
+                .accessibilityLabel(role == .inbox ? "Inbox, \(store.unread(.inbox)) unread" : role.title)
+            }
             if !store.outbox.isEmpty {
                 Door(icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up",
                      help: "Outbox · \(store.outbox.count) waiting") { showingOutbox = true }
@@ -336,7 +397,7 @@ struct MessageList: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(store.selectedAccount.flatMap { store.account($0)?.provider.name } ?? "All inboxes")
+                    Text(store.filter.isEmpty ? store.placeTitle : "Search, every folder")
                         .font(.system(size: 13, weight: .semibold))
                     Text("\(store.unreadCount) unread").font(.system(size: 11)).foregroundStyle(Palette.muted)
                 }
@@ -361,6 +422,7 @@ struct MessageList: View {
                                        mark: store.account(m.accountID)?.provider.mark ?? "?")
                                 .id(m.id)
                                 .onTapGesture { Task { await store.open(m.id) } }
+                                .contextMenu { MessageActions(message: m) }
                         }
                     }
                     .padding(6)
@@ -400,7 +462,13 @@ struct MessageRow: View {
                     Spacer(minLength: 4)
                     Text(Self.time(message.date)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
-                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                HStack(spacing: 4) {
+                    if message.flagged {
+                        Image(systemName: "flag.fill").font(.system(size: 9)).foregroundStyle(Palette.unsafe)
+                            .accessibilityLabel("Flagged")
+                    }
+                    Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                }
                     .font(.system(size: 12.5, weight: message.seen ? .regular : .semibold))
                     .lineLimit(1)
                 if let code {
@@ -481,6 +549,22 @@ struct MessageView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 2) {
                         Spacer()
+                        Door(icon: "archivebox", help: "Archive") { store.archive(m) }
+                            .keyboardShortcut("a", modifiers: [.command, .control])
+                        Door(icon: "trash", help: "Delete") { store.requestDelete(m) }
+                            .keyboardShortcut(.delete, modifiers: .command)
+                        Door(icon: m.flagged ? "flag.fill" : "flag", help: m.flagged ? "Unflag" : "Flag") { store.toggleFlag(m) }
+                            .keyboardShortcut("l", modifiers: [.command, .shift])
+                        Menu {
+                            ForEach(store.moveTargets(for: m)) { f in Button(f.display) { store.move(m, to: f) } }
+                        } label: {
+                            Image(systemName: "folder").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.muted)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Move to…")
+                        Divider().frame(height: 16).padding(.horizontal, 6)
                         Door(icon: "arrowshape.turn.up.left", help: "Reply") { answer(m, .reply) }
                             .keyboardShortcut("r", modifiers: .command)
                         Door(icon: "arrowshape.turn.up.left.2", help: "Reply All") { answer(m, .replyAll) }
@@ -600,5 +684,42 @@ struct MailHTMLBody: View {
                 .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .id(id)
+    }
+}
+
+
+/// Archive, Delete, Flag and Move, for a message's right-click menu.
+struct MessageActions: View {
+    @Environment(MailStore.self) private var store
+    let message: MessageSummary
+
+    var body: some View {
+        Button("Archive") { store.archive(message) }
+        Button(store.deletesForGood(message) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(message) }
+        Button(message.flagged ? "Unflag" : "Flag") { store.toggleFlag(message) }
+        Menu("Move to") {
+            ForEach(store.moveTargets(for: message)) { f in Button(f.display) { store.move(message, to: f) } }
+        }
+    }
+}
+
+/// A line at the bottom when an action didn't go through; leaves by itself.
+struct NoticeToast: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        if let notice = store.notice {
+            Text(notice)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.ground)
+                .padding(.horizontal, 16).frame(minHeight: 40)
+                .background(Palette.ink, in: Capsule())
+                .padding(.bottom, 72)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(4))
+                    store.notice = nil
+                }
+                .accessibilityAddTraits(.updatesFrequently)
+        }
     }
 }

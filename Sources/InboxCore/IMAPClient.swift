@@ -100,18 +100,22 @@ public actor IMAPClient {
             let words = String(decoding: response, as: UTF8.self).split(whereSeparator: \.isWhitespace)
             if words.count > 1, words[1].uppercased() == "CAPABILITY" { out.formUnion(words.dropFirst(2).map { $0.uppercased() }) }
         }
+        capabilitySet = out
         return out
     }
 
     /// The selected mailbox's UIDVALIDITY: its UIDs only mean something
     /// together with it.
     public private(set) var uidValidity: UInt32?
+    /// The mailbox SELECT opened.
+    public private(set) var selected = "INBOX"
 
     /// Opens a mailbox and returns how many messages it holds.
     public func select(_ mailbox: String = "INBOX") async throws -> Int {
         let untagged = try await command("SELECT \(try Self.quote(mailbox))")
         var exists = 0
         uidValidity = nil
+        selected = mailbox
         for response in untagged {
             let line = String(decoding: response, as: UTF8.self)
             if let v = Self.uidValidity(in: line) { uidValidity = v }
@@ -135,7 +139,7 @@ public actor IMAPClient {
         return try untagged.compactMap { response in
             let nodes = try IMAPParser.parse(response)
             guard nodes.count >= 4, nodes[2].text?.uppercased() == "FETCH" else { return nil }
-            return MessageSummary(accountID: accountID, fetch: nodes[3].items)
+            return MessageSummary(accountID: accountID, mailbox: selected, fetch: nodes[3].items)
         }.sorted { $0.date > $1.date }
     }
 
@@ -157,21 +161,59 @@ public actor IMAPClient {
         return Data()
     }
 
-    /// Every mailbox with its attributes, e.g. ("Sent Messages", ["\\Sent"]).
-    public func list() async throws -> [(name: String, attributes: [String])] {
+    /// Every mailbox with its attributes and hierarchy delimiter.
+    public func list() async throws -> [(name: String, attributes: [String], delimiter: String?)] {
         try await command(#"LIST "" "*""#).compactMap { response in
             let nodes = try IMAPParser.parse(response)
             guard nodes.count >= 5, nodes[1].text?.uppercased() == "LIST", let name = nodes[4].text else { return nil }
-            return (name, nodes[2].items.compactMap(\.text))
+            return (name, nodes[2].items.compactMap(\.text), nodes[3].text)
+        }
+    }
+
+    /// The account's mailboxes that can hold mail, with their roles.
+    public func folders(account: String) async throws -> [Folder] {
+        try await list().compactMap { entry in
+            let flags = entry.attributes.map { $0.lowercased() }
+            if flags.contains("\\noselect") || flags.contains("\\nonexistent") { return nil }
+            return Folder(account: account, name: entry.name, delimiter: entry.delimiter, attributes: entry.attributes)
         }
     }
 
     /// The mailbox for sent mail: marked \Sent (RFC 6154), else by its usual names.
     public func sentMailbox() async throws -> String? {
-        let all = try await list()
-        if let marked = all.first(where: { $0.attributes.contains { $0.caseInsensitiveCompare("\\Sent") == .orderedSame } }) { return marked.name }
-        let usual = ["Sent Messages", "Sent", "Sent Items", "Sent Mail", "INBOX.Sent", "Отправленные"]
-        return usual.first { u in all.contains { $0.name.caseInsensitiveCompare(u) == .orderedSame } }
+        try await folders(account: "").first { $0.role == .sent }?.name
+    }
+
+    // MARK: Changing mail
+
+    private var capabilitySet: Set<String>?
+
+    private func can(_ capability: String) async throws -> Bool {
+        if capabilitySet == nil { capabilitySet = try await capabilities() }
+        return capabilitySet?.contains(capability) ?? false
+    }
+
+    /// Moves a message of the selected mailbox. MOVE (RFC 6851) where the
+    /// server has it; otherwise copy, mark deleted and expunge, only that
+    /// message where UIDPLUS allows.
+    public func move(uid: UInt32, to mailbox: String) async throws {
+        let target = try Self.quote(mailbox)
+        if try await can("MOVE") {
+            try await command("UID MOVE \(uid) \(target)")
+        } else {
+            try await command("UID COPY \(uid) \(target)")
+            try await deletePermanently(uid: uid)
+        }
+    }
+
+    /// Gone for good: marked \Deleted and expunged.
+    public func deletePermanently(uid: UInt32) async throws {
+        try await command("UID STORE \(uid) +FLAGS.SILENT (\\Deleted)")
+        try await command(try await can("UIDPLUS") ? "UID EXPUNGE \(uid)" : "EXPUNGE")
+    }
+
+    public func setFlagged(uid: UInt32, _ on: Bool) async throws {
+        try await command("UID STORE \(uid) \(on ? "+" : "-")FLAGS.SILENT (\\Flagged)")
     }
 
     /// Files a message in a mailbox, marked read: the server asks for the

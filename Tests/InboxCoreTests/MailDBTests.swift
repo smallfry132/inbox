@@ -1,10 +1,12 @@
 import Foundation
 import Testing
+import SQLite3
 @testable import InboxCore
 
 @Suite struct MailDBTests {
-    func message(_ uid: UInt32, subject: String, from: String = "Mara Lindqvist", account: String = "a", date: Double = 0, seen: Bool = false) -> MessageSummary {
-        MessageSummary(accountID: account, uid: uid, from: Address(name: from, email: "m@studio.se"), to: [Address(name: "", email: "me@x.com")],
+    func message(_ uid: UInt32, subject: String, from: String = "Mara Lindqvist", account: String = "a", date: Double = 0, seen: Bool = false,
+                 mailbox: String = "INBOX") -> MessageSummary {
+        MessageSummary(accountID: account, mailbox: mailbox, uid: uid, from: Address(name: from, email: "m@studio.se"), to: [Address(name: "", email: "me@x.com")],
                        subject: subject, date: Date(timeIntervalSince1970: 1_800_000_000 + date), seen: seen, flagged: false, messageID: "<\(uid)@x>")
     }
 
@@ -31,20 +33,20 @@ import Testing
         let b = message(2, subject: "Grüße aus Berlin", from: "Kenji Watanabe")
         db.upsert([a, b])
         db.saveBody(MIME.Body(text: "I've attached the floor plan", attachments: []), for: a)
-        #expect(db.search("floor pl") == ["a/1"])
-        #expect(db.search("kenji") == ["a/2"])
-        #expect(db.search("gruße") == ["a/2"])           // ü folds to u (ß is a letter, not an accent)
+        #expect(db.search("floor pl") == ["a/INBOX/1"])
+        #expect(db.search("kenji") == ["a/INBOX/2"])
+        #expect(db.search("gruße") == ["a/INBOX/2"])           // ü folds to u (ß is a letter, not an accent)
         #expect(db.search("GRÜSSE").isEmpty)
-        #expect(db.search("visit thursday") == ["a/1"])
+        #expect(db.search("visit thursday") == ["a/INBOX/1"])
         // Headers written again keep the indexed body.
         db.upsert([a])
-        #expect(db.search("floor") == ["a/1"])
+        #expect(db.search("floor") == ["a/INBOX/1"])
     }
 
     @Test func typedOperatorsAreJustText() throws {
         let db = try MailDB(path: ":memory:")
         db.upsert([message(1, subject: "a \"quoted\" OR NOT thing")])
-        #expect(db.search("\"quoted\" OR") == ["a/1"])
+        #expect(db.search("\"quoted\" OR") == ["a/INBOX/1"])
         #expect(db.search("NEAR( *") == [])
         #expect(MailDB.ftsQuery("   ") == nil)
     }
@@ -54,8 +56,8 @@ import Testing
         let m = message(7, subject: "x")
         db.upsert([m])
         db.saveBody(MIME.Body(text: "plain", html: "<p>html</p>", attachments: ["a.pdf"]), for: m)
-        #expect(db.body(account: "a", uid: 7) == MIME.Body(text: "plain", html: "<p>html</p>", attachments: ["a.pdf"]))
-        #expect(db.body(account: "a", uid: 8) == nil)
+        #expect(db.body(of: m) == MIME.Body(text: "plain", html: "<p>html</p>", attachments: ["a.pdf"]))
+        #expect(db.body(of: message(8, subject: "y")) == nil)
     }
 
     @Test func deletesWhatTheServerNoLongerHas() throws {
@@ -86,5 +88,41 @@ import Testing
     @Test func parsesUIDValidity() {
         #expect(IMAPClient.uidValidity(in: "* OK [UIDVALIDITY 3857529045] UIDs valid\r\n") == 3857529045)
         #expect(IMAPClient.uidValidity(in: "* 3 EXISTS") == nil)
+    }
+
+    @Test func mailboxesAreSeparate() throws {
+        let db = try MailDB(path: ":memory:")
+        db.upsert([message(1, subject: "in inbox"), message(1, subject: "in sent", mailbox: "Sent Messages")])
+        #expect(db.messages().count == 2)
+        #expect(db.count(account: "a", mailbox: "Sent Messages") == 1)
+        db.deleteMissing(account: "a", mailbox: "Sent Messages", from: 0, present: [])
+        #expect(db.messages().map(\.subject) == ["in inbox"])
+        let inbox = db.messages()[0]
+        db.setFlagged(inbox, true)
+        #expect(db.messages()[0].flagged)
+        db.remove(inbox)
+        #expect(db.messages().isEmpty)
+    }
+
+    @Test func foldersRoundTrip() throws {
+        let db = try MailDB(path: ":memory:")
+        let f = Folder(account: "a", name: "Sent Messages", delimiter: "/", attributes: ["\\Sent"])
+        db.saveFolders([f], account: "a")
+        #expect(db.folders() == [f])
+        db.removeAccount("a")
+        #expect(db.folders().isEmpty)
+    }
+
+    @Test func oldCacheWithoutMailboxesIsRebuilt() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("inbox-migrate-\(UUID().uuidString).sqlite").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var raw: OpaquePointer?
+        sqlite3_open(path, &raw)
+        sqlite3_exec(raw, "CREATE TABLE message (account TEXT, uid INTEGER, PRIMARY KEY (account, uid)); INSERT INTO message VALUES ('a', 1);", nil, nil, nil)
+        sqlite3_close(raw)
+        let db = try MailDB(path: path)
+        #expect(db.messages().isEmpty)
+        db.upsert([message(1, subject: "fresh")])
+        #expect(db.messages().first?.mailbox == "INBOX")
     }
 }

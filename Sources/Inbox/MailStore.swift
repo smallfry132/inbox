@@ -18,6 +18,12 @@ final class MailStore {
     private(set) var refreshing = false
     private(set) var lastRefresh: Date?
     var selectedAccount: String?     // nil = all accounts
+    /// The account folders as last listed, kept for an offline start.
+    private(set) var folders: [Folder] = []
+    /// What the list shows: a role across accounts, or one folder.
+    private(set) var place: Place = .role(.inbox)
+    /// A short message about an action that didn't go through.
+    var notice: String?
     var selectedMessage: String?
     var filter = "" { didSet { updateSearch() } }
     /// Ids matching `filter` in the local index; nil when not searching.
@@ -44,6 +50,7 @@ final class MailStore {
         // What was there last time, before any network: the list shows at once.
         reloadMessages()
         outbox = db.outbox()
+        folders = db.folders()
     }
 
     private func reloadMessages() {
@@ -57,18 +64,97 @@ final class MailStore {
     }
 
     var visibleMessages: [MessageSummary] {
+        // Search covers every mailbox; otherwise the list is what the place holds.
         messages.filter { m in
-            (selectedAccount == nil || m.accountID == selectedAccount) && (searchIDs?.contains(m.id) ?? true)
+            (selectedAccount == nil || m.accountID == selectedAccount) &&
+            (searchIDs.map { $0.contains(m.id) } ?? isIn(m, place))
         }
     }
 
+    // MARK: Folders
+
+    enum Place: Hashable {
+        case role(Folder.Role)
+        /// One account's folder, by Folder.id.
+        case folder(String)
+    }
+
+    /// The account's folder for a role; INBOX even before folders are listed.
+    func folder(_ role: Folder.Role, of account: String) -> Folder? {
+        folders.first { $0.account == account && $0.role == role }
+            ?? (role == .inbox ? Folder(account: account, name: "INBOX", delimiter: nil, attributes: []) : nil)
+    }
+
+    private func isIn(_ m: MessageSummary, _ place: Place) -> Bool {
+        switch place {
+        case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox
+        case .folder(let id): return "\(m.accountID)/\(m.mailbox)" == id
+        }
+    }
+
+    /// The folders a place stands for, one per account shown.
+    private func mailboxes(of place: Place) -> [Folder] {
+        switch place {
+        case .role(let role):
+            return accounts.filter { selectedAccount == nil || $0.id == selectedAccount }.compactMap { folder(role, of: $0.id) }
+        case .folder(let id):
+            return folders.filter { $0.id == id }
+        }
+    }
+
+    /// Shows a place and fetches what's new in it.
+    func show(_ place: Place) {
+        self.place = place
+        selectedMessage = nil
+        guard place != .role(.inbox) else { return }
+        Task {
+            for f in mailboxes(of: place) {
+                if let account = account(f.account) { await refresh(account, mailbox: f.name) }
+            }
+        }
+    }
+
+    /// The account's own folders, those without a role, for the column.
+    func otherFolders(of account: String) -> [Folder] {
+        folders.filter { $0.account == account && $0.role == nil }.sorted { $0.display.localizedStandardCompare($1.display) == .orderedAscending }
+    }
+
     var unreadCount: Int { visibleMessages.filter { !$0.seen }.count }
+
+    /// Unread in a role's folders, for the column's counts.
+    func unread(_ role: Folder.Role) -> Int {
+        messages.filter { !$0.seen && (selectedAccount == nil || $0.accountID == selectedAccount) && isIn($0, .role(role)) }.count
+    }
+
+    /// The roles the shown accounts have folders for, in the column's order.
+    var roles: [Folder.Role] {
+        [.inbox, .sent, .archive, .junk, .trash].filter { role in
+            role == .inbox || accounts.contains { (selectedAccount == nil || $0.id == selectedAccount) && folder(role, of: $0.id) != nil }
+        }
+    }
+
+    var placeTitle: String {
+        switch place {
+        case .role(let role):
+            let account = selectedAccount.flatMap { self.account($0)?.provider.name }
+            return role == .inbox && account == nil ? "All inboxes" : [account, role.title].compactMap { $0 }.joined(separator: " · ")
+        case .folder(let id): return folders.first { $0.id == id }?.display ?? "Folder"
+        }
+    }
+
+    /// Asked before a message is deleted for good.
+    var confirmDelete: MessageSummary?
+
+    /// Delete, asking first when it can't be undone.
+    func requestDelete(_ m: MessageSummary) {
+        if deletesForGood(m) { confirmDelete = m } else { delete(m) }
+    }
 
     func account(_ id: String) -> Account? { accounts.first { $0.id == id } }
 
     /// The sign-in code in a message: from its body once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
-        CodeDetector.find(subject: m.subject, body: (bodies[m.id] ?? db.body(account: m.accountID, uid: m.uid))?.text ?? "")
+        CodeDetector.find(subject: m.subject, body: (bodies[m.id] ?? db.body(of: m))?.text ?? "")
     }
 
     // MARK: Accounts
@@ -94,6 +180,7 @@ final class MailStore {
         accounts.removeAll { $0.id == id }
         db.removeAccount(id)
         messages.removeAll { $0.accountID == id }
+        folders.removeAll { $0.account == id }
         bodies = bodies.filter { !$0.key.hasPrefix(id + "/") }
         errors[id] = nil
         if selectedAccount == id { selectedAccount = nil }
@@ -118,26 +205,33 @@ final class MailStore {
         await prefetchCodes()
     }
 
-    /// One account, on a connection of its own: the newest 500 the first
-    /// time, then the newest 50 (new mail, read and flag changes,
-    /// deletions), merged into what's kept on the Mac.
-    func refresh(_ account: Account) async {
+    /// One account's mailbox, on a connection of its own: the newest 500
+    /// of the inbox (200 elsewhere) the first time, then the newest 50 (new
+    /// mail, read and flag changes, deletions), merged into what's kept.
+    /// The inbox's refresh lists the folders too.
+    func refresh(_ account: Account, mailbox: String = "INBOX") async {
         guard let password = Keychain.password(for: account.id) else {
             errors[account.id] = "No app password in the keychain."
             return
         }
         do {
             let started = Date()
-            let fetched = try await Self.fetchList(account, password: password, firstSync: db.count(account: account.id) == 0)
+            let first = db.count(account: account.id, mailbox: mailbox) == 0
+            let fetched = try await Self.fetchList(account, password: password, mailbox: mailbox,
+                                                   count: first ? (mailbox == "INBOX" ? 500 : 200) : 50, listFolders: mailbox == "INBOX")
             log.info("refresh \(account.providerID, privacy: .public): \(fetched.list.count) in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s")
             errors[account.id] = nil
-            if let validity = fetched.uidValidity, db.resetIfChanged(account: account.id, uidValidity: validity) {
-                bodies = bodies.filter { !$0.key.hasPrefix(account.id + "/") }
+            if let validity = fetched.uidValidity, db.resetIfChanged(account: account.id, mailbox: mailbox, uidValidity: validity) {
+                bodies = bodies.filter { !$0.key.hasPrefix("\(account.id)/\(mailbox)/") }
             }
             db.upsert(fetched.list)
             // The window fetched runs from its lowest UID to the newest; what's
             // missing inside it was deleted or moved on the server.
-            db.deleteMissing(account: account.id, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
+            db.deleteMissing(account: account.id, mailbox: mailbox, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
+            if let listed = fetched.folders {
+                db.saveFolders(listed, account: account.id)
+                folders = db.folders()
+            }
             reloadMessages()
             updateSearch()
             lastRefresh = Date()
@@ -146,16 +240,108 @@ final class MailStore {
         }
     }
 
-    nonisolated private static func fetchList(_ account: Account, password: String, firstSync: Bool) async throws
-        -> (list: [MessageSummary], uidValidity: UInt32?) {
+    nonisolated private static func fetchList(_ account: Account, password: String, mailbox: String, count: Int, listFolders: Bool) async throws
+        -> (list: [MessageSummary], uidValidity: UInt32?, folders: [Folder]?) {
         let client = account.client()
         try await client.connect()
         try await client.login(user: account.username, password: password)
-        let total = try await client.select()
-        let list = try await client.fetchRecent(count: firstSync ? 500 : 50, total: total, accountID: account.id)
+        let folders = listFolders ? try await client.folders(account: account.id) : nil
+        let total = try await client.select(mailbox)
+        let list = try await client.fetchRecent(count: count, total: total, accountID: account.id)
         let validity = await client.uidValidity
         await client.logout()
-        return (list, validity)
+        return (list, validity, folders)
+    }
+
+    // MARK: Archive, delete, flag, move
+
+    /// Runs `change` on the message's mailbox in a connection of its own.
+    private func onServer(_ m: MessageSummary, _ change: @escaping @Sendable (IMAPClient) async throws -> Void) async throws {
+        guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else {
+            throw IMAPError.badInput("The account or its app password is gone.")
+        }
+        let client = account.client()
+        do {
+            try await client.connect()
+            try await client.login(user: account.username, password: password)
+            _ = try await client.select(m.mailbox)
+            try await change(client)
+            await client.logout()
+        } catch {
+            await client.close()
+            throw error
+        }
+    }
+
+    /// Takes the message out of the list at once and moves the selection
+    /// on to the next; puts it back if the server says no.
+    private func takeOut(_ m: MessageSummary, change: @escaping @Sendable (IMAPClient) async throws -> Void) {
+        let list = visibleMessages
+        if selectedMessage == m.id, let i = list.firstIndex(where: { $0.id == m.id }) {
+            let next = list.indices.contains(i + 1) ? list[i + 1] : (i > 0 ? list[i - 1] : nil)
+            selectedMessage = nil
+            if let next { Task { await open(next.id) } }
+        }
+        db.remove(m)
+        reloadMessages()
+        Task {
+            do {
+                try await onServer(m, change)
+            } catch {
+                db.upsert([m])
+                reloadMessages()
+                notice = "Couldn't do that: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func archive(_ m: MessageSummary) {
+        guard let target = folder(.archive, of: m.accountID), target.name != m.mailbox else {
+            notice = "This account has no Archive folder."
+            return
+        }
+        takeOut(m) { try await $0.move(uid: m.uid, to: target.name) }
+    }
+
+    /// To Trash; in Trash already, or with no Trash, gone for good
+    /// (the view asks first: `deletesForGood`).
+    func delete(_ m: MessageSummary) {
+        if let trash = folder(.trash, of: m.accountID), trash.name != m.mailbox {
+            takeOut(m) { try await $0.move(uid: m.uid, to: trash.name) }
+        } else {
+            takeOut(m) { try await $0.deletePermanently(uid: m.uid) }
+        }
+    }
+
+    func deletesForGood(_ m: MessageSummary) -> Bool {
+        guard let trash = folder(.trash, of: m.accountID) else { return true }
+        return trash.name == m.mailbox
+    }
+
+    func move(_ m: MessageSummary, to target: Folder) {
+        guard target.name != m.mailbox else { return }
+        takeOut(m) { try await $0.move(uid: m.uid, to: target.name) }
+    }
+
+    func toggleFlag(_ m: MessageSummary) {
+        let on = !m.flagged
+        db.setFlagged(m, on)
+        reloadMessages()
+        Task {
+            do {
+                try await onServer(m) { try await $0.setFlagged(uid: m.uid, on) }
+            } catch {
+                db.setFlagged(m, !on)
+                reloadMessages()
+                notice = "Couldn't flag it: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// The folders a message could be moved to: its account's, not its own.
+    func moveTargets(for m: MessageSummary) -> [Folder] {
+        folders.filter { $0.account == m.accountID && $0.name != m.mailbox }
+            .sorted { ($0.role == nil ? 1 : 0, $0.display) < ($1.role == nil ? 1 : 0, $1.display) }
     }
 
     // MARK: Real time
@@ -388,13 +574,13 @@ final class MailStore {
     func open(_ id: String?) async {
         selectedMessage = id
         guard let id, let m = messages.first(where: { $0.id == id }) else { return }
-        if bodies[id] == nil, let kept = db.body(account: m.accountID, uid: m.uid) { bodies[id] = kept }
+        if bodies[id] == nil, let kept = db.body(of: m) { bodies[id] = kept }
         if bodies[id] == nil {
             await loadBody(m, markSeen: true)
         } else if !m.seen {
             Task { await markSeenOnServer(m) }
         }
-        db.setSeen(account: m.accountID, uid: m.uid, true)
+        db.setSeen(m, true)
         if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].seen = true }
     }
 
@@ -404,7 +590,7 @@ final class MailStore {
         do {
             try await client.connect()
             try await client.login(user: account.username, password: password)
-            _ = try await client.select()
+            _ = try await client.select(m.mailbox)
             try await client.markSeen(uid: m.uid)
         } catch {
             log.error("mark read failed: \(String(describing: error), privacy: .public)")
@@ -417,7 +603,7 @@ final class MailStore {
     private func prefetchCodes() async {
         let keywords = ["code", "verif", "sign-in", "login", "код", "kod"]
         let candidates = messages.filter { m in
-            !m.seen && bodies[m.id] == nil && db.body(account: m.accountID, uid: m.uid) == nil &&
+            m.mailbox == "INBOX" && !m.seen && bodies[m.id] == nil && db.body(of: m) == nil &&
             Date().timeIntervalSince(m.date) < 3600 &&
             keywords.contains { m.subject.lowercased().contains($0) }
         }.prefix(5)
@@ -430,14 +616,14 @@ final class MailStore {
             let client = account.client()
             try await client.connect()
             try await client.login(user: account.username, password: password)
-            _ = try await client.select()
+            _ = try await client.select(m.mailbox)
             let raw = try await client.fetchRaw(uid: m.uid)
             if markSeen { try await client.markSeen(uid: m.uid) }
             await client.logout()
             let body = MIME.body(of: raw)
             bodies[m.id] = body
             db.saveBody(body, for: m)
-            if markSeen { db.setSeen(account: m.accountID, uid: m.uid, true) }
+            if markSeen { db.setSeen(m, true) }
             updateSearch()
         } catch {
             bodies[m.id] = MIME.Body(text: "Couldn't load this message. \(error.localizedDescription)", attachments: [])

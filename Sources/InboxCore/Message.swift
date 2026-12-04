@@ -18,8 +18,10 @@ public struct Address: Codable, Equatable, Sendable, Hashable {
 
 /// A message as the list knows it: headers only. The body is fetched when opened.
 public struct MessageSummary: Identifiable, Equatable, Sendable {
-    public var id: String { "\(accountID)/\(uid)" }
+    public var id: String { "\(accountID)/\(mailbox)/\(uid)" }
     public var accountID: String
+    /// The server's name for the mailbox it's in.
+    public var mailbox: String = "INBOX"
     public var uid: UInt32
     public var from: Address
     public var to: [Address]
@@ -32,7 +34,7 @@ public struct MessageSummary: Identifiable, Equatable, Sendable {
 
 extension MessageSummary {
     /// From one FETCH response's attribute list: UID, FLAGS, INTERNALDATE, ENVELOPE.
-    public init?(accountID: String, fetch attributes: [IMAPNode]) {
+    public init?(accountID: String, mailbox: String = "INBOX", fetch attributes: [IMAPNode]) {
         var uid: UInt32?
         var flags: [String] = []
         var internalDate: Date?
@@ -60,6 +62,7 @@ extension MessageSummary {
             }
         }
         self.accountID = accountID
+        self.mailbox = mailbox
         self.uid = uid
         self.from = addresses(envelope[2]).first ?? Address(name: "", email: "")
         self.to = addresses(envelope[5])
