@@ -46,9 +46,10 @@ the parts that aren't UI.
 - [x] Events: repeat shown, meeting links with Join
 - [x] Invitations (.ics in mail): Accept / Maybe / Decline, Join, add to Calendar [15]
 
-## 6 · Settings and look
+## 6 · Settings and look — in progress
 
-- Search-style Settings window: Look, Accounts, Rules & VIPs, Links & apps, Focus, Your data [09, 13, 23–26]
+- [x] Search-style Settings window: General, Accounts, Codes, Calendar, Look, Privacy, Your data, Keyboard, About
+- Rules & VIPs, Links & apps, Focus panes, with their features [13, 23–26]
 - App icon and the icon picker [00], sender pictures and favicons, opt-in [09]
 - Default mail app, links to the right app [13]
 

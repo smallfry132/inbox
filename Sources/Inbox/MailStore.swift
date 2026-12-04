@@ -246,6 +246,19 @@ final class MailStore {
         startWatching()
     }
 
+    /// Settings › Your data: every account and its keychain item, the mail
+    /// cache, attachments and settings, then quit. Servers are untouched.
+    func eraseEverything() {
+        for a in accounts { removeAccount(a.id) }
+        let fm = FileManager.default
+        try? fm.removeItem(at: fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox"))
+        try? fm.removeItem(at: fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox"))
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        log.info("erased everything")
+        // Quit before anything is written again.
+        exit(0)
+    }
+
     func removeAccount(_ id: String) {
         watchers.removeValue(forKey: id)?.cancel()
         live.remove(id)

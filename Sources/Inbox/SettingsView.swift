@@ -1,19 +1,189 @@
 import SwiftUI
 import AppKit
+import EventKit
 import InboxCore
 
-/// ⌘, — General and Accounts for now; the rest of the canvas's settings
-/// (Look, Privacy, Calendar, Rules…) arrive with their features.
+/// ⌘, — Search's settings: panes down the side, each a title, a line on
+/// what it's for, and groups of rows with an icon, a name, a line of
+/// detail and the control. Only settings that do something are here.
 struct SettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
-            AccountSettings().tabItem { Label("Accounts", systemImage: "at") }
-            CodeSettings().tabItem { Label("Codes", systemImage: "number") }
+    @AppStorage("settingsPane") private var pane = Pane.general
+
+    enum Pane: String, CaseIterable, Identifiable {
+        case general, accounts, codes, calendar, look, privacy, data, keyboard, about
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .general: "General"; case .accounts: "Accounts"; case .codes: "Codes"; case .calendar: "Calendar"
+            case .look: "Look"; case .privacy: "Privacy"; case .data: "Your data"; case .keyboard: "Keyboard"; case .about: "About"
+            }
         }
-        .frame(width: 560, height: 460)
+
+        var icon: String {
+            switch self {
+            case .general: "gearshape"; case .accounts: "at"; case .codes: "number"; case .calendar: "calendar"
+            case .look: "paintbrush"; case .privacy: "hand.raised"; case .data: "folder"; case .keyboard: "keyboard"; case .about: "info.circle"
+            }
+        }
+
+        var line: String {
+            switch self {
+            case .general: "Sending, notifications and the sidebar."
+            case .accounts: "Your accounts and their servers. App passwords stay in your keychain."
+            case .codes: "Sign-in codes: found on this Mac, shown at the notch, copied safely."
+            case .calendar: "Dates in your mail, invitations, and your calendars through Apple Calendar."
+            case .look: "How Inbox looks."
+            case .privacy: "Everything that could reach past your Mac and your mail provider, each one switchable."
+            case .data: "Where everything Inbox keeps lives, and how to remove it."
+            case .keyboard: "Every shortcut, and ⌘K for everything else."
+            case .about: "Open source, MIT licensed, no server of ours."
+            }
+        }
+
+        /// A line between groups of panes, as in Search.
+        var dividerBefore: Bool { self == .privacy || self == .about }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Pane.allCases) { p in
+                    if p.dividerBefore { Divider().padding(.vertical, 6).padding(.horizontal, 8) }
+                    Button { pane = p } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: p.icon).frame(width: 18)
+                            Text(p.title)
+                            Spacer()
+                        }
+                        .font(.system(size: 13, weight: pane == p ? .semibold : .regular))
+                        .foregroundStyle(pane == p ? Palette.ink : Palette.muted)
+                        .padding(.horizontal, 10).frame(height: 30)
+                        .background(pane == p ? Palette.hairline : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(pane == p ? .isSelected : [])
+                }
+                Spacer()
+            }
+            .padding(10)
+            .frame(width: 196)
+            .background(Palette.frame)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 12) {
+                        Image(systemName: pane.icon)
+                            .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                            .frame(width: 38, height: 38)
+                            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(pane.title).font(.system(size: 20, weight: .semibold))
+                            Text(pane.line).font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .padding(.bottom, 4)
+                    content
+                }
+                .padding(26)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Palette.ground)
+        }
+        .foregroundStyle(Palette.ink)
+        .frame(width: 780, height: 580)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch pane {
+        case .general: GeneralPane()
+        case .accounts: AccountsPane()
+        case .codes: CodesPane()
+        case .calendar: CalendarPane()
+        case .look: LookPane()
+        case .privacy: PrivacyPane()
+        case .data: DataPane()
+        case .keyboard: KeyboardPane()
+        case .about: AboutPane()
+        }
     }
 }
+
+// MARK: Pieces
+
+/// A titled group of rows on a tile.
+struct SettingGroup<Content: View>: View {
+    let title: String
+    var footer: String? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).padding(.leading, 4)
+            VStack(spacing: 0) { content }
+                .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.05)))
+            if let footer {
+                Text(footer).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
+/// Icon, name, a line of detail, then the control. `top` draws the line
+/// above it: every row but a group's first.
+struct SettingRow<Trailing: View>: View {
+    let icon: String
+    let title: String
+    var detail: String = ""
+    var top = true
+    var indent = false
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .frame(width: 28, height: 28)
+                .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13))
+                if !detail.isEmpty {
+                    Text(detail).font(.system(size: 11.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .padding(.leading, indent ? 28 : 0)
+        .overlay(alignment: .top) { if top { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 52) } }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The usual row: a switch.
+struct ToggleRow: View {
+    let icon: String
+    let title: String
+    var detail: String = ""
+    @Binding var isOn: Bool
+    var top = true
+    var indent = false
+    var disabled = false
+
+    var body: some View {
+        SettingRow(icon: icon, title: title, detail: detail, top: top, indent: indent) {
+            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        }
+        .disabled(disabled)
+        .opacity(disabled ? 0.5 : 1)
+    }
+}
+
+// MARK: Panes
 
 /// Light, dark, or the Mac's own: set on the app, so every window agrees.
 enum Appearance: String, CaseIterable {
@@ -30,82 +200,68 @@ enum Appearance: String, CaseIterable {
     }
 }
 
-struct GeneralSettings: View {
-    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
-    @AppStorage("loadRemoteImages") private var loadRemoteImages = false
+struct GeneralPane: View {
     @AppStorage("undoSendSeconds") private var undoSeconds = 10.0
+    @AppStorage("notifyMail") private var notifyMail = true
     @AppStorage("showCalendar") private var showCalendar = true
 
     var body: some View {
-        Form {
-            Picker("Appearance", selection: $appearance) {
-                ForEach(Appearance.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
-
-            Section {
-                Picker("Undo send", selection: $undoSeconds) {
-                    Text("Off").tag(0.0)
-                    ForEach([5.0, 10, 20, 30], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Sending") {
+                SettingRow(icon: "arrow.uturn.backward", title: "Undo send", detail: "How long a sent mail waits in the Outbox, so it can be taken back", top: false) {
+                    Picker("Undo send", selection: $undoSeconds) {
+                        Text("Off").tag(0.0)
+                        ForEach([5.0, 10, 20, 30], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
                 }
-            } footer: {
-                Text("How long a sent mail waits in the Outbox, so it can be taken back.")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
-
-            Section {
-                Toggle("Load images from the web in every mail", isOn: $loadRemoteImages)
-            } footer: {
-                Text("Off: senders can't see when, where or whether you opened their mail. You can still load images for one message at a time.")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            SettingGroup(title: "Notifications",
+                         footer: "Only while Inbox is open: there's no server of ours to tell you otherwise. If none appear, allow Inbox in System Settings › Notifications.") {
+                ToggleRow(icon: "bell", title: "Notify about new mail", detail: "Sender and subject; codes have their own switches", isOn: $notifyMail, top: false)
             }
-
-            Section {
-                Toggle("Calendar in the sidebar", isOn: $showCalendar)
-            } footer: {
-                Text("Inbox reads your calendars only after you allow it on the Calendar page, and only on this Mac. Off hides the page; access is withdrawn in System Settings › Privacy & Security › Calendars.")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            SettingGroup(title: "Sidebar") {
+                ToggleRow(icon: "calendar", title: "Calendar", detail: "The calendar page under your folders", isOn: $showCalendar, top: false)
             }
         }
-        .formStyle(.grouped)
     }
 }
 
-struct AccountSettings: View {
+struct AccountsPane: View {
     @Environment(MailStore.self) private var store
     @State private var adding = false
     @State private var removing: Account?
 
     var body: some View {
-        Form {
-            Section {
-                if store.accounts.isEmpty {
-                    Text("No accounts yet.").foregroundStyle(.secondary)
-                }
-                ForEach(store.accounts) { a in
-                    HStack(spacing: 12) {
-                        Mark(text: a.provider.mark, size: 26)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(a.email).font(.system(size: 13, weight: .medium))
-                            Text("\(a.username) · \(a.imapHost):\(a.imapPort) · \(a.security == .tls ? "SSL/TLS" : "STARTTLS")")
-                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
-                            if let error = store.errors[a.id] {
-                                Text(error).font(.system(size: 11.5)).foregroundStyle(Palette.unsafe)
-                            }
+        SettingGroup(title: "Your accounts",
+                     footer: "App passwords are in your Mac's keychain. Removing an account deletes its password and what Inbox keeps of it; nothing changes on the server.") {
+            ForEach(Array(store.accounts.enumerated()), id: \.element.id) { i, a in
+                HStack(spacing: 12) {
+                    Mark(text: a.provider.mark, size: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(a.email).font(.system(size: 13))
+                        Text("\(a.provider.name) · \(a.imapHost):\(a.imapPort) · \(a.security == .tls ? "SSL/TLS" : "STARTTLS")")
+                            .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        if let error = store.errors[a.id] {
+                            Text(error).font(.system(size: 11.5)).foregroundStyle(Palette.unsafe)
+                        } else {
+                            Text(store.live.contains(a.id) ? "Live" : "Working").font(.system(size: 11.5)).foregroundStyle(Palette.safe)
                         }
-                        Spacer()
-                        Button("Remove…") { removing = a }
                     }
-                    .padding(.vertical, 2)
+                    Spacer()
+                    if let url = a.provider.appPasswordURL, store.errors[a.id] != nil {
+                        Link("New app password", destination: url).font(.system(size: 12))
+                    }
+                    Button("Remove…") { removing = a }
                 }
-            } footer: {
-                Text("App passwords are in your Mac's keychain. Removing an account deletes its password and what Inbox shows of it; nothing changes on the server.")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 52) } }
             }
-            Button("Add account…") { adding = true }
+            SettingRow(icon: "plus", title: "Add an account", detail: "iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or your own domain",
+                       top: !store.accounts.isEmpty) {
+                Button("Add…") { adding = true }
+            }
         }
-        .formStyle(.grouped)
         .sheet(isPresented: $adding) { AddAccountView() }
         .confirmationDialog("Remove \(removing?.email ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button("Remove", role: .destructive) { if let a = removing { store.removeAccount(a.id) }; removing = nil }
@@ -115,35 +271,196 @@ struct AccountSettings: View {
     }
 }
 
-
-/// Sign-in codes and notifications; each one can be off.
-struct CodeSettings: View {
+/// Sign-in codes; each step can be off.
+struct CodesPane: View {
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codesAtNotch") private var atNotch = true
     @AppStorage("notifyCodes") private var notifyCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
     @AppStorage("deleteAfterCopy") private var deleteAfterCopy = false
-    @AppStorage("notifyMail") private var notifyMail = true
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Find sign-in codes in new mail", isOn: $findCodes)
-                Toggle("Show them at the notch", isOn: $atNotch).disabled(!findCodes)
-                Toggle("Notify with a Copy button", isOn: $notifyCodes).disabled(!findCodes)
-                Toggle("Show the code in the notification", isOn: $codeInNotification).disabled(!findCodes || !notifyCodes)
-                Toggle("Move the mail to Trash after copying its code", isOn: $deleteAfterCopy).disabled(!findCodes)
-            } footer: {
-                Text("Codes are found on this Mac and never sent anywhere. A copied code is hidden from clipboard managers and cleared after 90 seconds.")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+        SettingGroup(title: "Sign-in codes",
+                     footer: "Codes are found on this Mac and never sent anywhere. A copied code is hidden from clipboard managers and cleared after 90 seconds.") {
+            ToggleRow(icon: "number", title: "Find codes in new mail", detail: "Read on this Mac only", isOn: $findCodes, top: false)
+            ToggleRow(icon: "capsule", title: "Show them at the notch", detail: "The code and the sender, nothing else", isOn: $atNotch, indent: true, disabled: !findCodes)
+            ToggleRow(icon: "bell", title: "Notify with a Copy button", isOn: $notifyCodes, indent: true, disabled: !findCodes)
+            ToggleRow(icon: "eye", title: "Show the code in the notification", detail: "Off: it says a code came, not what it is",
+                      isOn: $codeInNotification, indent: true, disabled: !findCodes || !notifyCodes)
+            ToggleRow(icon: "trash", title: "Move the mail to Trash after copying", detail: "As Apple Mail does", isOn: $deleteAfterCopy, indent: true, disabled: !findCodes)
+        }
+    }
+}
+
+struct CalendarPane: View {
+    @AppStorage("findDates") private var findDates = true
+    @AppStorage("answerInvites") private var answerInvites = true
+    @AppStorage("eventAlert") private var eventAlert = true
+    @AppStorage("showCalendar") private var showCalendar = true
+    private let access = EKEventStore.authorizationStatus(for: .event)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Dates in mail") {
+                ToggleRow(icon: "text.magnifyingglass", title: "Find dates and times in mail",
+                          detail: "On this Mac, with the system's own date detection; a written zone (CET, PT, UTC+9, “Tokyo time”) wins over yours",
+                          isOn: $findDates, top: false)
+                ToggleRow(icon: "envelope.badge", title: "Answer invitations in the message",
+                          detail: "Accept, Maybe, Decline without opening Calendar", isOn: $answerInvites)
+                ToggleRow(icon: "alarm", title: "Alert 15 minutes before", detail: "The starting choice for events you add from mail", isOn: $eventAlert)
             }
-            Section {
-                Toggle("Notify about new mail", isOn: $notifyMail)
-            } footer: {
-                Text("Only while Inbox is open; it has no server to tell you otherwise. Allow notifications for Inbox in System Settings if none appear.")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            SettingGroup(title: "Your calendars",
+                         footer: "Calendars come from Apple Calendar: add an iCloud, Google or Exchange account there and it shows here. Adding a date from a mail only needs permission to add, never to read.") {
+                ToggleRow(icon: "sidebar.left", title: "Calendar page", detail: "Your calendars and the next 30 days, in the sidebar", isOn: $showCalendar, top: false)
+                SettingRow(icon: "lock", title: "Access", detail: Self.describe(access)) {
+                    Button("Privacy Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+                    }
+                }
             }
         }
-        .formStyle(.grouped)
+    }
+
+    static func describe(_ s: EKAuthorizationStatus) -> String {
+        switch s {
+        case .fullAccess: "Inbox can read your calendars, on this Mac"
+        case .writeOnly: "Inbox can add events but not read your calendars"
+        case .denied, .restricted: "Off: Inbox can neither read nor add"
+        default: "Not asked yet: Inbox asks the first time you need it"
+        }
+    }
+}
+
+struct LookPane: View {
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+
+    var body: some View {
+        SettingGroup(title: "Appearance") {
+            SettingRow(icon: "circle.lefthalf.filled", title: "Appearance", detail: "The window, the cards and every message follow it", top: false) {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(Appearance.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+                .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
+            }
+        }
+    }
+}
+
+struct PrivacyPane: View {
+    @AppStorage("loadRemoteImages") private var loadRemoteImages = false
+    @AppStorage("settingsPane") private var pane = SettingsView.Pane.privacy
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Opening mail") {
+                ToggleRow(icon: "photo", title: "Load images from the web in every mail",
+                          detail: "Off: senders can't see when, where or whether you opened their mail. You can still load them for one message.",
+                          isOn: $loadRemoteImages, top: false)
+                SettingRow(icon: "curlybraces", title: "Scripts, forms and frames in mail", detail: "Always blocked; mail is shown, never run") {
+                    Text("Blocked").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+            }
+            SettingGroup(title: "What leaves this Mac") {
+                SettingRow(icon: "server.rack", title: "Your mail provider", detail: "Inbox talks to your provider's mail servers, encrypted, and to nothing else", top: false) {
+                    Text("Only").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+                SettingRow(icon: "chart.bar.xaxis", title: "To us", detail: "No analytics, no crash reports, no server of ours") {
+                    Text("Nothing").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+                SettingRow(icon: "number", title: "Sign-in codes", detail: "Found, shown and copied on this Mac") {
+                    Button("Codes…") { pane = .codes }
+                }
+            }
+        }
+    }
+}
+
+struct DataPane: View {
+    @Environment(MailStore.self) private var store
+    @State private var size: Int64?
+    @State private var erasing = false
+
+    static var folder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox")
+    }
+    static var cache: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Where it is") {
+                SettingRow(icon: "internaldrive", title: "Mail on this Mac",
+                           detail: "Headers, opened mail and the search index\(size.map { " · " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")",
+                           top: false) {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Self.folder]) }
+                }
+                SettingRow(icon: "key", title: "App passwords", detail: "In your login keychain, one item per account") {
+                    Text("\(store.accounts.count)").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                }
+                SettingRow(icon: "paperclip", title: "Opened attachments", detail: "Copies in Inbox's cache; macOS clears them when space runs low") {
+                    Button("Show in Finder") {
+                        try? FileManager.default.createDirectory(at: Self.cache, withIntermediateDirectories: true)
+                        NSWorkspace.shared.activateFileViewerSelecting([Self.cache])
+                    }
+                }
+            }
+            SettingGroup(title: "Remove",
+                         footer: "Nothing changes on your mail servers. Inbox quits when it's done; open it again to start fresh.") {
+                SettingRow(icon: "trash", title: "Erase everything Inbox keeps",
+                           detail: "All mail on this Mac, settings, attachments and every app password in the keychain", top: false) {
+                    Button("Erase…", role: .destructive) { erasing = true }
+                }
+            }
+        }
+        .task { size = Self.size(of: Self.folder) }
+        .confirmationDialog("Erase everything Inbox keeps on this Mac?", isPresented: $erasing) {
+            Button("Erase and Quit", role: .destructive) { store.eraseEverything() }
+        } message: {
+            Text("Your accounts, their app passwords, all mail kept here and every setting. Your mail stays on the servers.")
+        }
+    }
+
+    static func size(of url: URL) -> Int64 {
+        let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
+        var total: Int64 = 0
+        while let f = files?.nextObject() as? URL { total += Int64((try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        return total
+    }
+}
+
+struct KeyboardPane: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        SettingGroup(title: "Shortcuts") {
+            SettingRow(icon: "command", title: "Command bar", detail: "Mail, folders and every action by name", top: false) {
+                Text("⌘K").font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
+            }
+            SettingRow(icon: "arrow.up.arrow.down", title: "Next and previous mail", detail: "Delete with ⌫ when you're not typing") {
+                Text("↑ ↓").font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
+            }
+            SettingRow(icon: "keyboard", title: "All shortcuts", detail: "Also in Help › Keyboard Shortcuts") {
+                Button("Show") { openWindow(id: "shortcuts") }
+            }
+        }
+    }
+}
+
+struct AboutPane: View {
+    var body: some View {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        SettingGroup(title: "Inbox \(version)") {
+            SettingRow(icon: "chevron.left.forwardslash.chevron.right", title: "Source code", detail: "Open source on GitHub, MIT licensed", top: false) {
+                Link("GitHub", destination: URL(string: "https://github.com/smallfry132/inbox")!)
+            }
+            SettingRow(icon: "paintbrush", title: "Design", detail: "Built on the design of Search by Office Commun, MIT licensed") {
+                Link("Search", destination: URL(string: "https://github.com/driceroland/Search")!)
+            }
+            SettingRow(icon: "ladybug", title: "Report a problem", detail: "Opens an issue; Inbox sends nothing by itself") {
+                Link("Issues", destination: URL(string: "https://github.com/smallfry132/inbox/issues")!)
+            }
+        }
     }
 }

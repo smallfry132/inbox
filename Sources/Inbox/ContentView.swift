@@ -599,6 +599,8 @@ struct CodeChip: View {
 
 struct MessageView: View {
     @Environment(MailStore.self) private var store
+    @AppStorage("findDates") private var findDates = true
+    @AppStorage("answerInvites") private var answerInvites = true
 
     enum Answer { case reply, replyAll, forward }
 
@@ -660,9 +662,9 @@ struct MessageView: View {
                         if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
                     }
                     if let body = store.bodies[m.id] {
-                        if let invite = body.calendar.flatMap(Invitation.init) {
+                        if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
                             InvitationCard(invite: invite, message: m)
-                        } else {
+                        } else if findDates {
                             DateChips(message: m, text: body.text)
                         }
                     }

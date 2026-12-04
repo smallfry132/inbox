@@ -68,7 +68,7 @@ struct AddEventView: View {
     @State private var start = Date()
     @State private var minutes = 60
     @State private var allDay = false
-    @State private var alert = true
+    @State private var alert = UserDefaults.standard.object(forKey: "eventAlert") as? Bool ?? true
     @State private var error: String?
     @State private var adding = false
 
