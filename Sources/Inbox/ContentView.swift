@@ -4,6 +4,7 @@ import InboxCore
 struct ContentView: View {
     @Environment(MailStore.self) private var store
     @State private var addingAccount = false
+    @State private var showingOutbox = false
     // Widths the reader dragged to, kept between launches.
     @AppStorage("sidebarWidth") private var sidebarWidth = Double(Metrics.side)
     @AppStorage("listWidth") private var listWidth = 360.0
@@ -12,7 +13,7 @@ struct ContentView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(addingAccount: $addingAccount, compact: compact)
+            Sidebar(addingAccount: $addingAccount, showingOutbox: $showingOutbox, compact: compact)
                 .frame(minWidth: compact ? Metrics.iconColumn : Metrics.sideMin, idealWidth: compact ? Metrics.iconColumn : sidebarWidth,
                        maxWidth: compact ? Metrics.iconColumn : sidebarWidth)
             // Narrower than the column's least, it folds to the icon strip;
@@ -50,6 +51,9 @@ struct ContentView: View {
         .background(LightsAnchor(vertical: compact, stackX: Metrics.iconColumn / 2))
         .background(ArrowKeys { delta in Task { await store.step(delta) } })
         .sheet(isPresented: $addingAccount) { AddAccountView() }
+        .sheet(isPresented: $showingOutbox) { OutboxSheet() }
+        .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
+        .overlay(alignment: .bottom) { UndoToast() }
         .task {
             await store.refresh()
             store.goLive()
@@ -141,6 +145,7 @@ struct ResizeGrip: View {
 struct Sidebar: View {
     @Environment(MailStore.self) private var store
     @Binding var addingAccount: Bool
+    @Binding var showingOutbox: Bool
     /// The icon strip: everything the column has, as icons in one line down.
     var compact = false
 
@@ -152,6 +157,7 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 2) {
                 Spacer()
+                composeDoor
                 refreshDoor
                 Door(icon: "plus", help: "Add an account") { addingAccount = true }
             }
@@ -164,6 +170,14 @@ struct Sidebar: View {
             .padding(.bottom, 10)
 
             row("Inbox", icon: "tray", count: store.unreadCount, live: true)
+            if !store.outbox.isEmpty {
+                Button { showingOutbox = true } label: {
+                    row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false)
+                        .foregroundStyle(outboxStuck ? Palette.unsafe : Palette.muted)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
 
             ForEach(store.accounts.filter { store.errors[$0.id] != nil }) { a in
                 SettingsLink {
@@ -200,6 +214,7 @@ struct Sidebar: View {
         VStack(spacing: 6) {
             // The window's three buttons stand here, one above the other (Lights).
             Color.clear.frame(height: Lights.stackedHeight)
+            composeDoor
             refreshDoor
             Door(icon: "plus", help: "Add an account") { addingAccount = true }
             Divider().frame(width: 24).padding(.vertical, 4)
@@ -232,11 +247,26 @@ struct Sidebar: View {
                 }
                 .help("Inbox · \(store.unreadCount) unread")
                 .accessibilityLabel("Inbox, \(store.unreadCount) unread")
+            if !store.outbox.isEmpty {
+                Door(icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up",
+                     help: "Outbox · \(store.outbox.count) waiting") { showingOutbox = true }
+            }
             Spacer()
             settingsDoor
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 10)
+    }
+
+    /// Something in the Outbox has stopped or is failing.
+    private var outboxStuck: Bool { store.outbox.contains { $0.failed || $0.lastError != nil } }
+
+    private var composeDoor: some View {
+        Door(icon: "square.and.pencil", help: "New message") {
+            guard let account = store.account(store.selectedAccount ?? "") ?? store.accounts.first else { return }
+            store.composing = ComposeRequest(account: account.id, message: OutgoingMessage(from: store.me(account), to: [], subject: "", body: ""))
+        }
+        .keyboardShortcut("n", modifiers: .command)
     }
 
     private var refreshDoor: some View {
@@ -430,10 +460,35 @@ struct CodeChip: View {
 struct MessageView: View {
     @Environment(MailStore.self) private var store
 
+    enum Answer { case reply, replyAll, forward }
+
+    /// Opens compose from the account the mail came to, quoting its text.
+    private func answer(_ m: MessageSummary, _ kind: Answer) {
+        guard let account = store.account(m.accountID) else { return }
+        let text = store.bodies[m.id]?.text ?? ""
+        let me = store.me(account)
+        let draft: OutgoingMessage = switch kind {
+        case .reply: .reply(to: m, body: text, from: me, all: false)
+        case .replyAll: .reply(to: m, body: text, from: me, all: true)
+        case .forward: .forward(m, body: text, from: me)
+        }
+        store.composing = ComposeRequest(account: account.id, message: draft)
+    }
+
     var body: some View {
         if let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 2) {
+                        Spacer()
+                        Door(icon: "arrowshape.turn.up.left", help: "Reply") { answer(m, .reply) }
+                            .keyboardShortcut("r", modifiers: .command)
+                        Door(icon: "arrowshape.turn.up.left.2", help: "Reply All") { answer(m, .replyAll) }
+                            .keyboardShortcut("r", modifiers: [.command, .shift])
+                        Door(icon: "arrowshape.turn.up.right", help: "Forward") { answer(m, .forward) }
+                            .keyboardShortcut("f", modifiers: [.command, .shift])
+                    }
+                    .padding(.top, -20)
                     Text(m.subject.isEmpty ? "(no subject)" : m.subject)
                         .font(.system(size: 20, weight: .semibold))
                         .textSelection(.enabled)

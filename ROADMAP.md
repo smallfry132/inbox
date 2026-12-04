@@ -22,7 +22,7 @@ the parts that aren't UI.
 
 - One IMAP connection per account kept open with IDLE; reconnect after sleep and network changes — done (0.2.0)
 - Local store (SQLite + FTS5): instant start, offline reading, offline search — done (0.2.1)
-- SMTP: compose, reply, forward [02]; Outbox with retries, undo send [18, 20]
+- SMTP: compose, reply, forward [02]; Outbox with retries, undo send [18, 20] — done (0.3.0)
 - Folders and Gmail labels in the column; archive, delete, flag, move
 
 ## 3 · Codes everywhere

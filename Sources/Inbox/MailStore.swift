@@ -43,6 +43,7 @@ final class MailStore {
         }
         // What was there last time, before any network: the list shows at once.
         reloadMessages()
+        outbox = db.outbox()
     }
 
     private func reloadMessages() {
@@ -96,6 +97,7 @@ final class MailStore {
         bodies = bodies.filter { !$0.key.hasPrefix(id + "/") }
         errors[id] = nil
         if selectedAccount == id { selectedAccount = nil }
+        outbox = db.outbox()
         save()
     }
 
@@ -165,6 +167,7 @@ final class MailStore {
     /// network changes. Called once, after the first refresh.
     func goLive() {
         startWatching()
+        startSending()
         guard pathMonitor == nil else { return }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -267,6 +270,109 @@ final class MailStore {
         }
     }
 
+    // MARK: Sending
+
+    private(set) var outbox: [OutboxItem] = []
+    /// Being handed to the server right now: past the point Undo can reach.
+    private(set) var sending: Set<String> = []
+    /// The compose window, when one is open.
+    var composing: ComposeRequest?
+    private var sender: Task<Void, Never>?
+
+    /// Seconds a sent mail waits in the Outbox, so Undo can take it back.
+    var undoSeconds: Double {
+        UserDefaults.standard.object(forKey: "undoSendSeconds") as? Double ?? 10
+    }
+
+    /// Who you are when writing from an account: the Mac's full name.
+    func me(_ account: Account) -> Address { Address(name: NSFullUserName(), email: account.email) }
+
+    /// Queues a mail; it goes once the undo delay has passed.
+    func queue(_ message: OutgoingMessage, account: Account) throws {
+        try message.validate()
+        db.enqueue(OutboxItem(account: account.id, message: message, sendAfter: Date().addingTimeInterval(undoSeconds)))
+        outbox = db.outbox()
+    }
+
+    /// Takes a mail back out of the Outbox, if it hasn't started going.
+    func undo(_ id: String) -> OutboxItem? {
+        guard !sending.contains(id), let item = outbox.first(where: { $0.id == id }) else { return nil }
+        db.removeFromOutbox(id)
+        outbox = db.outbox()
+        return item
+    }
+
+    func retry(_ id: String) {
+        guard var item = outbox.first(where: { $0.id == id }) else { return }
+        item.sendAfter = Date()
+        item.failed = false
+        db.enqueue(item)
+        outbox = db.outbox()
+    }
+
+    func discard(_ id: String) {
+        guard !sending.contains(id) else { return }
+        db.removeFromOutbox(id)
+        outbox = db.outbox()
+    }
+
+    /// Looks at the Outbox every second and sends what's due.
+    private func startSending() {
+        guard sender == nil else { return }
+        sender = Task {
+            while !Task.isCancelled {
+                if !offline {
+                    for item in outbox where !item.failed && item.sendAfter <= Date() && !sending.contains(item.id) {
+                        sending.insert(item.id)
+                        Task { await deliver(item) }
+                    }
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    /// SMTP, then a copy in Sent where the server doesn't keep one. A
+    /// refusal that won't change (wrong password, unknown recipient) stops
+    /// and waits for the person; anything else is tried again after 30 s,
+    /// doubling up to 30 minutes.
+    private func deliver(_ item: OutboxItem) async {
+        defer { sending.remove(item.id); outbox = db.outbox() }
+        guard let account = account(item.account), let password = Keychain.password(for: account.id) else {
+            db.recordFailure(item.id, error: "The account or its app password is gone.", retryAt: Date(), permanent: true)
+            return
+        }
+        do {
+            let raw = try item.message.rfc822()
+            let smtp = account.smtpClient()
+            try await smtp.connect()
+            try await smtp.login(user: account.username, password: password)
+            try await smtp.send(from: account.email, to: item.message.recipients, message: raw)
+            await smtp.quit()
+            db.removeFromOutbox(item.id)
+            log.info("sent via \(account.providerID, privacy: .public)")
+            if !account.serverKeepsSentCopy { await fileInSent(raw, account: account, password: password) }
+        } catch {
+            let permanent = (error as? SMTPError)?.isPermanent ?? (error is OutgoingMessage.Problem)
+            let wait = min(30 * pow(2, Double(item.attempts)), 1800)
+            db.recordFailure(item.id, error: error.localizedDescription, retryAt: Date().addingTimeInterval(wait), permanent: permanent)
+            log.error("send failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Filing failed is logged, not retried: the mail itself went out.
+    private func fileInSent(_ raw: Data, account: Account, password: String) async {
+        let client = account.client()
+        do {
+            try await client.connect()
+            try await client.login(user: account.username, password: password)
+            if let sent = try await client.sentMailbox() { try await client.append(raw, to: sent) }
+        } catch {
+            log.error("filing in Sent failed: \(String(describing: error), privacy: .public)")
+        }
+        await client.logout()
+    }
+
     /// The mail above (-1) or below (+1) the open one in the list, opened.
     /// With none open, ↓ opens the first.
     func step(_ delta: Int) async {
@@ -337,4 +443,12 @@ final class MailStore {
             bodies[m.id] = MIME.Body(text: "Couldn't load this message. \(error.localizedDescription)", attachments: [])
         }
     }
+}
+
+/// What the compose window opens with: a new mail, a reply, a forward, or
+/// one taken back with Undo.
+struct ComposeRequest: Identifiable {
+    let id = UUID()
+    var account: String
+    var message: OutgoingMessage
 }

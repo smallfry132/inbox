@@ -4,6 +4,11 @@ public struct Address: Codable, Equatable, Sendable, Hashable {
     public var name: String
     public var email: String
 
+    public init(name: String, email: String) {
+        self.name = name
+        self.email = email
+    }
+
     public var display: String { name.isEmpty ? email : name }
     public var initials: String {
         let words = display.split(whereSeparator: { $0 == " " || $0 == "." || $0 == "@" }).prefix(2)

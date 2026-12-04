@@ -157,6 +157,45 @@ public actor IMAPClient {
         return Data()
     }
 
+    /// Every mailbox with its attributes, e.g. ("Sent Messages", ["\\Sent"]).
+    public func list() async throws -> [(name: String, attributes: [String])] {
+        try await command(#"LIST "" "*""#).compactMap { response in
+            let nodes = try IMAPParser.parse(response)
+            guard nodes.count >= 5, nodes[1].text?.uppercased() == "LIST", let name = nodes[4].text else { return nil }
+            return (name, nodes[2].items.compactMap(\.text))
+        }
+    }
+
+    /// The mailbox for sent mail: marked \Sent (RFC 6154), else by its usual names.
+    public func sentMailbox() async throws -> String? {
+        let all = try await list()
+        if let marked = all.first(where: { $0.attributes.contains { $0.caseInsensitiveCompare("\\Sent") == .orderedSame } }) { return marked.name }
+        let usual = ["Sent Messages", "Sent", "Sent Items", "Sent Mail", "INBOX.Sent", "Отправленные"]
+        return usual.first { u in all.contains { $0.name.caseInsensitiveCompare(u) == .orderedSame } }
+    }
+
+    /// Files a message in a mailbox, marked read: the server asks for the
+    /// bytes with "+" before they're sent (a synchronising literal).
+    public func append(_ message: Data, to mailbox: String) async throws {
+        guard let transport else { throw IMAPError.closed }
+        tagCounter += 1
+        let tag = "A\(tagCounter)"
+        try await transport.write(Data("\(tag) APPEND \(try Self.quote(mailbox)) (\\Seen) {\(message.count)}\r\n".utf8))
+        while true {
+            let line = String(decoding: try await readResponse().prefix(200), as: UTF8.self)
+            if line.hasPrefix("+") { break }
+            if line.hasPrefix(tag + " ") { throw IMAPError.rejected(String(line.dropFirst(tag.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        try await transport.write(message + Data("\r\n".utf8))
+        while true {
+            let line = String(decoding: try await readResponse().prefix(200), as: UTF8.self)
+            if line.hasPrefix(tag + " ") {
+                if line.dropFirst(tag.count + 1).uppercased().hasPrefix("OK") { return }
+                throw IMAPError.rejected(String(line.dropFirst(tag.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+    }
+
     public func markSeen(uid: UInt32) async throws {
         _ = try await command("UID STORE \(uid) +FLAGS.SILENT (\\Seen)")
     }

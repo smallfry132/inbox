@@ -17,13 +17,14 @@ public struct Account: Codable, Identifiable, Equatable, Sendable {
     public var security: ConnectionSecurity
 
     public init(email: String, provider: Provider, username: String? = nil,
-                imapHost: String? = nil, imapPort: Int? = nil, security: ConnectionSecurity = .tls) {
+                imapHost: String? = nil, imapPort: Int? = nil, security: ConnectionSecurity = .tls,
+                smtpHost: String? = nil, smtpPort: Int? = nil) {
         self.email = email.lowercased()
         providerID = provider.id
         self.imapHost = imapHost ?? provider.imapHost
         self.imapPort = imapPort ?? provider.imapPort
-        smtpHost = provider.smtpHost
-        smtpPort = provider.smtpPort
+        self.smtpHost = smtpHost ?? provider.smtpHost
+        self.smtpPort = smtpPort ?? provider.smtpPort
         let user = username?.trimmingCharacters(in: .whitespaces) ?? ""
         self.username = user.isEmpty ? self.email : user
         self.security = security
@@ -45,6 +46,17 @@ public struct Account: Codable, Identifiable, Equatable, Sendable {
     public func client() -> IMAPClient {
         IMAPClient(host: imapHost, port: imapPort, security: security)
     }
+
+    /// 465 is TLS from the first byte; 587 and the rest upgrade with STARTTLS.
+    public var smtpSecurity: ConnectionSecurity { smtpPort == 465 ? .tls : .starttls }
+
+    public func smtpClient() -> SMTPClient {
+        SMTPClient(host: smtpHost, port: smtpPort, security: smtpSecurity)
+    }
+
+    /// Gmail and Outlook file what's sent through SMTP in Sent themselves;
+    /// the others don't, so Inbox appends a copy.
+    public var serverKeepsSentCopy: Bool { ["gmail", "outlook"].contains(providerID) }
 
     public var provider: Provider {
         Provider.known.first { $0.id == providerID } ?? Provider.detect(email)!

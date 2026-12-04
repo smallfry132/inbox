@@ -28,6 +28,10 @@ public final class MailDB {
               text TEXT, html TEXT, attachments TEXT,
               PRIMARY KEY (account, uid));
             CREATE TABLE IF NOT EXISTS mailbox (account TEXT PRIMARY KEY, uidvalidity INTEGER);
+            CREATE TABLE IF NOT EXISTS outbox (
+              id TEXT PRIMARY KEY, account TEXT NOT NULL, message TEXT NOT NULL,
+              send_after REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+              last_error TEXT, failed INTEGER NOT NULL DEFAULT 0);
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
               account UNINDEXED, uid UNINDEXED, sender, subject, body,
               tokenize = 'unicode61 remove_diacritics 2');
@@ -106,6 +110,7 @@ public final class MailDB {
     /// Everything kept for an account, its UIDVALIDITY included.
     public func removeAccount(_ account: String) {
         removeMail(account: account)
+        removeOutbox(account: account)
         run("DELETE FROM mailbox WHERE account = ?", account)
     }
 
@@ -113,6 +118,11 @@ public final class MailDB {
         transaction {
             for table in ["message", "body", "search"] { run("DELETE FROM \(table) WHERE account = ?", account) }
         }
+    }
+
+    /// Unsent mail goes with its account.
+    private func removeOutbox(account: String) {
+        run("DELETE FROM outbox WHERE account = ?", account)
     }
 
     private func delete(account: String, uid: Int64) {
@@ -136,6 +146,36 @@ public final class MailDB {
                             attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [])
         }
         return out
+    }
+
+    // MARK: Outbox
+
+    /// Mail waiting to go: queued with a short delay for Undo, kept across
+    /// quits, retried after failures.
+    public func enqueue(_ item: OutboxItem) {
+        run("INSERT OR REPLACE INTO outbox VALUES (?,?,?,?,?,?,?)", item.id, item.account, Self.json(item.message),
+            item.sendAfter.timeIntervalSince1970, Int64(item.attempts), item.lastError, item.failed ? 1 : 0)
+    }
+
+    public func outbox() -> [OutboxItem] {
+        var out: [OutboxItem] = []
+        query("SELECT id, account, message, send_after, attempts, last_error, failed FROM outbox ORDER BY send_after", []) { row in
+            guard let message = try? JSONDecoder().decode(OutgoingMessage.self, from: Data(row.text(2).utf8)) else { return }
+            out.append(OutboxItem(id: row.text(0), account: row.text(1), message: message,
+                                  sendAfter: Date(timeIntervalSince1970: row.double(3)), attempts: Int(row.int(4)),
+                                  lastError: row.optionalText(5), failed: row.int(6) != 0))
+        }
+        return out
+    }
+
+    public func removeFromOutbox(_ id: String) {
+        run("DELETE FROM outbox WHERE id = ?", id)
+    }
+
+    /// A failed try: when to try again, or, if `permanent`, not until asked.
+    public func recordFailure(_ id: String, error: String, retryAt: Date, permanent: Bool) {
+        run("UPDATE outbox SET attempts = attempts + 1, last_error = ?, send_after = ?, failed = ? WHERE id = ?",
+            error, retryAt.timeIntervalSince1970, permanent ? 1 : 0, id)
     }
 
     // MARK: Search
@@ -225,5 +265,30 @@ public final class MailDB {
             }
         }
         while sqlite3_step(statement) == SQLITE_ROW { row(Row(statement: statement)) }
+    }
+}
+
+public struct OutboxItem: Identifiable, Equatable, Sendable {
+    public var id: String
+    public var account: String
+    public var message: OutgoingMessage
+    public var sendAfter: Date
+    public var attempts: Int
+    public var lastError: String?
+    /// Stopped after a refusal that retrying won't fix; waits for the person.
+    public var failed: Bool
+
+    public init(account: String, message: OutgoingMessage, sendAfter: Date) {
+        self.init(id: message.messageID, account: account, message: message, sendAfter: sendAfter, attempts: 0, lastError: nil, failed: false)
+    }
+
+    init(id: String, account: String, message: OutgoingMessage, sendAfter: Date, attempts: Int, lastError: String?, failed: Bool) {
+        self.id = id
+        self.account = account
+        self.message = message
+        self.sendAfter = sendAfter
+        self.attempts = attempts
+        self.lastError = lastError
+        self.failed = failed
     }
 }

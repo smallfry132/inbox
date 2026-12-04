@@ -17,6 +17,8 @@ struct AddAccountView: View {
     @State private var port = "993"
     @State private var security = ConnectionSecurity.tls
     @State private var username = ""
+    @State private var smtpHost = ""
+    @State private var smtpPort = "465"
     /// Once the person types a server, a new guess from the address no longer overwrites it.
     @State private var hostEdited = false
 
@@ -114,6 +116,19 @@ struct AddAccountView: View {
                 }
             }
             GridRow {
+                label("SMTP server")
+                HStack(spacing: 12) {
+                    field { TextField("smtp.example.com", text: $smtpHost) }
+                    label("Port")
+                    field { TextField("465", text: $smtpPort) }.frame(width: 80)
+                }
+            }
+            GridRow {
+                Color.clear.frame(width: 1, height: 1)
+                Text("465 is encrypted from the start; 587 upgrades with STARTTLS.")
+                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+            }
+            GridRow {
                 label("User name")
                 field { TextField(email.isEmpty ? "Same as the address" : email, text: $username) }
             }
@@ -135,12 +150,17 @@ struct AddAccountView: View {
 
     private func applyGuess() {
         guard let provider else { return }
-        if !hostEdited { host = provider.imapHost }
+        if !hostEdited {
+            host = provider.imapHost
+            smtpHost = provider.smtpHost
+            smtpPort = String(provider.smtpPort)
+        }
         if isCustom { showServer = true }
     }
 
     private func connect() async {
-        guard let provider, let portNumber = Int(port), (1...65535).contains(portNumber) else {
+        guard let provider, let portNumber = Int(port), (1...65535).contains(portNumber),
+              let smtpPortNumber = Int(smtpPort), (1...65535).contains(smtpPortNumber) else {
             error = "The port is a number between 1 and 65535."
             return
         }
@@ -148,7 +168,8 @@ struct AddAccountView: View {
         error = nil
         defer { working = false }
         let account = Account(email: email, provider: provider, username: username,
-                              imapHost: host.trimmingCharacters(in: .whitespaces), imapPort: portNumber, security: security)
+                              imapHost: host.trimmingCharacters(in: .whitespaces), imapPort: portNumber, security: security,
+                              smtpHost: smtpHost.trimmingCharacters(in: .whitespaces), smtpPort: smtpPortNumber)
         do {
             // App passwords are often shown in groups of four ("abcd efgh …").
             let pass = isCustom ? password : password.replacingOccurrences(of: " ", with: "")

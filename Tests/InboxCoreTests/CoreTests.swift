@@ -159,6 +159,20 @@ struct LiveIMAPTests {
         await client.logout()
     }
 
+    @Test func smtpWrongPasswordOverTLS() async throws {
+        let client = SMTPClient(host: "smtp.gmail.com", port: 465, security: .tls)
+        try await client.connect()
+        await #expect(throws: SMTPError.self) { try await client.login(user: "inbox.test.nobody@gmail.com", password: "not-a-real-app-password") }
+        await client.quit()
+    }
+
+    @Test func smtpStartTLSOn587() async throws {
+        let client = SMTPClient(host: "smtp.mail.me.com", port: 587, security: .starttls)
+        try await client.connect()
+        await #expect(throws: SMTPError.self) { try await client.login(user: "inbox.test.nobody@icloud.com", password: "not-a-real-app-password") }
+        await client.quit()
+    }
+
     @Test func startTLSUpgradesBeforeLogin() async throws {
         let client = IMAPClient(host: "imap.yandex.com", port: 143, security: .starttls)
         try await client.connect()

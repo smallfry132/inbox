@@ -32,6 +32,7 @@ enum Appearance: String, CaseIterable {
 struct GeneralSettings: View {
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
+    @AppStorage("undoSendSeconds") private var undoSeconds = 10.0
 
     var body: some View {
         Form {
@@ -40,6 +41,16 @@ struct GeneralSettings: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
+
+            Section {
+                Picker("Undo send", selection: $undoSeconds) {
+                    Text("Off").tag(0.0)
+                    ForEach([5.0, 10, 20, 30], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
+                }
+            } footer: {
+                Text("How long a sent mail waits in the Outbox, so it can be taken back.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
 
             Section {
                 Toggle("Load images from the web in every mail", isOn: $loadRemoteImages)
