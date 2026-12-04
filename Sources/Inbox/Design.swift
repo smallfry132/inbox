@@ -35,6 +35,11 @@ enum Palette {
 enum Metrics {
     static let strip: CGFloat = 52
     static let side: CGFloat = 232
+    /// Search's least and most for the column; narrower folds to icons.
+    static let sideMin: Double = 176
+    static let sideMax: Double = 440
+    /// The icon strip: the traffic lights' width plus air (they run 19–79).
+    static let strip76: Double = 76
     static let cardGap: CGFloat = 8
     static let cardRadius: CGFloat = 10
     static let rowRadius: CGFloat = 9

@@ -4,7 +4,7 @@ Every screen is drawn on the design canvas (board numbers in brackets).
 Each milestone ends with something that works end to end, with tests for
 the parts that aren't UI.
 
-## 1 · Read your mail — done (0.1.0)
+## 1 · Read your mail — done (0.1.0–0.1.4)
 
 - IMAP over TLS with app passwords: sign in, open INBOX, newest 50, open a message [01]
 - Provider presets from the address: iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail
@@ -14,8 +14,11 @@ the parts that aren't UI.
 - Passwords in the keychain only; the account list (no secrets) in UserDefaults
 - Search's tokens: palette, metrics, motion, cards, doors, column [05]
 - Accounts that stop working show in the column with the server's answer [20, partly]
+- HTML mail in WebKit, scripts off, web images blocked until asked, links to the browser (0.1.3) [08, partly]
+- Settings window: appearance, web images, accounts (0.1.3)
+- Resizable column and list; the column folds to an icon strip (0.1.4) [01]
 
-## 2 · Real time and sending
+## 2 · Real time and sending — next
 
 - One IMAP connection per account kept open with IDLE; reconnect after sleep and network changes
 - Local store (SQLite + FTS5): instant start, offline reading, offline search

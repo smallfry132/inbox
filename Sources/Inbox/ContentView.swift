@@ -4,22 +4,37 @@ import InboxCore
 struct ContentView: View {
     @Environment(MailStore.self) private var store
     @State private var addingAccount = false
+    // Widths the reader dragged to, kept between launches.
+    @AppStorage("sidebarWidth") private var sidebarWidth = Double(Metrics.side)
+    @AppStorage("listWidth") private var listWidth = 360.0
+
+    private var compact: Bool { sidebarWidth < Metrics.sideMin }
 
     var body: some View {
-        HStack(spacing: Metrics.cardGap) {
-            Sidebar(addingAccount: $addingAccount)
-                .frame(width: Metrics.side)
+        HStack(spacing: 0) {
+            Sidebar(addingAccount: $addingAccount, compact: compact)
+                .frame(minWidth: compact ? Metrics.strip76 : Metrics.sideMin, idealWidth: compact ? Metrics.strip76 : sidebarWidth,
+                       maxWidth: compact ? Metrics.strip76 : sidebarWidth)
+            // Narrower than the column's least, it folds to the icon strip;
+            // pulled back out past it, it opens again (Search's Narrow to icons).
+            ResizeGrip(width: $sidebarWidth, range: 0...Metrics.sideMax) { w in
+                w < Metrics.sideMin - 40 ? Metrics.strip76 - 1 : max(w, Metrics.sideMin)
+            } toggle: {
+                sidebarWidth = compact ? Double(Metrics.side) : Metrics.strip76 - 1
+            }
             if store.accounts.isEmpty {
                 Welcome(addingAccount: $addingAccount)
                     .card()
                     .padding(.top, Metrics.cardGap)
             } else {
+                // Gives way down to 260 when the window is too narrow for every width at once.
                 MessageList()
-                    .frame(minWidth: 300, idealWidth: 360, maxWidth: 460)
+                    .frame(minWidth: 260, idealWidth: listWidth, maxWidth: listWidth)
                     .card()
                     .padding(.top, Metrics.cardGap)
+                ResizeGrip(width: $listWidth, range: 260...640) { $0 } toggle: { listWidth = 360 }
                 MessageView()
-                    .frame(minWidth: 380, maxWidth: .infinity)
+                    .frame(minWidth: 340, maxWidth: .infinity)
                     .card()
                     .padding(.top, Metrics.cardGap)
             }
@@ -33,19 +48,66 @@ struct ContentView: View {
     }
 }
 
+/// The edge between two columns: the gap itself takes the pointer, a short
+/// pill in its middle shows it, lit while hovered or held (Search's Grip).
+/// Double-click puts the column back to its usual width.
+struct ResizeGrip: View {
+    @Binding var width: Double
+    let range: ClosedRange<Double>
+    /// Where a dragged width lands (snapping, folding).
+    var settle: (Double) -> Double
+    var toggle: () -> Void
+    @State private var start: Double?
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let lit = hovering || start != nil
+        Capsule(style: .continuous)
+            .fill(lit ? Palette.muted : .clear)
+            .frame(width: 4, height: lit ? 40 : 28)
+            .animation(Motion.quick(reduceMotion), value: lit)
+            .frame(width: Metrics.cardGap)
+            .frame(maxHeight: .infinity)
+            .padding(.top, Metrics.cardGap)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                hovering = inside
+                if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+            }
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { drag in
+                    let from = start ?? width
+                    start = from
+                    width = settle(min(max(from + drag.translation.width, range.lowerBound), range.upperBound))
+                }
+                .onEnded { _ in start = nil })
+            .onTapGesture(count: 2, perform: toggle)
+            .accessibilityElement()
+            .accessibilityLabel("Resize column")
+            .accessibilityAdjustableAction { direction in
+                width = settle(min(max(width + (direction == .increment ? 20 : -20), range.lowerBound), range.upperBound))
+            }
+    }
+}
+
 // MARK: Column
 
 struct Sidebar: View {
     @Environment(MailStore.self) private var store
     @Binding var addingAccount: Bool
+    /// The icon strip: everything the column has, as icons in one line down.
+    var compact = false
 
     var body: some View {
-        @Bindable var store = store
+        if compact { strip } else { column }
+    }
+
+    private var column: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 2) {
                 Spacer()
-                Door(icon: "arrow.clockwise", help: "Check for new mail") { Task { await store.refresh() } }
-                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                refreshDoor
                 Door(icon: "plus", help: "Add an account") { addingAccount = true }
             }
             .frame(height: Metrics.strip)
@@ -59,7 +121,7 @@ struct Sidebar: View {
             row("Inbox", icon: "tray", count: store.unreadCount, live: true)
 
             ForEach(store.accounts.filter { store.errors[$0.id] != nil }) { a in
-                Button { addingAccount = true } label: {
+                SettingsLink {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.unsafe)
                         VStack(alignment: .leading, spacing: 2) {
@@ -77,23 +139,76 @@ struct Sidebar: View {
 
             Spacer()
             HStack(spacing: 6) {
-                SettingsLink {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Palette.muted)
-                        .frame(width: Metrics.door, height: Metrics.door)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Settings (⌘,)")
-                .accessibilityLabel("Settings")
+                settingsDoor
                 Text(footer)
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
             }
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
+    }
+
+    /// Below the traffic lights, one column of icons; names show on hover.
+    private var strip: some View {
+        VStack(spacing: 6) {
+            Color.clear.frame(height: Metrics.strip - 8)
+            refreshDoor
+            Door(icon: "plus", help: "Add an account") { addingAccount = true }
+            Divider().frame(width: 24).padding(.vertical, 4)
+            pin("All", id: nil, name: "All accounts")
+            ForEach(store.accounts) { a in
+                pin(a.provider.mark, id: a.id, name: a.email)
+                    .overlay(alignment: .topTrailing) {
+                        if store.errors[a.id] != nil {
+                            Circle().fill(Palette.unsafe).frame(width: 8, height: 8)
+                                .overlay(Circle().strokeBorder(Palette.frame, lineWidth: 1.5))
+                                .offset(x: 2, y: -2)
+                                .accessibilityLabel("Needs attention")
+                        }
+                    }
+            }
+            Divider().frame(width: 24).padding(.vertical, 4)
+            Image(systemName: "tray")
+                .font(.system(size: 14))
+                .frame(width: Metrics.pin, height: Metrics.pin)
+                .background(Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if store.unreadCount > 0 {
+                        Text("\(min(store.unreadCount, 99))")
+                            .font(.system(size: 9, weight: .bold)).monospacedDigit()
+                            .foregroundStyle(Palette.ground)
+                            .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
+                            .background(Palette.ink, in: Capsule())
+                            .offset(x: 6, y: -6)
+                    }
+                }
+                .help("Inbox · \(store.unreadCount) unread")
+                .accessibilityLabel("Inbox, \(store.unreadCount) unread")
+            Spacer()
+            settingsDoor
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 10)
+    }
+
+    private var refreshDoor: some View {
+        Door(icon: "arrow.clockwise", help: "Check for new mail") { Task { await store.refresh() } }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+    }
+
+    private var settingsDoor: some View {
+        SettingsLink {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Palette.muted)
+                .frame(width: Metrics.door, height: Metrics.door)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Settings (⌘,)")
+        .accessibilityLabel("Settings")
     }
 
     private var footer: String {
