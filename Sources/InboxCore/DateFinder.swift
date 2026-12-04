@@ -9,6 +9,10 @@ public struct FoundDate: Equatable, Sendable {
     public var allDay: Bool
     /// The zone written next to it, when there was one.
     public var zone: TimeZone?
+
+    public init(text: String, start: Date, allDay: Bool, zone: TimeZone?) {
+        self.text = text; self.start = start; self.allDay = allDay; self.zone = zone
+    }
 }
 
 /// Dates and times in text: NSDataDetector, plus the zone written next

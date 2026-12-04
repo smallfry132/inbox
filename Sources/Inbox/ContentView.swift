@@ -650,7 +650,13 @@ struct MessageView: View {
                         Spacer(minLength: 8)
                         if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
                     }
-                    if let body = store.bodies[m.id] { DateChips(message: m, text: body.text) }
+                    if let body = store.bodies[m.id] {
+                        if let invite = body.calendar.flatMap(Invitation.init) {
+                            InvitationCard(invite: invite, message: m)
+                        } else {
+                            DateChips(message: m, text: body.text)
+                        }
+                    }
                     if let code = store.code(for: m) {
                         VStack(spacing: 10) {
                             Text("Found in this message").font(.system(size: 12)).foregroundStyle(Palette.muted)

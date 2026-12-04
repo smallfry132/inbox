@@ -14,6 +14,8 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
     public var references: [String]
     /// Chosen when the mail is queued, so a retry sends the same one.
     public var messageID: String
+    /// An invitation answer (iCalendar METHOD:REPLY) sent beside the text.
+    public var calendarReply: String?
 
     public init(from: Address, to: [Address], cc: [Address] = [], bcc: [Address] = [], subject: String, body: String,
                 inReplyTo: String? = nil, references: [String] = [], messageID: String? = nil) {
@@ -70,12 +72,26 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
         if let inReplyTo { h.append("In-Reply-To: \(Self.clean(inReplyTo))") }
         if !references.isEmpty { h.append("References: \(references.map(Self.clean).joined(separator: " "))") }
         h.append("MIME-Version: 1.0")
-        h.append("Content-Type: text/plain; charset=utf-8")
-        h.append("Content-Transfer-Encoding: base64")
         h.append("User-Agent: Inbox")
-        let normalized = body.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
-        let encoded = Data(normalized.utf8).base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed])
-        return Data((h.joined(separator: "\r\n") + "\r\n\r\n" + encoded + "\r\n").utf8)
+        let text = Self.base64(body)
+        guard let calendarReply else {
+            h += ["Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64"]
+            return Data((h.joined(separator: "\r\n") + "\r\n\r\n" + text + "\r\n").utf8)
+        }
+        // Calendar apps read the text/calendar part; everyone else, the text.
+        let boundary = "inbox-" + UUID().uuidString
+        h.append("Content-Type: multipart/alternative; boundary=\"\(boundary)\"")
+        let parts = [
+            "--\(boundary)\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\(text)\r\n",
+            "--\(boundary)\r\nContent-Type: text/calendar; charset=utf-8; method=REPLY\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n",
+            "--\(boundary)--\r\n",
+        ]
+        return Data((h.joined(separator: "\r\n") + "\r\n\r\n" + parts.joined()).utf8)
+    }
+
+    static func base64(_ s: String) -> String {
+        let normalized = s.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
+        return Data(normalized.utf8).base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed])
     }
 
     /// Header text can never carry a line break of its own.

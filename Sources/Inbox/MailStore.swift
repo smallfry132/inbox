@@ -638,6 +638,28 @@ final class MailStore {
     /// Who you are when writing from an account: the Mac's full name.
     func me(_ account: Account) -> Address { Address(name: NSFullUserName(), email: account.email) }
 
+    /// Answers an invitation: a REPLY to the organizer, through the Outbox
+    /// (so Undo works). Remembered per event and change, on this Mac.
+    func answer(_ invite: Invitation, in m: MessageSummary, with answer: Invitation.Answer) {
+        guard let account = account(m.accountID), let organizer = invite.organizer else { return }
+        let me = me(account)
+        let verb = switch answer { case .accepted: "Accepted"; case .tentative: "Tentative"; case .declined: "Declined" }
+        let who = me.name.isEmpty ? me.email : me.name
+        let said = switch answer { case .accepted: "accepted"; case .tentative: "tentatively accepted"; case .declined: "declined" }
+        var reply = OutgoingMessage(from: me, to: [organizer], subject: "\(verb): \(invite.title)",
+                                    body: "\(who) has \(said) this invitation.", inReplyTo: m.messageID.isEmpty ? nil : m.messageID,
+                                    references: m.messageID.isEmpty ? [] : [m.messageID])
+        reply.calendarReply = invite.reply(from: me, answer: answer)
+        do {
+            try queue(reply, account: account)
+            UserDefaults.standard.set(answer.rawValue, forKey: Self.answerKey(invite))
+        } catch {
+            notice = error.localizedDescription
+        }
+    }
+
+    static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
+
     /// Queues a mail; it goes once the undo delay has passed.
     func queue(_ message: OutgoingMessage, account: Account) throws {
         try message.validate()

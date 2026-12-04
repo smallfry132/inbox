@@ -59,6 +59,10 @@ struct DateChips: View {
 struct AddEventView: View {
     let found: FoundDate
     let message: MessageSummary
+    /// From an invitation: its own title, end and place.
+    var title0: String? = nil
+    var end: Date? = nil
+    var location: String? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var start = Date()
@@ -76,7 +80,7 @@ struct AddEventView: View {
             DatePicker("Starts", selection: $start, displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
             if !allDay {
                 Picker("Length", selection: $minutes) {
-                    ForEach([15, 30, 45, 60, 90, 120], id: \.self) { Text($0 < 60 ? "\($0) min" : "\(Double($0) / 60, specifier: "%g") h").tag($0) }
+                    ForEach(Array(Set([15, 30, 45, 60, 90, 120, minutes])).sorted(), id: \.self) { Text($0 < 60 ? "\($0) min" : "\(Double($0) / 60, specifier: "%.4g") h").tag($0) }
                 }
                 if let zone = found.zone, zone.secondsFromGMT(for: start) != TimeZone.current.secondsFromGMT(for: start) {
                     Label("Written as \(DateChips.written(start, in: zone)). Shown in your time; Calendar keeps the event in \(zone.identifier).",
@@ -102,9 +106,10 @@ struct AddEventView: View {
         .padding(24)
         .frame(width: 460)
         .onAppear {
-            title = message.subject.replacingOccurrences(of: #"^(re|fwd?|aw|wg):\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            title = title0 ?? message.subject.replacingOccurrences(of: #"^(re|fwd?|aw|wg):\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
             start = found.start
             allDay = found.allDay
+            if let end, end > found.start { minutes = max(5, Int(end.timeIntervalSince(found.start) / 60)) }
         }
     }
 
@@ -124,6 +129,7 @@ struct AddEventView: View {
             event.startDate = start
             event.endDate = allDay ? start : start.addingTimeInterval(TimeInterval(minutes * 60))
             if let zone = found.zone, !allDay { event.timeZone = zone }
+            event.location = location
             event.notes = "From \(message.from.display) <\(message.from.email)>, \u{201C}\(message.subject)\u{201D}"
             if alert, !allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
             event.calendar = events.defaultCalendarForNewEvents

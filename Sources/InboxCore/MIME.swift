@@ -64,8 +64,11 @@ public enum MIME {
         public var attachments: [String]
         /// What the receiving provider found about the sender, when it said.
         public var auth: MailAuth.Result?
+        /// The first text/calendar part (an invitation), as text.
+        public var calendar: String?
 
-        public init(text: String, html: String? = nil, attachments: [String], auth: MailAuth.Result? = nil) {
+        public init(text: String, html: String? = nil, attachments: [String], auth: MailAuth.Result? = nil, calendar: String? = nil) {
+            self.calendar = calendar
             self.text = text
             self.html = html
             self.attachments = attachments
@@ -78,15 +81,20 @@ public enum MIME {
         var plain: String?
         var html: String?
         var attachments: [String] = []
+        var calendar: String?
         part.walk { p in
+            let isICS = p.contentType.lowercased() == "text/calendar" || p.contentType.lowercased() == "application/ics"
+                || p.filename?.lowercased().hasSuffix(".ics") == true
+            if isICS, calendar == nil { calendar = p.decodedText }
             if let name = p.filename { attachments.append(name); return }
+            if isICS { return }
             let type = p.contentType.lowercased()
             if type == "text/plain", plain == nil { plain = p.decodedText }
             if type == "text/html", html == nil { html = p.decodedText }
         }
         let text = plain ?? html.map(stripHTML) ?? ""
         return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments,
-                    auth: MailAuth.check(raw))
+                    auth: MailAuth.check(raw), calendar: calendar)
     }
 
     /// The bytes of the attachment called `name`, decoded.

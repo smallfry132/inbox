@@ -49,6 +49,7 @@ public final class MailDB {
         // Columns added in 0.6: added in place, the rest of the cache kept.
         addColumn("message", "in_reply_to TEXT")
         addColumn("body", "auth TEXT")
+        addColumn("body", "calendar TEXT")
     }
 
     private func addColumn(_ table: String, _ column: String) {
@@ -173,19 +174,20 @@ public final class MailDB {
 
     public func saveBody(_ body: MIME.Body, for m: MessageSummary) {
         transaction {
-            run("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, auth) VALUES (?,?,?,?,?,?,?)",
-                m.accountID, m.mailbox, Int64(m.uid), body.text, body.html, Self.json(body.attachments), body.auth.map(Self.json))
+            run("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, auth, calendar) VALUES (?,?,?,?,?,?,?,?)",
+                m.accountID, m.mailbox, Int64(m.uid), body.text, body.html, Self.json(body.attachments), body.auth.map(Self.json), body.calendar)
             index(m, body: body.text)
         }
     }
 
     public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
-        query("SELECT text, html, attachments, auth FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
+        query("SELECT text, html, attachments, auth, calendar FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
               [m.accountID, m.mailbox, Int64(m.uid)]) { row in
             out = MIME.Body(text: row.text(0), html: row.optionalText(1),
                             attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [],
-                            auth: row.optionalText(3).flatMap { try? JSONDecoder().decode(MailAuth.Result.self, from: Data($0.utf8)) })
+                            auth: row.optionalText(3).flatMap { try? JSONDecoder().decode(MailAuth.Result.self, from: Data($0.utf8)) },
+                            calendar: row.optionalText(4))
         }
         return out
     }
