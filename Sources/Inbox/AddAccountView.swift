@@ -44,7 +44,16 @@ struct AddAccountView: View {
             if let provider {
                 VStack(alignment: .leading, spacing: 6) {
                     field { SecureField(isCustom ? "Password or app password" : "App password", text: $password) }
-                    Text(isCustom ? "Use an app password if your server offers them." : "Make one at \(provider.appPasswordHelp).")
+                    if let url = provider.appPasswordURL {
+                        Link(destination: url) {
+                            Label("Make an app password at \(provider.name)", systemImage: "arrow.up.right.square")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .foregroundStyle(Palette.ink)
+                        .help(url.absoluteString)
+                        .accessibilityHint("Opens \(url.host() ?? "") in your browser")
+                    }
+                    Text(isCustom ? "Use an app password if your server offers them." : provider.appPasswordHelp)
                         .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }

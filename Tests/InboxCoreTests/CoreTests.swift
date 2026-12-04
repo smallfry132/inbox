@@ -191,3 +191,15 @@ struct LiveIMAPTests {
         #expect(a.username == "q@studio.de")
     }
 }
+
+@Suite struct AppPasswordLinkTests {
+    @Test func everyKnownProviderLinksOverHTTPS() {
+        for p in Provider.known {
+            #expect(p.appPasswordURL?.scheme == "https", "\(p.name)")
+        }
+    }
+
+    @Test func ownServersHaveNoLink() {
+        #expect(Provider.detect("q@studio.de")?.appPasswordURL == nil)
+    }
+}

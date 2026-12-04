@@ -13,25 +13,27 @@ public struct Provider: Sendable, Equatable {
     public let smtpPort: Int
     /// Where the person makes an app password, in a sentence.
     public let appPasswordHelp: String
+    /// The page where it's made, opened in the browser. Nil for own servers.
+    public var appPasswordURL: URL?
 
     public static let icloud = Provider(id: "icloud", name: "iCloud", mark: "i",
         imapHost: "imap.mail.me.com", imapPort: 993, smtpHost: "smtp.mail.me.com", smtpPort: 587,
-        appPasswordHelp: "account.apple.com › Sign-In and Security › App-Specific Passwords")
+        appPasswordHelp: "account.apple.com › Sign-In and Security › App-Specific Passwords", appPasswordURL: URL(string: "https://account.apple.com/account/manage/section/security"))
     public static let gmail = Provider(id: "gmail", name: "Gmail", mark: "G",
         imapHost: "imap.gmail.com", imapPort: 993, smtpHost: "smtp.gmail.com", smtpPort: 465,
-        appPasswordHelp: "myaccount.google.com › Security › App passwords (needs 2-Step Verification)")
+        appPasswordHelp: "myaccount.google.com › Security › App passwords (needs 2-Step Verification)", appPasswordURL: URL(string: "https://myaccount.google.com/apppasswords"))
     public static let outlook = Provider(id: "outlook", name: "Outlook", mark: "O",
         imapHost: "outlook.office365.com", imapPort: 993, smtpHost: "smtp-mail.outlook.com", smtpPort: 587,
-        appPasswordHelp: "account.microsoft.com › Security › App passwords, where Microsoft still offers them")
+        appPasswordHelp: "account.microsoft.com › Security › App passwords, where Microsoft still offers them", appPasswordURL: URL(string: "https://account.live.com/proofs/AppPassword"))
     public static let yahoo = Provider(id: "yahoo", name: "Yahoo", mark: "Y!",
         imapHost: "imap.mail.yahoo.com", imapPort: 993, smtpHost: "smtp.mail.yahoo.com", smtpPort: 465,
-        appPasswordHelp: "login.yahoo.com › Account security › Generate app password")
+        appPasswordHelp: "login.yahoo.com › Account security › Generate app password", appPasswordURL: URL(string: "https://login.yahoo.com/myaccount/security/app-password"))
     public static let yandex = Provider(id: "yandex", name: "Yandex", mark: "Я",
         imapHost: "imap.yandex.com", imapPort: 993, smtpHost: "smtp.yandex.com", smtpPort: 465,
-        appPasswordHelp: "id.yandex.ru › Security › App passwords. Turn on IMAP in Yandex Mail settings first")
+        appPasswordHelp: "id.yandex.ru › Security › App passwords. Turn on IMAP in Yandex Mail settings first", appPasswordURL: URL(string: "https://id.yandex.ru/security/app-passwords"))
     public static let fastmail = Provider(id: "fastmail", name: "Fastmail", mark: "F",
         imapHost: "imap.fastmail.com", imapPort: 993, smtpHost: "smtp.fastmail.com", smtpPort: 465,
-        appPasswordHelp: "Settings › Privacy & Security › App passwords")
+        appPasswordHelp: "Settings › Privacy & Security › App passwords", appPasswordURL: URL(string: "https://www.fastmail.help/hc/en-us/articles/360058752854"))
 
     public static let known: [Provider] = [icloud, gmail, outlook, yahoo, yandex, fastmail]
 
