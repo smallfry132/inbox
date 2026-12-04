@@ -22,6 +22,10 @@ struct ContentView: View {
             } toggle: {
                 sidebarWidth = compact ? Double(Metrics.side) : Metrics.iconColumn - 1
             }
+            // The column's width already holds the gap before the cards, as in
+            // Search (the page card starts at the column's edge): the edge lies
+            // over its last 8 pt instead of adding 8 more.
+            .padding(.leading, -Metrics.cardGap)
             if store.accounts.isEmpty {
                 Welcome(addingAccount: $addingAccount)
                     .card()
@@ -44,9 +48,46 @@ struct ContentView: View {
         .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(Palette.ink)
         .background(LightsAnchor(vertical: compact, stackX: Metrics.iconColumn / 2))
+        .background(ArrowKeys { delta in Task { await store.step(delta) } })
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .task { await store.refresh() }
     }
+}
+
+/// ↑ and ↓ go to the previous and next mail from anywhere in the window,
+/// the open mail included, except while typing in a field.
+struct ArrowKeys: NSViewRepresentable {
+    let step: (Int) -> Void
+
+    final class Catcher: NSView {
+        var step: ((Int) -> Void)?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                      event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                      !(window.firstResponder is NSText),
+                      window.attachedSheet == nil else { return event }
+                switch event.keyCode {
+                case 125: self.step?(1); return nil   // ↓
+                case 126: self.step?(-1); return nil  // ↑
+                default: return event
+                }
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Catcher {
+        let view = Catcher()
+        view.step = step
+        return view
+    }
+
+    func updateNSView(_ view: Catcher, context: Context) { view.step = step }
 }
 
 /// The edge between two columns: the gap itself takes the pointer, a short
@@ -277,15 +318,21 @@ struct MessageList: View {
             .frame(height: Metrics.strip)
             Divider().overlay(Palette.hairline)
 
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(store.visibleMessages) { m in
-                        MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
-                                   mark: store.account(m.accountID)?.provider.mark ?? "?")
-                            .onTapGesture { Task { await store.open(m.id) } }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(store.visibleMessages) { m in
+                            MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
+                                       mark: store.account(m.accountID)?.provider.mark ?? "?")
+                                .id(m.id)
+                                .onTapGesture { Task { await store.open(m.id) } }
+                        }
                     }
+                    .padding(6)
                 }
-                .padding(6)
+                .onChange(of: store.selectedMessage) { _, id in
+                    if let id { proxy.scrollTo(id) }
+                }
             }
             .overlay {
                 if store.visibleMessages.isEmpty {

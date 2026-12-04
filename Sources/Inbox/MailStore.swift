@@ -115,6 +115,16 @@ final class MailStore {
         await prefetchCodes()
     }
 
+    /// The mail above (-1) or below (+1) the open one in the list, opened.
+    /// With none open, ↓ opens the first.
+    func step(_ delta: Int) async {
+        let list = visibleMessages
+        guard !list.isEmpty else { return }
+        let next = list.firstIndex { $0.id == selectedMessage }.map { min(max($0 + delta, 0), list.count - 1) } ?? 0
+        guard list[next].id != selectedMessage else { return }
+        await open(list[next].id)
+    }
+
     /// Opens a message: its body, and marks it read.
     func open(_ id: String?) async {
         selectedMessage = id

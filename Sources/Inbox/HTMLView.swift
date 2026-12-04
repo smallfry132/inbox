@@ -52,10 +52,24 @@ struct HTMLView: NSViewRepresentable {
             measure(webView)
         }
 
-        /// Scripts injected by the app still run with page scripts off.
+        /// A mail laid out wider than the card (fixed 600–800 px tables) is
+        /// scaled down to fit, as Apple Mail does, instead of being cut off
+        /// at the right. Then the height, scaled the same: WebKit reports
+        /// scrollHeight unzoomed. Scripts injected by the app still run with
+        /// the mail's own scripts off.
+        static let fit = """
+        (function () {
+          var b = document.body; b.style.zoom = '';
+          var view = document.documentElement.clientWidth, wide = b.scrollWidth;
+          var z = wide > view + 1 ? view / wide : 1;
+          b.style.zoom = z;
+          return Math.ceil(b.scrollHeight * z) + 2;
+        })()
+        """
+
         func measure(_ webView: WKWebView) {
-            webView.evaluateJavaScript("document.body.scrollHeight") { [weak self] value, _ in
-                if let h = value as? CGFloat, h > 0 { self?.height = h }
+            webView.evaluateJavaScript(Self.fit) { [weak self] value, _ in
+                if let h = (value as? NSNumber).map({ CGFloat(truncating: $0) }), h > 0 { self?.height = h }
             }
         }
     }
