@@ -1,0 +1,103 @@
+import SwiftUI
+import AppKit
+
+// Tokens lifted from Search's Design.swift (MIT, © 2026 Office Commun; see
+// THIRD_PARTY_NOTICES.md). Every colour is a light/dark pair resolved against
+// the window's appearance. One change: muted text is 0.42 instead of 0.55,
+// so secondary text passes WCAG AA on white.
+enum Palette {
+    static let ground = pair(1.0, 0.11)
+    static let ink = pair(0.09, 0.93)
+    static let muted = pair(0.42, 0.58)
+    static let faint = pair(0.83, 0.32)
+    static let hairline = pair(0.91, 0.20)
+    static let wash = pair(0.937, 0.175)
+    static let hover = pair(0.965, 0.15)
+    static let frame = pair(0.955, 0.075)
+    static let tile = pair(0.965, 0.14)
+    static let safe = tint(light: (0.08, 0.50, 0.24), dark: (0.29, 0.87, 0.50))
+    static let unsafe = tint(light: (0.71, 0.33, 0.04), dark: (0.98, 0.75, 0.14))
+
+    private static func pair(_ light: CGFloat, _ dark: CGFloat) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            NSColor(white: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light, alpha: 1)
+        })
+    }
+
+    private static func tint(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let c = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+}
+
+enum Metrics {
+    static let strip: CGFloat = 52
+    static let side: CGFloat = 232
+    static let cardGap: CGFloat = 8
+    static let cardRadius: CGFloat = 10
+    static let rowRadius: CGFloat = 9
+    static let door: CGFloat = 26
+    static let pin: CGFloat = 30
+}
+
+enum Motion {
+    /// Search's quick: hover, small state changes. Nil under Reduce Motion.
+    static func quick(_ reduce: Bool) -> Animation? { reduce ? nil : .easeOut(duration: 0.14) }
+    /// Search's glide: selecting a message.
+    static func glide(_ reduce: Bool) -> Animation? { reduce ? nil : .spring(response: 0.34, dampingFraction: 0.82) }
+}
+
+/// Search's page card: round corners, hairline edge, a soft shadow.
+struct Card: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+        content
+            .background(Palette.ground, in: shape)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
+            .shadow(color: .black.opacity(0.07), radius: 6, y: 1)
+    }
+}
+
+extension View {
+    func card() -> some View { modifier(Card()) }
+}
+
+/// A 26-point icon button, Search's "door".
+struct Door: View {
+    let icon: String
+    let help: String
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: Metrics.door, height: Metrics.door)
+                .background(hovering ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .foregroundStyle(Palette.muted)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+        .onHover { hovering = $0 }
+    }
+}
+
+/// The account's letter mark (i, G, O, Y!, Я) on a small tile.
+struct Mark: View {
+    let text: String
+    var size: CGFloat = 15
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(Palette.muted)
+            .frame(width: size, height: size)
+            .background(Palette.wash, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+    }
+}

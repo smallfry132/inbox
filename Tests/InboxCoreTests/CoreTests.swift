@@ -1,0 +1,160 @@
+import Foundation
+import Testing
+@testable import InboxCore
+
+@Suite struct CodeDetectorTests {
+    @Test func findsCodeNearKeyword() {
+        #expect(CodeDetector.find(subject: "Your sign-in code", body: "Use 482913 to sign in. It expires in 10 minutes.") == "482913")
+    }
+
+    @Test func keepsSpacedCodes() {
+        #expect(CodeDetector.find(subject: "Verification", body: "Your code is 482 913") == "482 913")
+    }
+
+    @Test func russianAndGerman() {
+        #expect(CodeDetector.find(subject: "Яндекс ID", body: "Ваш код подтверждения: 5521") == "5521")
+        #expect(CodeDetector.find(subject: "Anmeldung", body: "Dein Bestätigungscode lautet 778201.") == "778201")
+    }
+
+    @Test func ignoresMailWithoutKeyword() {
+        #expect(CodeDetector.find(subject: "Order 123456 shipped", body: "Total 49.90 EUR, tracking 99887766") == nil)
+    }
+
+    @Test func skipsYearsAndPrices() {
+        #expect(CodeDetector.find(subject: "Your code", body: "© 2026 Example. Code: 3391. Price 12.50") == "3391")
+    }
+}
+
+@Suite struct ProviderTests {
+    @Test func detectsKnownProviders() {
+        #expect(Provider.detect("me@icloud.com") == .icloud)
+        #expect(Provider.detect("Someone@GMAIL.com") == .gmail)
+        #expect(Provider.detect("x@hotmail.com") == .outlook)
+        #expect(Provider.detect("x@yahoo.co.uk") == .yahoo)
+        #expect(Provider.detect("x@ya.ru") == .yandex)
+    }
+
+    @Test func guessesCustomDomains() {
+        let p = Provider.detect("q@studio.de")
+        #expect(p?.imapHost == "imap.studio.de")
+        #expect(p?.id == "custom")
+    }
+
+    @Test func rejectsNonAddresses() {
+        #expect(Provider.detect("nope") == nil)
+        #expect(Provider.detect("a@localhost") == nil)
+    }
+}
+
+@Suite struct IMAPParserTests {
+    @Test func parsesFetchWithLiteral() throws {
+        let raw = Data("* 3 FETCH (UID 9 FLAGS (\\Seen) BODY[]<0> {5}\r\nhello)\r\n".utf8)
+        let nodes = try IMAPParser.parse(raw)
+        #expect(nodes[0] == .atom("*"))
+        #expect(nodes[2] == .atom("FETCH"))
+        let attrs = nodes[3].items
+        #expect(attrs[0] == .atom("UID"))
+        #expect(attrs[3].items == [.atom("\\Seen")])
+        #expect(attrs[4] == .atom("BODY[]<0>"))
+        #expect(attrs[5] == .string(Data("hello".utf8)))
+    }
+
+    @Test func parsesEnvelope() throws {
+        let raw = Data(#"* 1 FETCH (UID 42 FLAGS () INTERNALDATE "04-Dec-2026 09:41:00 +0100" ENVELOPE ("Thu, 4 Dec 2026 09:41:00 +0100" "=?UTF-8?B?0JLQuNC30LjRgiDQsiDRgdGC0YPQtNC40Y4=?=" (("Mara Lindqvist" NIL "mara" "studio-lindqvist.se")) NIL NIL (("You" NIL "you" "gmail.com")) NIL NIL NIL "<abc@x>"))"#.utf8)
+        let nodes = try IMAPParser.parse(raw)
+        let m = try #require(MessageSummary(accountID: "a", fetch: nodes[3].items))
+        #expect(m.uid == 42)
+        #expect(m.subject == "Визит в студию")
+        #expect(m.from == Address(name: "Mara Lindqvist", email: "mara@studio-lindqvist.se"))
+        #expect(m.to.first?.email == "you@gmail.com")
+        #expect(m.seen == false)
+        #expect(m.messageID == "<abc@x>")
+    }
+
+    @Test func bracketsInsideAtoms() throws {
+        let nodes = try IMAPParser.parse(Data("* OK [UIDVALIDITY 3857529045] UIDs valid\r\n".utf8))
+        #expect(nodes[2] == .atom("[UIDVALIDITY 3857529045]"))
+    }
+
+    @Test func literalLengthOnLine() {
+        #expect(IMAPClient.literalLength(Data("* 1 FETCH (BODY[] {1234}\r\n".utf8)) == 1234)
+        #expect(IMAPClient.literalLength(Data("* OK done\r\n".utf8)) == nil)
+    }
+
+    @Test func quotesAndRefusesLineBreaks() throws {
+        #expect(try IMAPClient.quote(#"pa"ss\w"#) == #""pa\"ss\\w""#)
+        #expect(throws: IMAPError.self) { try IMAPClient.quote("a\r\nA2 LOGOUT") }
+    }
+}
+
+@Suite struct MIMETests {
+    @Test func encodedWordsQAndJoin() {
+        #expect(EncodedWords.decode("=?ISO-8859-1?Q?Gr=FC=DFe?= =?UTF-8?Q?_aus_Berlin?=") == "Grüße aus Berlin")
+        #expect(EncodedWords.decode("Plain subject") == "Plain subject")
+    }
+
+    @Test func prefersPlainTextPart() {
+        let raw = """
+        Content-Type: multipart/alternative; boundary="b1"\r
+        \r
+        --b1\r
+        Content-Type: text/plain; charset=utf-8\r
+        Content-Transfer-Encoding: quoted-printable\r
+        \r
+        Hello =E2=80=94 code 482913\r
+        --b1\r
+        Content-Type: text/html\r
+        \r
+        <p>Hello</p>\r
+        --b1--\r
+        """
+        let body = MIME.body(of: Data(raw.utf8))
+        #expect(body.text == "Hello — code 482913")
+    }
+
+    @Test func listsAttachmentsAndStripsHTML() {
+        let raw = """
+        Content-Type: multipart/mixed; boundary=XX\r
+        \r
+        --XX\r
+        Content-Type: text/html; charset=utf-8\r
+        \r
+        <html><head><style>p{}</style></head><body><p>Hi&nbsp;there</p><p>Second</p></body></html>\r
+        --XX\r
+        Content-Type: application/pdf; name="floor-plan.pdf"\r
+        Content-Disposition: attachment; filename="floor-plan.pdf"\r
+        Content-Transfer-Encoding: base64\r
+        \r
+        JVBERi0=\r
+        --XX--\r
+        """
+        let body = MIME.body(of: Data(raw.utf8))
+        #expect(body.text.hasPrefix("Hi there"))
+        #expect(body.text.contains("Second"))
+        #expect(body.attachments == ["floor-plan.pdf"])
+    }
+
+    @Test func survivesTruncatedMultipart() {
+        let raw = "Content-Type: multipart/mixed; boundary=Z\r\n\r\n--Z\r\nContent-Type: text/plain\r\n\r\nStill readable"
+        #expect(MIME.body(of: Data(raw.utf8)).text == "Still readable")
+    }
+
+    @Test func base64Koi8() {
+        // "Привет" in KOI8-R, base64.
+        let raw = "Content-Type: text/plain; charset=koi8-r\r\nContent-Transfer-Encoding: base64\r\n\r\n8NLJ18XU\r\n"
+        #expect(MIME.body(of: Data(raw.utf8)).text == "Привет")
+    }
+}
+
+/// Talks to a real server: INBOX_NETWORK_TESTS=1 swift test
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["INBOX_NETWORK_TESTS"] == "1"))
+struct LiveIMAPTests {
+    @Test func wrongPasswordIsRejectedCleanly() async throws {
+        let client = IMAPClient(host: "imap.gmail.com", port: 993)
+        try await client.connect()
+        await #expect(throws: IMAPError.self) {
+            try await client.login(user: "inbox.test.nobody@gmail.com", password: "not-a-real-app-password")
+        }
+        await client.logout()
+    }
+}

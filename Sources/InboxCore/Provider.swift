@@ -1,0 +1,60 @@
+import Foundation
+
+/// A mail provider Inbox knows the servers of. Everyone signs in with an
+/// app password over IMAP and SMTP; only the hosts and the help text differ.
+public struct Provider: Sendable, Equatable {
+    public let id: String
+    public let name: String
+    /// The letter mark shown in the sidebar and on list rows.
+    public let mark: String
+    public let imapHost: String
+    public let imapPort: Int
+    public let smtpHost: String
+    public let smtpPort: Int
+    /// Where the person makes an app password, in a sentence.
+    public let appPasswordHelp: String
+
+    public static let icloud = Provider(id: "icloud", name: "iCloud", mark: "i",
+        imapHost: "imap.mail.me.com", imapPort: 993, smtpHost: "smtp.mail.me.com", smtpPort: 587,
+        appPasswordHelp: "account.apple.com › Sign-In and Security › App-Specific Passwords")
+    public static let gmail = Provider(id: "gmail", name: "Gmail", mark: "G",
+        imapHost: "imap.gmail.com", imapPort: 993, smtpHost: "smtp.gmail.com", smtpPort: 465,
+        appPasswordHelp: "myaccount.google.com › Security › App passwords (needs 2-Step Verification)")
+    public static let outlook = Provider(id: "outlook", name: "Outlook", mark: "O",
+        imapHost: "outlook.office365.com", imapPort: 993, smtpHost: "smtp-mail.outlook.com", smtpPort: 587,
+        appPasswordHelp: "account.microsoft.com › Security › App passwords, where Microsoft still offers them")
+    public static let yahoo = Provider(id: "yahoo", name: "Yahoo", mark: "Y!",
+        imapHost: "imap.mail.yahoo.com", imapPort: 993, smtpHost: "smtp.mail.yahoo.com", smtpPort: 465,
+        appPasswordHelp: "login.yahoo.com › Account security › Generate app password")
+    public static let yandex = Provider(id: "yandex", name: "Yandex", mark: "Я",
+        imapHost: "imap.yandex.com", imapPort: 993, smtpHost: "smtp.yandex.com", smtpPort: 465,
+        appPasswordHelp: "id.yandex.ru › Security › App passwords. Turn on IMAP in Yandex Mail settings first")
+    public static let fastmail = Provider(id: "fastmail", name: "Fastmail", mark: "F",
+        imapHost: "imap.fastmail.com", imapPort: 993, smtpHost: "smtp.fastmail.com", smtpPort: 465,
+        appPasswordHelp: "Settings › Privacy & Security › App passwords")
+
+    public static let known: [Provider] = [icloud, gmail, outlook, yahoo, yandex, fastmail]
+
+    private static let domains: [String: Provider] = [
+        "icloud.com": icloud, "me.com": icloud, "mac.com": icloud,
+        "gmail.com": gmail, "googlemail.com": gmail,
+        "outlook.com": outlook, "hotmail.com": outlook, "live.com": outlook, "msn.com": outlook,
+        "yahoo.com": yahoo, "ymail.com": yahoo, "rocketmail.com": yahoo,
+        "yandex.ru": yandex, "yandex.com": yandex, "ya.ru": yandex, "yandex.by": yandex, "yandex.kz": yandex,
+        "fastmail.com": fastmail, "fastmail.fm": fastmail,
+    ]
+
+    /// The provider for an address, or a guess at imap./smtp. on its domain.
+    /// shortcut: no DNS (MX/SRV) or Mozilla ISPDB lookup yet, so Google
+    /// Workspace and custom domains fall to the guess; add autoconfig later.
+    public static func detect(_ address: String) -> Provider? {
+        let parts = address.lowercased().trimmingCharacters(in: .whitespaces).split(separator: "@")
+        guard parts.count == 2, !parts[0].isEmpty, parts[1].contains(".") else { return nil }
+        let domain = String(parts[1])
+        if let known = domains[domain] { return known }
+        if domain.hasPrefix("yahoo.") { return yahoo }
+        return Provider(id: "custom", name: domain, mark: String(domain.prefix(1)).uppercased(),
+                        imapHost: "imap.\(domain)", imapPort: 993, smtpHost: "smtp.\(domain)", smtpPort: 465,
+                        appPasswordHelp: "Your provider's security settings")
+    }
+}

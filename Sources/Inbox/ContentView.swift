@@ -1,0 +1,328 @@
+import SwiftUI
+import InboxCore
+
+struct ContentView: View {
+    @Environment(MailStore.self) private var store
+    @State private var addingAccount = false
+
+    var body: some View {
+        HStack(spacing: Metrics.cardGap) {
+            Sidebar(addingAccount: $addingAccount)
+                .frame(width: Metrics.side)
+            if store.accounts.isEmpty {
+                Welcome(addingAccount: $addingAccount)
+                    .card()
+                    .padding(.top, Metrics.cardGap)
+            } else {
+                MessageList()
+                    .frame(minWidth: 300, idealWidth: 360, maxWidth: 460)
+                    .card()
+                    .padding(.top, Metrics.cardGap)
+                MessageView()
+                    .frame(minWidth: 380, maxWidth: .infinity)
+                    .card()
+                    .padding(.top, Metrics.cardGap)
+            }
+        }
+        .padding([.trailing, .bottom], Metrics.cardGap)
+        .background(Palette.frame)
+        .ignoresSafeArea(.container, edges: .top)
+        .foregroundStyle(Palette.ink)
+        .sheet(isPresented: $addingAccount) { AddAccountView() }
+        .task { await store.refresh() }
+    }
+}
+
+// MARK: Column
+
+struct Sidebar: View {
+    @Environment(MailStore.self) private var store
+    @Binding var addingAccount: Bool
+
+    var body: some View {
+        @Bindable var store = store
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 2) {
+                Spacer()
+                Door(icon: "arrow.clockwise", help: "Check for new mail") { Task { await store.refresh() } }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Door(icon: "plus", help: "Add an account") { addingAccount = true }
+            }
+            .frame(height: Metrics.strip)
+
+            HStack(spacing: 6) {
+                pin("All", id: nil, name: "All accounts")
+                ForEach(store.accounts) { a in pin(a.provider.mark, id: a.id, name: a.email) }
+            }
+            .padding(.bottom, 10)
+
+            row("Inbox", icon: "tray", count: store.unreadCount, live: true)
+
+            ForEach(store.accounts.filter { store.errors[$0.id] != nil }) { a in
+                Button { addingAccount = true } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.unsafe)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.provider.name).font(.system(size: 12, weight: .semibold))
+                            Text(store.errors[a.id] ?? "").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.unsafe.opacity(0.08), in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+            }
+
+            Spacer()
+            Text(footer)
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 4)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 10)
+    }
+
+    private var footer: String {
+        let n = store.accounts.count
+        let accounts = n == 1 ? "1 account" : "\(n) accounts"
+        if store.refreshing { return "\(accounts) · checking…" }
+        guard let last = store.lastRefresh else { return accounts }
+        return "\(accounts) · updated \(last.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private func pin(_ mark: String, id: String?, name: String) -> some View {
+        let live = store.selectedAccount == id
+        return Button { store.selectedAccount = id } label: {
+            Text(mark)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(live ? Palette.ink : Palette.muted)
+                .frame(width: Metrics.pin, height: Metrics.pin)
+                .background(live ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+    }
+
+    private func row(_ title: String, icon: String, count: Int, live: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 16)
+            Text(title)
+            Spacer()
+            if count > 0 { Text("\(count)").font(.system(size: 11.5)).foregroundStyle(Palette.muted).monospacedDigit() }
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(live ? Palette.ink : Palette.muted)
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(live ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
+    }
+}
+
+// MARK: List
+
+struct MessageList: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.selectedAccount.flatMap { store.account($0)?.provider.name } ?? "All inboxes")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("\(store.unreadCount) unread").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                }
+                Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    TextField("Search", text: $store.filter).textFieldStyle(.plain).font(.system(size: 12))
+                }
+                .padding(.horizontal, 10)
+                .frame(width: 170, height: 28)
+                .background(Palette.wash, in: Capsule())
+            }
+            .padding(.horizontal, 16)
+            .frame(height: Metrics.strip)
+            Divider().overlay(Palette.hairline)
+
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(store.visibleMessages) { m in
+                        MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
+                                   mark: store.account(m.accountID)?.provider.mark ?? "?")
+                            .onTapGesture { Task { await store.open(m.id) } }
+                    }
+                }
+                .padding(6)
+            }
+            .overlay {
+                if store.visibleMessages.isEmpty {
+                    Text(store.refreshing ? "Checking for mail…" : "Nothing here.")
+                        .font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                }
+            }
+        }
+    }
+}
+
+struct MessageRow: View {
+    let message: MessageSummary
+    let live: Bool
+    let code: String?
+    let mark: String
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Circle()
+                .fill(message.seen ? .clear : Palette.ink)
+                .frame(width: 6, height: 6)
+                .padding(.top, 6)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Mark(text: mark)
+                    Text(message.from.display).lineLimit(1)
+                        .font(.system(size: 13, weight: message.seen ? .regular : .semibold))
+                    Spacer(minLength: 4)
+                    Text(Self.time(message.date)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                }
+                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                    .font(.system(size: 12.5, weight: message.seen ? .regular : .semibold))
+                    .lineLimit(1)
+                if let code {
+                    CodeChip(code: code).padding(.top, 3)
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .background(live ? Palette.wash : hovering ? Palette.hover : .clear,
+                    in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(message.from.display), \(message.seen ? "" : "unread, ")\(message.subject)")
+    }
+
+    static func time(_ date: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        if cal.isDateInYesterday(date) { return "Yesterday" }
+        if let days = cal.dateComponents([.day], from: date, to: Date()).day, days < 7 { return date.formatted(.dateTime.weekday(.abbreviated)) }
+        return date.formatted(.dateTime.day().month(.abbreviated))
+    }
+}
+
+/// The code and a Copy button, in Search's safe green.
+struct CodeChip: View {
+    let code: String
+    @State private var copied = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(code).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(Palette.safe)
+            Button(copied ? "Copied" : "Copy") {
+                Clipboard.copyConcealed(code)
+                copied = true
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11.5, weight: .semibold))
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            .background(Palette.ink, in: Capsule())
+            .foregroundStyle(Palette.ground)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 3)
+        .frame(height: 28)
+        .background(Palette.wash, in: Capsule())
+    }
+}
+
+// MARK: Message
+
+struct MessageView: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        if let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(m.subject.isEmpty ? "(no subject)" : m.subject)
+                        .font(.system(size: 20, weight: .semibold))
+                        .textSelection(.enabled)
+                    HStack(spacing: 12) {
+                        Text(m.from.initials)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                            .frame(width: 34, height: 34)
+                            .background(Palette.wash, in: Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(m.from.display).font(.system(size: 13, weight: .semibold))
+                            Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    if let code = store.code(for: m) {
+                        VStack(spacing: 10) {
+                            Text("Found in this message").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            Text(code).font(.system(size: 30, weight: .semibold, design: .monospaced)).kerning(3)
+                            CodeChip(code: code)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(18)
+                        .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    if let body = store.bodies[m.id] {
+                        Text(body.text.isEmpty ? "This message has no text." : body.text)
+                            .font(.system(size: 14))
+                            .lineSpacing(5)
+                            .textSelection(.enabled)
+                        ForEach(body.attachments, id: \.self) { name in
+                            Label(name, systemImage: "paperclip")
+                                .font(.system(size: 12.5))
+                                .padding(.horizontal, 12).frame(height: 30)
+                                .overlay(Capsule().strokeBorder(Palette.hairline))
+                        }
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .frame(maxWidth: 640, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 36)
+                .frame(maxWidth: .infinity)
+            }
+        } else {
+            Text("No message selected")
+                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+struct Welcome: View {
+    @Binding var addingAccount: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Inbox").font(.system(size: 28, weight: .semibold))
+            Text("Your mail, on your devices. No server of ours in between.")
+                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+            Button("Add your mail") { addingAccount = true }
+                .buttonStyle(.plain)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 18).frame(height: 34)
+                .background(Palette.ink, in: Capsule())
+                .foregroundStyle(Palette.ground)
+                .keyboardShortcut(.defaultAction)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

@@ -1,0 +1,67 @@
+# Roadmap
+
+Every screen is drawn on the design canvas (board numbers in brackets).
+Each milestone ends with something that works end to end, with tests for
+the parts that aren't UI.
+
+## 1 · Read your mail — done (0.1.0)
+
+- IMAP over TLS with app passwords: sign in, open INBOX, newest 50, open a message [01]
+- Provider presets from the address: iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail, any IMAP [04]
+- MIME: text/plain first, HTML stripped, base64 / quoted-printable, any charset, encoded-word subjects, attachment names
+- Sign-in codes found on the device, a Copy chip in the list and the message, copied as concealed and cleared after 90 s [i2]
+- Passwords in the keychain only; the account list (no secrets) in UserDefaults
+- Search's tokens: palette, metrics, motion, cards, doors, column [05]
+- Accounts that stop working show in the column with the server's answer [20, partly]
+
+## 2 · Real time and sending
+
+- One IMAP connection per account kept open with IDLE; reconnect after sleep and network changes
+- Local store (SQLite + FTS5): instant start, offline reading, offline search
+- SMTP: compose, reply, forward [02]; Outbox with retries, undo send [18, 20]
+- Folders and Gmail labels in the column; archive, delete, flag, move
+
+## 3 · Codes everywhere
+
+- Dynamic Island panel at the notch, a drawn pill on other Macs [07]
+- Notifications with Copy and Delete; delete after copy [i3]
+- Settings › Codes and Privacy [08]
+
+## 4 · Reading
+
+- HTML in WKWebView with JavaScript off, remote images and tracking pixels blocked [08]
+- Verified-sender chip from Authentication-Results (DKIM, SPF, DMARC) [01]
+- Conversation view, newest on top, history compact below [16]
+- Search, filter chips, saved searches [17], ⌘K [03]
+- Sender card, all attachments, Quick Look [21]
+
+## 5 · Calendar
+
+- EventKit: your calendars, colours, groups, birthdays, holidays [11, 14]
+- Dates found in mail, add with one click, every time zone [10, 12]
+- Events: repeat, meeting links with Join, invitations [15]
+
+## 6 · Settings and look
+
+- Search-style Settings window: Look, Accounts, Rules & VIPs, Links & apps, Focus, Your data [09, 13, 23–26]
+- App icon and the icon picker [00], sender pictures and favicons, opt-in [09]
+- Default mail app, links to the right app [13]
+
+## 7 · Everyday tools
+
+- Screener, unsubscribe, phishing warnings [19]
+- Snooze, send later, follow-up reminders [18]
+- Rules and VIPs [24], snippets, templates, Save as PDF [22]
+
+## 8 · iPhone, iPad, Watch, widgets
+
+- Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
+- iCloud sync of settings (CloudKit, end to end encrypted)
+- New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]
+- Widgets and Apple Watch [w1]
+
+## 9 · Release
+
+- Developer ID signing, notarisation, updates
+- German and Russian; VoiceOver and Dynamic Type pass [i14]
+- Apple's mail-client entitlement for the default mail app on iPhone
