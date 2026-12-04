@@ -7,7 +7,8 @@ the parts that aren't UI.
 ## 1 · Read your mail — done (0.1.0)
 
 - IMAP over TLS with app passwords: sign in, open INBOX, newest 50, open a message [01]
-- Provider presets from the address: iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail, any IMAP [04]
+- Provider presets from the address: iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail
+- Own domains and self-hosted servers: IMAP host, port, SSL/TLS or STARTTLS, user name (0.1.1) [04]
 - MIME: text/plain first, HTML stripped, base64 / quoted-printable, any charset, encoded-word subjects, attachment names
 - Sign-in codes found on the device, a Copy chip in the list and the message, copied as concealed and cleared after 90 s [i2]
 - Passwords in the keychain only; the account list (no secrets) in UserDefaults

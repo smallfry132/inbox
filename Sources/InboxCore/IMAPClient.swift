@@ -24,30 +24,62 @@ public enum IMAPError: LocalizedError, Equatable {
 /// A plain IMAP4rev1 client over TLS: one connection, one command at a time.
 /// shortcut: no IDLE, CONDSTORE or QRESYNC yet, so new mail comes on refresh;
 /// IDLE is milestone 2 (ROADMAP.md).
+/// How the connection is encrypted. There is deliberately no plain-text
+/// option: an app password must never cross the network readable.
+public enum ConnectionSecurity: String, Codable, Sendable, CaseIterable {
+    /// TLS from the first byte, usually port 993.
+    case tls
+    /// A plain connection upgraded with STARTTLS before LOGIN, usually 143.
+    case starttls
+
+    public var defaultPort: Int { self == .tls ? 993 : 143 }
+}
+
 public actor IMAPClient {
     private let host: String
     private let port: Int
+    private let security: ConnectionSecurity
     private var task: URLSessionStreamTask?
     private var buffer = Data()
     private var tagCounter = 0
     private let timeout: TimeInterval = 30
 
-    public init(host: String, port: Int) {
+    public init(host: String, port: Int, security: ConnectionSecurity = .tls) {
         self.host = host
         self.port = port
+        self.security = security
     }
 
     // MARK: Session
 
+    /// Servers sometimes drop a fresh connection before the greeting (seen
+    /// with Yandex under parallel connects); one retry after a moment.
     public func connect() async throws {
+        do {
+            try await open()
+        } catch IMAPError.closed {
+            task?.cancel()
+            buffer.removeAll()
+            try await Task.sleep(for: .milliseconds(500))
+            try await open()
+        }
+    }
+
+    private func open() async throws {
         let task = URLSession.shared.streamTask(withHostName: host, port: port)
-        task.startSecureConnection()
+        if security == .tls { task.startSecureConnection() }
         task.resume()
         self.task = task
-        let greeting = try await readResponse()
-        guard String(decoding: greeting, as: UTF8.self).uppercased().hasPrefix("* OK") ||
-              String(decoding: greeting, as: UTF8.self).uppercased().hasPrefix("* PREAUTH")
-        else { throw IMAPError.rejected(String(decoding: greeting, as: UTF8.self)) }
+        let greeting = String(decoding: try await readResponse(), as: UTF8.self)
+        guard greeting.uppercased().hasPrefix("* OK") || greeting.uppercased().hasPrefix("* PREAUTH")
+        else { throw IMAPError.rejected(greeting) }
+        if security == .starttls {
+            // A server that can't upgrade is refused rather than used in the clear.
+            try await command("STARTTLS")
+            // Bytes read before the handshake were sent in the clear; drop them (RFC 3501 §6.2.1).
+            buffer.removeAll()
+            task.startSecureConnection()
+        }
     }
 
     public func login(user: String, password: String) async throws {

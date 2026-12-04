@@ -2,7 +2,8 @@ import SwiftUI
 import InboxCore
 
 /// One field for the address; the provider and where to make an app
-/// password follow from it.
+/// password follow from it. Own domains and self-hosted servers get the
+/// server settings open, prefilled with a guess.
 struct AddAccountView: View {
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -11,7 +12,16 @@ struct AddAccountView: View {
     @State private var working = false
     @State private var error: String?
 
+    @State private var showServer = false
+    @State private var host = ""
+    @State private var port = "993"
+    @State private var security = ConnectionSecurity.tls
+    @State private var username = ""
+    /// Once the person types a server, a new guess from the address no longer overwrites it.
+    @State private var hostEdited = false
+
     private var provider: Provider? { Provider.detect(email) }
+    private var isCustom: Bool { provider?.id == "custom" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -25,16 +35,24 @@ struct AddAccountView: View {
                 TextField("you@example.com", text: $email)
                     .textContentType(.emailAddress)
                 if let provider {
-                    Text("\(provider.name) · IMAP").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text(isCustom ? "Your own server" : "\(provider.name) · IMAP")
+                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
             }
+            .onChange(of: email) { applyGuess() }
 
             if let provider {
                 VStack(alignment: .leading, spacing: 6) {
-                    field { SecureField("App password", text: $password) }
-                    Text("Make one at \(provider.appPasswordHelp).")
+                    field { SecureField(isCustom ? "Password or app password" : "App password", text: $password) }
+                    Text(isCustom ? "Use an app password if your server offers them." : "Make one at \(provider.appPasswordHelp).")
                         .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+
+                DisclosureGroup(isExpanded: $showServer) {
+                    serverSettings.padding(.top, 10)
+                } label: {
+                    Text("Server settings").font(.system(size: 12.5, weight: .medium))
                 }
             }
 
@@ -45,18 +63,56 @@ struct AddAccountView: View {
             }
 
             HStack {
-                Text("Stored in your Mac's keychain. Mail goes straight to your provider.")
+                Text("Stored in your Mac's keychain. Mail goes straight to your server.")
                     .font(.system(size: 11)).foregroundStyle(Palette.muted)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(working ? "Signing in…" : "Continue") { Task { await connect() } }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(provider == nil || password.isEmpty || working)
+                    .disabled(provider == nil || password.isEmpty || host.isEmpty || Int(port) == nil || working)
             }
         }
         .padding(28)
-        .frame(width: 520)
+        .frame(width: 540)
         .background(Palette.ground)
+    }
+
+    private var serverSettings: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+            GridRow {
+                label("IMAP server")
+                field {
+                    TextField("imap.example.com", text: $host)
+                        .onChange(of: host) { _, new in if new != provider?.imapHost { hostEdited = true } }
+                }
+            }
+            GridRow {
+                label("Security")
+                HStack(spacing: 12) {
+                    Picker("Security", selection: $security) {
+                        Text("SSL/TLS").tag(ConnectionSecurity.tls)
+                        Text("STARTTLS").tag(ConnectionSecurity.starttls)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 180)
+                    .onChange(of: security) { old, new in
+                        // Follow the usual port unless someone typed their own.
+                        if port == String(old.defaultPort) { port = String(new.defaultPort) }
+                    }
+                    label("Port")
+                    field { TextField("993", text: $port) }.frame(width: 80)
+                }
+            }
+            GridRow {
+                label("User name")
+                field { TextField(email.isEmpty ? "Same as the address" : email, text: $username) }
+            }
+        }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(Palette.muted)
     }
 
     private func field<C: View>(@ViewBuilder _ content: () -> C) -> some View {
@@ -68,16 +124,30 @@ struct AddAccountView: View {
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.faint))
     }
 
+    private func applyGuess() {
+        guard let provider else { return }
+        if !hostEdited { host = provider.imapHost }
+        if isCustom { showServer = true }
+    }
+
     private func connect() async {
+        guard let provider, let portNumber = Int(port), (1...65535).contains(portNumber) else {
+            error = "The port is a number between 1 and 65535."
+            return
+        }
         working = true
         error = nil
         defer { working = false }
+        let account = Account(email: email, provider: provider, username: username,
+                              imapHost: host.trimmingCharacters(in: .whitespaces), imapPort: portNumber, security: security)
         do {
             // App passwords are often shown in groups of four ("abcd efgh …").
-            try await store.addAccount(email: email, password: password.replacingOccurrences(of: " ", with: ""))
+            let pass = isCustom ? password : password.replacingOccurrences(of: " ", with: "")
+            try await store.addAccount(account, password: pass)
             dismiss()
         } catch {
             self.error = error.localizedDescription
+            showServer = true
         }
     }
 }

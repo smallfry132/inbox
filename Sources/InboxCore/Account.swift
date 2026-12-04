@@ -11,14 +11,39 @@ public struct Account: Codable, Identifiable, Equatable, Sendable {
     public var imapPort: Int
     public var smtpHost: String
     public var smtpPort: Int
+    /// What the server wants at LOGIN: the address for the big providers,
+    /// often a bare user name on a self-hosted server.
+    public var username: String
+    public var security: ConnectionSecurity
 
-    public init(email: String, provider: Provider) {
+    public init(email: String, provider: Provider, username: String? = nil,
+                imapHost: String? = nil, imapPort: Int? = nil, security: ConnectionSecurity = .tls) {
         self.email = email.lowercased()
         providerID = provider.id
-        imapHost = provider.imapHost
-        imapPort = provider.imapPort
+        self.imapHost = imapHost ?? provider.imapHost
+        self.imapPort = imapPort ?? provider.imapPort
         smtpHost = provider.smtpHost
         smtpPort = provider.smtpPort
+        let user = username?.trimmingCharacters(in: .whitespaces) ?? ""
+        self.username = user.isEmpty ? self.email : user
+        self.security = security
+    }
+
+    // Accounts saved by 0.1.0 have no username or security; they were the address and TLS.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        email = try c.decode(String.self, forKey: .email)
+        providerID = try c.decode(String.self, forKey: .providerID)
+        imapHost = try c.decode(String.self, forKey: .imapHost)
+        imapPort = try c.decode(Int.self, forKey: .imapPort)
+        smtpHost = try c.decode(String.self, forKey: .smtpHost)
+        smtpPort = try c.decode(Int.self, forKey: .smtpPort)
+        username = try c.decodeIfPresent(String.self, forKey: .username) ?? email
+        security = try c.decodeIfPresent(ConnectionSecurity.self, forKey: .security) ?? .tls
+    }
+
+    public func client() -> IMAPClient {
+        IMAPClient(host: imapHost, port: imapPort, security: security)
     }
 
     public var provider: Provider {

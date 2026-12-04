@@ -45,12 +45,10 @@ final class MailStore {
     // MARK: Accounts
 
     /// Signs in once to check the password, then keeps the account.
-    func addAccount(email: String, password: String) async throws {
-        guard let provider = Provider.detect(email) else { throw IMAPError.badInput("That doesn't look like an email address.") }
-        let account = Account(email: email, provider: provider)
-        let client = IMAPClient(host: account.imapHost, port: account.imapPort)
+    func addAccount(_ account: Account, password: String) async throws {
+        let client = account.client()
         try await client.connect()
-        try await client.login(user: account.email, password: password)
+        try await client.login(user: account.username, password: password)
         await client.logout()
         try Keychain.save(password, for: account.id)
         accounts.removeAll { $0.id == account.id }
@@ -88,9 +86,9 @@ final class MailStore {
             for (account, password) in snapshot {
                 group.addTask {
                     do {
-                        let client = IMAPClient(host: account.imapHost, port: account.imapPort)
+                        let client = account.client()
                         try await client.connect()
-                        try await client.login(user: account.email, password: password)
+                        try await client.login(user: account.username, password: password)
                         let total = try await client.select()
                         let list = try await client.fetchRecent(count: 50, total: total, accountID: account.id)
                         await client.logout()
@@ -137,9 +135,9 @@ final class MailStore {
     private func loadBody(_ m: MessageSummary, markSeen: Bool) async {
         guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else { return }
         do {
-            let client = IMAPClient(host: account.imapHost, port: account.imapPort)
+            let client = account.client()
             try await client.connect()
-            try await client.login(user: account.email, password: password)
+            try await client.login(user: account.username, password: password)
             _ = try await client.select()
             let raw = try await client.fetchRaw(uid: m.uid)
             if markSeen { try await client.markSeen(uid: m.uid) }

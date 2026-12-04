@@ -157,4 +157,37 @@ struct LiveIMAPTests {
         }
         await client.logout()
     }
+
+    @Test func startTLSUpgradesBeforeLogin() async throws {
+        let client = IMAPClient(host: "imap.yandex.com", port: 143, security: .starttls)
+        try await client.connect()
+        await #expect(throws: IMAPError.self) {
+            try await client.login(user: "inbox.test.nobody@yandex.ru", password: "not-a-real-app-password")
+        }
+        await client.logout()
+    }
+}
+
+@Suite struct AccountTests {
+    @Test func oldSavedAccountsStillLoad() throws {
+        let json = #"{"email":"me@icloud.com","providerID":"icloud","imapHost":"imap.mail.me.com","imapPort":993,"smtpHost":"smtp.mail.me.com","smtpPort":587}"#
+        let a = try JSONDecoder().decode(Account.self, from: Data(json.utf8))
+        #expect(a.username == "me@icloud.com")
+        #expect(a.security == .tls)
+    }
+
+    @Test func selfHostedSettingsRoundTrip() throws {
+        let a = Account(email: "Q@Studio.de", provider: Provider.detect("q@studio.de")!, username: " q ",
+                        imapHost: "mail.studio.de", imapPort: 143, security: .starttls)
+        let b = try JSONDecoder().decode(Account.self, from: JSONEncoder().encode(a))
+        #expect(b == a)
+        #expect(b.email == "q@studio.de")
+        #expect(b.username == "q")
+        #expect(b.imapHost == "mail.studio.de")
+    }
+
+    @Test func emptyUsernameMeansAddress() {
+        let a = Account(email: "q@studio.de", provider: Provider.detect("q@studio.de")!, username: "")
+        #expect(a.username == "q@studio.de")
+    }
 }

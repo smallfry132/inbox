@@ -37,6 +37,7 @@ INBOX_NETWORK_TESTS=1 swift test   # plus one test against a real IMAP server
 | Outlook | account.microsoft.com › Security, where Microsoft still offers them |
 | Yahoo | Account security › Generate app password |
 | Yandex | id.yandex.ru › Security › App passwords, and turn on IMAP in Yandex Mail |
+| Your own domain | Open Server settings: IMAP server, SSL/TLS (993) or STARTTLS (143), and the user name if it isn’t the address |
 
 ## Licence
 
