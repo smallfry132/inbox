@@ -46,6 +46,16 @@ public final class MailDB {
               account UNINDEXED, mailbox UNINDEXED, uid UNINDEXED, sender, subject, body,
               tokenize = 'unicode61 remove_diacritics 2');
             """)
+        // Columns added in 0.6: added in place, the rest of the cache kept.
+        addColumn("message", "in_reply_to TEXT")
+        addColumn("body", "auth TEXT")
+    }
+
+    private func addColumn(_ table: String, _ column: String) {
+        var have: [String] = []
+        query("PRAGMA table_info(\(table))", []) { have.append($0.text(1)) }
+        let name = String(column.split(separator: " ")[0])
+        if !have.contains(name) { try? exec("ALTER TABLE \(table) ADD COLUMN \(column)") }
     }
 
     deinit { sqlite3_close(db) }
@@ -56,11 +66,13 @@ public final class MailDB {
         transaction {
             for m in messages {
                 run("""
-                    INSERT INTO message VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    INSERT INTO message (account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged,
+                      message_id, in_reply_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                     ON CONFLICT (account, mailbox, uid) DO UPDATE SET seen = excluded.seen, flagged = excluded.flagged,
-                      subject = excluded.subject, from_name = excluded.from_name, from_email = excluded.from_email
+                      subject = excluded.subject, from_name = excluded.from_name, from_email = excluded.from_email,
+                      in_reply_to = excluded.in_reply_to
                     """, m.accountID, m.mailbox, Int64(m.uid), m.from.name, m.from.email, Self.json(m.to), m.subject,
-                    m.date.timeIntervalSince1970, m.seen ? 1 : 0, m.flagged ? 1 : 0, m.messageID)
+                    m.date.timeIntervalSince1970, m.seen ? 1 : 0, m.flagged ? 1 : 0, m.messageID, m.inReplyTo)
                 index(m, body: nil)
             }
         }
@@ -70,7 +82,7 @@ public final class MailDB {
     public func messages(limit: Int = 10000) -> [MessageSummary] {
         var out: [MessageSummary] = []
         query("""
-            SELECT account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id
+            SELECT account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id, in_reply_to
             FROM message ORDER BY date DESC LIMIT ?
             """, [Int64(limit)]) { row in
             out.append(MessageSummary(
@@ -78,7 +90,7 @@ public final class MailDB {
                 from: Address(name: row.text(3), email: row.text(4)),
                 to: (try? JSONDecoder().decode([Address].self, from: Data(row.text(5).utf8))) ?? [],
                 subject: row.text(6), date: Date(timeIntervalSince1970: row.double(7)),
-                seen: row.int(8) != 0, flagged: row.int(9) != 0, messageID: row.text(10)))
+                seen: row.int(8) != 0, flagged: row.int(9) != 0, messageID: row.text(10), inReplyTo: row.optionalText(11)))
         }
         return out
     }
@@ -161,18 +173,19 @@ public final class MailDB {
 
     public func saveBody(_ body: MIME.Body, for m: MessageSummary) {
         transaction {
-            run("INSERT OR REPLACE INTO body VALUES (?,?,?,?,?,?)", m.accountID, m.mailbox, Int64(m.uid), body.text, body.html,
-                Self.json(body.attachments))
+            run("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, auth) VALUES (?,?,?,?,?,?,?)",
+                m.accountID, m.mailbox, Int64(m.uid), body.text, body.html, Self.json(body.attachments), body.auth.map(Self.json))
             index(m, body: body.text)
         }
     }
 
     public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
-        query("SELECT text, html, attachments FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
+        query("SELECT text, html, attachments, auth FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
               [m.accountID, m.mailbox, Int64(m.uid)]) { row in
             out = MIME.Body(text: row.text(0), html: row.optionalText(1),
-                            attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [])
+                            attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [],
+                            auth: row.optionalText(3).flatMap { try? JSONDecoder().decode(MailAuth.Result.self, from: Data($0.utf8)) })
         }
         return out
     }

@@ -30,6 +30,8 @@ public struct MessageSummary: Identifiable, Equatable, Sendable {
     public var seen: Bool
     public var flagged: Bool
     public var messageID: String
+    /// The Message-ID this answers, for conversations.
+    public var inReplyTo: String? = nil
 }
 
 extension MessageSummary {
@@ -71,6 +73,7 @@ extension MessageSummary {
         self.seen = flags.contains { $0.caseInsensitiveCompare("\\Seen") == .orderedSame }
         self.flagged = flags.contains { $0.caseInsensitiveCompare("\\Flagged") == .orderedSame }
         self.messageID = envelope[9].text ?? ""
+        self.inReplyTo = envelope[8].text.flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

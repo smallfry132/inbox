@@ -62,11 +62,14 @@ public enum MIME {
         /// The text/html part as the sender wrote it, when there is one.
         public var html: String?
         public var attachments: [String]
+        /// What the receiving provider found about the sender, when it said.
+        public var auth: MailAuth.Result?
 
-        public init(text: String, html: String? = nil, attachments: [String]) {
+        public init(text: String, html: String? = nil, attachments: [String], auth: MailAuth.Result? = nil) {
             self.text = text
             self.html = html
             self.attachments = attachments
+            self.auth = auth
         }
     }
 
@@ -82,7 +85,8 @@ public enum MIME {
             if type == "text/html", html == nil { html = p.decodedText }
         }
         let text = plain ?? html.map(stripHTML) ?? ""
-        return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments)
+        return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments,
+                    auth: MailAuth.check(raw))
     }
 
     static func string(_ data: Data, charset: String) -> String? {

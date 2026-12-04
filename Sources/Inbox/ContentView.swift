@@ -405,6 +405,20 @@ struct MessageList: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Palette.muted)
                     TextField("Search", text: $store.filter).textFieldStyle(.plain).font(.system(size: 12))
+                    Menu {
+                        Toggle("Unread", isOn: Binding(get: { store.query.unread }, set: { _ in store.toggle("is:unread") }))
+                        Toggle("Flagged", isOn: Binding(get: { store.query.flagged }, set: { _ in store.toggle("is:flagged") }))
+                        Divider()
+                        Text("Also: from:name")
+                    } label: {
+                        Image(systemName: store.query.unread || store.query.flagged
+                              ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Filter: unread, flagged")
                 }
                 .padding(.horizontal, 10)
                 .frame(width: 170, height: 28)
@@ -589,6 +603,8 @@ struct MessageView: View {
                             Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
+                        Spacer(minLength: 8)
+                        if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
                     }
                     if let code = store.code(for: m) {
                         VStack(spacing: 10) {
@@ -601,13 +617,11 @@ struct MessageView: View {
                         .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     if let body = store.bodies[m.id] {
+                        let thread = store.conversation(of: m).filter { $0.id != m.id }
                         if let html = body.html {
                             MailHTMLBody(id: m.id, html: html)
                         } else {
-                            Text(body.text.isEmpty ? "This message has no text." : body.text)
-                                .font(.system(size: 14))
-                                .lineSpacing(5)
-                                .textSelection(.enabled)
+                            PlainBody(text: body.text, stripQuotes: !thread.isEmpty)
                         }
                         ForEach(body.attachments, id: \.self) { name in
                             Label(name, systemImage: "paperclip")
@@ -615,6 +629,7 @@ struct MessageView: View {
                                 .padding(.horizontal, 12).frame(height: 30)
                                 .overlay(Capsule().strokeBorder(Palette.hairline))
                         }
+                        if !thread.isEmpty { Conversation(messages: thread) }
                     } else {
                         ProgressView().controlSize(.small)
                     }
@@ -722,6 +737,135 @@ struct NoticeToast: View {
                     store.notice = nil
                 }
                 .accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+}
+
+
+/// Green when the provider verified the sender; amber, with why, when it
+/// couldn't; nothing when it didn't say (Search's two colours).
+struct TrustBadge: View {
+    let auth: MailAuth.Result
+    @State private var showing = false
+
+    var body: some View {
+        switch auth.verdict {
+        case .verified:
+            Label("Verified sender", systemImage: "checkmark.shield")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Palette.safe)
+                .padding(.horizontal, 10).frame(height: 24)
+                .background(Palette.wash, in: Capsule())
+                .help("Your provider checked that this mail really comes from the sender's domain (DMARC, DKIM, SPF).")
+        case .suspicious:
+            Button { showing.toggle() } label: {
+                Label("Look twice", systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Palette.unsafe)
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .background(Palette.unsafe.opacity(0.1), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showing) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Your provider couldn't verify the sender").font(.system(size: 13, weight: .semibold))
+                    ForEach(auth.reasons, id: \.self) { Text("• " + $0).font(.system(size: 12)) }
+                    Text("Don't click links or open attachments unless you expected this mail.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                .padding(16).frame(width: 320)
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
+/// Plain text, with the quote of the answered mail folded away when the
+/// conversation shows it anyway.
+struct PlainBody: View {
+    let text: String
+    let stripQuotes: Bool
+    @State private var showQuote = false
+
+    var body: some View {
+        let stripped = Quotes.strip(text)
+        let folded = stripQuotes && stripped.hidden && !showQuote
+        VStack(alignment: .leading, spacing: 10) {
+            Text(text.isEmpty ? "This message has no text." : (folded ? stripped.text : text))
+                .font(.system(size: 14))
+                .lineSpacing(5)
+                .textSelection(.enabled)
+            if stripQuotes && stripped.hidden {
+                Button(showQuote ? "Hide quoted text" : "Quoted text hidden · it's below") { showQuote.toggle() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .background(Palette.wash, in: Capsule())
+            }
+        }
+    }
+}
+
+/// The rest of the conversation, newest first: the closest one with two
+/// lines, older ones a line each, any of them opened in place.
+struct Conversation: View {
+    @Environment(MailStore.self) private var store
+    let messages: [MessageSummary]
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                Text("In this conversation · \(messages.count)").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+            }
+            .padding(.top, 12).padding(.bottom, 6)
+            ForEach(Array(messages.enumerated()), id: \.element.id) { index, m in
+                let expanded = open.contains(m.id)
+                Button {
+                    if expanded { open.remove(m.id) } else {
+                        open.insert(m.id)
+                        Task { await store.ensureBody(m) }
+                    }
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(m.from.initials)
+                            .font(.system(size: index == 0 ? 10.5 : 8.5, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                            .frame(width: index == 0 ? 28 : 22, height: index == 0 ? 28 : 22)
+                            .background(Palette.wash, in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 8) {
+                                Text(m.from.email.lowercased() == m.accountID ? "You" : m.from.display).font(.system(size: 12.5, weight: .semibold))
+                                if !expanded && index > 0 {
+                                    Text(m.subject).font(.system(size: 12.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                                }
+                                Spacer()
+                                Text(MessageRow.time(m.date)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                            }
+                            if expanded {
+                                if let body = store.bodies[m.id] {
+                                    Text(Quotes.strip(body.text).text.isEmpty ? body.text : Quotes.strip(body.text).text)
+                                        .font(.system(size: 13.5)).lineSpacing(4)
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                } else {
+                                    ProgressView().controlSize(.small)
+                                }
+                            } else if index == 0 {
+                                Text(m.subject).font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(2)
+                            }
+                        }
+                    }
+                    .padding(.vertical, index == 0 || expanded ? 10 : 6)
+                    .padding(.horizontal, 10)
+                    .background(expanded ? Palette.hover : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(expanded ? "Folds this message" : "Opens this message here")
+            }
         }
     }
 }

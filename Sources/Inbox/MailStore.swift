@@ -58,17 +58,39 @@ final class MailStore {
         messages = db.messages().filter { known.contains($0.accountID) }
     }
 
+    var query: SearchQuery { SearchQuery(filter) }
+
     private func updateSearch() {
-        let typed = filter.trimmingCharacters(in: .whitespaces)
-        searchIDs = typed.isEmpty ? nil : Set(db.search(typed))
+        let words = query.words
+        searchIDs = words.isEmpty ? nil : Set(db.search(words))
     }
 
     var visibleMessages: [MessageSummary] {
         // Search covers every mailbox; otherwise the list is what the place holds.
-        messages.filter { m in
-            (selectedAccount == nil || m.accountID == selectedAccount) &&
-            (searchIDs.map { $0.contains(m.id) } ?? isIn(m, place))
+        let q = query
+        return messages.filter { m in
+            guard selectedAccount == nil || m.accountID == selectedAccount else { return false }
+            if q.isEmpty { return isIn(m, place) }
+            return (searchIDs?.contains(m.id) ?? true) && q.matches(m)
         }
+    }
+
+    /// Adds or takes away a filter word (is:unread, is:flagged) in the search.
+    func toggle(_ token: String) {
+        var words = filter.split(whereSeparator: \.isWhitespace).map(String.init)
+        if let i = words.firstIndex(where: { $0.lowercased() == token }) { words.remove(at: i) } else { words.append(token) }
+        filter = words.joined(separator: " ")
+    }
+
+    /// The conversation a message belongs to, newest first, it included.
+    func conversation(of m: MessageSummary) -> [MessageSummary] {
+        Threads.conversation(of: m, in: messages.filter { $0.accountID == m.accountID })
+    }
+
+    /// The body of a mail in a conversation, fetched if it isn't kept (not marked read).
+    func ensureBody(_ m: MessageSummary) async {
+        if bodies[m.id] == nil, let kept = db.body(of: m) { bodies[m.id] = kept }
+        if bodies[m.id] == nil { await loadBody(m, markSeen: false) }
     }
 
     // MARK: Folders
@@ -214,7 +236,13 @@ final class MailStore {
         refreshing = true
         defer { refreshing = false; lastRefresh = Date() }
         await withTaskGroup(of: Void.self) { group in
-            for account in accounts { group.addTask { await self.refresh(account) } }
+            for account in accounts {
+                group.addTask {
+                    await self.refresh(account)
+                    // Sent too, so your own replies are in conversations.
+                    if let sent = await self.folder(.sent, of: account.id) { await self.refresh(account, mailbox: sent.name) }
+                }
+            }
         }
         await prefetchCodes()
     }
