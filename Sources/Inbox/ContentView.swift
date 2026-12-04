@@ -472,7 +472,7 @@ struct MessageRow: View {
                     .font(.system(size: 12.5, weight: message.seen ? .regular : .semibold))
                     .lineLimit(1)
                 if let code {
-                    CodeChip(code: code).padding(.top, 3)
+                    CodeChip(code: code, messageID: message.id).padding(.top, 3)
                 }
             }
         }
@@ -499,14 +499,16 @@ struct MessageRow: View {
 
 /// The code and a Copy button, in Search's safe green.
 struct CodeChip: View {
+    @Environment(MailStore.self) private var store
     let code: String
+    let messageID: String
     @State private var copied = false
 
     var body: some View {
         HStack(spacing: 8) {
             Text(code).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(Palette.safe)
             Button(copied ? "Copied" : "Copy") {
-                Clipboard.copyConcealed(code)
+                store.copyCode(code, from: messageID)
                 copied = true
             }
             .buttonStyle(.plain)
@@ -592,7 +594,7 @@ struct MessageView: View {
                         VStack(spacing: 10) {
                             Text("Found in this message").font(.system(size: 12)).foregroundStyle(Palette.muted)
                             Text(code).font(.system(size: 30, weight: .semibold, design: .monospaced)).kerning(3)
-                            CodeChip(code: code)
+                            CodeChip(code: code, messageID: m.id)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(18)

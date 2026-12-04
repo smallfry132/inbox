@@ -25,13 +25,13 @@ the parts that aren't UI.
 - SMTP: compose, reply, forward [02]; Outbox with retries, undo send [18, 20] — done (0.3.0)
 - Folders and Gmail labels in the column; archive, delete, flag, move — done (0.4.0)
 
-## 3 · Codes everywhere — next
+## 3 · Codes everywhere — done (0.5.0)
 
 - Dynamic Island panel at the notch, a drawn pill on other Macs [07]
 - Notifications with Copy and Delete; delete after copy [i3]
 - Settings › Codes and Privacy [08]
 
-## 4 · Reading
+## 4 · Reading — next
 
 - HTML in WKWebView with JavaScript off, remote images and tracking pixels blocked [08]
 - Verified-sender chip from Authentication-Results (DKIM, SPF, DMARC) [01]

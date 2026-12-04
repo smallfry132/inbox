@@ -166,6 +166,7 @@ final class MailStore {
         try await client.login(user: account.username, password: password)
         await client.logout()
         try Keychain.save(password, for: account.id)
+        passwords[account.id] = password
         accounts.removeAll { $0.id == account.id }
         accounts.append(account)
         save()
@@ -177,6 +178,7 @@ final class MailStore {
         watchers.removeValue(forKey: id)?.cancel()
         live.remove(id)
         Keychain.delete(for: id)
+        passwords[id] = nil
         accounts.removeAll { $0.id == id }
         db.removeAccount(id)
         messages.removeAll { $0.accountID == id }
@@ -186,6 +188,18 @@ final class MailStore {
         if selectedAccount == id { selectedAccount = nil }
         outbox = db.outbox()
         save()
+    }
+
+    /// App passwords, read from the keychain once per session and off the
+    /// main thread: if macOS asks whether Inbox may read them, the window
+    /// keeps working while it waits for an answer.
+    private var passwords: [String: String] = [:]
+
+    private func password(_ account: String) async -> String? {
+        if let known = passwords[account] { return known }
+        let read = await Task.detached { Keychain.password(for: account) }.value
+        if let read { passwords[account] = read }
+        return read
     }
 
     private func save() {
@@ -210,12 +224,13 @@ final class MailStore {
     /// mail, read and flag changes, deletions), merged into what's kept.
     /// The inbox's refresh lists the folders too.
     func refresh(_ account: Account, mailbox: String = "INBOX") async {
-        guard let password = Keychain.password(for: account.id) else {
+        guard let password = await password(account.id) else {
             errors[account.id] = "No app password in the keychain."
             return
         }
         do {
             let started = Date()
+            let known = Set(messages.filter { $0.accountID == account.id && $0.mailbox == mailbox }.map(\.id))
             let first = db.count(account: account.id, mailbox: mailbox) == 0
             let fetched = try await Self.fetchList(account, password: password, mailbox: mailbox,
                                                    count: first ? (mailbox == "INBOX" ? 500 : 200) : 50, listFolders: mailbox == "INBOX")
@@ -235,9 +250,69 @@ final class MailStore {
             reloadMessages()
             updateSearch()
             lastRefresh = Date()
+            if mailbox == "INBOX" {
+                let news = Announce.news(known: known, now: messages.filter { $0.accountID == account.id && $0.mailbox == "INBOX" })
+                if !news.isEmpty { Task { await announce(news) } }
+            }
         } catch {
             errors[account.id] = error.localizedDescription
         }
+    }
+
+    // MARK: Codes and notifications
+
+    /// Settings › Codes; read when needed, so a change applies at once.
+    private func setting(_ key: String, _ fallback: Bool) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? fallback
+    }
+
+    /// New mail: its text is fetched (not marked read) to look for a code.
+    /// A code goes to the notch and a notification with Copy; other mail
+    /// gets a plain notification.
+    private func announce(_ news: [MessageSummary]) async {
+        for m in news.prefix(10) {
+            if setting("findCodes", true), bodies[m.id] == nil, db.body(of: m) == nil { await loadBody(m, markSeen: false) }
+            let name = account(m.accountID)?.provider.name ?? ""
+            if setting("findCodes", true), let code = code(for: m) {
+                if setting("codesAtNotch", true) {
+                    Island.shared.present(.init(messageID: m.id, sender: m.from.display, account: name,
+                                                mark: account(m.accountID)?.provider.mark ?? "", code: code))
+                }
+                if setting("notifyCodes", true) {
+                    Notifier.code(code, in: m, account: name, showCode: setting("codeInNotification", true))
+                }
+            } else if setting("notifyMail", true) {
+                Notifier.mail(m, account: name)
+            }
+        }
+    }
+
+    /// Copies a code, hidden from clipboard managers and gone after 90 s;
+    /// with "Delete after copying" on, the mail goes to Trash.
+    func copyCode(_ code: String, from id: String) {
+        Clipboard.copyConcealed(code)
+        Notifier.withdraw(id)
+        if setting("deleteAfterCopy", false), let m = messages.first(where: { $0.id == id }) { delete(m) }
+    }
+
+    func delete(id: String) {
+        Notifier.withdraw(id)
+        if let m = messages.first(where: { $0.id == id }) { delete(m) }
+    }
+
+    /// Brings the window forward on a message, from the notch or a notification.
+    func reveal(_ id: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
+        place = .role(.inbox)
+        Task { await open(id) }
+    }
+
+    /// The notch's buttons act through the store.
+    private func wireIsland() {
+        Island.shared.copy = { [weak self] item in self?.copyCode(item.code, from: item.messageID) }
+        Island.shared.show = { [weak self] item in self?.reveal(item.messageID) }
+        Island.shared.delete = { [weak self] item in self?.delete(id: item.messageID) }
     }
 
     nonisolated private static func fetchList(_ account: Account, password: String, mailbox: String, count: Int, listFolders: Bool) async throws
@@ -257,7 +332,7 @@ final class MailStore {
 
     /// Runs `change` on the message's mailbox in a connection of its own.
     private func onServer(_ m: MessageSummary, _ change: @escaping @Sendable (IMAPClient) async throws -> Void) async throws {
-        guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else {
+        guard let account = account(m.accountID), let password = await password(account.id) else {
             throw IMAPError.badInput("The account or its app password is gone.")
         }
         let client = account.client()
@@ -354,6 +429,7 @@ final class MailStore {
     func goLive() {
         startWatching()
         startSending()
+        wireIsland()
         guard pathMonitor == nil else { return }
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -409,7 +485,7 @@ final class MailStore {
         var backoff: Double = 5
         log.info("watch \(account.providerID, privacy: .public): start")
         while !Task.isCancelled {
-            guard let password = Keychain.password(for: account.id) else {
+            guard let password = await password(account.id) else {
                 log.error("watch \(account.providerID, privacy: .public): no password")
                 return
             }
@@ -524,7 +600,7 @@ final class MailStore {
     /// doubling up to 30 minutes.
     private func deliver(_ item: OutboxItem) async {
         defer { sending.remove(item.id); outbox = db.outbox() }
-        guard let account = account(item.account), let password = Keychain.password(for: account.id) else {
+        guard let account = account(item.account), let password = await password(account.id) else {
             db.recordFailure(item.id, error: "The account or its app password is gone.", retryAt: Date(), permanent: true)
             return
         }
@@ -585,7 +661,7 @@ final class MailStore {
     }
 
     private func markSeenOnServer(_ m: MessageSummary) async {
-        guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else { return }
+        guard let account = account(m.accountID), let password = await password(account.id) else { return }
         let client = account.client()
         do {
             try await client.connect()
@@ -611,7 +687,7 @@ final class MailStore {
     }
 
     private func loadBody(_ m: MessageSummary, markSeen: Bool) async {
-        guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else { return }
+        guard let account = account(m.accountID), let password = await password(account.id) else { return }
         do {
             let client = account.client()
             try await client.connect()

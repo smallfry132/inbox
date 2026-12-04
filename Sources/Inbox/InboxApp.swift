@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UserNotifications
 
 @main
 struct InboxApp: App {
@@ -10,6 +11,7 @@ struct InboxApp: App {
         WindowGroup("Inbox") {
             ContentView()
                 .environment(store)
+                .onAppear { Live.store = store }
                 .frame(minWidth: 960, minHeight: 600)
         }
         .windowStyle(.hiddenTitleBar)
@@ -21,13 +23,47 @@ struct InboxApp: App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+/// The window's store, for callbacks that come from outside SwiftUI.
+@MainActor enum Live {
+    static weak var store: MailStore?
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Notifier.setUp(delegate: self)
+        // INBOX_DEMO_ISLAND=1: shows a sample code at the notch, to check how it sits.
+        if ProcessInfo.processInfo.environment["INBOX_DEMO_ISLAND"] == "1" {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                Island.shared.present(.init(messageID: "demo", sender: "GitHub", account: "Gmail", mark: "G", code: "482 913"))
+                if ProcessInfo.processInfo.environment["INBOX_DEMO_OPEN"] == "1" { Island.shared.hover(true) }
+            }
+        }
         // Run from `swift run` without a bundle, the process starts as a
         // background tool; make it a regular app with a Dock icon.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
+    }
+
+    /// Shown even while Inbox is in front: a code is wanted now.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        guard let id = info["id"] as? String else { return }
+        let code = info["code"] as? String
+        let action = response.actionIdentifier
+        await MainActor.run {
+            switch action {
+            case "copy": if let code { Live.store?.copyCode(code, from: id) }
+            case "delete": Live.store?.delete(id: id)
+            default: Live.store?.reveal(id)
+            }
+        }
     }
 }
 

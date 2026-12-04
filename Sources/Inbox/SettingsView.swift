@@ -9,8 +9,9 @@ struct SettingsView: View {
         TabView {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
             AccountSettings().tabItem { Label("Accounts", systemImage: "at") }
+            CodeSettings().tabItem { Label("Codes", systemImage: "number") }
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 560, height: 460)
     }
 }
 
@@ -103,5 +104,38 @@ struct AccountSettings: View {
         } message: {
             Text("Its app password is deleted from the keychain. Your mail stays on the server.")
         }
+    }
+}
+
+
+/// Sign-in codes and notifications; each one can be off.
+struct CodeSettings: View {
+    @AppStorage("findCodes") private var findCodes = true
+    @AppStorage("codesAtNotch") private var atNotch = true
+    @AppStorage("notifyCodes") private var notifyCodes = true
+    @AppStorage("codeInNotification") private var codeInNotification = true
+    @AppStorage("deleteAfterCopy") private var deleteAfterCopy = false
+    @AppStorage("notifyMail") private var notifyMail = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Find sign-in codes in new mail", isOn: $findCodes)
+                Toggle("Show them at the notch", isOn: $atNotch).disabled(!findCodes)
+                Toggle("Notify with a Copy button", isOn: $notifyCodes).disabled(!findCodes)
+                Toggle("Show the code in the notification", isOn: $codeInNotification).disabled(!findCodes || !notifyCodes)
+                Toggle("Move the mail to Trash after copying its code", isOn: $deleteAfterCopy).disabled(!findCodes)
+            } footer: {
+                Text("Codes are found on this Mac and never sent anywhere. A copied code is hidden from clipboard managers and cleared after 90 seconds.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Notify about new mail", isOn: $notifyMail)
+            } footer: {
+                Text("Only while Inbox is open; it has no server to tell you otherwise. Allow notifications for Inbox in System Settings if none appear.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
