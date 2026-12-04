@@ -21,9 +21,6 @@ public enum IMAPError: LocalizedError, Equatable {
     }
 }
 
-/// A plain IMAP4rev1 client over TLS: one connection, one command at a time.
-/// shortcut: no IDLE, CONDSTORE or QRESYNC yet, so new mail comes on refresh;
-/// IDLE is milestone 2 (ROADMAP.md).
 /// How the connection is encrypted. There is deliberately no plain-text
 /// option: an app password must never cross the network readable.
 public enum ConnectionSecurity: String, Codable, Sendable, CaseIterable {
@@ -35,11 +32,23 @@ public enum ConnectionSecurity: String, Codable, Sendable, CaseIterable {
     public var defaultPort: Int { self == .tls ? 993 : 143 }
 }
 
+/// The bytes under the client: a TLS stream to the server, or a scripted
+/// server in tests.
+protocol IMAPTransport: AnyObject, Sendable {
+    func write(_ data: Data) async throws
+    /// Some bytes; nil if none came within `timeout`. Throws `closed` at the end.
+    func read(timeout: TimeInterval) async throws -> Data?
+    func startTLS()
+    func close()
+}
+
+/// An IMAP4rev1 client: one connection, one command at a time, plus IDLE
+/// so the server can say when new mail arrives.
 public actor IMAPClient {
     private let host: String
     private let port: Int
     private let security: ConnectionSecurity
-    private var task: URLSessionStreamTask?
+    private var transport: IMAPTransport?
     private var buffer = Data()
     private var tagCounter = 0
     private let timeout: TimeInterval = 30
@@ -56,20 +65,19 @@ public actor IMAPClient {
     /// with Yandex under parallel connects); one retry after a moment.
     public func connect() async throws {
         do {
-            try await open()
+            try await start(StreamTransport(host: host, port: port, tls: security == .tls))
         } catch IMAPError.closed {
-            task?.cancel()
-            buffer.removeAll()
             try await Task.sleep(for: .milliseconds(500))
-            try await open()
+            try await start(StreamTransport(host: host, port: port, tls: security == .tls))
         }
     }
 
-    private func open() async throws {
-        let task = URLSession.shared.streamTask(withHostName: host, port: port)
-        if security == .tls { task.startSecureConnection() }
-        task.resume()
-        self.task = task
+    /// Reads the greeting on a fresh transport and, for STARTTLS, upgrades it.
+    func start(_ transport: IMAPTransport) async throws {
+        self.transport?.close()
+        self.transport = transport
+        buffer.removeAll()
+        tagCounter = 0
         let greeting = String(decoding: try await readResponse(), as: UTF8.self)
         guard greeting.uppercased().hasPrefix("* OK") || greeting.uppercased().hasPrefix("* PREAUTH")
         else { throw IMAPError.rejected(greeting) }
@@ -78,12 +86,21 @@ public actor IMAPClient {
             try await command("STARTTLS")
             // Bytes read before the handshake were sent in the clear; drop them (RFC 3501 §6.2.1).
             buffer.removeAll()
-            task.startSecureConnection()
+            transport.startTLS()
         }
     }
 
     public func login(user: String, password: String) async throws {
         _ = try await command("LOGIN \(try Self.quote(user)) \(try Self.quote(password))")
+    }
+
+    public func capabilities() async throws -> Set<String> {
+        var out = Set<String>()
+        for response in try await command("CAPABILITY") {
+            let words = String(decoding: response, as: UTF8.self).split(whereSeparator: \.isWhitespace)
+            if words.count > 1, words[1].uppercased() == "CAPABILITY" { out.formUnion(words.dropFirst(2).map { $0.uppercased() }) }
+        }
+        return out
     }
 
     /// Opens a mailbox and returns how many messages it holds.
@@ -130,10 +147,64 @@ public actor IMAPClient {
         _ = try await command("UID STORE \(uid) +FLAGS.SILENT (\\Seen)")
     }
 
+    /// Waits in IDLE (RFC 2177) until the selected mailbox changes (new mail,
+    /// a deletion, a flag) or `duration` passes, then ends IDLE. Returns
+    /// whether anything changed. Servers drop an IDLE after 30 minutes, so
+    /// callers re-enter it every 25. Checks for cancellation once a minute
+    /// at most, so a watcher stopped on sleep ends promptly.
+    public func idle(for duration: TimeInterval = 25 * 60, poll: TimeInterval = 60) async throws -> Bool {
+        guard let transport else { throw IMAPError.closed }
+        tagCounter += 1
+        let tag = "A\(tagCounter)"
+        try await transport.write(Data("\(tag) IDLE\r\n".utf8))
+        var changed = false
+
+        // The server says "+ idling" before it starts reporting.
+        while true {
+            let line = String(decoding: try await readResponse().prefix(200), as: UTF8.self)
+            if line.hasPrefix("+") { break }
+            if line.hasPrefix(tag + " ") { throw IMAPError.rejected(String(line.dropFirst(tag.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines)) }
+            if Self.isChange(line) { changed = true }
+        }
+
+        let deadline = Date().addingTimeInterval(duration)
+        while !changed, deadline.timeIntervalSinceNow > 0 {
+            try Task.checkCancellation()
+            do {
+                let response = try await readResponse(timeout: min(poll, max(deadline.timeIntervalSinceNow, 0.05)))
+                if Self.isChange(String(decoding: response.prefix(200), as: UTF8.self)) { changed = true }
+            } catch IMAPError.timedOut {
+                continue
+            }
+        }
+
+        try await transport.write(Data("DONE\r\n".utf8))
+        while true {
+            let line = String(decoding: try await readResponse().prefix(200), as: UTF8.self)
+            if line.hasPrefix(tag + " ") {
+                if line.dropFirst(tag.count + 1).uppercased().hasPrefix("OK") { return changed }
+                throw IMAPError.rejected(String(line.dropFirst(tag.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            if Self.isChange(line) { changed = true }
+        }
+    }
+
+    /// `* 12 EXISTS`, `* 3 EXPUNGE`, `* 4 FETCH (FLAGS …)`: the mailbox moved.
+    static func isChange(_ line: String) -> Bool {
+        let words = line.split(separator: " ", maxSplits: 3)
+        guard words.count >= 3, words[0] == "*", Int(words[1]) != nil else { return false }
+        return ["EXISTS", "EXPUNGE", "FETCH"].contains(words[2].uppercased().trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     public func logout() async {
         _ = try? await command("LOGOUT")
-        task?.cancel()
-        task = nil
+        close()
+    }
+
+    /// Drops the connection at once, without telling the server.
+    public func close() {
+        transport?.close()
+        transport = nil
     }
 
     // MARK: Wire
@@ -141,10 +212,10 @@ public actor IMAPClient {
     /// Sends one command and returns its untagged responses; throws on NO or BAD.
     @discardableResult
     func command(_ text: String) async throws -> [Data] {
-        guard let task else { throw IMAPError.closed }
+        guard let transport else { throw IMAPError.closed }
         tagCounter += 1
         let tag = "A\(tagCounter)"
-        try await task.write(Data("\(tag) \(text)\r\n".utf8), timeout: timeout)
+        try await transport.write(Data("\(tag) \(text)\r\n".utf8))
         var untagged: [Data] = []
         while true {
             let response = try await readResponse()
@@ -160,14 +231,31 @@ public actor IMAPClient {
     }
 
     /// One response: a line, plus any {n} literals and the lines after them.
-    private func readResponse() async throws -> Data {
-        var out = Data()
+    /// Nothing is taken from the buffer until the whole response is there,
+    /// so a timeout halfway loses nothing.
+    private func readResponse(timeout: TimeInterval? = nil) async throws -> Data {
         while true {
-            let line = try await readLine()
-            out.append(line)
-            guard let n = Self.literalLength(line) else { return out }
-            out.append(try await readExactly(n))
+            if let end = Self.responseEnd(buffer) {
+                let out = Data(buffer[buffer.startIndex..<end])
+                buffer = Data(buffer[end...])
+                return out
+            }
+            try await fill(timeout: timeout ?? self.timeout)
         }
+    }
+
+    /// Where the first complete response in `data` ends, or nil if more is needed.
+    static func responseEnd(_ data: Data) -> Data.Index? {
+        let crlf = Data("\r\n".utf8)
+        var mark = data.startIndex
+        while let r = data[mark...].range(of: crlf) {
+            let line = data[mark..<r.upperBound]
+            mark = r.upperBound
+            guard let n = literalLength(Data(line)) else { return mark }
+            guard data.endIndex - mark >= n else { return nil }
+            mark += n
+        }
+        return nil
     }
 
     static func literalLength(_ line: Data) -> Int? {
@@ -176,30 +264,10 @@ public actor IMAPClient {
         return Int(s[s.index(after: open)..<s.index(before: s.endIndex)].replacingOccurrences(of: "+", with: ""))
     }
 
-    private func readLine() async throws -> Data {
-        while true {
-            if let r = buffer.range(of: Data("\r\n".utf8)) {
-                let line = buffer[buffer.startIndex..<r.upperBound]
-                buffer = Data(buffer[r.upperBound...])
-                return Data(line)
-            }
-            try await fill()
-        }
-    }
-
-    private func readExactly(_ n: Int) async throws -> Data {
-        while buffer.count < n { try await fill() }
-        let out = Data(buffer.prefix(n))
-        buffer = Data(buffer.dropFirst(n))
-        return out
-    }
-
-    private func fill() async throws {
-        guard let task else { throw IMAPError.closed }
-        let (data, atEOF) = try await task.readData(ofMinLength: 1, maxLength: 65536, timeout: timeout)
-        if let data, !data.isEmpty { buffer.append(data); return }
-        if atEOF { throw IMAPError.closed }
-        throw IMAPError.timedOut
+    private func fill(timeout: TimeInterval) async throws {
+        guard let transport else { throw IMAPError.closed }
+        guard let data = try await transport.read(timeout: timeout) else { throw IMAPError.timedOut }
+        buffer.append(data)
     }
 
     /// A quoted string; CR and LF can't be sent that way, so they're refused.
@@ -208,4 +276,29 @@ public actor IMAPClient {
         guard !s.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) else { throw IMAPError.badInput("Line breaks aren't allowed here.") }
         return "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
+}
+
+/// TLS (or STARTTLS-upgradable) TCP through URLSessionStreamTask.
+final class StreamTransport: IMAPTransport, @unchecked Sendable {
+    private let task: URLSessionStreamTask
+
+    init(host: String, port: Int, tls: Bool) {
+        task = URLSession.shared.streamTask(withHostName: host, port: port)
+        if tls { task.startSecureConnection() }
+        task.resume()
+    }
+
+    func write(_ data: Data) async throws {
+        try await task.write(data, timeout: 30)
+    }
+
+    func read(timeout: TimeInterval) async throws -> Data? {
+        let (data, atEOF) = try await task.readData(ofMinLength: 1, maxLength: 65536, timeout: timeout)
+        if let data, !data.isEmpty { return data }
+        if atEOF { throw IMAPError.closed }
+        return nil
+    }
+
+    func startTLS() { task.startSecureConnection() }
+    func close() { task.cancel() }
 }

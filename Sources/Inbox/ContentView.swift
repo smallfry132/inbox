@@ -50,7 +50,10 @@ struct ContentView: View {
         .background(LightsAnchor(vertical: compact, stackX: Metrics.iconColumn / 2))
         .background(ArrowKeys { delta in Task { await store.step(delta) } })
         .sheet(isPresented: $addingAccount) { AddAccountView() }
-        .task { await store.refresh() }
+        .task {
+            await store.refresh()
+            store.goLive()
+        }
     }
 }
 
@@ -257,6 +260,8 @@ struct Sidebar: View {
     private var footer: String {
         let n = store.accounts.count
         let accounts = n == 1 ? "1 account" : "\(n) accounts"
+        if store.offline { return "\(accounts) · offline" }
+        if n > 0, store.live.count == n { return "\(accounts) · live" }
         if store.refreshing { return "\(accounts) · checking…" }
         guard let last = store.lastRefresh else { return accounts }
         return "\(accounts) · updated \(last.formatted(date: .omitted, time: .shortened))"
