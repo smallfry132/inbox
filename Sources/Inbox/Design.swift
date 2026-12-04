@@ -38,8 +38,10 @@ enum Metrics {
     /// Search's least and most for the column; narrower folds to icons.
     static let sideMin: Double = 176
     static let sideMax: Double = 440
-    /// The icon strip: the traffic lights' width plus air (they run 19–79).
-    static let strip76: Double = 76
+    /// The icon strip, Search's iconColumn: the lights stacked fit in 52.
+    static let iconColumn: Double = 52
+    /// The band the three lights take stacked at its top (Search's iconLights).
+    static let iconLights: CGFloat = 80
     static let cardGap: CGFloat = 8
     static let cardRadius: CGFloat = 10
     static let rowRadius: CGFloat = 9

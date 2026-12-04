@@ -13,14 +13,14 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             Sidebar(addingAccount: $addingAccount, compact: compact)
-                .frame(minWidth: compact ? Metrics.strip76 : Metrics.sideMin, idealWidth: compact ? Metrics.strip76 : sidebarWidth,
-                       maxWidth: compact ? Metrics.strip76 : sidebarWidth)
+                .frame(minWidth: compact ? Metrics.iconColumn : Metrics.sideMin, idealWidth: compact ? Metrics.iconColumn : sidebarWidth,
+                       maxWidth: compact ? Metrics.iconColumn : sidebarWidth)
             // Narrower than the column's least, it folds to the icon strip;
             // pulled back out past it, it opens again (Search's Narrow to icons).
             ResizeGrip(width: $sidebarWidth, range: 0...Metrics.sideMax) { w in
-                w < Metrics.sideMin - 40 ? Metrics.strip76 - 1 : max(w, Metrics.sideMin)
+                w < Metrics.sideMin - 40 ? Metrics.iconColumn - 1 : max(w, Metrics.sideMin)
             } toggle: {
-                sidebarWidth = compact ? Double(Metrics.side) : Metrics.strip76 - 1
+                sidebarWidth = compact ? Double(Metrics.side) : Metrics.iconColumn - 1
             }
             if store.accounts.isEmpty {
                 Welcome(addingAccount: $addingAccount)
@@ -43,7 +43,7 @@ struct ContentView: View {
         .background(Palette.frame)
         .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(Palette.ink)
-        .background(LightsAnchor(vertical: compact, stackX: Metrics.strip76 / 2))
+        .background(LightsAnchor(vertical: compact, stackX: Metrics.iconColumn / 2))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .task { await store.refresh() }
     }

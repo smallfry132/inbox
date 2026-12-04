@@ -14,12 +14,12 @@ final class Lights: NSObject {
     static let stackTop: CGFloat = 22
     /// How tall the title bar is with the three stacked: the strip's
     /// content starts below this.
-    static var stackedHeight: CGFloat { stackTop + 2 * 20 + 22 }
+    static var stackedHeight: CGFloat { Metrics.iconLights }
 
     private weak var window: NSWindow?
     var vertical = false { didSet { if vertical != oldValue { place() } } }
     /// Where the stack's centre goes across, for the strip's width.
-    var stackX: CGFloat = 38
+    var stackX: CGFloat = 26
     private let spacing: CGFloat
     private var placing = false
 
@@ -84,7 +84,7 @@ struct LightsAnchor: NSViewRepresentable {
     final class Anchor: NSView {
         var lights: Lights?
         var vertical = false
-        var stackX: CGFloat = 38
+        var stackX: CGFloat = 26
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
