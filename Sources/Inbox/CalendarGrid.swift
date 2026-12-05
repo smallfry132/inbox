@@ -7,6 +7,8 @@ struct CalendarMain: View {
     let model: CalendarModel
     @AppStorage("calendarMode") private var mode = Mode.week
     @State private var anchor = Date()
+    /// The event clicked last, shown in the panel on the right.
+    @State private var selected: EKEvent?
 
     enum Mode: String, CaseIterable { case next = "Next", week = "Week", month = "Month" }
 
@@ -38,16 +40,26 @@ struct CalendarMain: View {
             Divider().overlay(Palette.hairline)
             switch mode {
             case .next: Agenda(model: model)
-            case .week: WeekGrid(model: model, start: weekStart)
+            case .week: WeekGrid(model: model, start: weekStart, selected: $selected)
             case .month: MonthGrid(model: model, month: anchor) { day in anchor = day; mode = .week }
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if let e = selected, mode == .week {
+                EventDetail(event: e) { selected = nil }
+                    .padding(.top, Metrics.strip + 40).padding(.trailing, 14)
+                    .transition(.opacity)
+            }
+        }
+        .onChange(of: mode) { selected = nil }
+        .onChange(of: anchor) { selected = nil }
         // ⌘← / ⌘→ step, ⌘T today, as in Calendar.
         .background {
             Group {
                 Button("") { step(-1) }.keyboardShortcut(.leftArrow, modifiers: .command)
                 Button("") { step(1) }.keyboardShortcut(.rightArrow, modifiers: .command)
                 Button("") { anchor = Date() }.keyboardShortcut("t", modifiers: .command)
+                Button("") { selected = nil }.keyboardShortcut(.cancelAction)
             }
             .hidden()
         }
@@ -77,9 +89,9 @@ struct CalendarMain: View {
 struct WeekGrid: View {
     let model: CalendarModel
     let start: Date
-    @State private var picked: String?
+    @Binding var selected: EKEvent?
     private let hour: CGFloat = 44
-    private let gutter: CGFloat = 46
+    private let gutter: CGFloat = 54
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
@@ -111,9 +123,13 @@ struct WeekGrid: View {
                 HStack(alignment: .top, spacing: 0) {
                     Text("all-day").font(.system(size: 9.5)).foregroundStyle(Palette.muted).frame(width: gutter, alignment: .trailing).padding(.trailing, 6)
                     ForEach(days, id: \.self) { day in
+                        let today = allDay.filter { Self.touches($0, day) }
                         VStack(spacing: 2) {
-                            ForEach(allDay.filter { Self.touches($0, day) }.prefix(3), id: \.occurrenceID) { e in
-                                chip(e, line: e.title ?? "")
+                            ForEach(today.prefix(3), id: \.occurrenceID) { e in
+                                chip(e, line: e.title ?? "").frame(height: 20)
+                            }
+                            if today.count > 3 {
+                                Text("\(today.count - 3) more").font(.system(size: 10)).foregroundStyle(Palette.muted)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .top)
@@ -121,6 +137,7 @@ struct WeekGrid: View {
                     }
                 }
                 .padding(.bottom, 4)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Divider().overlay(Palette.hairline)
             ScrollViewReader { proxy in
@@ -128,8 +145,8 @@ struct WeekGrid: View {
                     HStack(alignment: .top, spacing: 0) {
                         VStack(spacing: 0) {
                             ForEach(0..<24, id: \.self) { h in
-                                Text(h == 0 ? "" : cal.date(bySettingHour: h, minute: 0, second: 0, of: start)!.formatted(date: .omitted, time: .shortened))
-                                    .font(.system(size: 9.5)).foregroundStyle(Palette.muted)
+                                Text(h == 0 ? "" : cal.date(bySettingHour: h, minute: 0, second: 0, of: start)!.formatted(.dateTime.hour()))
+                                    .font(.system(size: 9.5)).foregroundStyle(Palette.muted).lineLimit(1).fixedSize()
                                     .frame(width: gutter - 6, height: hour, alignment: .topTrailing)
                                     .offset(y: -6)
                                     .id(h)
@@ -186,22 +203,20 @@ struct WeekGrid: View {
     /// An event as a coloured block; click for its details.
     private func chip(_ e: EKEvent, line: String, time: Date? = nil, tall: Bool = false) -> some View {
         let colour = Color(cgColor: e.calendar.cgColor)
-        return Button { picked = e.occurrenceID } label: {
+        let on = selected?.occurrenceID == e.occurrenceID
+        return Button { selected = on ? nil : e } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(line).font(.system(size: 11, weight: .medium)).lineLimit(tall ? 2 : 1)
                 if tall, let time { Text(time.formatted(date: .omitted, time: .shortened)).font(.system(size: 10)).foregroundStyle(Palette.muted) }
             }
             .padding(.horizontal, 5).padding(.vertical, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(colour.opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(colour.opacity(on ? 0.45 : 0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1.5).fill(colour).frame(width: 3) }
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .popover(isPresented: Binding(get: { picked == e.occurrenceID }, set: { if !$0 { picked = nil } })) {
-            EventRow(event: e).padding(12).frame(width: 320)
-        }
         .accessibilityLabel("\(line), \(e.startDate.formatted(date: .abbreviated, time: e.isAllDay ? .omitted : .shortened))")
     }
 
@@ -283,5 +298,73 @@ struct MonthGrid: View {
         .buttonStyle(.plain)
         .help("Show the week of \(day.formatted(date: .complete, time: .omitted))")
         .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(events.count) events")
+    }
+}
+
+/// What Calendar would show for an event: when, where, which calendar,
+/// notes, link, who's invited; Join and Open in Calendar.
+struct EventDetail: View {
+    let event: EKEvent
+    var close: () -> Void
+
+    var body: some View {
+        let join = MeetingLink.find(in: event.url?.absoluteString, event.location, event.notes)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 2).fill(Color(cgColor: event.calendar.cgColor)).frame(width: 4, height: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(event.title ?? "").font(.system(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text(event.calendar.title).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                }
+                Spacer()
+                Door(icon: "xmark", help: "Close (esc)", action: close)
+            }
+            Label(when, systemImage: "clock").font(.system(size: 12.5))
+            if event.hasRecurrenceRules { Label("Repeats", systemImage: "repeat").font(.system(size: 12.5)) }
+            if let place = event.location, !place.isEmpty {
+                Label(place, systemImage: "mappin.and.ellipse").font(.system(size: 12.5)).lineLimit(3).textSelection(.enabled)
+            }
+            if let people = event.attendees, !people.isEmpty {
+                Label("\(people.count) invited", systemImage: "person.2").font(.system(size: 12.5))
+                    .help(people.compactMap(\.name).joined(separator: ", "))
+            }
+            if let url = event.url, join == nil {
+                Button { LinkOpener.open(url) } label: { Label(url.host ?? url.absoluteString, systemImage: "link") }
+                    .buttonStyle(.link).font(.system(size: 12.5))
+            }
+            if let notes = event.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+                ScrollView { Text(notes).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(maxHeight: 140)
+            }
+            HStack {
+                if let join { Button("Join") { LinkOpener.open(join) }.keyboardShortcut(.defaultAction) }
+                Spacer()
+                Button("Open in Calendar") {
+                    let id = event.calendarItemIdentifier.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+                    if let url = URL(string: "ical://ekevent/\(id)?method=show&options=more") { NSWorkspace.shared.open(url) }
+                }
+            }
+            .font(.system(size: 12))
+        }
+        .padding(14)
+        .frame(width: 300)
+        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+    }
+
+    private var when: String {
+        if event.isAllDay {
+            let last = event.endDate.addingTimeInterval(-1)
+            let same = Calendar.current.isDate(event.startDate, inSameDayAs: last)
+            let day = event.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return same ? "\(day), all day" : "\(day) – \(last.formatted(.dateTime.day().month(.wide))), all day"
+        }
+        var s = "\(event.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())) – \(event.endDate.formatted(date: .omitted, time: .shortened))"
+        if let zone = event.timeZone, zone.secondsFromGMT(for: event.startDate) != TimeZone.current.secondsFromGMT(for: event.startDate) {
+            s += " · \(DateChips.written(event.startDate, in: zone))"
+        }
+        return s
     }
 }
