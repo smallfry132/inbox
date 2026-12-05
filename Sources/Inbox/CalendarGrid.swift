@@ -41,7 +41,7 @@ struct CalendarMain: View {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue.ui).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
-                .help("Next ⌘1 · Week ⌘2 · Month ⌘3".ui)
+                .help("Next N · Week W · Month M".ui)
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) } label: {
                     Image(systemName: "arrow.up.forward.app")
                 }
@@ -89,7 +89,12 @@ struct CalendarMain: View {
         .onChange(of: mode) { selected = nil }
         .onChange(of: anchor) { selected = nil }
         // Two fingers sideways on the trackpad: the next or previous week or month.
-        .onAppear { swipes = CalendarSwipe { step($0) } }
+        .onAppear {
+            swipes = CalendarSwipe { step($0) } view: { new in
+                from = nil
+                withAnimation(Motion.quick(reduce)) { mode = new }
+            }
+        }
         .onDisappear { swipes = nil }
         // ⌘← / ⌘→ step, ⌘T today, as in Calendar.
         .background {
@@ -524,14 +529,24 @@ struct ProposeItem: Identifiable {
 }
 
 /// A two-finger swipe sideways, as Calendar pages weeks: one step per swipe, in the direction
-/// the fingers move (left: forward), whichever way the Mac's scrolling is set.
+/// the fingers move (left: forward), whichever way the Mac's scrolling is set. And N, W, M for
+/// Next, Week, Month, as in Google Calendar, unless a text field is being typed in.
 @MainActor final class CalendarSwipe {
     nonisolated(unsafe) private var monitor: Any?
+    nonisolated(unsafe) private var keys: Any?
     private var dx: CGFloat = 0
     private var dy: CGFloat = 0
     private var done = false
 
-    init(_ step: @escaping (Int) -> Void) {
+    init(_ step: @escaping (Int) -> Void, view: @escaping (CalendarMain.Mode) -> Void) {
+        keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let typing = NSApp.keyWindow?.firstResponder is NSText
+            guard !typing, event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function]).isEmpty,
+                  let mode = ["n": CalendarMain.Mode.next, "w": .week, "m": .month][event.charactersIgnoringModifiers?.lowercased() ?? ""]
+            else { return event }
+            view(mode)
+            return nil
+        }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self, event.hasPreciseScrollingDeltas else { return event }
             if event.phase == .began { dx = 0; dy = 0; done = false }
@@ -547,5 +562,8 @@ struct ProposeItem: Identifiable {
         }
     }
 
-    deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+    deinit {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        if let keys { NSEvent.removeMonitor(keys) }
+    }
 }
