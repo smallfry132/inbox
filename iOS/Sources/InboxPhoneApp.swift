@@ -1,15 +1,32 @@
 import SwiftUI
+import BackgroundTasks
 import InboxCore
 
 @main
 struct InboxPhoneApp: App {
+    @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var delegate
     @State private var store = PhoneStore()
+    @Environment(\.scenePhase) private var phase
+    nonisolated static let refreshTask = "io.github.smallfry132.inbox.refresh"
 
     var body: some Scene {
         WindowGroup {
             // Greyscale with green for meaning (i1–i14): no system blue on buttons and links.
             RootView().environment(store).tint(Ink.ink)
         }
+        .onChange(of: phase) { _, now in if now == .background { Self.scheduleRefresh() } }
+        // i4 · "When iPhone allows": iOS wakes Inbox now and then, it checks and notifies.
+        .backgroundTask(.appRefresh(Self.refreshTask)) {
+            Self.scheduleRefresh()
+            await store.refresh()
+        }
+    }
+
+    /// Asks iOS to wake Inbox in about 15 minutes; iOS decides when, by how often it's opened.
+    nonisolated static func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTask)
+        request.earliestBeginDate = Date().addingTimeInterval(15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
     }
 }
 
@@ -43,6 +60,19 @@ struct RootView: View {
         }
         .sheet(isPresented: $adding) { AddAccountView() }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(start: $0) }
+        // A notification tapped: its mail.
+        .onChange(of: store.opening) { _, id in
+            guard let id else { return }
+            path = [id]
+            store.opening = nil
+        }
+        // While Inbox is open: a look every minute (iOS allows no lasting connection in the background).
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if UIApplication.shared.applicationState == .active { await store.refresh() }
+            }
+        }
         .overlay(alignment: .bottom) { UndoToast() }
     }
 }

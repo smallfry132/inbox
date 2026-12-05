@@ -32,6 +32,7 @@ final class PhoneStore {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // shortcut: a database that can't open falls back to memory; the Mac shows an error instead.
         db = (try? MailDB(path: dir.appendingPathComponent("mail.sqlite").path)) ?? (try! MailDB(path: ":memory:"))
+        Self.live = self
         if demo { loadDemo(); return }
         if let data = UserDefaults.standard.data(forKey: Self.accountsKey),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
@@ -96,6 +97,7 @@ final class PhoneStore {
         accounts.append(account)
         save()
         await refresh(account)
+        await PhoneNotifier.ask()
     }
 
     func remove(_ account: Account) {
@@ -127,6 +129,7 @@ final class PhoneStore {
         }
         do {
             let first = db.count(account: account.id) == 0
+            let known = Set(messages.filter { $0.accountID == account.id }.map(\.id))
             let fetched = try await Self.fetch(account, password: password, count: first ? 200 : 50)
             if let listed = fetched.folders {
                 db.saveFolders(listed, account: account.id)
@@ -139,10 +142,33 @@ final class PhoneStore {
             _ = db.deleteMissing(account: account.id, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
             errors[account.id] = nil
             reload()
+            // New since the last look, unread, recent: a notification each (none on a first sync).
+            let news = Announce.news(known: known, now: messages.filter { $0.accountID == account.id })
+            if !news.isEmpty { await announce(news, account: account, password: password) }
         } catch {
             errors[account.id] = error.localizedDescription
         }
     }
+
+    /// The text of new mail, fetched without marking it read, to find a code; then a notification.
+    private func announce(_ news: [MessageSummary], account: Account, password: String) async {
+        for m in news.prefix(10) {
+            if db.body(of: m) == nil, let raw = try? await onServer(m, { try await $0.fetchRaw(uid: m.uid) }) {
+                db.saveBody(MIME.body(of: raw), for: m)
+            }
+            codes[m.id] = nil
+            if let code = code(for: m) {
+                PhoneNotifier.code(code, in: m, account: account.provider.name)
+            } else {
+                PhoneNotifier.mail(m, account: account.provider.name)
+            }
+        }
+    }
+
+    /// A notification tapped: the mail to open (RootView pushes it).
+    var opening: String?
+    /// The store the notification buttons reach, from outside SwiftUI.
+    nonisolated(unsafe) static weak var live: PhoneStore?
 
     nonisolated private static func fetch(_ account: Account, password: String, count: Int)
         async throws -> (list: [MessageSummary], validity: UInt32?, folders: [Folder]?) {

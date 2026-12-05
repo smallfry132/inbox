@@ -1,0 +1,85 @@
+import Foundation
+import UIKit
+import UserNotifications
+import InboxCore
+
+/// i3 · New mail and sign-in codes on the Lock Screen. A code is Time Sensitive, so it breaks
+/// through a Focus, with Copy Code and Delete; any other mail is a plain notification.
+enum PhoneNotifier {
+    static let codeCategory = "code"
+    static let mailCategory = "mail"
+
+    static func setUp(delegate: UNUserNotificationCenterDelegate) {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = delegate
+        let copy = UNNotificationAction(identifier: "copy", title: "Copy Code".ui, options: [], icon: UNNotificationActionIcon(systemImageName: "doc.on.doc"))
+        let delete = UNNotificationAction(identifier: "delete", title: "Delete".ui, options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "trash"))
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: codeCategory, actions: [copy, delete], intentIdentifiers: []),
+            UNNotificationCategory(identifier: mailCategory, actions: [], intentIdentifiers: []),
+        ])
+    }
+
+    /// Asked once there's mail to tell about (after the first account), not at first launch.
+    static func ask() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    static func code(_ code: String, in m: MessageSummary, account: String) {
+        let content = UNMutableNotificationContent()
+        content.title = m.from.display
+        content.subtitle = String(format: "Sign-in code · %@".ui, account)
+        content.body = code
+        content.categoryIdentifier = codeCategory
+        content.userInfo = ["id": m.id, "code": code]
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        post(content, id: m.id)
+    }
+
+    static func mail(_ m: MessageSummary, account: String) {
+        let content = UNMutableNotificationContent()
+        content.title = m.from.display
+        content.subtitle = account
+        content.body = m.subject.isEmpty ? "(no subject)".ui : m.subject
+        content.categoryIdentifier = mailCategory
+        content.userInfo = ["id": m.id]
+        content.sound = .default
+        content.threadIdentifier = m.accountID
+        post(content, id: m.id)
+    }
+
+    private static func post(_ content: UNNotificationContent, id: String) {
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+}
+
+/// Notifications' buttons and taps: Copy Code puts it on the clipboard (gone after 90 s),
+/// Delete moves the mail to the Trash, a tap opens it.
+final class PhoneAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        PhoneNotifier.setUp(delegate: self)
+        return true
+    }
+
+    /// In the app already: a banner all the same, the list shows the mail too.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        let action = response.actionIdentifier
+        let id = info["id"] as? String
+        let code = info["code"] as? String
+        await MainActor.run {
+            guard let store = PhoneStore.live else { return }
+            switch action {
+            case "copy": if let code { store.copy(code) }
+            case "delete": if let id, let m = store.messages.first(where: { $0.id == id }) { store.delete(m) }
+            case UNNotificationDefaultActionIdentifier: store.opening = id
+            default: break
+            }
+        }
+    }
+}
