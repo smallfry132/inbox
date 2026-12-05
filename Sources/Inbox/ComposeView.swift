@@ -7,6 +7,9 @@ struct ComposeView: View {
     @Environment(\.dismiss) private var dismiss
     let request: ComposeRequest
 
+    @State private var followUp = 0
+    @State private var choosing = false
+    @State private var later = Date().addingTimeInterval(3600)
     @State private var accountID = ""
     @State private var to = ""
     @State private var cc = ""
@@ -63,7 +66,34 @@ struct ComposeView: View {
                         .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
                 Spacer()
+                Menu {
+                    Picker("Remind me if no reply", selection: $followUp) {
+                        Text("Don't remind me").tag(0)
+                        Text("Remind me in 1 day if no reply").tag(1)
+                        Text("Remind me in 3 days if no reply").tag(3)
+                        Text("Remind me in a week if no reply").tag(7)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image(systemName: followUp > 0 ? "bell.badge" : "bell")
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+                .help(followUp > 0 ? "Reminds you in \(followUp) day\(followUp == 1 ? "" : "s") if nobody answers" : "Remind me if no reply")
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Menu {
+                    ForEach(Self.laterChoices(), id: \.title) { c in Button(c.title) { send(at: c.date) } }
+                    Divider()
+                    Button("Choose a Time…") { choosing = true }
+                } label: { Text("Send Later") }
+                .fixedSize()
+                .popover(isPresented: $choosing) {
+                    VStack(alignment: .trailing, spacing: 10) {
+                        DatePicker("Send at", selection: $later, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                            .datePickerStyle(.graphical).labelsHidden()
+                        Button("Schedule") { choosing = false; send(at: later) }.keyboardShortcut(.defaultAction)
+                    }
+                    .padding(14)
+                }
                 Button("Send") { send() }.keyboardShortcut(.return, modifiers: .command)
             }
             .padding(.horizontal, 16)
@@ -102,7 +132,19 @@ struct ComposeView: View {
 
     static func typed(_ a: Address) -> String { a.name.isEmpty ? a.email : "\(a.name) <\(a.email)>" }
 
-    private func send() {
+    /// Tomorrow morning and the like, from now.
+    static func laterChoices(now: Date = Date()) -> [(title: String, date: Date)] {
+        let cal = Calendar.current
+        func at(_ h: Int, daysFrom d: Int) -> Date { cal.date(bySettingHour: h, minute: 0, second: 0, of: cal.date(byAdding: .day, value: d, to: now)!)! }
+        var out: [(String, Date)] = [("In an hour", now.addingTimeInterval(3600))]
+        if cal.component(.hour, from: now) < 17 { out.append(("This evening, 18:00", at(18, daysFrom: 0))) }
+        out.append(("Tomorrow morning, 8:00", at(8, daysFrom: 1)))
+        let monday = cal.nextDate(after: now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime)!
+        out.append(("Monday morning, 8:00", monday))
+        return out.map { (title: $0.0, date: $0.1) }
+    }
+
+    private func send(at date: Date? = nil) {
         guard let account = store.account(accountID) else { error = "Choose an account to send from."; return }
         var message = request.message
         message.from = store.me(account)
@@ -112,7 +154,8 @@ struct ComposeView: View {
         message.subject = subject
         message.body = text
         do {
-            try store.queue(message, account: account)
+            try store.queue(message, account: account, at: date, followUp: followUp)
+            if let date { store.notice = "Scheduled for \(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())). Inbox needs to be open then." }
             dismiss()
         } catch {
             self.error = error.localizedDescription

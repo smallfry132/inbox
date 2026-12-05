@@ -87,11 +87,14 @@ final class MailStore {
     var visibleMessages: [MessageSummary] {
         // Search covers every mailbox; otherwise the list is what the place holds.
         let q = query
-        return messages.filter { m in
+        let shown = messages.filter { m in
             guard selectedAccount == nil || m.accountID == selectedAccount else { return false }
-            if q.isEmpty { return isIn(m, place) }
+            if q.isEmpty { return isIn(m, place) && (place == .snoozed || snoozed[m.id] == nil) }
             return (searchIDs?.contains(m.id) ?? true) && q.matches(m)
         }
+        // Back from snooze: on top, as if it had just come.
+        guard !resurfaced.isEmpty else { return shown }
+        return shown.sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
     }
 
     /// Adds or takes away a filter word (is:unread, is:flagged) in the search.
@@ -165,6 +168,8 @@ final class MailStore {
         case role(Folder.Role)
         /// One account's folder, by Folder.id.
         case folder(String)
+        /// Mail snoozed until later, from every account.
+        case snoozed
     }
 
     /// The account's folder for a role; INBOX even before folders are listed.
@@ -177,6 +182,7 @@ final class MailStore {
         switch place {
         case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox
         case .folder(let id): return "\(m.accountID)/\(m.mailbox)" == id
+        case .snoozed: return snoozed[m.id] != nil
         }
     }
 
@@ -187,6 +193,8 @@ final class MailStore {
             return accounts.filter { selectedAccount == nil || $0.id == selectedAccount }.compactMap { folder(role, of: $0.id) }
         case .folder(let id):
             return folders.filter { $0.id == id }
+        case .snoozed:
+            return []
         }
     }
 
@@ -228,6 +236,7 @@ final class MailStore {
             let account = selectedAccount.flatMap { self.account($0)?.provider.name }
             return role == .inbox && account == nil ? "All inboxes" : [account, role.title].compactMap { $0 }.joined(separator: " · ")
         case .folder(let id): return folders.first { $0.id == id }?.display ?? "Folder"
+        case .snoozed: return "Snoozed"
         }
     }
 
@@ -765,11 +774,78 @@ final class MailStore {
 
     static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
 
-    /// Queues a mail; it goes once the undo delay has passed.
-    func queue(_ message: OutgoingMessage, account: Account) throws {
+    /// Queues a mail; it goes once the undo delay has passed, or at `at`
+    /// (Send Later: while Inbox is open then, there's no server to send it).
+    func queue(_ message: OutgoingMessage, account: Account, at: Date? = nil, followUp days: Int? = nil) throws {
         try message.validate()
-        db.enqueue(OutboxItem(account: account.id, message: message, sendAfter: Date().addingTimeInterval(undoSeconds)))
+        db.enqueue(OutboxItem(account: account.id, message: message, sendAfter: at ?? Date().addingTimeInterval(undoSeconds)))
         outbox = db.outbox()
+        if let days, days > 0 {
+            followUps[message.messageID] = FollowUp(due: (at ?? Date()).addingTimeInterval(TimeInterval(days) * 86_400), subject: message.subject,
+                                                    to: message.to.first?.display ?? message.recipients.first ?? "")
+            Self.save(followUps, "followUps")
+        }
+    }
+
+    // MARK: Snooze and follow-ups
+
+    /// Message id → when it comes back. On this Mac.
+    private(set) var snoozed: [String: Date] = MailStore.load("snoozed") ?? [:]
+    /// Message id → when it came back, to put it on top.
+    private(set) var resurfaced: [String: Date] = MailStore.load("resurfaced") ?? [:]
+
+    struct FollowUp: Codable { var due: Date; var subject: String; var to: String }
+    /// Message-ID of a mail you sent → when to remind you if nobody answered.
+    private(set) var followUps: [String: FollowUp] = MailStore.load("followUps") ?? [:]
+
+    func snooze(_ m: MessageSummary, until: Date) {
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86)) {
+            snoozed[m.id] = until
+            resurfaced[m.id] = nil
+            if selectedMessage == m.id { selectedMessage = nil }
+        }
+        Self.save(snoozed, "snoozed"); Self.save(resurfaced, "resurfaced")
+        notice = "Snoozed until \(until.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))."
+    }
+
+    func unsnooze(_ m: MessageSummary) {
+        snoozed[m.id] = nil
+        resurfaced[m.id] = Date()
+        Self.save(snoozed, "snoozed"); Self.save(resurfaced, "resurfaced")
+    }
+
+    /// Every half minute: snoozed mail that's due comes back (with a
+    /// notification), and a sent mail nobody answered in time reminds you.
+    private func checkTimers() {
+        let now = Date()
+        for (id, until) in snoozed where until <= now {
+            snoozed[id] = nil
+            resurfaced[id] = now
+            if let m = messages.first(where: { $0.id == id }), setting("notifyMail", true) {
+                Notifier.mail(m, account: account(m.accountID)?.provider.name ?? "", title: "Back from snooze")
+            }
+        }
+        Self.save(snoozed, "snoozed"); Self.save(resurfaced, "resurfaced")
+        // Old resurfacing marks fade after a week.
+        resurfaced = resurfaced.filter { $0.value > now.addingTimeInterval(-7 * 86_400) }
+
+        let mine = Set(accounts.map { $0.email.lowercased() })
+        for (id, f) in followUps {
+            let answered = messages.contains { $0.inReplyTo == id && !mine.contains($0.from.email.lowercased()) }
+            if answered { followUps[id] = nil; continue }
+            guard f.due <= now else { continue }
+            followUps[id] = nil
+            Notifier.reminder("No reply yet from \(f.to)", body: f.subject.isEmpty ? "(no subject)" : f.subject)
+        }
+        Self.save(followUps, "followUps")
+    }
+
+    private static func load<T: Decodable>(_ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+
+    private static func save<T: Encodable>(_ value: T, _ key: String) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
     }
 
     /// Takes a mail back out of the Outbox, if it hasn't started going.
@@ -805,10 +881,13 @@ final class MailStore {
                         Task { await deliver(item) }
                     }
                 }
+                ticks += 1
+                if ticks % 30 == 1 { checkTimers() }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
+    @ObservationIgnored private var ticks = 0
 
     /// SMTP, then a copy in Sent where the server doesn't keep one. A
     /// refusal that won't change (wrong password, unknown recipient) stops

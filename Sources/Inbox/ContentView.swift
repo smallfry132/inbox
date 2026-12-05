@@ -267,6 +267,13 @@ struct Sidebar: View {
                 row("Attachments", icon: "paperclip", count: 0, live: false).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            if !store.snoozed.isEmpty {
+                Button { store.show(.snoozed) } label: {
+                    row("Snoozed", icon: "moon.zzz", count: store.snoozed.count, live: store.place == .snoozed && !store.calendarOpen)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             Button { NotificationCenter.default.post(name: .showAddresses, object: nil) } label: {
                 row("Addresses", icon: "eye.slash", count: 0, live: false).contentShape(Rectangle())
             }
@@ -356,6 +363,9 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .help(role.title)
                 .accessibilityLabel(role == .inbox ? "Inbox, \(store.unread(.inbox)) unread" : role.title)
+            }
+            if !store.snoozed.isEmpty {
+                Door(icon: "moon.zzz", help: "Snoozed · \(store.snoozed.count)") { store.show(.snoozed) }
             }
             if showCalendar {
                 Button { store.calendarOpen = true } label: {
@@ -662,6 +672,13 @@ struct MessageView: View {
                         .menuIndicator(.hidden)
                         .fixedSize()
                         .help("Move to…")
+                        Menu { SnoozeMenu(message: m) } label: {
+                            Image(systemName: "moon.zzz").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.muted)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Snooze: hide it until later")
                         Divider().frame(height: 16).padding(.horizontal, 6)
                         Door(icon: "arrowshape.turn.up.left", help: "Reply") { answer(m, .reply) }
                             .keyboardShortcut("r", modifiers: .command)
@@ -689,6 +706,16 @@ struct MessageView: View {
                         if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
                     }
                     if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m)) }
+                    if let until = store.snoozed[m.id] {
+                        HStack {
+                            Label("Snoozed until \(until.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).hour().minute()))", systemImage: "moon.zzz")
+                                .font(.system(size: 12.5))
+                            Spacer()
+                            Button("Unsnooze") { store.unsnooze(m) }.font(.system(size: 12))
+                        }
+                        .padding(.horizontal, 12).frame(height: 36)
+                        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
                     if let body = store.bodies[m.id] {
                         if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
                             InvitationCard(invite: invite, message: m)
@@ -816,6 +843,37 @@ struct MessageActions: View {
         Menu("Move to") {
             ForEach(store.moveTargets(for: message)) { f in Button(f.display) { store.move(message, to: f) } }
         }
+        Menu("Snooze") { SnoozeMenu(message: message) }
+    }
+}
+
+/// Later today, this evening, tomorrow, the weekend, next week; or back now.
+struct SnoozeMenu: View {
+    @Environment(MailStore.self) private var store
+    let message: MessageSummary
+
+    var body: some View {
+        if store.snoozed[message.id] != nil {
+            Button("Unsnooze") { store.unsnooze(message) }
+            Divider()
+        }
+        ForEach(Self.choices(), id: \.title) { c in
+            Button("\(c.title)  ·  \(c.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") { store.snooze(message, until: c.date) }
+        }
+    }
+
+    static func choices(now: Date = Date()) -> [(title: String, date: Date)] {
+        let cal = Calendar.current
+        func at(_ h: Int, _ d: Int) -> Date { cal.date(bySettingHour: h, minute: 0, second: 0, of: cal.date(byAdding: .day, value: d, to: now)!)! }
+        var out: [(String, Date)] = [("Later today", now.addingTimeInterval(3 * 3600))]
+        if cal.component(.hour, from: now) < 17 { out.append(("This evening", at(18, 0))) }
+        out.append(("Tomorrow", at(8, 1)))
+        let weekday = cal.component(.weekday, from: now)
+        if weekday != 7 && weekday != 1 {
+            out.append(("This weekend", cal.nextDate(after: now, matching: DateComponents(hour: 9, minute: 0, weekday: 7), matchingPolicy: .nextTime)!))
+        }
+        out.append(("Next week", cal.nextDate(after: now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime)!))
+        return out.map { (title: $0.0, date: $0.1) }
     }
 }
 

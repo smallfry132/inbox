@@ -34,9 +34,9 @@ enum Notifier {
         post(content, id: m.id)
     }
 
-    static func mail(_ m: MessageSummary, account: String) {
+    static func mail(_ m: MessageSummary, account: String, title: String? = nil) {
         let content = UNMutableNotificationContent()
-        content.title = m.from.display
+        content.title = title.map { "\($0): \(m.from.display)" } ?? m.from.display
         content.subtitle = account
         content.body = m.subject.isEmpty ? "(no subject)" : m.subject
         content.categoryIdentifier = mailCategory
@@ -45,6 +45,15 @@ enum Notifier {
         // One thread per account in Notification Center.
         content.threadIdentifier = m.accountID
         post(content, id: m.id)
+    }
+
+    static func reminder(_ title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.categoryIdentifier = mailCategory
+        content.sound = .default
+        post(content, id: UUID().uuidString)
     }
 
     static func withdraw(_ id: String) {

@@ -128,6 +128,9 @@ struct CommandBar: View {
                 },
                 Entry(id: "archive", section: "Actions", icon: "archivebox", title: "Archive", detail: m.subject, shortcut: "⌃⌘A") { store.archive(m) },
                 Entry(id: "delete", section: "Actions", icon: "trash", title: "Delete", detail: m.subject, shortcut: "⌫") { store.requestDelete(m) },
+                Entry(id: "snooze", section: "Actions", icon: "moon.zzz", title: "Snooze until tomorrow", detail: m.subject, shortcut: "") {
+                    if let t = SnoozeMenu.choices().first(where: { $0.title == "Tomorrow" }) { store.snooze(m, until: t.date) }
+                },
                 Entry(id: "flag", section: "Actions", icon: "flag", title: m.flagged ? "Unflag" : "Flag", detail: m.subject, shortcut: "⇧⌘L") {
                     store.toggleFlag(m)
                 },

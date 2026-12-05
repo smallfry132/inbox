@@ -8,7 +8,8 @@ struct UndoToast: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            if let item = store.outbox.last(where: { $0.attempts == 0 && !$0.failed && $0.sendAfter > context.date && !store.sending.contains($0.id) }) {
+            if let item = store.outbox.last(where: { $0.attempts == 0 && !$0.failed && $0.sendAfter > context.date
+                && $0.sendAfter.timeIntervalSince(context.date) <= store.undoSeconds + 1 && !store.sending.contains($0.id) }) {
                 let left = max(1, Int(item.sendAfter.timeIntervalSince(context.date).rounded(.up)))
                 HStack(spacing: 12) {
                     Text("Sending to \(item.message.to.first?.display ?? item.message.recipients.first ?? "") in \(left) s")
@@ -77,6 +78,7 @@ struct OutboxSheet: View {
             Spacer()
             if !store.sending.contains(item.id) {
                 if item.lastError != nil { Button("Try now") { store.retry(item.id) } }
+                else if item.sendAfter.timeIntervalSinceNow > store.undoSeconds + 1 { Button("Send Now") { store.retry(item.id) } }
                 Button("Edit") {
                     if let back = store.undo(item.id) {
                         dismiss()

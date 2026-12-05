@@ -53,10 +53,11 @@ the parts that aren't UI.
 - [x] Sender pictures from Contacts and website icons, both off until turned on [09]
 - [x] Default mail app (mailto:), .ics files, links in the browser you choose, cleaned of tracking [13]
 
-## 7 · Everyday tools
+## 7 · Everyday tools — in progress
 
-- Screener, unsubscribe, phishing warnings [19]
-- Snooze, send later, follow-up reminders [18]
+- [x] Unsubscribe in one click, phishing warnings [19]
+- Screener for first-time senders [19]
+- [x] Snooze, send later, follow-up reminders [18]
 - Rules and VIPs, with their Settings pane [24], snippets, templates, Save as PDF [22]
 - Focus: what each Focus shows, with its Settings pane [25]
 
