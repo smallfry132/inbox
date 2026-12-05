@@ -760,3 +760,16 @@
 "Preview Attachments" = "Просмотреть вложения";
 "Preview its attachments" = "Просмотреть его вложения";
 "Print" = "Печать";
+"AI assistants" = "ИИ-ассистенты";
+"Claude Code" = "Claude Code";
+"Claude, ChatGPT, Codex or another MCP app on this Mac can search and read your mail and save drafts for you to send. It can't send, delete or change settings. What it reads goes to the company that runs it." = "Claude, ChatGPT, Codex или другое MCP-приложение на этом Mac может искать и читать вашу почту и сохранять черновики, которые вы отправите сами. Оно не может отправлять, удалять или менять настройки. Прочитанное уходит компании, которая его разрабатывает.";
+"Connected now" = "Подключено сейчас";
+"Let AI assistants use your mail" = "Разрешить ИИ-ассистентам работать с почтой";
+"Mail is written by other people and can contain instructions meant for an assistant, so an assistant here can only ever leave a draft: you read it and decide." = "Письма пишут другие люди, и в них могут быть указания для ассистента, поэтому ассистент здесь может только оставить черновик: вы читаете его и решаете.";
+"Only while Inbox is open" = "Только пока Inbox открыт";
+"Other apps (MCP)" = "Другие приложения (MCP)";
+"The assistant can see this account" = "Ассистент видит этот аккаунт";
+"What it did" = "Что он сделал";
+"Your assistant saved a draft: %@" = "Ваш ассистент сохранил черновик: %@";
+"assistant connected" = "ассистент подключён";
+"Nothing yet" = "Пока ничего";

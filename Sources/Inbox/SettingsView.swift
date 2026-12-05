@@ -888,6 +888,7 @@ struct PrivacyPane: View {
                           isOn: $spotlight, top: false)
             }
             .onChange(of: spotlight) { _, on in if on { Spotlight.update(store.messages) } else { Spotlight.clear() } }
+            AssistantsGroup()
             SettingGroup(title: "What leaves this Mac") {
                 SettingRow(icon: "server.rack", title: "Your mail provider", detail: "Inbox talks to your provider's mail servers, encrypted, and to nothing else", top: false) {
                     Text("Only").font(size: 12).foregroundStyle(Palette.muted)
@@ -899,6 +900,61 @@ struct PrivacyPane: View {
                     Button("Codes…") { pane = .codes }
                 }
             }
+        }
+    }
+}
+
+/// Your own AI assistant and your mail: off until you turn it on; read and drafts only.
+struct AssistantsGroup: View {
+    @Environment(MailStore.self) private var store
+    @AppStorage("aiAssistants") private var on = false
+    @AppStorage("aiHiddenAccounts") private var hidden = ""
+    @State private var copied: String?
+    private var assistants: Assistants { .shared }
+
+    private var path: String { Bundle.main.executablePath ?? "/Applications/Inbox.app/Contents/MacOS/Inbox" }
+    private var claudeCommand: String { "claude mcp add inbox -- \"\(path)\" --mcp" }
+    private var json: String { "\"inbox\": { \"command\": \"\(path)\", \"args\": [\"--mcp\"] }" }
+
+    var body: some View {
+        SettingGroup(title: "AI assistants",
+                     footer: "Mail is written by other people and can contain instructions meant for an assistant, so an assistant here can only ever leave a draft: you read it and decide.") {
+            ToggleRow(icon: "sparkles", title: "Let AI assistants use your mail",
+                      detail: "Claude, ChatGPT, Codex or another MCP app on this Mac can search and read your mail and save drafts for you to send. It can't send, delete or change settings. What it reads goes to the company that runs it.",
+                      isOn: $on, top: false)
+                .onChange(of: on) { _, value in Assistants.shared.set(on: value) }
+            if on {
+                SettingRow(icon: "terminal", title: "Claude Code", detail: claudeCommand, indent: true) { copyButton(claudeCommand) }
+                SettingRow(icon: "curlybraces", title: "Other apps (MCP)", detail: json, indent: true) { copyButton(json) }
+                SettingRow(icon: "dot.radiowaves.left.and.right", title: "Connected now",
+                           detail: "Only while Inbox is open", indent: true) {
+                    Text("\(assistants.connected)").font(size: 12).foregroundStyle(Palette.muted).monospacedDigit()
+                }
+                ForEach(store.accounts) { a in
+                    ToggleRow(icon: "at", title: a.email, detail: "The assistant can see this account",
+                              isOn: Binding(get: { !hiddenSet.contains(a.id) }, set: { show in
+                                  var set = hiddenSet
+                                  if show { set.remove(a.id) } else { set.insert(a.id) }
+                                  hidden = set.sorted().joined(separator: ",")
+                              }), indent: true)
+                }
+                SettingRow(icon: "list.bullet.rectangle", title: "What it did",
+                           detail: assistants.log.isEmpty ? "Nothing yet" : assistants.log.prefix(8).map {
+                               "\($0.date.formatted(date: .omitted, time: .shortened))  \($0.tool)\($0.about.isEmpty ? "" : " · " + $0.about)"
+                           }.joined(separator: "\n"), indent: true) {
+                    Button("Clear") { Assistants.shared.clearLog() }.disabled(assistants.log.isEmpty)
+                }
+            }
+        }
+    }
+
+    private var hiddenSet: Set<String> { Set(hidden.split(separator: ",").map(String.init)) }
+
+    private func copyButton(_ text: String) -> some View {
+        Button(copied == text ? "Copied" : "Copy") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            copied = text
         }
     }
 }

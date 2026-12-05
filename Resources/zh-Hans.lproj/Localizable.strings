@@ -760,3 +760,16 @@
 "Preview Attachments" = "预览附件";
 "Preview its attachments" = "预览其附件";
 "Print" = "打印";
+"AI assistants" = "AI 助手";
+"Claude Code" = "Claude Code";
+"Claude, ChatGPT, Codex or another MCP app on this Mac can search and read your mail and save drafts for you to send. It can't send, delete or change settings. What it reads goes to the company that runs it." = "Claude、ChatGPT、Codex 或这台 Mac 上的其他 MCP App 可以搜索和阅读你的邮件，并保存草稿由你自己发送。它不能发送、删除邮件或更改设置。它读取的内容会发送给运营它的公司。";
+"Connected now" = "当前连接";
+"Let AI assistants use your mail" = "允许 AI 助手使用你的邮件";
+"Mail is written by other people and can contain instructions meant for an assistant, so an assistant here can only ever leave a draft: you read it and decide." = "邮件由他人撰写，可能含有针对助手的指令，所以这里的助手只能留下草稿：由你阅读并决定。";
+"Only while Inbox is open" = "仅在 Inbox 打开时";
+"Other apps (MCP)" = "其他 App（MCP）";
+"The assistant can see this account" = "助手可以看到此账户";
+"What it did" = "它做了什么";
+"Your assistant saved a draft: %@" = "你的助手保存了一份草稿：%@";
+"assistant connected" = "助手已连接";
+"Nothing yet" = "暂无";

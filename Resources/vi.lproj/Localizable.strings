@@ -760,3 +760,16 @@
 "Preview Attachments" = "Xem trước tệp đính kèm";
 "Preview its attachments" = "Xem trước tệp đính kèm của thư";
 "Print" = "In";
+"AI assistants" = "Trợ lý AI";
+"Claude Code" = "Claude Code";
+"Claude, ChatGPT, Codex or another MCP app on this Mac can search and read your mail and save drafts for you to send. It can't send, delete or change settings. What it reads goes to the company that runs it." = "Claude, ChatGPT, Codex hoặc ứng dụng MCP khác trên máy Mac này có thể tìm, đọc thư và lưu bản nháp để bạn tự gửi. Nó không thể gửi, xoá hay đổi cài đặt. Những gì nó đọc sẽ được gửi tới công ty vận hành nó.";
+"Connected now" = "Đang kết nối";
+"Let AI assistants use your mail" = "Cho phép trợ lý AI dùng thư của bạn";
+"Mail is written by other people and can contain instructions meant for an assistant, so an assistant here can only ever leave a draft: you read it and decide." = "Thư do người khác viết và có thể chứa lệnh nhắm vào trợ lý, vì vậy trợ lý ở đây chỉ có thể để lại bản nháp: bạn đọc và quyết định.";
+"Only while Inbox is open" = "Chỉ khi Inbox đang mở";
+"Other apps (MCP)" = "Ứng dụng khác (MCP)";
+"The assistant can see this account" = "Trợ lý có thể thấy tài khoản này";
+"What it did" = "Những gì nó đã làm";
+"Your assistant saved a draft: %@" = "Trợ lý đã lưu một bản nháp: %@";
+"assistant connected" = "trợ lý đã kết nối";
+"Nothing yet" = "Chưa có gì";

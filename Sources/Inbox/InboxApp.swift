@@ -2,7 +2,15 @@ import SwiftUI
 import AppKit
 import UserNotifications
 
+/// `Inbox --mcp` is an AI assistant's connection (MCPBridge): no window, just messages.
 @main
+enum Launch {
+    @MainActor static func main() {
+        if CommandLine.arguments.contains("--mcp") { MCPBridge.run() }
+        InboxApp.main()
+    }
+}
+
 struct InboxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = MailStore()
@@ -66,6 +74,7 @@ private struct RemembersOpenWindow: ViewModifier {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Notifier.setUp(delegate: self)
+        MainActor.assumeIsolated { Assistants.shared.set(on: UserDefaults.standard.bool(forKey: "aiAssistants")) }
         // Quit from the Dock, logout or a script: AppKit would refuse it silently while a sheet
         // is open, before asking us. Taken over, so Inbox asks instead.
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(quitEvent(_:reply:)),

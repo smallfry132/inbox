@@ -507,6 +507,7 @@ struct Sidebar: View {
     private var footer: String {
         let n = store.accounts.count
         let accounts = (store.focus.map { "\($0.name) Focus · " } ?? "") + (n == 1 ? "1 account" : "\(n) accounts")
+            + (Assistants.shared.connected > 0 ? " · " + "assistant connected".ui : "")
         if store.offline { return "\(accounts) · offline" }
         if n > 0, store.live.count == n { return "\(accounts) · live" }
         if store.refreshing { return "\(accounts) · checking…" }
