@@ -616,3 +616,4 @@
 "Send a test to see how they look" = "Sende einen Test, um zu sehen, wie sie aussehen";
 "Sign-in code · %@" = "Anmeldecode · %@";
 "Turned off in System Settings" = "In den Systemeinstellungen ausgeschaltet";
+"Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on." = "Mitteilungen sind für Inbox ausgeschaltet, daher können dich neue E-Mails und Codes nicht benachrichtigen. Unter Einstellungen › Allgemein schaltest du sie ein.";

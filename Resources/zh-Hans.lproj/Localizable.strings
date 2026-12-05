@@ -616,3 +616,4 @@
 "Send a test to see how they look" = "发送一条测试，看看通知的样子";
 "Sign-in code · %@" = "登录验证码 · %@";
 "Turned off in System Settings" = "已在系统设置中关闭";
+"Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on." = "Inbox 的通知已关闭，新邮件和验证码无法提醒你。可在“设置 › 通用”中打开。";

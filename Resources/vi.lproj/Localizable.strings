@@ -616,3 +616,4 @@
 "Send a test to see how they look" = "Gửi thử để xem thông báo trông như thế nào";
 "Sign-in code · %@" = "Mã đăng nhập · %@";
 "Turned off in System Settings" = "Đã tắt trong Cài đặt hệ thống";
+"Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on." = "Thông báo của Inbox đang tắt nên thư mới và mã sẽ không báo cho bạn. Bật lại trong Cài đặt › Chung.";

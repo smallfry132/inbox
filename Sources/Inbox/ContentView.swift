@@ -110,6 +110,10 @@ struct ContentView: View {
         .task {
             await store.refresh()
             store.goLive()
+            // macOS asks only once; switched off since, nothing would ever ring. Say so, at each launch.
+            if await Notifier.status() == .denied {
+                store.notice = "Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on.".ui
+            }
         }
     }
 }

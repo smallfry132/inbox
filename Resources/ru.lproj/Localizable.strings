@@ -616,3 +616,4 @@
 "Send a test to see how they look" = "Отправьте тест, чтобы увидеть, как они выглядят";
 "Sign-in code · %@" = "Код входа · %@";
 "Turned off in System Settings" = "Выключено в Системных настройках";
+"Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on." = "Уведомления для Inbox выключены, поэтому о новых письмах и кодах вы не узнаете. Включите их в разделе Настройки › Основные.";
