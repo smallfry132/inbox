@@ -7,14 +7,6 @@ struct InboxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = MailStore()
 
-    init() {
-        // Build step, not a launch: draws the icon set and quits.
-        if let i = CommandLine.arguments.firstIndex(of: "--render-icon"), i + 1 < CommandLine.arguments.count {
-            AppIcon.renderIconset(to: CommandLine.arguments[i + 1])
-            exit(0)
-        }
-    }
-
     var body: some Scene {
         WindowGroup("Inbox") {
             ContentView()

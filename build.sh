@@ -16,10 +16,12 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Inbox"
 
-# The icon, drawn by the app itself (AppIcon.swift), so it's never out of date.
-ICONSET="$(mktemp -d)/Inbox.iconset"
-"$BIN" --render-icon "$ICONSET"
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Inbox.icns"
+# The icon: an Icon Composer file (Icon/Inbox.icon), so macOS draws its
+# light, dark and tinted looks itself instead of darkening a flat picture.
+# actool also writes Inbox.icns for macOS before 26.
+xcrun actool Icon/Inbox.icon --compile "$APP/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 14.0 --app-icon Inbox \
+  --output-partial-info-plist "$(mktemp -d)/icon.plist" >/dev/null
 
 VERSION="$(cat VERSION)"
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -32,6 +34,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>io.github.smallfry132.inbox</string>
   <key>CFBundleExecutable</key><string>Inbox</string>
   <key>CFBundleIconFile</key><string>Inbox</string>
+  <key>CFBundleIconName</key><string>Inbox</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>

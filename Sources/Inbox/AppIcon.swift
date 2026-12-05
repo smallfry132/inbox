@@ -3,7 +3,7 @@ import AppKit
 
 /// Inbox's mark, after Search's: Search's pill, its 608 × 276 canvas and
 /// its place on the plate, with an i cut out where Search has its S.
-/// One drawing for the bundled icon (built by `Inbox --render-icon`) and
+/// The bundled icon is Icon/Inbox.icon (Icon Composer); this drawing makes
 /// the choices in Settings › Look.
 enum AppIcon: String, CaseIterable, Identifiable {
     case paper, ink, graphite, signal, night, frame, outline, canary, searchPair
@@ -65,20 +65,6 @@ enum AppIcon: String, CaseIterable, Identifiable {
         return renderer.nsImage
     }
 
-    /// `Inbox --render-icon <folder>`: the .iconset build.sh turns into Inbox.icns.
-    @MainActor static func renderIconset(to folder: String) {
-        let dir = URL(fileURLWithPath: folder)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for base in [16, 32, 128, 256, 512] {
-            for scale in [1, 2] {
-                let px = CGFloat(base * scale)
-                guard let tiff = AppIcon.paper.image(size: px)?.tiffRepresentation,
-                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { continue }
-                let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
-                try? png.write(to: dir.appendingPathComponent(name))
-            }
-        }
-    }
 }
 
 /// The macOS icon grid: an 824-point plate on a 1024 canvas, Apple's
