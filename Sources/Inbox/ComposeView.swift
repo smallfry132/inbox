@@ -85,7 +85,7 @@ struct ComposeView: View {
                 row("To") {
                     TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("To")
                     Button(showCopies ? "Hide Cc, Bcc" : "Cc, Bcc") { showCopies.toggle() }
-                        .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .buttonStyle(.plain).font(size: 11.5).foregroundStyle(Palette.muted)
                 }
                 if showCopies {
                     row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc") }
@@ -109,7 +109,7 @@ struct ComposeView: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .font(.system(size: 12))
+                        .font(size: 12)
                         .padding(.vertical, 8)
                     }
                     .accessibilityLabel("Suggested people")
@@ -121,7 +121,7 @@ struct ComposeView: View {
                             HStack(spacing: 6) {
                                 if addingForwarded {
                                     ProgressView().controlSize(.small)
-                                    Text("Adding the attachments…").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                    Text("Adding the attachments…").font(size: 12).foregroundStyle(Palette.muted)
                                 }
                                 ForEach(attachments, id: \.self) { url in
                                     HStack(spacing: 4) {
@@ -132,7 +132,7 @@ struct ComposeView: View {
                                             .buttonStyle(.plain).foregroundStyle(Palette.muted)
                                             .accessibilityLabel("Remove \(url.lastPathComponent)")
                                     }
-                                    .font(.system(size: 12))
+                                    .font(size: 12)
                                     .padding(.horizontal, 8).padding(.vertical, 4)
                                     .background(Palette.tile, in: Capsule())
                                 }
@@ -144,7 +144,7 @@ struct ComposeView: View {
             .padding(.horizontal, 20)
 
             TextEditor(text: $text).accessibilityLabel("Message")
-                .font(.system(size: 14))
+                .font(size: 14)
                 .scrollContentBackground(.hidden)
                 .padding(.horizontal, 15)
                 .padding(.vertical, 12)
@@ -167,7 +167,7 @@ struct ComposeView: View {
                             Button { insert(s) } label: {
                                 HStack(spacing: 6) {
                                     Text(s.name)
-                                    Text(";;\(s.key)").font(.system(size: 11, design: .monospaced)).foregroundStyle(Palette.muted)
+                                    Text(";;\(s.key)").font(size: 11, design: .monospaced).foregroundStyle(Palette.muted)
                                     if i == 0 { Text("⇥").foregroundStyle(Palette.muted) }
                                 }
                                 .padding(.horizontal, 10).padding(.vertical, 5)
@@ -177,7 +177,7 @@ struct ComposeView: View {
                             .help(s.text)
                         }
                     }
-                    .font(.system(size: 12))
+                    .font(size: 12)
                     .padding(.horizontal, 20).padding(.vertical, 8)
                 }
             }
@@ -186,17 +186,17 @@ struct ComposeView: View {
             HStack(spacing: 10) {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 12)).foregroundStyle(Palette.unsafe).lineLimit(2)
+                        .font(size: 12).foregroundStyle(Palette.unsafe).lineLimit(2)
                 } else if let first = noReply.first {
                     Label("\(first) doesn't take replies: nobody will read this.", systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 12)).foregroundStyle(Palette.unsafe).lineLimit(2)
+                        .font(size: 12).foregroundStyle(Palette.unsafe).lineLimit(2)
                 } else if Self.bytes(of: attachments) > 20_000_000 {
                     Label("\(Self.size(of: attachments)) attached. Most servers refuse mail over 20–25 MB.", systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(2)
+                        .font(size: 11.5).foregroundStyle(Palette.muted).lineLimit(2)
                 } else {
                     Text(store.undoSeconds > 0 ? "Waits \(Int(store.undoSeconds)) s in the Outbox, so you can undo."
                                                : "Goes at once.")
-                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .font(size: 11.5).foregroundStyle(Palette.muted)
                 }
                 Spacer()
                 Menu {
@@ -252,7 +252,7 @@ struct ComposeView: View {
             .frame(height: 52)
         }
         .textFieldStyle(.plain)
-        .frame(width: 660, height: 540)
+        .frame(minWidth: 660, minHeight: 540)
         .background(Palette.ground)
         .onAppear(perform: fill)
         .onChange(of: sender) { old, new in
@@ -337,10 +337,10 @@ struct ComposeView: View {
     private func row<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text(label.ui).font(.system(size: 12)).foregroundStyle(Palette.muted).frame(width: 56, alignment: .leading)
+                Text(label.ui).font(size: 12).foregroundStyle(Palette.muted).frame(width: 56, alignment: .leading)
                 content()
             }
-            .font(.system(size: 13))
+            .font(size: 13)
             .frame(minHeight: 40)
             Divider().overlay(Palette.hairline)
         }

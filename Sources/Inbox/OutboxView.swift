@@ -13,14 +13,14 @@ struct UndoToast: View {
                 let left = max(1, Int(item.sendAfter.timeIntervalSince(context.date).rounded(.up)))
                 HStack(spacing: 12) {
                     Text("Sending to \(item.message.to.first?.display ?? item.message.recipients.first ?? "") in \(left) s")
-                        .font(.system(size: 13))
+                        .font(size: 13)
                         .monospacedDigit()
                     Button("Undo") {
                         if let back = store.undo(item.id) { store.composing = ComposeRequest(account: back.account, message: back.message, sign: false) }
                     }
                     .keyboardShortcut("z", modifiers: .command)
                     .buttonStyle(.plain)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(size: 12.5, weight: .semibold)
                     .padding(.horizontal, 12).frame(height: 28)
                     .background(Palette.ground.opacity(0.18), in: Capsule())
                 }
@@ -45,12 +45,12 @@ struct OutboxSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Outbox").font(.system(size: 18, weight: .semibold))
+                Text("Outbox").font(size: 18, weight: .semibold)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             if store.outbox.isEmpty {
-                Text("Everything has been sent.").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text("Everything has been sent.").font(size: 13).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, minHeight: 120)
             }
             ScrollView {
@@ -59,7 +59,7 @@ struct OutboxSheet: View {
                 }
             }
             Text("Mail waits here until your provider accepts it, and goes on trying after a restart. Inbox has no server, so it can only send while this Mac is awake and online.")
-                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                .font(size: 11.5).foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(24)
@@ -70,9 +70,9 @@ struct OutboxSheet: View {
     private func row(_ item: OutboxItem) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.message.subject.isEmpty ? "(no subject)" : item.message.subject).font(.system(size: 13, weight: .semibold))
-                Text("To \(item.message.recipients.joined(separator: ", "))").font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(1)
-                Text(status(item)).font(.system(size: 11.5)).foregroundStyle(item.lastError == nil ? Palette.muted : Palette.unsafe)
+                Text(item.message.subject.isEmpty ? "(no subject)" : item.message.subject).font(size: 13, weight: .semibold)
+                Text("To \(item.message.recipients.joined(separator: ", "))").font(size: 12).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(status(item)).font(size: 11.5).foregroundStyle(item.lastError == nil ? Palette.muted : Palette.unsafe)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()

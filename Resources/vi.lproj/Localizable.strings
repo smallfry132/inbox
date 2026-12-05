@@ -667,3 +667,10 @@
 "unread" = "chưa đọc";
 "flagged" = "đã gắn cờ";
 "code %@" = "mã %@";
+"Text size" = "Cỡ chữ";
+"Every text in Inbox, mail included" = "Mọi chữ trong Inbox, kể cả thư";
+"Smaller" = "Nhỏ hơn";
+"Default" = "Mặc định";
+"Larger" = "Lớn hơn";
+"Even Larger" = "Lớn hơn nữa";
+"Largest" = "Lớn nhất";

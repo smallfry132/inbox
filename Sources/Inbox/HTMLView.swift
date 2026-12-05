@@ -9,6 +9,8 @@ struct HTMLView: NSViewRepresentable {
     let html: String
     let allowRemote: Bool
     @Binding var height: CGFloat
+    /// Settings › Look › Text size: mail zooms with the rest of Inbox.
+    @AppStorage("textScale") private var textScale = 1.0
 
     func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
 
@@ -30,6 +32,10 @@ struct HTMLView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WKWebView, context: Context) {
+        if view.pageZoom != textScale {
+            view.pageZoom = textScale
+            context.coordinator.measure(view)
+        }
         let document = MailHTML.document(html, allowRemote: allowRemote)
         guard context.coordinator.loaded != document else { return }
         context.coordinator.loaded = document

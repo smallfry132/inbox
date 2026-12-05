@@ -667,3 +667,10 @@
 "unread" = "ungelesen";
 "flagged" = "markiert";
 "code %@" = "Code %@";
+"Text size" = "Textgröße";
+"Every text in Inbox, mail included" = "Alle Texte in Inbox, E-Mails eingeschlossen";
+"Smaller" = "Kleiner";
+"Default" = "Standard";
+"Larger" = "Größer";
+"Even Larger" = "Noch größer";
+"Largest" = "Am größten";

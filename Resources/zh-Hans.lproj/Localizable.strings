@@ -667,3 +667,10 @@
 "unread" = "未读";
 "flagged" = "已加旗标";
 "code %@" = "验证码 %@";
+"Text size" = "文字大小";
+"Every text in Inbox, mail included" = "Inbox 中的所有文字，包括邮件";
+"Smaller" = "较小";
+"Default" = "默认";
+"Larger" = "较大";
+"Even Larger" = "更大";
+"Largest" = "最大";

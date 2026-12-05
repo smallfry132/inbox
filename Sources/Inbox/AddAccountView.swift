@@ -28,9 +28,9 @@ struct AddAccountView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Add your mail").font(.system(size: 20, weight: .semibold))
+                Text("Add your mail").font(size: 20, weight: .semibold)
                 Text("Inbox signs in with an app password, never your real one.")
-                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    .font(size: 13).foregroundStyle(Palette.muted)
             }
 
             field {
@@ -38,7 +38,7 @@ struct AddAccountView: View {
                     .textContentType(.emailAddress)
                 if let provider {
                     Text(isCustom ? "Your own server" : "\(provider.name) · IMAP")
-                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .font(size: 11.5).foregroundStyle(Palette.muted)
                 }
             }
             .onChange(of: email) { applyGuess() }
@@ -49,33 +49,33 @@ struct AddAccountView: View {
                     if let url = provider.appPasswordURL {
                         Link(destination: url) {
                             Label("Make an app password at \(provider.name)", systemImage: "arrow.up.right.square")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(size: 12, weight: .medium)
                         }
                         .foregroundStyle(Palette.ink)
                         .help(url.absoluteString)
                         .accessibilityHint("Opens \(url.host() ?? "") in your browser")
                     }
                     Text(isCustom ? "Use an app password if your server offers them." : provider.appPasswordHelp)
-                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .font(size: 11.5).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 DisclosureGroup(isExpanded: $showServer) {
                     serverSettings.padding(.top, 10)
                 } label: {
-                    Text("Server settings").font(.system(size: 12.5, weight: .medium))
+                    Text("Server settings").font(size: 12.5, weight: .medium)
                 }
             }
 
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 12)).foregroundStyle(Palette.unsafe)
+                    .font(size: 12).foregroundStyle(Palette.unsafe)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
                 Text("Stored in your Mac's keychain. Mail goes straight to your server.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    .font(size: 11).foregroundStyle(Palette.muted)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(working ? "Signing in…" : "Continue") { Task { await connect() } }
@@ -126,7 +126,7 @@ struct AddAccountView: View {
             GridRow {
                 Color.clear.frame(width: 1, height: 1)
                 Text("465 is encrypted from the start; 587 upgrades with STARTTLS.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    .font(size: 11).foregroundStyle(Palette.muted)
             }
             GridRow {
                 label("User name")
@@ -136,13 +136,13 @@ struct AddAccountView: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text.ui).font(.system(size: 12)).foregroundStyle(Palette.muted)
+        Text(text.ui).font(size: 12).foregroundStyle(Palette.muted)
     }
 
     private func field<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         HStack { content() }
             .textFieldStyle(.plain)
-            .font(.system(size: 14))
+            .font(size: 14)
             .padding(.horizontal, 14)
             .frame(height: 40)
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.faint))

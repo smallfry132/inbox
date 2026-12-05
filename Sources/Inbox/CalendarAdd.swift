@@ -15,11 +15,11 @@ struct DateChips: View {
             HStack(spacing: 8) {
                 Image(systemName: "calendar").foregroundStyle(Palette.muted)
                 Text(found.count == 1 ? "A date in this mail" : "\(found.count) dates in this mail")
-                    .font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                    .font(size: 12.5).foregroundStyle(Palette.muted)
                 ForEach(Array(found.enumerated()), id: \.offset) { _, d in
                     Button { adding = d } label: {
                         Text(Self.label(d))
-                            .font(.system(size: 12))
+                            .font(size: 12)
                             .padding(.horizontal, 10).frame(height: 26)
                             .background(Palette.ground, in: Capsule())
                             .overlay(Capsule().strokeBorder(Palette.hairline))
@@ -75,7 +75,7 @@ struct AddEventView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add to Calendar").font(.system(size: 18, weight: .semibold))
+            Text("Add to Calendar").font(size: 18, weight: .semibold)
             TextField("Title", text: $title).textFieldStyle(.roundedBorder)
             Toggle("All day", isOn: $allDay)
             DatePicker("Starts", selection: $start, displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
@@ -86,17 +86,17 @@ struct AddEventView: View {
                 if let zone = found.zone, zone.secondsFromGMT(for: start) != TimeZone.current.secondsFromGMT(for: start) {
                     Label("Written as \(DateChips.written(start, in: zone)). Shown in your time; Calendar keeps the event in \(zone.identifier).",
                           systemImage: "globe")
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        .font(size: 12).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Toggle("Alert 15 minutes before", isOn: $alert).disabled(allDay)
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(Palette.unsafe)
+                Label(error, systemImage: "exclamationmark.triangle").font(size: 12).foregroundStyle(Palette.unsafe)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text("Goes into your default calendar.").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Text("Goes into your default calendar.").font(size: 11.5).foregroundStyle(Palette.muted)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(adding ? "Adding…" : "Add") { Task { await add() } }

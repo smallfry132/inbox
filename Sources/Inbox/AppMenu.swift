@@ -67,20 +67,20 @@ struct WhatsNewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("What's New").font(.system(size: 22, weight: .semibold))
+                Text("What's New").font(size: 22, weight: .semibold)
                 ForEach(Self.notes, id: \.version) { note in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Inbox \(note.version)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
+                        Text("Inbox \(note.version)").font(size: 13, weight: .semibold).foregroundStyle(Palette.muted)
                         ForEach(note.items, id: \.self) { item in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Circle().fill(Palette.ink).frame(width: 5, height: 5).offset(y: -2)
-                                Text(item.ui).font(.system(size: 13.5)).fixedSize(horizontal: false, vertical: true)
+                                Text(item.ui).font(size: 13.5).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
                 }
                 Link("Every change on GitHub", destination: URL(string: "https://github.com/smallfry132/inbox/commits/main")!)
-                    .font(.system(size: 12.5))
+                    .font(size: 12.5)
             }
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -21,12 +21,12 @@ struct CalendarMain: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                Text(title).font(size: 15, weight: .semibold).lineLimit(1)
                 Spacer()
                 if mode != .next {
                     HStack(spacing: 2) {
                         Door(icon: "chevron.left", help: mode == .week ? "Previous week" : "Previous month") { step(-1) }
-                        Button("Today") { go(to: Date()) }.buttonStyle(.plain).font(.system(size: 12))
+                        Button("Today") { go(to: Date()) }.buttonStyle(.plain).font(size: 12)
                             .padding(.horizontal, 8).frame(height: Metrics.door)
                         Door(icon: "chevron.right", help: mode == .week ? "Next week" : "Next month") { step(1) }
                     }
@@ -162,14 +162,14 @@ struct WeekGrid: View {
                             .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 20)
                             .background(today ? Palette.ink : .clear, in: Capsule())
                     }
-                    .font(.system(size: 12))
+                    .font(size: 12)
                     .frame(maxWidth: .infinity)
                 }
             }
-            .frame(height: 32)
+            .frame(minHeight: 32)
             if !allDay.isEmpty {
                 HStack(alignment: .top, spacing: 0) {
-                    Text("all-day").font(.system(size: 9.5)).foregroundStyle(Palette.muted).frame(width: gutter, alignment: .trailing).padding(.trailing, 6)
+                    Text("all-day").font(size: 9.5).foregroundStyle(Palette.muted).frame(width: gutter, alignment: .trailing).padding(.trailing, 6)
                     ForEach(days, id: \.self) { day in
                         let today = allDay.filter { Self.touches($0, day) }
                         VStack(spacing: 2) {
@@ -177,7 +177,7 @@ struct WeekGrid: View {
                                 chip(e, line: e.title ?? "").frame(height: 20)
                             }
                             if today.count > 3 {
-                                Text("\(today.count - 3) more").font(.system(size: 10)).foregroundStyle(Palette.muted)
+                                Text("\(today.count - 3) more").font(size: 10).foregroundStyle(Palette.muted)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .top)
@@ -194,7 +194,7 @@ struct WeekGrid: View {
                         VStack(spacing: 0) {
                             ForEach(0..<24, id: \.self) { h in
                                 Text(h == 0 ? "" : cal.date(bySettingHour: h, minute: 0, second: 0, of: start)!.formatted(.dateTime.hour()))
-                                    .font(.system(size: 9.5)).foregroundStyle(Palette.muted).lineLimit(1).fixedSize()
+                                    .font(size: 9.5).foregroundStyle(Palette.muted).lineLimit(1).fixedSize()
                                     .frame(width: gutter - 6, height: hour, alignment: .topTrailing)
                                     .offset(y: -6)
                                     .id(h)
@@ -256,11 +256,11 @@ struct WeekGrid: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
                     if MeetingLink.find(in: e.url?.absoluteString, e.location, e.notes) != nil {
-                        Image(systemName: "video.fill").font(.system(size: 8.5)).foregroundStyle(colour)
+                        Image(systemName: "video.fill").font(size: 8.5).foregroundStyle(colour)
                     }
-                    Text(line).font(.system(size: 11, weight: .medium)).lineLimit(tall ? 2 : 1)
+                    Text(line).font(size: 11, weight: .medium).lineLimit(tall ? 2 : 1)
                 }
-                if tall, let time { Text(time.formatted(date: .omitted, time: .shortened)).font(.system(size: 10)).foregroundStyle(Palette.muted) }
+                if tall, let time { Text(time.formatted(date: .omitted, time: .shortened)).font(size: 10).foregroundStyle(Palette.muted) }
             }
             .padding(.horizontal, 5).padding(.vertical, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -302,7 +302,7 @@ struct MonthGrid: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(days.prefix(7), id: \.self) { d in
-                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(size: 11.5).foregroundStyle(Palette.muted)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -324,13 +324,13 @@ struct MonthGrid: View {
         let today = cal.isDateInToday(day)
         return VStack(alignment: .leading, spacing: 2) {
             Text(day.formatted(.dateTime.day()))
-                .font(.system(size: 12, weight: today ? .semibold : .regular))
+                .font(size: 12, weight: today ? .semibold : .regular)
                 .foregroundStyle(today ? Palette.ground : (inMonth ? Palette.ink : Palette.faint))
                 .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 20)
                 .background(today ? Palette.ink : .clear, in: Capsule())
             ForEach(events.prefix(3), id: \.occurrenceID) { e in line(e, inMonth: inMonth) }
             if events.count > 3 {
-                Text("\(events.count - 3) more").font(.system(size: 10)).foregroundStyle(Palette.muted)
+                Text("\(events.count - 3) more").font(size: 10).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 0)
         }
@@ -355,12 +355,12 @@ struct MonthGrid: View {
         return Button { withAnimation(Motion.quick(reduce)) { selected = on ? nil : e } } label: {
             HStack(spacing: 4) {
                 if e.isAllDay {
-                    Text(e.title ?? "").font(.system(size: 10.5, weight: .medium)).lineLimit(1)
+                    Text(e.title ?? "").font(size: 10.5, weight: .medium).lineLimit(1)
                         .padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
                         .background(colour.opacity(on ? 0.45 : 0.22), in: RoundedRectangle(cornerRadius: 3))
                 } else {
                     Circle().fill(colour).frame(width: 6, height: 6)
-                    Text(e.title ?? "").font(.system(size: 10.5)).lineLimit(1)
+                    Text(e.title ?? "").font(size: 10.5).lineLimit(1)
                     Spacer(minLength: 0)
                 }
             }
@@ -392,8 +392,8 @@ struct EventDetail: View {
             HStack(alignment: .top) {
                 RoundedRectangle(cornerRadius: 2).fill(Color(cgColor: event.calendar.cgColor)).frame(width: 4, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(event.title ?? "").font(.system(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    Text(event.calendar.title).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text(event.title ?? "").font(size: 15, weight: .semibold).fixedSize(horizontal: false, vertical: true)
+                    Text(event.calendar.title).font(size: 11.5).foregroundStyle(Palette.muted)
                 }
                 Spacer()
                 Door(icon: "arrow.up.forward.app", help: "Open in Calendar") {
@@ -405,36 +405,36 @@ struct EventDetail: View {
             if let join {
                 Button { LinkOpener.open(join) } label: {
                     Label("Join Meeting", systemImage: "video.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(maxWidth: .infinity).frame(height: 30)
+                        .font(size: 13, weight: .semibold)
+                        .frame(maxWidth: .infinity).frame(minHeight: 30)
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .help(MeetingLink.service(join))
             }
-            Label(when, systemImage: "clock").font(.system(size: 12.5))
-            if event.hasRecurrenceRules { Label("Repeats", systemImage: "repeat").font(.system(size: 12.5)) }
+            Label(when, systemImage: "clock").font(size: 12.5)
+            if event.hasRecurrenceRules { Label("Repeats", systemImage: "repeat").font(size: 12.5) }
             if let place = event.location?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty, MeetingLink.find(in: place) == nil {
                 // A place that's only a link shows as the site, not the whole address.
                 if let url = URL(string: place), url.scheme?.hasPrefix("http") == true, let host = url.host {
                     Button { LinkOpener.open(url) } label: {
                         Label(host.replacingOccurrences(of: "www.", with: ""), systemImage: "link")
                     }
-                    .buttonStyle(.link).font(.system(size: 12.5)).help(place)
+                    .buttonStyle(.link).font(size: 12.5).help(place)
                 } else {
-                    Label(place, systemImage: "mappin.and.ellipse").font(.system(size: 12.5)).lineLimit(3).textSelection(.enabled)
+                    Label(place, systemImage: "mappin.and.ellipse").font(size: 12.5).lineLimit(3).textSelection(.enabled)
                 }
             }
             if let people = event.attendees, !people.isEmpty {
-                Label("\(people.count) invited", systemImage: "person.2").font(.system(size: 12.5))
+                Label("\(people.count) invited", systemImage: "person.2").font(size: 12.5)
                     .help(people.compactMap(\.name).joined(separator: ", "))
             }
             if let url = event.url, join == nil, url.absoluteString != event.location {
                 Button { LinkOpener.open(url) } label: { Label(url.host ?? url.absoluteString, systemImage: "link") }
-                    .buttonStyle(.link).font(.system(size: 12.5))
+                    .buttonStyle(.link).font(size: 12.5)
             }
             if let notes = event.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
-                ScrollView { Text(Self.readable(notes)).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)
+                ScrollView { Text(Self.readable(notes)).font(size: 12).foregroundStyle(Palette.muted).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading) }
                     .frame(maxHeight: 140)
                     .environment(\.openURL, OpenURLAction { LinkOpener.open($0); return .handled })
@@ -446,7 +446,7 @@ struct EventDetail: View {
                 }
                 Spacer()
             }
-            .font(.system(size: 12))
+            .font(size: 12)
         }
         .padding(14)
         .frame(width: 300)

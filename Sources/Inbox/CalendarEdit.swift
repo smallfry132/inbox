@@ -32,7 +32,7 @@ struct EventEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(event == nil ? "New Event" : "Edit Event").font(.system(size: 18, weight: .semibold))
+            Text(event == nil ? "New Event" : "Edit Event").font(size: 18, weight: .semibold)
             TextField("Title", text: $title).textFieldStyle(.roundedBorder)
             Form {
                 Toggle("All day", isOn: $allDay)
@@ -60,10 +60,10 @@ struct EventEditor: View {
             if invited {
                 Label("You were invited: changes stay in your calendar and the organizer isn't told. To ask for another time, use Propose New Time.",
                       systemImage: "info.circle")
-                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                    .font(size: 11.5).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(Palette.unsafe)
+                Label(error, systemImage: "exclamationmark.triangle").font(size: 12).foregroundStyle(Palette.unsafe)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -179,20 +179,20 @@ struct ProposeTimeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Propose New Time").font(.system(size: 18, weight: .semibold))
+            Text("Propose New Time").font(size: 18, weight: .semibold)
             Text("\u{201C}\(invite.title)\u{201D} · now \(invite.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))")
-                .font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                .font(size: 12.5).foregroundStyle(Palette.muted)
             ForEach(starts.indices, id: \.self) { i in
                 HStack(spacing: 10) {
-                    Text("\(i + 1)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).frame(width: 14)
+                    Text("\(i + 1)").font(size: 12, weight: .semibold).foregroundStyle(Palette.muted).frame(width: 14)
                     DatePicker("Time \(i + 1)", selection: $starts[i], displayedComponents: invite.allDay ? [.date] : [.date, .hourAndMinute])
                         .labelsHidden()
                     if !invite.allDay {
                         Text("– \(starts[i].addingTimeInterval(length).formatted(date: .omitted, time: .shortened))")
-                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            .font(size: 12).foregroundStyle(Palette.muted)
                     }
                     if let zone = invite.zone, zone.secondsFromGMT(for: starts[i]) != TimeZone.current.secondsFromGMT(for: starts[i]) {
-                        Text(DateChips.written(starts[i], in: zone)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        Text(DateChips.written(starts[i], in: zone)).font(size: 11.5).foregroundStyle(Palette.muted)
                     }
                     Spacer()
                     if starts.count > 1 {
@@ -205,7 +205,7 @@ struct ProposeTimeSheet: View {
                 Button { starts.append((starts.last ?? invite.start).addingTimeInterval(86_400)) } label: {
                     Label("Add another time", systemImage: "plus")
                 }
-                .buttonStyle(.plain).font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                .buttonStyle(.plain).font(size: 12.5).foregroundStyle(Palette.muted)
             }
             TextField("Message to the organizer (optional)", text: $comment, axis: .vertical)
                 .textFieldStyle(.roundedBorder).lineLimit(2...5)
@@ -215,7 +215,7 @@ struct ProposeTimeSheet: View {
                 }
             }
             Text("Goes to \(invite.organizer?.email ?? "the organizer"). Outlook and Teams show the first time as a proposal they can accept; every time is in the mail text.")
-                .font(.system(size: 11.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                .font(size: 11.5).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

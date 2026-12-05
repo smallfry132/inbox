@@ -114,6 +114,32 @@ struct Mark: View {
     }
 }
 
+/// Settings › Look › Text size: every font in Inbox scales with it.
+enum TextSize {
+    static let choices: [(name: String, scale: Double)] = [
+        ("Smaller", 0.9), ("Default", 1), ("Larger", 1.15), ("Even Larger", 1.3), ("Largest", 1.5),
+    ]
+}
+
+/// The system font at a size from the design, times the chosen text size.
+private struct ScaledFont: ViewModifier {
+    @AppStorage("textScale") private var scale = 1.0
+    let size: CGFloat
+    var weight: Font.Weight = .regular
+    var design: Font.Design = .default
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size * scale, weight: weight, design: design))
+    }
+}
+
+extension View {
+    /// `.font(.system(size:weight:design:))`, following Settings › Look › Text size.
+    func font(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design))
+    }
+}
+
 extension String {
     /// This text in the Mac's language when Inbox has it (Resources/<lang>.lproj), else as written.
     /// For text handed to a view as a String, which SwiftUI shows verbatim.

@@ -18,18 +18,18 @@ struct ShortcutsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(Self.groups, id: \.0) { title, rows in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(title.ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                        Text(title.ui).font(size: 12, weight: .semibold).foregroundStyle(Palette.muted)
                         ForEach(rows, id: \.0) { key, what in
                             HStack {
-                                Text(key).font(.system(size: 13, design: .monospaced)).frame(width: 90, alignment: .leading)
-                                Text(what.ui).font(.system(size: 13))
+                                Text(key).font(size: 13, design: .monospaced).frame(width: 90, alignment: .leading)
+                                Text(what.ui).font(size: 13)
                                 Spacer()
                             }
                         }
                     }
                 }
                 Text("They work anywhere in the window, inside an open mail too, but never while you type in a field.")
-                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    .font(size: 11.5).foregroundStyle(Palette.muted)
             }
             .padding(24)
         }

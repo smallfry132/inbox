@@ -667,3 +667,10 @@
 "unread" = "не прочитано";
 "flagged" = "с флажком";
 "code %@" = "код %@";
+"Text size" = "Размер текста";
+"Every text in Inbox, mail included" = "Весь текст в Inbox, включая письма";
+"Smaller" = "Меньше";
+"Default" = "Стандартный";
+"Larger" = "Больше";
+"Even Larger" = "Еще больше";
+"Largest" = "Самый крупный";

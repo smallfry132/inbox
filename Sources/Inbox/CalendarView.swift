@@ -85,13 +85,13 @@ struct CalendarPage: View {
 
     private var ask: some View {
         VStack(spacing: 14) {
-            Image(systemName: "calendar").font(.system(size: 34, weight: .light)).foregroundStyle(Palette.muted)
-            Text("Your calendars, next to your mail").font(.system(size: 18, weight: .semibold))
+            Image(systemName: "calendar").font(size: 34, weight: .light).foregroundStyle(Palette.muted)
+            Text("Your calendars, next to your mail").font(size: 18, weight: .semibold)
             Text("Inbox reads your calendars on this Mac only to show them here. Nothing leaves it. Adding a date from a mail doesn't need this.")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 380)
+                .font(size: 13).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 380)
             if model.denied {
                 Text("Calendar access is off for Inbox. Turn it on in System Settings › Privacy & Security › Calendars, under Full Access.")
-                    .font(.system(size: 12)).foregroundStyle(Palette.unsafe).multilineTextAlignment(.center).frame(maxWidth: 380)
+                    .font(size: 12).foregroundStyle(Palette.unsafe).multilineTextAlignment(.center).frame(maxWidth: 380)
                 Button("Open Privacy Settings") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
                 }
@@ -112,7 +112,7 @@ struct CalendarList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(model.groups, id: \.title) { group in
-                    Text(group.title).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text(group.title).font(size: 11.5).foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 2)
                     ForEach(group.calendars, id: \.calendarIdentifier) { c in
                         let on = !model.hidden.contains(c.calendarIdentifier)
@@ -125,14 +125,14 @@ struct CalendarList: View {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                                     .fill(on ? Color(cgColor: c.cgColor) : .clear)
                                     .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color(cgColor: c.cgColor), lineWidth: 1.5))
-                                    .overlay { if on { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white) } }
+                                    .overlay { if on { Image(systemName: "checkmark").font(size: 8, weight: .bold).foregroundStyle(.white) } }
                                     .frame(width: 14, height: 14)
                                 Text(c.title).lineLimit(1)
                                 Spacer()
                                 if let kind = Self.kind(c) { Image(systemName: kind).foregroundStyle(Palette.muted) }
                             }
-                            .font(.system(size: 13))
-                            .padding(.horizontal, 10).frame(height: 30)
+                            .font(size: 13)
+                            .padding(.horizontal, 10).frame(minHeight: 30)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -140,7 +140,7 @@ struct CalendarList: View {
                     }
                 }
                 Text("Unticked calendars are hidden here only. Add or colour calendars in the Calendar app; they appear here.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted).padding(10).padding(.top, 8)
+                    .font(size: 11).foregroundStyle(Palette.muted).padding(10).padding(.top, 8)
             }
             .padding(6)
         }
@@ -163,13 +163,13 @@ struct Agenda: View {
         let days = Dictionary(grouping: model.upcoming) { Calendar.current.startOfDay(for: max($0.startDate, Calendar.current.startOfDay(for: Date()))) }
         VStack(alignment: .leading, spacing: 0) {
             if model.upcoming.isEmpty {
-                Text("Nothing in the next \(CalendarModel.days) days.").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text("Nothing in the next \(CalendarModel.days) days.").font(size: 13).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(days.keys.sorted(), id: \.self) { day in
-                            Text(Self.dayTitle(day)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                            Text(Self.dayTitle(day)).font(size: 12, weight: .semibold).foregroundStyle(Palette.muted)
                                 .padding(.top, 14).padding(.bottom, 2)
                             ForEach(days[day] ?? [], id: \.occurrenceID) { EventRow(event: $0) }
                         }
@@ -197,18 +197,18 @@ struct EventRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if event.calendar.type == .birthday { Image(systemName: "gift").foregroundStyle(Palette.muted) }
-                    Text(event.title ?? "").font(.system(size: 13.5, weight: .medium)).lineLimit(1)
+                    Text(event.title ?? "").font(size: 13.5, weight: .medium).lineLimit(1)
                     if event.hasRecurrenceRules {
-                        Image(systemName: "repeat").font(.system(size: 10.5)).foregroundStyle(Palette.muted).help("Repeats")
+                        Image(systemName: "repeat").font(size: 10.5).foregroundStyle(Palette.muted).help("Repeats")
                     }
                 }
-                Text(detail).font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(detail).font(size: 12).foregroundStyle(Palette.muted).lineLimit(1)
             }
             Spacer()
             if let join {
                 Button { LinkOpener.open(join) } label: { Label("Join Meeting", systemImage: "video.fill") }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(size: 12, weight: .semibold)
                     .padding(.horizontal, 12).frame(height: 26)
                     .background(Palette.wash, in: Capsule())
                     .help(MeetingLink.service(join))

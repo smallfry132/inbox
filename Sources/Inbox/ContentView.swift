@@ -266,7 +266,7 @@ struct Sidebar: View {
                 let own = store.otherFolders(of: id)
                 if !own.isEmpty {
                     Text(store.account(id)?.providerID == "gmail" ? "Labels" : "Folders")
-                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .font(size: 11.5).foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10).padding(.top, 12)
                     ScrollView {
                         VStack(spacing: 2) {
@@ -284,7 +284,7 @@ struct Sidebar: View {
                 }
             } else if store.folders.contains(where: { $0.role == nil && $0.name != "INBOX" }) {
                 Text("Pick an account above to see its folders.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    .font(size: 11).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).padding(.top, 10)
             }
             if showCalendar {
@@ -337,8 +337,8 @@ struct Sidebar: View {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.unsafe)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(a.provider.name).font(.system(size: 12, weight: .semibold))
-                            Text(store.errors[a.id] ?? "").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                            Text(a.provider.name).font(size: 12, weight: .semibold)
+                            Text(store.errors[a.id] ?? "").font(size: 11).foregroundStyle(Palette.muted)
                         }
                     }
                     .padding(8)
@@ -353,7 +353,7 @@ struct Sidebar: View {
             HStack(spacing: 6) {
                 settingsDoor
                 Text(footer)
-                    .font(.system(size: 11))
+                    .font(size: 11)
                     .foregroundStyle(Palette.muted)
                     .lineLimit(1)
             }
@@ -387,7 +387,7 @@ struct Sidebar: View {
             ForEach(store.roles, id: \.self) { role in
                 Button { store.show(.role(role)) } label: {
                     Image(systemName: role.symbol)
-                        .font(.system(size: 14))
+                        .font(size: 14)
                         .foregroundStyle(store.place == .role(role) ? Palette.ink : Palette.muted)
                         .frame(width: Metrics.pin, height: Metrics.pin)
                         .background(store.place == .role(role) ? Palette.hairline : Palette.wash,
@@ -396,7 +396,7 @@ struct Sidebar: View {
                             let n = role == .inbox ? store.unread(.inbox) : 0
                             if n > 0 {
                                 Text("\(min(n, 99))")
-                                    .font(.system(size: 9, weight: .bold)).monospacedDigit()
+                                    .font(size: 9, weight: .bold).monospacedDigit()
                                     .foregroundStyle(Palette.ground)
                                     .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
                                     .background(Palette.ink, in: Capsule())
@@ -420,7 +420,7 @@ struct Sidebar: View {
             if showCalendar {
                 Button { store.calendarOpen = true } label: {
                     Image(systemName: "calendar")
-                        .font(.system(size: 14))
+                        .font(size: 14)
                         .foregroundStyle(store.calendarOpen ? Palette.ink : Palette.muted)
                         .frame(width: Metrics.pin, height: Metrics.pin)
                         .background(store.calendarOpen ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -459,7 +459,7 @@ struct Sidebar: View {
     private var settingsDoor: some View {
         SettingsLink {
             Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 13, weight: .medium))
+                .font(size: 13, weight: .medium)
                 .foregroundStyle(Palette.muted)
                 .frame(width: Metrics.door, height: Metrics.door)
                 .contentShape(Rectangle())
@@ -483,7 +483,7 @@ struct Sidebar: View {
         let live = store.selectedAccount == id
         return Button { store.selectedAccount = id } label: {
             Text(mark)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(size: 11.5, weight: .semibold)
                 .foregroundStyle(live ? Palette.ink : Palette.muted)
                 .frame(width: Metrics.pin, height: Metrics.pin)
                 .background(live ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -498,9 +498,9 @@ struct Sidebar: View {
             Image(systemName: icon).frame(width: 16).accessibilityHidden(true)
             Text(title.ui)
             Spacer()
-            if count > 0 { Text("\(count)").font(.system(size: 11.5)).foregroundStyle(Palette.muted).monospacedDigit() }
+            if count > 0 { Text("\(count)").font(size: 11.5).foregroundStyle(Palette.muted).monospacedDigit() }
         }
-        .font(.system(size: 13))
+        .font(size: 13)
         .foregroundStyle(live ? Palette.ink : Palette.muted)
         .padding(.horizontal, 10)
         .frame(minHeight: 32)
@@ -536,13 +536,13 @@ struct MessageList: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.filter.isEmpty ? store.placeTitle : "Search, every folder")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("\(store.unreadCount) unread").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        .font(size: 13, weight: .semibold)
+                    Text("\(store.unreadCount) unread").font(size: 11).foregroundStyle(Palette.muted)
                 }
                 Spacer()
                 HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Palette.muted)
-                    TextField("Search", text: $store.filter).textFieldStyle(.plain).font(.system(size: 12))
+                    Image(systemName: "magnifyingglass").font(size: 11).foregroundStyle(Palette.muted)
+                    TextField("Search", text: $store.filter).textFieldStyle(.plain).font(size: 12)
                         .focused($searching)
                         .onKeyPress(.escape) { store.filter = ""; searching = false; return .handled }
                         // Into the results, as in Apple Mail: ↓ or ↩ leaves the field on the first one,
@@ -560,7 +560,7 @@ struct MessageList: View {
                     } label: {
                         Image(systemName: store.query.unread || store.query.flagged
                               ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            .font(size: 12).foregroundStyle(Palette.muted)
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
@@ -606,7 +606,7 @@ struct MessageList: View {
             .overlay {
                 if store.visibleMessages.isEmpty {
                     Text(store.refreshing ? "Checking for mail…" : "Nothing here.")
-                        .font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                        .font(size: 12.5).foregroundStyle(Palette.muted)
                 }
             }
         }
@@ -633,19 +633,19 @@ struct MessageRow: View {
                 HStack(spacing: 6) {
                     Mark(text: mark)
                     Text(message.from.display).lineLimit(1)
-                        .font(.system(size: 13, weight: message.seen ? .regular : .semibold))
+                        .font(size: 13, weight: message.seen ? .regular : .semibold)
                         .foregroundStyle(message.seen ? Palette.ink.opacity(0.85) : Palette.ink)
                     Spacer(minLength: 4)
-                    Text(Self.time(message.date)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text(Self.time(message.date)).font(size: 11.5).foregroundStyle(Palette.muted)
                 }
                 HStack(spacing: 4) {
                     if message.flagged {
-                        Image(systemName: "flag.fill").font(.system(size: 9)).foregroundStyle(Palette.unsafe)
+                        Image(systemName: "flag.fill").font(size: 9).foregroundStyle(Palette.unsafe)
                             .accessibilityLabel("Flagged")
                     }
                     Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                 }
-                    .font(.system(size: 12.5, weight: message.seen ? .regular : .medium))
+                    .font(size: 12.5, weight: message.seen ? .regular : .medium)
                     .foregroundStyle(message.seen ? Palette.muted : Palette.ink)
                     .lineLimit(1)
                 if let code {
@@ -700,13 +700,13 @@ struct CodeChip: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(code).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(Palette.safe)
+            Text(code).font(size: 13, weight: .semibold, design: .monospaced).foregroundStyle(Palette.safe)
             Button(copied ? "Copied" : "Copy") {
                 store.copyCode(code, from: messageID)
                 copied = true
             }
             .buttonStyle(.plain)
-            .font(.system(size: 11.5, weight: .semibold))
+            .font(size: 11.5, weight: .semibold)
             .padding(.horizontal, 10)
             .frame(height: 22)
             .background(Palette.ink, in: Capsule())
@@ -757,7 +757,7 @@ struct MessageView: View {
                         Menu {
                             ForEach(store.moveTargets(for: m)) { f in Button(f.display) { store.move(m, to: f) } }
                         } label: {
-                            Image(systemName: "folder").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.muted)
+                            Image(systemName: "folder").font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -765,7 +765,7 @@ struct MessageView: View {
                         .help("Move to…")
                         .accessibilityLabel("Move to…")
                         Menu { SnoozeMenu(message: m) } label: {
-                            Image(systemName: "moon.zzz").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.muted)
+                            Image(systemName: "moon.zzz").font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -782,14 +782,14 @@ struct MessageView: View {
                     }
                     .padding(.top, -20)
                     Text(m.subject.isEmpty ? "(no subject)" : m.subject)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(size: 20, weight: .semibold)
                         .textSelection(.enabled)
                     HStack(spacing: 12) {
                         Avatar(person: m.from, size: 34)
                         VStack(alignment: .leading, spacing: 1) {
                             SenderName(message: m)
                             Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
-                                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                .font(size: 12).foregroundStyle(Palette.muted)
                             ReceivedAt(message: m)
                         }
                         Spacer(minLength: 8)
@@ -802,9 +802,9 @@ struct MessageView: View {
                     if let until = store.snoozed[m.id] {
                         HStack {
                             Label("Snoozed until \(until.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).hour().minute()))", systemImage: "moon.zzz")
-                                .font(.system(size: 12.5))
+                                .font(size: 12.5)
                             Spacer()
-                            Button("Unsnooze") { store.unsnooze(m) }.font(.system(size: 12))
+                            Button("Unsnooze") { store.unsnooze(m) }.font(size: 12)
                         }
                         .padding(.horizontal, 12).frame(height: 36)
                         .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -821,8 +821,8 @@ struct MessageView: View {
                     }
                     if let code = store.code(for: m) {
                         VStack(spacing: 10) {
-                            Text("Found in this message").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                            Text(code).font(.system(size: 30, weight: .semibold, design: .monospaced)).kerning(3)
+                            Text("Found in this message").font(size: 12).foregroundStyle(Palette.muted)
+                            Text(code).font(size: 30, weight: .semibold, design: .monospaced).kerning(3)
                             CodeChip(code: code, messageID: m.id)
                         }
                         .frame(maxWidth: .infinity)
@@ -841,8 +841,8 @@ struct MessageView: View {
                         ForEach(body.attachments, id: \.self) { name in
                             Button { store.openAttachment(name, of: m) } label: {
                                 Label(name, systemImage: AttachmentsSheet.icon(name))
-                                    .font(.system(size: 12.5))
-                                    .padding(.horizontal, 12).frame(height: 30)
+                                    .font(size: 12.5)
+                                    .padding(.horizontal, 12).frame(minHeight: 30)
                                     .overlay(Capsule().strokeBorder(Palette.hairline))
                                     .contentShape(Capsule())
                             }
@@ -865,7 +865,7 @@ struct MessageView: View {
             }
         } else {
             Text("No message selected")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .font(size: 13).foregroundStyle(Palette.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -876,13 +876,13 @@ struct Welcome: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Inbox").font(.system(size: 28, weight: .semibold))
+            Text("Inbox").font(size: 28, weight: .semibold)
             Text("Your mail, on your devices. No server of ours in between.")
-                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                .font(size: 14).foregroundStyle(Palette.muted)
             Button("Add your mail") { addingAccount = true }
                 .buttonStyle(.plain)
-                .font(.system(size: 13, weight: .semibold))
-                .padding(.horizontal, 18).frame(height: 34)
+                .font(size: 13, weight: .semibold)
+                .padding(.horizontal, 18).frame(minHeight: 34)
                 .background(Palette.ink, in: Capsule())
                 .foregroundStyle(Palette.ground)
                 .keyboardShortcut(.defaultAction)
@@ -907,11 +907,11 @@ struct MailHTMLBody: View {
                 HStack(spacing: 10) {
                     Image(systemName: "eye.slash").foregroundStyle(Palette.muted).accessibilityHidden(true)
                     Text("Images from the web are off, so the sender can't see that you opened this.")
-                        .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        .font(size: 12).foregroundStyle(Palette.muted)
                     Spacer(minLength: 8)
                     Button("Load images") { store.remoteAllowed.insert(id) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(size: 12, weight: .medium)
                         .padding(.horizontal, 12).frame(height: 26)
                         .background(Palette.ground, in: Capsule())
                         .overlay(Capsule().strokeBorder(Palette.hairline))
@@ -941,7 +941,7 @@ struct ScreenerCard: View {
             Text(verdict == nil ? "First mail from \(email). Do you want mail from them?"
                  : verdict == .feed ? "\(email) is in your Feed: kept, never in the inbox."
                  : "You screened out \(email). Their mail stays on the server, out of your inbox.")
-                .font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                .font(size: 12.5).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
                 if verdict != .yes {
                     Button("Yes, to Inbox") { store.screen(email, .yes) }.buttonStyle(.borderedProminent)
@@ -951,7 +951,7 @@ struct ScreenerCard: View {
             }
             .controlSize(.small)
             Text("Screener and Feed are Inbox's own. Other mail apps still show these mails in the inbox.")
-                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                .font(size: 11).foregroundStyle(Palette.muted)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1025,7 +1025,7 @@ struct NoticeToast: View {
     var body: some View {
         if let notice = store.notice {
             Text(notice)
-                .font(.system(size: 13))
+                .font(size: 13)
                 .foregroundStyle(Palette.ground)
                 .padding(.horizontal, 16).frame(minHeight: 40)
                 .background(Palette.ink, in: Capsule())
@@ -1051,7 +1051,7 @@ struct TrustBadge: View {
         switch auth.verdict {
         case .verified:
             Label("Verified sender", systemImage: "checkmark.shield")
-                .font(.system(size: 11.5, weight: .medium))
+                .font(size: 11.5, weight: .medium)
                 .foregroundStyle(Palette.safe)
                 .padding(.horizontal, 10).frame(height: 24)
                 .background(Palette.wash, in: Capsule())
@@ -1059,7 +1059,7 @@ struct TrustBadge: View {
         case .suspicious:
             Button { showing.toggle() } label: {
                 Label("Look twice", systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(size: 11.5, weight: .medium)
                     .foregroundStyle(Palette.unsafe)
                     .padding(.horizontal, 10).frame(height: 24)
                     .background(Palette.unsafe.opacity(0.1), in: Capsule())
@@ -1067,10 +1067,10 @@ struct TrustBadge: View {
             .buttonStyle(.plain)
             .popover(isPresented: $showing) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your provider couldn't verify the sender").font(.system(size: 13, weight: .semibold))
-                    ForEach(auth.reasons, id: \.self) { Text("• " + $0).font(.system(size: 12)) }
+                    Text("Your provider couldn't verify the sender").font(size: 13, weight: .semibold)
+                    ForEach(auth.reasons, id: \.self) { Text("• " + $0).font(size: 12) }
                     Text("Don't click links or open attachments unless you expected this mail.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(size: 12).foregroundStyle(.secondary)
                 }
                 .padding(16).frame(width: 320)
             }
@@ -1092,13 +1092,13 @@ struct PlainBody: View {
         let folded = stripQuotes && stripped.hidden && !showQuote
         VStack(alignment: .leading, spacing: 10) {
             Text(text.isEmpty ? "This message has no text." : (folded ? stripped.text : text))
-                .font(.system(size: 14))
+                .font(size: 14)
                 .lineSpacing(5)
                 .textSelection(.enabled)
             if stripQuotes && stripped.hidden {
                 Button(showQuote ? "Hide quoted text" : "Quoted text hidden · it's below") { showQuote.toggle() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    .font(size: 11.5).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).frame(height: 24)
                     .background(Palette.wash, in: Capsule())
             }
@@ -1116,7 +1116,7 @@ struct Conversation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
-                Text("In this conversation · \(messages.count)").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Text("In this conversation · \(messages.count)").font(size: 11.5).foregroundStyle(Palette.muted)
                 Rectangle().fill(Palette.hairline).frame(height: 1)
             }
             .padding(.top, 12).padding(.bottom, 6)
@@ -1132,24 +1132,24 @@ struct Conversation: View {
                         Avatar(person: m.from, size: index == 0 ? 28 : 22)
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 8) {
-                                Text(m.from.email.lowercased() == m.accountID ? "You" : m.from.display).font(.system(size: 12.5, weight: .semibold))
+                                Text(m.from.email.lowercased() == m.accountID ? "You" : m.from.display).font(size: 12.5, weight: .semibold)
                                 if !expanded && index > 0 {
-                                    Text(m.subject).font(.system(size: 12.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                                    Text(m.subject).font(size: 12.5).foregroundStyle(Palette.muted).lineLimit(1)
                                 }
                                 Spacer()
-                                Text(MessageRow.time(m.date)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                                Text(MessageRow.time(m.date)).font(size: 11.5).foregroundStyle(Palette.muted)
                             }
                             if expanded {
                                 if let body = store.bodies[m.id] {
                                     Text(Quotes.strip(body.text).text.isEmpty ? body.text : Quotes.strip(body.text).text)
-                                        .font(.system(size: 13.5)).lineSpacing(4)
+                                        .font(size: 13.5).lineSpacing(4)
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 } else {
                                     ProgressView().controlSize(.small)
                                 }
                             } else if index == 0 {
-                                Text(m.subject).font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(2)
+                                Text(m.subject).font(size: 13).foregroundStyle(Palette.muted).lineLimit(2)
                             }
                         }
                     }
@@ -1178,7 +1178,7 @@ struct SenderName: View {
 
     var body: some View {
         Button { shown.toggle() } label: {
-            Text(message.from.display).font(.system(size: 13, weight: .semibold))
+            Text(message.from.display).font(size: 13, weight: .semibold)
         }
         .buttonStyle(.plain)
         .help("About \(message.from.display)")
@@ -1200,10 +1200,10 @@ struct ReceivedAt: View {
             let alias = at != me.lowercased() && Leaks.isRelay(at)
             Button { store.filter = "to:\(at)" } label: {
                 HStack(spacing: 4) {
-                    if alias { Image(systemName: "eye.slash").font(.system(size: 10)).accessibilityLabel("Hide My Email address") }
+                    if alias { Image(systemName: "eye.slash").font(size: 10).accessibilityLabel("Hide My Email address") }
                     Text("To \(at)")
                 }
-                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                .font(size: 12).foregroundStyle(Palette.muted)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1226,13 +1226,13 @@ struct UnsubscribeButton: View {
     var body: some View {
         if let when = store.unsubscribed[message.from.email.lowercased()] {
             Label("Unsubscribed", systemImage: "checkmark")
-                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                .font(size: 11.5).foregroundStyle(Palette.muted)
                 .padding(.horizontal, 10).frame(height: 24)
                 .help("You left this list on \(when.formatted(date: .abbreviated, time: .omitted)). Lists may take a few days.")
         } else {
             Button("Unsubscribe") { asking = true }
                 .buttonStyle(.plain)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(size: 11.5, weight: .medium)
                 .padding(.horizontal, 10).frame(height: 24)
                 .background(Palette.wash, in: Capsule())
                 .confirmationDialog("Unsubscribe from \(message.from.display)?", isPresented: $asking) {
@@ -1256,11 +1256,11 @@ struct PhishingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("This mail may not be from who it says", systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.unsafe)
-            ForEach(signs, id: \.self) { Text("• " + $0).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
+                .font(size: 13, weight: .semibold).foregroundStyle(Palette.unsafe)
+            ForEach(signs, id: \.self) { Text("• " + $0).font(size: 12).fixedSize(horizontal: false, vertical: true) }
             HStack(alignment: .firstTextBaseline) {
                 Text("Don't enter passwords or payment details from its links. If in doubt, open the site yourself.")
-                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    .font(size: 11.5).foregroundStyle(Palette.muted)
                 Spacer(minLength: 8)
                 if !sender.isEmpty {
                     Button("It's Genuine…") { confirming = true }.controlSize(.small)

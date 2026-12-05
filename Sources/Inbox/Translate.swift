@@ -76,7 +76,7 @@ struct TranslatableBody<Original: View>: View {
                 MailHTMLBody(id: id, html: translated)
             } else if showing, let translated {
                 Text(translated)
-                    .font(.system(size: 14)).lineSpacing(5).textSelection(.enabled)
+                    .font(size: 14).lineSpacing(5).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 original
@@ -102,12 +102,12 @@ struct TranslatableBody<Original: View>: View {
             Image(systemName: "translate").foregroundStyle(Palette.muted).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(showing ? String(format: "Translated from %@ on this Mac.".ui, name) : String(format: "This mail is in %@.".ui, name))
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .font(size: 12).foregroundStyle(Palette.muted)
                 if let failed {
-                    Text(failed).font(.system(size: 11.5)).foregroundStyle(Palette.unsafe).fixedSize(horizontal: false, vertical: true)
+                    Text(failed).font(size: 11.5).foregroundStyle(Palette.unsafe).fixedSize(horizontal: false, vertical: true)
                 } else if needsDownload, !showing {
                     Text(String(format: "macOS downloads %@ once, then it works offline.".ui, name))
-                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                        .font(size: 11.5).foregroundStyle(Palette.muted)
                 }
             }
             Spacer(minLength: 8)
@@ -134,7 +134,7 @@ struct TranslatableBody<Original: View>: View {
                 Button("Translate") { start() }
             }
         }
-        .font(.system(size: 12))
+        .font(size: 12)
         .padding(.horizontal, 12).frame(minHeight: 36)
         .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }

@@ -13,13 +13,13 @@ struct MenuBarMenu: View {
         let unread = Array(store.unreadInbox.prefix(6))
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Inbox").font(.system(size: 13, weight: .semibold))
+                Text("Inbox").font(size: 13, weight: .semibold)
                 Text(unread.isEmpty ? "Nothing unread" : "\(store.unread(.inbox)) unread")
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .font(size: 12).foregroundStyle(Palette.muted)
                 Spacer()
                 Menu { FocusMenu() } label: {
                     Label(store.focus?.name.ui ?? "Focus".ui, systemImage: store.focus == nil ? "moon" : "moon.fill")
-                        .font(.system(size: 11.5))
+                        .font(size: 11.5)
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .foregroundStyle(Palette.muted)
@@ -39,7 +39,7 @@ struct MenuBarMenu: View {
                 Door(icon: "arrow.clockwise", help: "Check for New Mail") { Task { await store.refresh() } }
                 SettingsLink {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.muted)
+                        .font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
                         .frame(width: Metrics.door, height: Metrics.door).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help("Settings…".ui).accessibilityLabel("Settings…".ui)
@@ -67,13 +67,13 @@ private struct MenuBarRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(message.from.display).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                    Text(message.from.display).font(size: 12.5, weight: .semibold).lineLimit(1)
                     Spacer(minLength: 8)
                     Text(message.date, format: Calendar.current.isDateInToday(message.date) ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated))
-                        .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        .font(size: 11).foregroundStyle(Palette.muted)
                 }
                 Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(1)
+                    .font(size: 12).foregroundStyle(Palette.muted).lineLimit(1)
             }
             .padding(.horizontal, 8).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -27,14 +27,14 @@ struct CommandBar: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
                 TextField("Mail, folders, actions", text: $typed)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 16))
+                    .font(size: 16)
                     .focused($focused)
                     .onSubmit { run(entries) }
                     .onKeyPress(.downArrow) { choice = min(choice + 1, max(entries.count - 1, 0)); return .handled }
                     .onKeyPress(.upArrow) { choice = max(choice - 1, 0); return .handled }
                     .onKeyPress(.escape) { shown = false; return .handled }
                     .onChange(of: typed) { choice = 0 }
-                Text("esc").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                Text("esc").font(size: 11).foregroundStyle(Palette.muted)
             }
             .padding(.horizontal, 16)
             .frame(height: 50)
@@ -44,7 +44,7 @@ struct CommandBar: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                             if i == 0 || entries[i - 1].section != e.section {
-                                Text(e.section.ui).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                                Text(e.section.ui).font(size: 11.5).foregroundStyle(Palette.muted)
                                     .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
                             }
                             Button { choice = i; run(entries) } label: {
@@ -53,10 +53,10 @@ struct CommandBar: View {
                                     Text(e.title.ui).lineLimit(1)
                                     Text(e.detail).foregroundStyle(Palette.muted).lineLimit(1)
                                     Spacer()
-                                    Text(e.shortcut).font(.system(size: 11)).foregroundStyle(Palette.muted)
+                                    Text(e.shortcut).font(size: 11).foregroundStyle(Palette.muted)
                                 }
-                                .font(.system(size: 13))
-                                .padding(.horizontal, 12).frame(height: 34)
+                                .font(size: 13)
+                                .padding(.horizontal, 12).frame(minHeight: 34)
                                 .background(i == choice ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 .contentShape(Rectangle())
                             }
@@ -64,7 +64,7 @@ struct CommandBar: View {
                             .id(e.id)
                         }
                         if entries.isEmpty {
-                            Text("Nothing matches.").font(.system(size: 13)).foregroundStyle(Palette.muted).padding(16)
+                            Text("Nothing matches.").font(size: 13).foregroundStyle(Palette.muted).padding(16)
                         }
                     }
                     .padding(6)

@@ -61,9 +61,9 @@ struct SettingsView: View {
                             Text(p.title.ui)
                             Spacer()
                         }
-                        .font(.system(size: 13, weight: pane == p ? .semibold : .regular))
+                        .font(size: 13, weight: pane == p ? .semibold : .regular)
                         .foregroundStyle(pane == p ? Palette.ink : Palette.muted)
-                        .padding(.horizontal, 10).frame(height: 30)
+                        .padding(.horizontal, 10).frame(minHeight: 30)
                         .background(pane == p ? Palette.hairline : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .contentShape(Rectangle())
                     }
@@ -80,12 +80,12 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 12) {
                         Image(systemName: pane.icon)
-                            .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                            .font(size: 17).foregroundStyle(Palette.ink)
                             .frame(width: 38, height: 38)
                             .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(pane.title.ui).font(.system(size: 20, weight: .semibold))
-                            Text(pane.line.ui).font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                            Text(pane.title.ui).font(size: 20, weight: .semibold)
+                            Text(pane.line.ui).font(size: 12.5).foregroundStyle(Palette.muted)
                         }
                     }
                     .padding(.bottom, 4)
@@ -97,7 +97,7 @@ struct SettingsView: View {
             .background(Palette.ground)
         }
         .foregroundStyle(Palette.ink)
-        .frame(width: 780, height: 580)
+        .frame(minWidth: 780, minHeight: 580)
     }
 
     @ViewBuilder private var content: some View {
@@ -128,12 +128,12 @@ struct SettingGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title.ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).padding(.leading, 4)
+            Text(title.ui).font(size: 12, weight: .semibold).foregroundStyle(Palette.muted).padding(.leading, 4)
             VStack(spacing: 0) { content }
                 .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.05)))
             if let footer {
-                Text(footer.ui).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Text(footer.ui).font(size: 11.5).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
         }
@@ -153,14 +153,14 @@ struct SettingRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .font(size: 13).foregroundStyle(Palette.muted)
                 .frame(width: 28, height: 28)
                 .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title.ui).font(.system(size: 13))
+                Text(title.ui).font(size: 13)
                 if !detail.isEmpty {
-                    Text(detail.ui).font(.system(size: 11.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                    Text(detail.ui).font(size: 11.5).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 12)
@@ -254,7 +254,7 @@ struct WritingSettings: View {
                 }
                 HStack(alignment: .bottom, spacing: 6) {
                     TextEditor(text: $draft.text)
-                        .font(.system(size: 12.5)).frame(height: 48)
+                        .font(size: 12.5).frame(height: 48)
                         .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
                         .accessibilityLabel("Snippet text")
                     Button("Add") {
@@ -266,7 +266,7 @@ struct WritingSettings: View {
                 }
             }
             .textFieldStyle(.roundedBorder)
-            .font(.system(size: 12.5))
+            .font(size: 12.5)
             .padding(.horizontal, 12).padding(.vertical, 10)
             .overlay(alignment: .top) { if !store.snippets.isEmpty { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12) } }
         }
@@ -341,18 +341,18 @@ struct AccountsPane: View {
                 HStack(spacing: 12) {
                     Mark(text: a.provider.mark, size: 28)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(a.email).font(.system(size: 13))
+                        Text(a.email).font(size: 13)
                         Text("\(a.provider.name) · \(a.imapHost):\(a.imapPort) · \(a.security == .tls ? "SSL/TLS" : "STARTTLS")")
-                            .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                            .font(size: 11.5).foregroundStyle(Palette.muted)
                         if let error = store.errors[a.id] {
-                            Text(error).font(.system(size: 11.5)).foregroundStyle(Palette.unsafe)
+                            Text(error).font(size: 11.5).foregroundStyle(Palette.unsafe)
                         } else {
-                            Text(store.live.contains(a.id) ? "Live" : "Working").font(.system(size: 11.5)).foregroundStyle(Palette.safe)
+                            Text(store.live.contains(a.id) ? "Live" : "Working").font(size: 11.5).foregroundStyle(Palette.safe)
                         }
                     }
                     Spacer()
                     if let url = a.provider.appPasswordURL, store.errors[a.id] != nil {
-                        Link("New app password", destination: url).font(.system(size: 12))
+                        Link("New app password", destination: url).font(size: 12)
                     }
                     Button("Remove…") { removing = a }
                 }
@@ -497,7 +497,7 @@ struct RulesPane: View {
                     }
                     .disabled(draft.contains.trimmingCharacters(in: .whitespaces).isEmpty || (draft.action == .move && (draft.folder ?? "").isEmpty))
                 }
-                .font(.system(size: 12.5))
+                .font(size: 12.5)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .overlay(alignment: .top) { if !store.rules.isEmpty { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12) } }
             }
@@ -568,7 +568,7 @@ struct SendingSettings: View {
         }
         SettingRow(icon: "signature", title: "Signature", detail: "Added under new mails, replies and forwards.", indent: true) {
             TextEditor(text: $signature)
-                .font(.system(size: 12.5))
+                .font(size: 12.5)
                 .frame(width: 200, height: 54)
                 .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
                 .accessibilityLabel("Signature")
@@ -593,7 +593,7 @@ private struct AliasSignature: View {
         SettingRow(icon: "signature", title: String(format: "Signature for %@".ui, email),
                    detail: "Empty: the account's signature.", indent: true) {
             TextEditor(text: $signature)
-                .font(.system(size: 12.5))
+                .font(size: 12.5)
                 .frame(width: 200, height: 54)
                 .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
                 .accessibilityLabel(String(format: "Signature for %@".ui, email))
@@ -675,7 +675,7 @@ struct LinksPane: View {
                 SettingRow(icon: "envelope", title: "Default mail app",
                            detail: "Now \(LinkOpener.name(of: mailApp)). mailto: links and Share › Mail open it", top: false) {
                     if LinkOpener.isInbox(mailApp) {
-                        Label("Inbox", systemImage: "checkmark").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        Label("Inbox", systemImage: "checkmark").font(size: 12).foregroundStyle(Palette.muted)
                     } else {
                         Button("Use Inbox") {
                             NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "mailto") { error in
@@ -687,7 +687,7 @@ struct LinksPane: View {
                 SettingRow(icon: "calendar.badge.plus", title: "Invitation files (.ics)",
                            detail: "Now \(LinkOpener.name(of: icsApp)). With Inbox, opening one shows Add to Calendar") {
                     if LinkOpener.isInbox(icsApp) {
-                        Label("Inbox", systemImage: "checkmark").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        Label("Inbox", systemImage: "checkmark").font(size: 12).foregroundStyle(Palette.muted)
                     } else {
                         Button("Use Inbox") {
                             NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: LinkOpener.icsType) { error in
@@ -717,6 +717,7 @@ struct LinksPane: View {
 
 struct LookPane: View {
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("appIcon") private var appIcon = AppIcon.paper.rawValue
     @AppStorage("photosFromContacts") private var fromContacts = false
     @AppStorage("websiteIcons") private var websiteIcons = false
@@ -739,7 +740,7 @@ struct LookPane: View {
                                 .padding(3)
                                 .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
                                     .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2))
-                            Text(icon.name).font(.system(size: 11.5, weight: on ? .semibold : .regular))
+                            Text(icon.name).font(size: 11.5, weight: on ? .semibold : .regular)
                                 .foregroundStyle(on ? Palette.ink : Palette.muted)
                         }
                         .contentShape(Rectangle())
@@ -787,6 +788,12 @@ struct LookPane: View {
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
             }
+            SettingRow(icon: "textformat.size", title: "Text size", detail: "Every text in Inbox, mail included") {
+                Picker("Text size", selection: $textScale) {
+                    ForEach(TextSize.choices, id: \.scale) { Text($0.name.ui).tag($0.scale) }
+                }
+                .labelsHidden().fixedSize()
+            }
         }
         }
     }
@@ -805,7 +812,7 @@ struct PrivacyPane: View {
                           detail: "Off: senders can't see when, where or whether you opened their mail. You can still load them for one message.",
                           isOn: $loadRemoteImages, top: false)
                 SettingRow(icon: "curlybraces", title: "Scripts, forms and frames in mail", detail: "Always blocked; mail is shown, never run") {
-                    Text("Blocked").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    Text("Blocked").font(size: 12).foregroundStyle(Palette.muted)
                 }
             }
             SettingGroup(title: "Spotlight") {
@@ -816,10 +823,10 @@ struct PrivacyPane: View {
             .onChange(of: spotlight) { _, on in if on { Spotlight.update(store.messages) } else { Spotlight.clear() } }
             SettingGroup(title: "What leaves this Mac") {
                 SettingRow(icon: "server.rack", title: "Your mail provider", detail: "Inbox talks to your provider's mail servers, encrypted, and to nothing else", top: false) {
-                    Text("Only").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    Text("Only").font(size: 12).foregroundStyle(Palette.muted)
                 }
                 SettingRow(icon: "chart.bar.xaxis", title: "To us", detail: "No analytics, no crash reports, no server of ours") {
-                    Text("Nothing").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    Text("Nothing").font(size: 12).foregroundStyle(Palette.muted)
                 }
                 SettingRow(icon: "number", title: "Sign-in codes", detail: "Found, shown and copied on this Mac") {
                     Button("Codes…") { pane = .codes }
@@ -863,7 +870,7 @@ struct DataPane: View {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Self.folder]) }
                 }
                 SettingRow(icon: "key", title: "App passwords", detail: "In your login keychain, one item per account") {
-                    Text("\(store.accounts.count)").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    Text("\(store.accounts.count)").font(size: 12).foregroundStyle(Palette.muted)
                 }
                 SettingRow(icon: "paperclip", title: "Opened attachments", detail: "Copies in Inbox's cache; macOS clears them when space runs low") {
                     Button("Show in Finder") {
@@ -922,10 +929,10 @@ struct KeyboardPane: View {
     var body: some View {
         SettingGroup(title: "Shortcuts") {
             SettingRow(icon: "command", title: "Command bar", detail: "Mail, folders and every action by name", top: false) {
-                Text("⌘K").font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
+                Text("⌘K").font(size: 12, design: .monospaced).foregroundStyle(Palette.muted)
             }
             SettingRow(icon: "arrow.up.arrow.down", title: "Next and previous mail", detail: "Delete with ⌫ when you're not typing") {
-                Text("↑ ↓").font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
+                Text("↑ ↓").font(size: 12, design: .monospaced).foregroundStyle(Palette.muted)
             }
             SettingRow(icon: "keyboard", title: "All shortcuts", detail: "Also in Help › Keyboard Shortcuts") {
                 Button("Show") { openWindow(id: "shortcuts") }
@@ -970,7 +977,7 @@ struct LicencesSheet: View {
         VStack(alignment: .trailing, spacing: 12) {
             ScrollView {
                 Text(verbatim: text.isEmpty ? "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." : text)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(size: 11.5, design: .monospaced)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

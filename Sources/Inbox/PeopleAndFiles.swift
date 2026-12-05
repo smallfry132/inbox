@@ -15,7 +15,7 @@ struct AttachmentsSheet: View {
         }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Attachments").font(.system(size: 18, weight: .semibold))
+                Text("Attachments").font(size: 18, weight: .semibold)
                 Spacer()
                 TextField("Name or sender", text: $typed).textFieldStyle(.roundedBorder).frame(width: 200)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -26,9 +26,9 @@ struct AttachmentsSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: Self.icon(entry.name)).frame(width: 22).foregroundStyle(Palette.muted)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.name).font(.system(size: 13)).lineLimit(1)
+                                Text(entry.name).font(size: 13).lineLimit(1)
                                 Text("\(entry.message.from.display) · \(MessageRow.time(entry.message.date)) · \(entry.message.subject)")
-                                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                                    .font(size: 11.5).foregroundStyle(Palette.muted).lineLimit(1)
                             }
                             Spacer()
                             Button("Show Mail") { dismiss(); store.reveal(entry.message.id) }
@@ -45,11 +45,11 @@ struct AttachmentsSheet: View {
             .overlay {
                 if all.isEmpty {
                     Text(typed.isEmpty ? "Attachments of mails you've opened show here." : "Nothing matches.")
-                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        .font(size: 13).foregroundStyle(Palette.muted)
                 }
             }
             Text("Opened files are marked as downloads, so macOS checks them before they run.")
-                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                .font(size: 11.5).foregroundStyle(Palette.muted)
         }
         .padding(24)
         .frame(width: 640, height: 520)
@@ -84,8 +84,8 @@ struct SenderCard: View {
             HStack(spacing: 12) {
                 Avatar(person: person, size: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(person.display).font(.system(size: 15, weight: .semibold))
-                    Text(person.email).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)
+                    Text(person.display).font(size: 15, weight: .semibold)
+                    Text(person.email).font(size: 12).foregroundStyle(Palette.muted).textSelection(.enabled)
                 }
             }
             HStack(spacing: 8) {
@@ -99,10 +99,10 @@ struct SenderCard: View {
                 Button("All their mail") { shown = false; store.filter = "from:\(person.email)" }
             }
             Text(theirs.count == 1 ? "1 mail kept" : "\(theirs.count) mails kept")
-                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                .font(size: 11.5).foregroundStyle(Palette.muted)
             if !theirs.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Recent").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text("Recent").font(size: 11.5).foregroundStyle(Palette.muted)
                     ForEach(theirs.prefix(4)) { m in
                         Button { shown = false; store.reveal(m.id) } label: {
                             HStack {
@@ -110,7 +110,7 @@ struct SenderCard: View {
                                 Spacer()
                                 Text(MessageRow.time(m.date)).foregroundStyle(Palette.muted)
                             }
-                            .font(.system(size: 12.5))
+                            .font(size: 12.5)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -119,10 +119,10 @@ struct SenderCard: View {
             }
             if !files.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Files").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    Text("Files").font(size: 11.5).foregroundStyle(Palette.muted)
                     ForEach(Array(files.enumerated()), id: \.offset) { _, f in
                         Button { store.openAttachment(f.name, of: f.message) } label: {
-                            Label(f.name, systemImage: AttachmentsSheet.icon(f.name)).font(.system(size: 12.5)).lineLimit(1)
+                            Label(f.name, systemImage: AttachmentsSheet.icon(f.name)).font(size: 12.5).lineLimit(1)
                         }
                         .buttonStyle(.plain)
                     }
