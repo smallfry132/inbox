@@ -76,7 +76,7 @@ extension Live {
         }
         store.composing = ComposeRequest(account: account.id, message: OutgoingMessage(
             from: store.me(account), to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject, body: m.body))
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 }
 

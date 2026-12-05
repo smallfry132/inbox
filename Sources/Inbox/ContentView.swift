@@ -757,7 +757,7 @@ struct MessageView: View {
                         Door(icon: "arrowshape.turn.up.left.2", help: "Reply All") { answer(m, .replyAll) }
                             .keyboardShortcut("r", modifiers: [.command, .shift])
                         Door(icon: "arrowshape.turn.up.right", help: "Forward") { answer(m, .forward) }
-                            .keyboardShortcut("f", modifiers: .command)
+                            .keyboardShortcut("f", modifiers: [.command, .shift])
                     }
                     .padding(.top, -20)
                     Text(m.subject.isEmpty ? "(no subject)" : m.subject)
@@ -882,7 +882,7 @@ struct MailHTMLBody: View {
         VStack(alignment: .leading, spacing: 10) {
             if !allowed, MailHTML.hasRemoteContent(html) {
                 HStack(spacing: 10) {
-                    Image(systemName: "eye.slash").foregroundStyle(Palette.muted)
+                    Image(systemName: "eye.slash").foregroundStyle(Palette.muted).accessibilityHidden(true)
                     Text("Images from the web are off, so the sender can't see that you opened this.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     Spacer(minLength: 8)
@@ -1176,7 +1176,7 @@ struct ReceivedAt: View {
             let alias = at != me.lowercased() && Leaks.isRelay(at)
             Button { store.filter = "to:\(at)" } label: {
                 HStack(spacing: 4) {
-                    if alias { Image(systemName: "eye.slash").font(.system(size: 10)) }
+                    if alias { Image(systemName: "eye.slash").font(.system(size: 10)).accessibilityLabel("Hide My Email address") }
                     Text("To \(at)")
                 }
                 .font(.system(size: 12)).foregroundStyle(Palette.muted)

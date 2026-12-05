@@ -12,7 +12,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .paper: "Paper"; case .ink: "Ink"; case .graphite: "Graphite"; case .signal: "Signal"; case .night: "Night"
-        case .frame: "Frame"; case .outline: "Outline"; case .canary: "Canary"; case .searchPair: "Search pair"
+        case .frame: "Frame"; case .outline: "Outline"; case .canary: "Canary"; case .searchPair: "Pair"
         }
     }
 

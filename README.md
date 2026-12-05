@@ -42,3 +42,11 @@ INBOX_NETWORK_TESTS=1 swift test   # plus one test against a real IMAP server
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Design tokens are taken from Search, also MIT; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Privacy
+
+Inbox has no server and collects nothing; what it keeps on your Mac and what can leave it is in [PRIVACY.md](PRIVACY.md).
+
+## Trademarks
+
+Gmail, iCloud, Outlook, Yahoo, Yandex, Fastmail and Apple's product names are trademarks of their owners. Inbox names them only to say which account or feature it works with and is not affiliated with any of them. "Search" and its icon belong to Office Commun.

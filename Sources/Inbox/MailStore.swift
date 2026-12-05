@@ -344,6 +344,8 @@ final class MailStore {
         save()
         await refresh(account)
         startWatching()
+        // Now there's mail to tell about: macOS asks (once) whether Inbox may.
+        _ = await Notifier.ask()
     }
 
     /// Settings › Your data: every account and its keychain item, the mail
@@ -497,12 +499,12 @@ final class MailStore {
 
     func delete(id: String) {
         Notifier.withdraw(id)
-        if let m = messages.first(where: { $0.id == id }) { delete(m) }
+        if let m = messages.first(where: { $0.id == id }) { if deletesForGood(m) { reveal(id); requestDelete(m) } else { delete(m) } }
     }
 
     /// Brings the window forward on a message, from the notch or a notification.
     func reveal(_ id: String) {
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
         // Show the folder it's in, so the list holds it.
         if let m = messages.first(where: { $0.id == id }) {
@@ -667,6 +669,8 @@ final class MailStore {
     func goLive() {
         startWatching()
         startSending()
+        // Accounts from before this asked in context: ask now (a no-op once answered).
+        if !accounts.isEmpty { Task { _ = await Notifier.ask() } }
         startFullSync()
         wireIsland()
         guard pathMonitor == nil else { return }
@@ -913,7 +917,7 @@ final class MailStore {
     /// nil while the sender waits in the Screener.
     func verdict(_ m: MessageSummary) -> Screener.Verdict? {
         let v = screener.verdict(for: m.from.email, firstSeen: firstSeen[m.from.email.lowercased()], known: knownPeople)
-        return v == nil && !setting("screener", true) ? .yes : v
+        return v == nil && !setting("screenNewSenders", true) ? .yes : v
     }
 
     /// Senders waiting, one each.

@@ -19,7 +19,7 @@ struct AppMenu: Commands {
             Button("Print Conversation…") { NotificationCenter.default.post(name: .printMail, object: nil) }
                 .keyboardShortcut("p", modifiers: .command)
             Button("Save as PDF…") { NotificationCenter.default.post(name: .savePDF, object: nil) }
-                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .keyboardShortcut("p", modifiers: [.command, .option])
         }
         CommandGroup(replacing: .appSettings) {
             SettingsLink { Text("Settings…") }.keyboardShortcut(",", modifiers: .command)
@@ -40,7 +40,7 @@ struct AppMenu: Commands {
         centered.alignment = .center
         credits.addAttribute(.paragraphStyle, value: centered, range: NSRange(location: 0, length: credits.length))
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 }
 

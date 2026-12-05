@@ -407,7 +407,7 @@ struct FocusPane: View {
 /// Screener, VIPs, rules and what each account may notify about.
 struct RulesPane: View {
     @Environment(MailStore.self) private var store
-    @AppStorage("screener") private var screenerOn = true
+    @AppStorage("screenNewSenders") private var screenerOn = true
     @State private var newVIP = ""
     @State private var draft = MailRule(field: .from, contains: "", action: .archive)
 
@@ -649,7 +649,7 @@ struct LinksPane: View {
                 }
             }
             SettingGroup(title: "Web links", footer: "Links in messages, invitations and the calendar, meeting links included: a Zoom or Teams link opens its app from the browser.") {
-                SettingRow(icon: "safari", title: "Open web links in", detail: "Only links from Inbox; your Mac's default stays as it is", top: false) {
+                SettingRow(icon: "globe", title: "Open web links in", detail: "Only links from Inbox; your Mac's default stays as it is", top: false) {
                     Picker("Open web links in", selection: $browser) {
                         Text("Default browser").tag("")
                         ForEach(LinkOpener.browsers, id: \.path) { Text(LinkOpener.name(of: $0)).tag($0.path) }
@@ -898,6 +898,36 @@ struct AboutPane: View {
             SettingRow(icon: "ladybug", title: "Report a problem", detail: "Opens an issue; Inbox sends nothing by itself") {
                 Link("Issues", destination: URL(string: "https://github.com/smallfry132/inbox/issues")!)
             }
+            SettingRow(icon: "doc.plaintext", title: "Licences and trademarks",
+                       detail: "Inbox's MIT licence, Search's, and the names of other companies used here") {
+                Button("Show") { showingLicences = true }
+            }
         }
+        .sheet(isPresented: $showingLicences) { LicencesSheet() }
+    }
+
+    @State private var showingLicences = false
+}
+
+/// LICENSE and THIRD_PARTY_NOTICES.md as shipped in the app.
+struct LicencesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let text = ["LICENSE", "THIRD_PARTY_NOTICES"].compactMap { name in
+            (Bundle.main.url(forResource: name, withExtension: name == "LICENSE" ? nil : "md"))
+                .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        }.joined(separator: "\n\n")
+        VStack(alignment: .trailing, spacing: 12) {
+            ScrollView {
+                Text(verbatim: text.isEmpty ? "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." : text)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+        }
+        .padding(20)
+        .frame(width: 620, height: 520)
     }
 }

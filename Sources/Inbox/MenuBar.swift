@@ -115,7 +115,7 @@ extension Live {
         } else {
             openMain?()
         }
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 
     /// The mail window, not the notch panel, a menu or Settings.
@@ -145,7 +145,7 @@ struct BackgroundSettings: View {
         SettingGroup(title: "When the window is closed",
                      footer: loginError ?? "There's no server of ours to wake your Mac: notifications come only while Inbox runs, in the window or the menu bar.") {
             ToggleRow(icon: "menubar.rectangle", title: "Keep running in the menu bar",
-                      detail: "New mail and codes still notify with the window closed. Quit from the menu bar or with ⌘Q.", isOn: $menuBar, top: false)
+                      detail: "New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q.", isOn: $menuBar, top: false)
             ToggleRow(icon: "power", title: "Open at login", detail: "Starts with your Mac, so nothing is missed after a restart", isOn: $atLogin)
         }
         .onChange(of: atLogin) { _, on in

@@ -196,7 +196,7 @@ struct ProposeTimeSheet: View {
                     }
                     Spacer()
                     if starts.count > 1 {
-                        Button { starts.remove(at: i) } label: { Image(systemName: "minus.circle") }.buttonStyle(.plain).foregroundStyle(Palette.muted)
+                        Button { starts.remove(at: i) } label: { Image(systemName: "minus.circle").accessibilityLabel("Remove this time") }.buttonStyle(.plain).foregroundStyle(Palette.muted)
                             .help("Remove this time")
                     }
                 }

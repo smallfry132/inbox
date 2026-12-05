@@ -19,8 +19,6 @@ struct InboxApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
         .commands {
-            // ⌘F is Forward here; finding is search (⌥⌘F) and ⌘K.
-            CommandGroup(replacing: .textEditing) {}
             CommandGroup(replacing: .help) { ShortcutsMenu() }
             AppMenu()
         }
@@ -73,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Run from `swift run` without a bundle, the process starts as a
         // background tool; make it a regular app with a Dock icon.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
         AppIcon.apply(AppIcon.chosen)
         AppDelegate.tidyAppMenu()

@@ -57,7 +57,7 @@ struct ComposeView: View {
                     row("Cc") { TextField("", text: $cc) }
                     row("Bcc") { TextField("Not shown to the others", text: $bcc) }
                 }
-                row("Subject") { TextField("", text: $subject).focused($focus, equals: .subject) }
+                row("Subject") { TextField("", text: $subject).focused($focus, equals: .subject).accessibilityLabel("Subject") }
                 if !attachments.isEmpty {
                     row("Files") {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -82,7 +82,7 @@ struct ComposeView: View {
             }
             .padding(.horizontal, 20)
 
-            TextEditor(text: $text)
+            TextEditor(text: $text).accessibilityLabel("Message")
                 .font(.system(size: 14))
                 .scrollContentBackground(.hidden)
                 .padding(.horizontal, 15)
@@ -139,10 +139,10 @@ struct ComposeView: View {
                     ForEach(store.templates) { t in Button(t.name) { apply(t) } }
                     if !store.templates.isEmpty { Divider() }
                     Button("Save as Template…") { templateName = subject; savingTemplate = true }
-                } label: { Image(systemName: "doc.text") }
+                } label: { Image(systemName: "doc.text").accessibilityLabel("Templates") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .help("Templates")
-                Button { importing = true } label: { Image(systemName: "paperclip") }
+                Button { importing = true } label: { Image(systemName: "paperclip").accessibilityLabel("Attach Files…") }
                     .buttonStyle(.borderless)
                     .help("Attach Files… (⇧⌘A)")
                     .keyboardShortcut("a", modifiers: [.command, .shift])
@@ -155,7 +155,7 @@ struct ComposeView: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    Image(systemName: followUp > 0 ? "bell.badge" : "bell")
+                    Image(systemName: followUp > 0 ? "bell.badge" : "bell").accessibilityLabel("Remind me if no reply")
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 .help(followUp > 0 ? "Reminds you in \(followUp) day\(followUp == 1 ? "" : "s") if nobody answers" : "Remind me if no reply")

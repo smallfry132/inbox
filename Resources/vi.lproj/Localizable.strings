@@ -617,3 +617,10 @@
 "Sign-in code · %@" = "Mã đăng nhập · %@";
 "Turned off in System Settings" = "Đã tắt trong Cài đặt hệ thống";
 "Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on." = "Thông báo của Inbox đang tắt nên thư mới và mã sẽ không báo cho bạn. Bật lại trong Cài đặt › Chung.";
+"Attach Files…" = "Đính kèm tệp…";
+"Hide My Email address" = "Địa chỉ Ẩn địa chỉ email";
+"Inbox's MIT licence, Search's, and the names of other companies used here" = "Giấy phép MIT của Inbox và Search, cùng tên các công ty khác được nhắc đến ở đây";
+"Licences and trademarks" = "Giấy phép và nhãn hiệu";
+"New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q." = "Thư mới và mã vẫn được thông báo khi cửa sổ đóng; biểu tượng trên Dock ẩn đi cho đến khi bạn mở lại. Thoát từ thanh menu hoặc bằng ⌘Q.";
+"Pair" = "Cặp";
+"See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "Xem LICENSE và THIRD_PARTY_NOTICES.md trên GitHub.";

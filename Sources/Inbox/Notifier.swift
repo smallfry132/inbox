@@ -17,9 +17,7 @@ enum Notifier {
             UNNotificationCategory(identifier: codeCategory, actions: [copy, delete], intentIdentifiers: []),
             UNNotificationCategory(identifier: mailCategory, actions: [], intentIdentifiers: []),
         ])
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            log.info("notifications \(granted ? "allowed" : "not allowed", privacy: .public)")
-        }
+        // Permission is asked when there's mail to notify about (MailStore.goLive), not at first launch.
     }
 
     /// Whether macOS lets Inbox notify: allowed, off, or not asked yet.

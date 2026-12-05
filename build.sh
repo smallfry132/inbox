@@ -19,6 +19,8 @@ cp "$BIN" "$APP/Contents/MacOS/Inbox"
 # Languages: Resources/<lang>.lproj/Localizable.strings; English is the source.
 # An en.lproj tells macOS English is real too, so its own menus follow suit.
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
+# Licences and the privacy manifest go in the app, so every copy carries them.
+cp LICENSE THIRD_PARTY_NOTICES.md Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/en.lproj"
 
 # The icon: an Icon Composer file (Icon/Inbox.icon), so macOS draws its
@@ -47,6 +49,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Inbox contributors. MIT licensed.</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>Email address</string>

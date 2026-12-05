@@ -617,3 +617,10 @@
 "Sign-in code · %@" = "Anmeldecode · %@";
 "Turned off in System Settings" = "In den Systemeinstellungen ausgeschaltet";
 "Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on." = "Mitteilungen sind für Inbox ausgeschaltet, daher können dich neue E-Mails und Codes nicht benachrichtigen. Unter Einstellungen › Allgemein schaltest du sie ein.";
+"Attach Files…" = "Dateien anhängen …";
+"Hide My Email address" = "Adresse von „E-Mail-Adresse verbergen“";
+"Inbox's MIT licence, Search's, and the names of other companies used here" = "Die MIT-Lizenz von Inbox und von Search sowie die Namen anderer Firmen, die hier vorkommen";
+"Licences and trademarks" = "Lizenzen und Marken";
+"New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q." = "Neue E-Mails und Codes melden sich auch bei geschlossenem Fenster; das Dock-Symbol verschwindet, bis du es wieder öffnest. Beenden über die Menüleiste oder mit ⌘Q.";
+"Pair" = "Paar";
+"See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "Siehe LICENSE und THIRD_PARTY_NOTICES.md auf GitHub.";
