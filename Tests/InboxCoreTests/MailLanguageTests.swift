@@ -18,5 +18,7 @@ import Testing
         #expect(!MailLanguage.isForeign("en", preferred: mine))
         #expect(!MailLanguage.isForeign("zh-Hans", preferred: ["zh-Hans-CN"]))
         #expect(MailLanguage.paragraphs("A\r\n\r\nB\n\nC") == ["A", "B", "C"])
+        #expect(MailLanguage.same("zh", "zh-Hans"))
+        #expect(!MailLanguage.same("en", "vi"))
     }
 }

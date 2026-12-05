@@ -21,6 +21,9 @@ public enum MailLanguage {
         return !preferred.contains { Self.base($0) == base }
     }
 
+    /// The same language, region and script aside: "zh-Hans" and "zh", "en-US" and "en".
+    public static func same(_ a: String, _ b: String) -> Bool { base(a) == base(b) }
+
     /// "zh-Hans-CN" → "zh", "en-US" → "en".
     static func base(_ code: String) -> String {
         String(code.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first ?? "")

@@ -642,3 +642,7 @@
 "The language wasn't downloaded. Click Translate with Inbox in front, or add it in System Settings." = "Ngôn ngữ chưa được tải về. Bấm Dịch khi Inbox đang ở phía trước, hoặc thêm ngôn ngữ trong Cài đặt hệ thống.";
 "macOS downloads %@ once, then it works offline." = "macOS tải %@ một lần, sau đó dịch được cả khi ngoại tuyến.";
 "Languages…" = "Ngôn ngữ…";
+"Your Mac's language" = "Ngôn ngữ của máy Mac";
+"Into %@" = "Sang %@";
+"Translate into" = "Dịch sang";
+"Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Ngôn ngữ của máy Mac: chỉ thư bằng ngôn ngữ khác có nút Dịch. Ngôn ngữ khác: mọi thư không viết bằng ngôn ngữ đó đều có.";

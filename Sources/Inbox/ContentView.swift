@@ -810,7 +810,7 @@ struct MessageView: View {
                     }
                     if let body = store.bodies[m.id] {
                         let thread = store.conversation(of: m).filter { $0.id != m.id }
-                        TranslatableBody(id: m.id, text: body.text) {
+                        TranslatableBody(id: m.id, text: body.text, html: body.html) {
                             if let html = body.html {
                                 MailHTMLBody(id: m.id, html: html)
                             } else {

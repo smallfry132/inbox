@@ -287,14 +287,23 @@ struct GeneralPane: View {
     @AppStorage("notifyMail") private var notifyMail = true
     @AppStorage("showCalendar") private var showCalendar = true
     @AppStorage("autoTranslate") private var autoTranslate = false
+    @AppStorage("translateTarget") private var translateTarget = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             SettingGroup(title: "Reading",
                          footer: "With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15.") {
+                SettingRow(icon: "character.bubble", title: "Translate into",
+                           detail: "Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does.",
+                           top: false) {
+                    Picker("Translate into", selection: $translateTarget) {
+                        ForEach(TranslateTarget.choices, id: \.self) { Text(TranslateTarget.name($0)).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
                 ToggleRow(icon: "translate", title: "Translate mail automatically",
                           detail: "Mail that isn't in one of your Mac's languages opens translated; Show Original is a click away. Off: a Translate button on such mail.",
-                          isOn: $autoTranslate, top: false)
+                          isOn: $autoTranslate)
             }
             SettingGroup(title: "Sending") {
                 SettingRow(icon: "arrow.uturn.backward", title: "Undo send", detail: "How long a sent mail waits in the Outbox, so it can be taken back", top: false) {

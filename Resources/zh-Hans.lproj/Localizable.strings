@@ -642,3 +642,7 @@
 "The language wasn't downloaded. Click Translate with Inbox in front, or add it in System Settings." = "语言未下载。请在 Inbox 处于前台时点按“翻译”，或在系统设置中添加该语言。";
 "macOS downloads %@ once, then it works offline." = "macOS 会下载一次%@，之后离线也能翻译。";
 "Languages…" = "语言…";
+"Your Mac's language" = "Mac 的语言";
+"Into %@" = "译为%@";
+"Translate into" = "翻译为";
+"Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Mac 的语言：只有其他语言的邮件会有“翻译”按钮。其他语言：凡不是该语言的邮件都会有。";

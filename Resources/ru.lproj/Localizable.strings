@@ -642,3 +642,7 @@
 "The language wasn't downloaded. Click Translate with Inbox in front, or add it in System Settings." = "Язык не был загружен. Нажмите «Перевести», когда окно Inbox на переднем плане, или добавьте язык в Системных настройках.";
 "macOS downloads %@ once, then it works offline." = "macOS один раз загрузит язык (%@), после этого перевод работает без сети.";
 "Languages…" = "Языки…";
+"Your Mac's language" = "Язык вашего Mac";
+"Into %@" = "На: %@";
+"Translate into" = "Переводить на";
+"Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Язык вашего Mac: кнопка «Перевести» есть только у писем на других языках. Другой язык: у всех писем не на нем.";
