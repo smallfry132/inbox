@@ -34,6 +34,12 @@ import Testing
         #expect(DateFinder.find(in: "We met on 1 December 2026 at 10:00.", now: now, calendar: berlin).isEmpty)
     }
 
+    /// "until 31 December" is an offer ending, not something on that day.
+    @Test func deadlinesAreNotEvents() {
+        #expect(DateFinder.find(in: "Use your voucher until 31 December and get 20% off.", now: now, calendar: berlin).isEmpty)
+        #expect(DateFinder.find(in: "Gültig bis 31. Dezember.", now: now, calendar: berlin).isEmpty)
+    }
+
     @Test func timeWords() {
         #expect(DateFinder.hasTime("Thursday at 10:30"))
         #expect(DateFinder.hasTime("tomorrow at 3pm"))

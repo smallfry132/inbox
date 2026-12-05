@@ -25,6 +25,8 @@ public enum DateFinder {
         for match in detector.matches(in: text, range: NSRange(location: 0, length: min(ns.length, 20_000))) {
             guard var date = match.date else { continue }
             let written = ns.substring(with: match.range)
+            // "until 31 December": a deadline (an offer ending), read as starting now. Not an event.
+            if written.range(of: #"^(until|till|til|by|through|bis|до)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { continue }
             let allDay = !hasTime(written)
             // The few words after the date may name its zone.
             let tail = ns.substring(with: NSRange(location: match.range.upperBound,

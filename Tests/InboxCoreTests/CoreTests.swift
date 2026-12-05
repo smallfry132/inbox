@@ -36,6 +36,17 @@ import Testing
     @Test func skipsYearsAndPrices() {
         #expect(CodeDetector.find(subject: "Your code", body: "© 2026 Example. Code: 3391. Price 12.50") == "3391")
     }
+
+    /// A newsletter with a promo code and digits inside a hex tracking id: no sign-in code.
+    @Test func ignoresIdsInLinksAndWords() {
+        let body = """
+            See the deals ( https://shop.example/cashback?user_id=f9fb&template_id=d-2a93e1e0812945d6b67b6e60de0c417b )
+            Black Friday Code: BF2026
+            Order ref A81234567B
+            """
+        #expect(CodeDetector.find(subject: "Your December deals", body: body) == nil)
+        #expect(CodeDetector.find(subject: "Sign in", body: "Your code is 482913 ( https://x.example/?t=ab0812945cd )") == "482913")
+    }
 }
 
 @Suite struct ProviderTests {

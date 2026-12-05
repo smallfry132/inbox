@@ -11,10 +11,14 @@ public enum CodeDetector {
         "код", "пароль", "código", "codice", "验证码",
     ]
 
-    // 482913, 482 913, 482-913. Not part of a longer number or a decimal
-    // (12.50), but a full stop after it ("is 778201.") is fine.
+    // 482913, 482 913, 482-913. Not part of a longer number, a word or an id
+    // ("e0812945d" in a hex tracking id), nor a decimal (12.50); a full stop
+    // after it ("is 778201.") is fine.
     private static let candidate = try! NSRegularExpression(
-        pattern: #"(?<!\d)(?<!\d[.,])(\d{3}[ -]\d{3}|\d{4,8})(?!\d)(?![.,]\d)"#)
+        pattern: #"(?<![\p{L}\p{N}])(?<!\d[.,])(\d{3}[ -]\d{3}|\d{4,8})(?![\p{L}\p{N}])(?![.,]\d)"#)
+
+    /// Web addresses, blanked before looking: ids in links are never the code.
+    private static let link = try! NSRegularExpression(pattern: #"(https?://|www\.)\S+"#, options: .caseInsensitive)
 
     /// "code" may end a compound (Zugangscode, Einmalcode); the rest are whole words.
     private static let keyword = try! NSRegularExpression(
@@ -28,7 +32,7 @@ public enum CodeDetector {
     /// The code, as written (spaces kept), or nil. `bulk`: the mail came
     /// from a mailing list (List-Unsubscribe); then the subject must say "code".
     public static func find(subject: String, body: String, bulk: Bool = false) -> String? {
-        let text = subject + "\n" + body.prefix(4000)
+        let text = blankLinks(subject + "\n" + body.prefix(4000))
         var lower = text.lowercased()
         for phrase in notCodes { lower = lower.replacingOccurrences(of: phrase, with: String(repeating: "_", count: phrase.count)) }
         // Whole words only: "pin" isn't in "Shopping", "code" isn't in "Barcode".
@@ -50,6 +54,15 @@ public enum CodeDetector {
             if distance < 300, distance < (best?.distance ?? .max) { best = (code, distance) }
         }
         return best?.code
+    }
+
+    /// Each link replaced by as many spaces (UTF-16 length kept).
+    static func blankLinks(_ s: String) -> String {
+        let ns = NSMutableString(string: s)
+        for m in link.matches(in: s, range: NSRange(location: 0, length: ns.length)).reversed() {
+            ns.replaceCharacters(in: m.range, with: String(repeating: " ", count: m.range.length))
+        }
+        return ns as String
     }
 
     /// "91208 Erlangen", "D-40219": five digits before a place name.
