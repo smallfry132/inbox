@@ -100,6 +100,8 @@ private struct SignaturePad: View {
     var cancel: () -> Void
     @State private var strokes: [[CGPoint]] = []
     @State private var onTrackpad = false
+    /// Ink is on: the short start delay has passed.
+    @State private var inking = false
     /// About a trackpad's shape, so a signature made on it isn't squashed.
     private let size = CGSize(width: 520, height: 320)
 
@@ -117,7 +119,7 @@ private struct SignaturePad: View {
                 Rectangle().fill(Color.black.opacity(0.15)).frame(height: 1).padding(.horizontal, 30).padding(.bottom, 70)
             }
             .overlay {
-                TrackpadSigning(active: $onTrackpad, size: size) { strokes.append([$0]) } moved: { point in
+                TrackpadSigning(active: $onTrackpad, size: size, ready: { inking = $0 }) { strokes.append([$0]) } moved: { point in
                     if !strokes.isEmpty { strokes[strokes.count - 1].append(point) }
                 }
             }
@@ -127,9 +129,9 @@ private struct SignaturePad: View {
                 if v.translation == .zero || strokes.isEmpty { strokes.append([v.location]) } else { strokes[strokes.count - 1].append(v.location) }
             })
             .accessibilityLabel("Signature pad".ui)
-            Text(onTrackpad
-                 ? "Sign with one finger on the trackpad, without pressing. Press any key when you're done.".ui
-                 : "Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview.".ui)
+            Text(!onTrackpad ? "Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview.".ui
+                 : inking ? "Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key.".ui
+                 : "Get ready…".ui)
                 .font(size: 12).foregroundStyle(onTrackpad ? Palette.ink : Palette.muted)
                 .frame(width: size.width, alignment: .leading)
             HStack {
@@ -153,6 +155,7 @@ private struct SignaturePad: View {
 private struct TrackpadSigning: NSViewRepresentable {
     @Binding var active: Bool
     let size: CGSize
+    var ready: (Bool) -> Void
     var began: (CGPoint) -> Void
     var moved: (CGPoint) -> Void
 
@@ -163,6 +166,7 @@ private struct TrackpadSigning: NSViewRepresentable {
         view.began = began
         view.moved = moved
         view.finished = { active = false }
+        view.ready = ready
         view.active = active
     }
 
@@ -174,13 +178,29 @@ final class FingerCatcher: NSView {
     var began: (CGPoint) -> Void = { _ in }
     var moved: (CGPoint) -> Void = { _ in }
     var finished: () -> Void = {}
+    var ready: (Bool) -> Void = { _ in }
     private var finger: (any NSCopying & NSObjectProtocol)?
     private var returnTo: CGPoint?
+    /// Ink starts a moment after Sign on Trackpad, so the finger that clicked it doesn't draw.
+    private var armed = false
+    private var drew = false
+    private var arming: DispatchWorkItem?
+    private var idle: DispatchWorkItem?
+    static let startDelay = 0.75, finishAfter = 3.0
 
     var active = false {
         didSet {
             guard active != oldValue else { return }
+            arming?.cancel(); idle?.cancel()
+            armed = false; drew = false
             if active {
+                let arm = DispatchWorkItem { [weak self] in
+                    guard let self, self.active else { return }
+                    self.armed = true
+                    self.ready(true)
+                }
+                arming = arm
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.startDelay, execute: arm)
                 allowedTouchTypes = [.indirect]
                 window?.makeFirstResponder(self)
                 // Touches go to the view under the pointer: park it on the pad, and keep it there.
@@ -192,6 +212,7 @@ final class FingerCatcher: NSView {
                 CGAssociateMouseAndMouseCursorPosition(0)
                 NSCursor.hide()
             } else {
+                ready(false)
                 allowedTouchTypes = []
                 finger = nil
                 CGAssociateMouseAndMouseCursorPosition(1)
@@ -215,23 +236,42 @@ final class FingerCatcher: NSView {
         CGPoint(x: touch.normalizedPosition.x * size.width, y: (1 - touch.normalizedPosition.y) * size.height)
     }
 
-    override func touchesBegan(with event: NSEvent) {
-        guard active, finger == nil, let touch = event.touches(matching: .began, in: self).first else { return }
+    private func start(_ touch: NSTouch) {
         finger = touch.identity
+        drew = true
+        idle?.cancel()
         began(point(touch))
     }
 
+    override func touchesBegan(with event: NSEvent) {
+        guard active, armed, finger == nil, let touch = event.touches(matching: .began, in: self).first else { return }
+        start(touch)
+    }
+
     override func touchesMoved(with event: NSEvent) {
-        guard active, let finger else { return }
+        guard active, armed else { return }
+        // A finger already on the trackpad when ink started: its stroke begins now.
+        guard let finger else {
+            if let touch = event.touches(matching: .moved, in: self).first { start(touch) }
+            return
+        }
         for touch in event.touches(matching: .moved, in: self) where touch.identity.isEqual(finger) { moved(point(touch)) }
     }
 
     override func touchesEnded(with event: NSEvent) { lift(event, .ended) }
     override func touchesCancelled(with event: NSEvent) { lift(event, .cancelled) }
 
+    /// The finger lifted: after a few seconds with no new stroke, the signature is done.
     private func lift(_ event: NSEvent, _ phase: NSTouch.Phase) {
-        guard let finger else { return }
-        if event.touches(matching: phase, in: self).contains(where: { $0.identity.isEqual(finger) }) { self.finger = nil }
+        guard let finger, event.touches(matching: phase, in: self).contains(where: { $0.identity.isEqual(finger) }) else { return }
+        self.finger = nil
+        guard drew else { return }
+        let done = DispatchWorkItem { [weak self] in
+            guard let self, self.active, self.finger == nil else { return }
+            self.finished()
+        }
+        idle = done
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.finishAfter, execute: done)
     }
 }
 

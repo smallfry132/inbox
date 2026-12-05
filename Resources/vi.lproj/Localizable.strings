@@ -728,3 +728,5 @@
 "The PDF you're signing will be closed without being sent." = "PDF bạn đang ký sẽ bị đóng mà không được gửi.";
 "A window that's still open will be closed, and what's in it will be lost." = "Một cửa sổ đang mở sẽ bị đóng và nội dung trong đó sẽ bị mất.";
 "Quit" = "Thoát";
+"Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "Ký bằng một ngón tay trên trackpad, không cần nhấn. Sẽ tự xong 3 giây sau khi bạn dừng, hoặc nhấn phím bất kỳ.";
+"Get ready…" = "Chuẩn bị…";

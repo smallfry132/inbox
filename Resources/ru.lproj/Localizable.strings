@@ -728,3 +728,5 @@
 "The PDF you're signing will be closed without being sent." = "PDF, который вы подписываете, будет закрыт без отправки.";
 "A window that's still open will be closed, and what's in it will be lost." = "Открытое окно будет закрыто, и его содержимое будет потеряно.";
 "Quit" = "Завершить";
+"Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "Распишитесь одним пальцем на трекпаде, не нажимая. Через 3 секунды после остановки подпись завершится, или нажмите любую клавишу.";
+"Get ready…" = "Приготовьтесь…";

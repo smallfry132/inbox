@@ -728,3 +728,5 @@
 "The PDF you're signing will be closed without being sent." = "Das PDF, das du unterschreibst, wird geschlossen, ohne gesendet zu werden.";
 "A window that's still open will be closed, and what's in it will be lost." = "Ein noch offenes Fenster wird geschlossen, und sein Inhalt geht verloren.";
 "Quit" = "Beenden";
+"Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "Unterschreibe mit einem Finger auf dem Trackpad, ohne zu drücken. 3 Sekunden nachdem du aufhörst, ist es fertig – oder drücke eine beliebige Taste.";
+"Get ready…" = "Gleich geht’s los …";

@@ -728,3 +728,5 @@
 "The PDF you're signing will be closed without being sent." = "你正在签署的 PDF 将被关闭且不会发送。";
 "A window that's still open will be closed, and what's in it will be lost." = "仍打开的窗口将被关闭，其中的内容会丢失。";
 "Quit" = "退出";
+"Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "用一根手指在触控板上签名，无需按下。停下 3 秒后自动完成，或按任意键。";
+"Get ready…" = "准备…";
