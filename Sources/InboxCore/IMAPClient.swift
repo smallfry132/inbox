@@ -453,7 +453,8 @@ public actor IMAPClient {
     static func literalLength(_ line: Data) -> Int? {
         let s = String(decoding: line.suffix(24), as: UTF8.self).trimmingCharacters(in: .newlines)
         guard s.hasSuffix("}"), let open = s.lastIndex(of: "{") else { return nil }
-        return Int(s[s.index(after: open)..<s.index(before: s.endIndex)].replacingOccurrences(of: "+", with: ""))
+        // A negative size from a broken or hostile server would read backwards.
+        return Int(s[s.index(after: open)..<s.index(before: s.endIndex)].replacingOccurrences(of: "+", with: "")).flatMap { $0 >= 0 ? $0 : nil }
     }
 
     private func fill(timeout: TimeInterval) async throws {

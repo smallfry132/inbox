@@ -281,7 +281,12 @@ struct ComposeView: View {
         focus = m.to.isEmpty ? .to : .body
     }
 
-    static func typed(_ a: Address) -> String { a.name.isEmpty ? a.email : "\(a.name) <\(a.email)>" }
+    static func typed(_ a: Address) -> String {
+        guard !a.name.isEmpty else { return a.email }
+        // "Doe, John" quoted, so the comma isn't read as a second address.
+        let name = a.name.replacingOccurrences(of: "\"", with: "")
+        return name.contains(where: { ",;<>@".contains($0) }) ? "\"\(name)\" <\(a.email)>" : "\(name) <\(a.email)>"
+    }
 
     /// Tomorrow morning and the like, from now.
     static func laterChoices(now: Date = Date()) -> [(title: String, date: Date)] {

@@ -46,6 +46,8 @@ extension Live {
         for url in urls {
             if let focus = FocusProfile.id(from: url) {
                 store?.setFocus(focus)
+                // Any app or web page can open this link: say so, so it never changes unseen.
+                store?.notice = store?.focus.map { String(format: "%@ Focus is on.".ui, $0.name.ui) } ?? "Focus is off.".ui
             } else if url.scheme == "inbox", url.host == "message",
                       let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value {
                 Live.showWindow()

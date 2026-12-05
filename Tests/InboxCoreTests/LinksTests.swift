@@ -23,4 +23,12 @@ import Foundation
         #expect(Mailto(URL(string: "https://example.com")!) == nil)
         #expect(Mailto(URL(string: "mailto:?subject=Hi")!)?.to.isEmpty == true)
     }
+
+    /// Signed links stay whole; what's kept keeps its encoding.
+    @Test func signedLinksAndEncodingSurvive() {
+        let signed = URL(string: "https://bucket.s3.amazonaws.com/f.pdf?X-Amz-Signature=ab12&utm_source=x")!
+        #expect(LinkCleaner.clean(signed) == signed)
+        let encoded = URL(string: "https://x.example/p?q=a%2Bb%20c&next=%2Fhome&utm_medium=mail")!
+        #expect(LinkCleaner.clean(encoded).absoluteString == "https://x.example/p?q=a%2Bb%20c&next=%2Fhome")
+    }
 }

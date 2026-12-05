@@ -624,3 +624,5 @@
 "New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q." = "Новые письма и коды приходят и при закрытом окне; значок в Dock скрывается, пока вы снова не откроете окно. Завершить можно в строке меню или клавишами ⌘Q.";
 "Pair" = "Пара";
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "См. LICENSE и THIRD_PARTY_NOTICES.md на GitHub.";
+"%@ Focus is on." = "Фокусирование «%@» включено.";
+"Focus is off." = "Фокусирование выключено.";

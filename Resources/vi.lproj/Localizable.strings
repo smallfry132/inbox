@@ -624,3 +624,5 @@
 "New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q." = "Thư mới và mã vẫn được thông báo khi cửa sổ đóng; biểu tượng trên Dock ẩn đi cho đến khi bạn mở lại. Thoát từ thanh menu hoặc bằng ⌘Q.";
 "Pair" = "Cặp";
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "Xem LICENSE và THIRD_PARTY_NOTICES.md trên GitHub.";
+"%@ Focus is on." = "Đã bật Tập trung %@.";
+"Focus is off." = "Đã tắt Tập trung.";

@@ -103,6 +103,8 @@ import Testing
     @Test func literalLengthOnLine() {
         #expect(IMAPClient.literalLength(Data("* 1 FETCH (BODY[] {1234}\r\n".utf8)) == 1234)
         #expect(IMAPClient.literalLength(Data("* OK done\r\n".utf8)) == nil)
+        #expect(IMAPClient.literalLength(Data("* 1 FETCH (BODY[] {-5}\r\n".utf8)) == nil)
+        #expect(throws: (any Error).self) { try IMAPParser.parse(Data("* 1 FETCH (BODY[] {-5}\r\nabc)".utf8)) }
     }
 
     @Test func quotesAndRefusesLineBreaks() throws {

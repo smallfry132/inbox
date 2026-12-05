@@ -42,7 +42,8 @@ struct HTMLView: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             // The document itself loads; anything the reader clicks goes to the browser.
             if action.navigationType == .other, action.request.url?.scheme == "about" { return .allow }
-            if let url = action.request.url { LinkOpener.open(url) }
+            // Only a click opens anything: a <meta refresh> or form can't send the reader off on its own.
+            if action.navigationType == .linkActivated, let url = action.request.url { LinkOpener.open(url) }
             return .cancel
         }
 

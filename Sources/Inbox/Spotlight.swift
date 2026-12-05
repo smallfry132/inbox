@@ -9,9 +9,16 @@ import InboxCore
     static var on: Bool { UserDefaults.standard.bool(forKey: "spotlight") }
     /// Ids handed to the index this run, to add only what's new and take out what's gone.
     private static var indexed: Set<String> = []
+    private static var started = false
 
     static func update(_ messages: [MessageSummary]) {
         guard on else { return }
+        // First time this run: start the index over, so mail deleted while Inbox was closed leaves it too.
+        if !started {
+            started = true
+            CSSearchableIndex.default().deleteAllSearchableItems { _ in Task { @MainActor in update(messages) } }
+            return
+        }
         let now = Set(messages.map(\.id))
         let gone = indexed.subtracting(now)
         let new = messages.filter { !indexed.contains($0.id) }

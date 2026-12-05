@@ -224,7 +224,7 @@ extension OutgoingMessage {
 /// as typed, for validate() to name.
 public enum AddressList {
     public static func parse(_ typed: String) -> [Address] {
-        typed.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == "\n" }).compactMap { piece in
+        split(typed).compactMap { piece in
             let p = piece.trimmingCharacters(in: .whitespaces)
             guard !p.isEmpty else { return nil }
             if let open = p.lastIndex(of: "<"), let close = p.lastIndex(of: ">"), open < close {
@@ -233,5 +233,22 @@ public enum AddressList {
             }
             return Address(name: "", email: p)
         }
+    }
+
+    /// Splits at , ; and line breaks, but not inside "…" or <…>, nor in a
+    /// name before its address ("Doe, John <j@x.com>" stays one).
+    static func split(_ s: String) -> [String] {
+        var out: [String] = [], current = "", quoted = false, angle = false
+        for ch in s {
+            if ch == "\"" { quoted.toggle() }
+            if !quoted { if ch == "<" { angle = true } else if ch == ">" { angle = false } }
+            if (ch == "," || ch == ";" || ch == "\n"), !quoted, !angle {
+                let isNameOnly = !current.contains("@") && ch == ","
+                if !isNameOnly { out.append(current); current = ""; continue }
+            }
+            current.append(ch)
+        }
+        out.append(current)
+        return out
     }
 }

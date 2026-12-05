@@ -72,6 +72,14 @@ import Testing
                          Address(name: "Kenji W", email: "k@x.jp")])
     }
 
+    /// Outlook's "Doe, John" is one person, quoted or not.
+    @Test func commasInNamesStayOneAddress() {
+        #expect(AddressList.parse("\"Doe, John\" <j@x.com>, Mara <m@x.se>").map(\.email) == ["j@x.com", "m@x.se"])
+        #expect(AddressList.parse("Doe, John <j@x.com>; jo@y.de").map(\.email) == ["j@x.com", "jo@y.de"])
+        #expect(AddressList.parse("Doe, John <j@x.com>").first?.name == "Doe, John")
+        #expect(AddressList.parse("a@x.com, b@y.com").count == 2)
+    }
+
     @Test func signatureSitsAboveTheQuote() {
         #expect(OutgoingMessage.signed("", "Q") == "\n\n-- \nQ")
         #expect(OutgoingMessage.signed("\n\nOn Monday, Mara wrote:\n> Hi", "Q") == "\n\n-- \nQ\n\nOn Monday, Mara wrote:\n> Hi")

@@ -120,12 +120,15 @@ public final class MailDB {
         return n
     }
 
-    /// Messages the server no longer has: among UIDs from `lowest` up, any
-    /// not in `present` were deleted or moved elsewhere.
+    /// Messages the server no longer has: among UIDs from `lowest` up to the
+    /// highest fetched, any not in `present` were deleted or moved elsewhere.
+    /// Above the highest stays: mail that came after this fetch began.
     @discardableResult
     public func deleteMissing(account: String, mailbox: String = "INBOX", from lowest: UInt32, present: Set<UInt32>) -> Int {
         var gone: [Int64] = []
-        query("SELECT uid FROM message WHERE account = ? AND mailbox = ? AND uid >= ?", [account, mailbox, Int64(lowest)]) { row in
+        let highest = present.max().map(Int64.init) ?? .max   // nothing fetched: the mailbox is empty
+        query("SELECT uid FROM message WHERE account = ? AND mailbox = ? AND uid >= ? AND uid <= ?",
+              [account, mailbox, Int64(lowest), highest]) { row in
             if !present.contains(UInt32(row.int(0))) { gone.append(row.int(0)) }
         }
         transaction { for uid in gone { delete(account: account, mailbox: mailbox, uid: uid) } }

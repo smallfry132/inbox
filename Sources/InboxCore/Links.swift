@@ -8,15 +8,21 @@ public enum LinkCleaner {
                                      "mkt_tok", "oly_anon_id", "oly_enc_id", "vero_id", "vero_conv", "_openstat", "s_cid", "ref_src", "spm"]
     static let prefixes = ["utm_", "pk_", "mtm_", "ga_"]
 
+    /// A signature covers the whole query: taking anything off breaks the link (S3, Google Cloud, CloudFront…).
+    static let signed: Set<String> = ["signature", "sig", "x-amz-signature", "x-goog-signature", "hmac", "expires", "key-pair-id", "policy"]
+
     public static func clean(_ url: URL) -> URL {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false), let items = parts.queryItems, !items.isEmpty else { return url }
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let items = parts.percentEncodedQueryItems, !items.isEmpty,
+              !items.contains(where: { signed.contains($0.name.lowercased()) }) else { return url }
+        // Percent-encoded as written: what stays is byte for byte what the sender sent.
         let kept = items.filter { item in
-            let name = item.name.lowercased()
+            let name = (item.name.removingPercentEncoding ?? item.name).lowercased()
             return !exact.contains(name) && !prefixes.contains { name.hasPrefix($0) }
         }
         guard kept.count != items.count else { return url }
-        parts.queryItems = kept.isEmpty ? nil : kept
+        parts.percentEncodedQueryItems = kept.isEmpty ? nil : kept
         return parts.url ?? url
     }
 }

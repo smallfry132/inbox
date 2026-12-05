@@ -62,9 +62,10 @@ import SQLite3
 
     @Test func deletesWhatTheServerNoLongerHas() throws {
         let db = try MailDB(path: ":memory:")
-        db.upsert([1, 2, 3, 4].map { message($0, subject: "m\($0)", date: Double($0)) })
+        db.upsert([1, 2, 3, 4, 9].map { message($0, subject: "m\($0)", date: Double($0)) })
         db.deleteMissing(account: "a", from: 2, present: [2, 4])
-        #expect(Set(db.messages().map(\.uid)) == [1, 2, 4])   // 1 is below the window: kept
+        // 1 is below the window; 9 came after this fetch began (another refresh stored it): both kept.
+        #expect(Set(db.messages().map(\.uid)) == [1, 2, 4, 9])
     }
 
     @Test func newUIDValidityStartsOver() throws {

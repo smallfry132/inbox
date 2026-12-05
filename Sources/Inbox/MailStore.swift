@@ -82,6 +82,8 @@ final class MailStore {
         } else {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { messages = fresh }
         }
+        // Older search results (not in `messages`) follow archive, delete, read and flag too.
+        if !filter.isEmpty { updateSearch() }
     }
 
     var query: SearchQuery { SearchQuery(filter) }
@@ -418,6 +420,21 @@ final class MailStore {
     /// mail, read and flag changes, deletions), merged into what's kept.
     /// The inbox's refresh lists the folders too.
     func refresh(_ account: Account, mailbox: String = "INBOX") async {
+        // One at a time per mailbox: two overlapping ones could undo each other's
+        // new mail (and announce it twice). A call while one runs means "once more after".
+        let key = "\(account.id)/\(mailbox)"
+        if inFlight[key] != nil { inFlight[key] = true; return }
+        inFlight[key] = false
+        repeat {
+            inFlight[key] = false
+            await refreshOnce(account, mailbox: mailbox)
+        } while inFlight[key] == true
+        inFlight[key] = nil
+    }
+    /// Mailbox key → asked again while running.
+    @ObservationIgnored private var inFlight: [String: Bool] = [:]
+
+    private func refreshOnce(_ account: Account, mailbox: String) async {
         guard let password = await password(account.id) else {
             errors[account.id] = "No app password in the keychain."
             return
@@ -434,7 +451,7 @@ final class MailStore {
                 log.info("uidvalidity changed for a mailbox: cache reset")
                 bodies = bodies.filter { !$0.key.hasPrefix("\(account.id)/\(mailbox)/") }
             }
-            let list = fetched.list.filter { !takingOut.contains($0.id) }
+            let list = fetched.list.filter { !takingOut.contains($0.id) && !justTouched($0.id) }
             db.upsert(list)
             // The window fetched runs from its lowest UID to the newest; what's
             // missing inside it was deleted or moved on the server.
@@ -625,7 +642,7 @@ final class MailStore {
     /// Read ↔ unread, here at once and then on the server; undone here if the server says no.
     func toggleSeen(_ m: MessageSummary) {
         let seen = !m.seen
-        db.setSeen(m, seen)
+        db.setSeen(m, seen); touched[m.id] = Date()
         reloadMessages()
         Task {
             do {
@@ -640,7 +657,7 @@ final class MailStore {
 
     func toggleFlag(_ m: MessageSummary) {
         let on = !m.flagged
-        db.setFlagged(m, on)
+        db.setFlagged(m, on); touched[m.id] = Date()
         reloadMessages()
         Task {
             do {
@@ -963,9 +980,15 @@ final class MailStore {
         let total = jobs.reduce(0) { $0 + $1.mails.count }
         exporting = (0, total)
         exporter = Task {
-            var done = 0, failed: [String] = []
+            var done = 0, written = 0, failed: [String] = []
             for job in jobs where !Task.isCancelled {
-                let name = folders.first { $0.account == job.account.id && $0.name == job.mailbox }?.display ?? job.mailbox
+                var name = folders.first { $0.account == job.account.id && $0.name == job.mailbox }?.display ?? job.mailbox
+                // Work/Receipts and Personal/Receipts: the full path, so one file doesn't replace the other.
+                if folders.filter({ $0.account == job.account.id && $0.display == name }).count > 1 {
+                    name = job.mailbox.replacingOccurrences(of: "/", with: " › ")
+                }
+                let client = job.account.client()
+                defer { Task { await client.close() } }
                 do {
                     guard let password = await password(job.account.id) else { throw IMAPError.badInput("No app password in the keychain.") }
                     let dir = folder.appendingPathComponent(MIME.safeFileName(job.account.email), isDirectory: true)
@@ -974,14 +997,15 @@ final class MailStore {
                     FileManager.default.createFile(atPath: file.path, contents: nil)
                     let out = try FileHandle(forWritingTo: file)
                     defer { try? out.close() }
-                    let client = job.account.client()
                     try await client.connect()
                     try await client.login(user: job.account.username, password: password)
                     _ = try await client.select(job.mailbox)
                     for start in stride(from: 0, to: job.mails.count, by: 50) where !Task.isCancelled {
                         let batch = job.mails[start..<min(start + 50, job.mails.count)]
                         let raws = try await client.wholeMessages(uids: batch.map(\.uid))
-                        for m in batch { if let raw = raws[m.uid] { try out.write(contentsOf: Mbox.entry(raw, from: m.from, date: m.date)) } }
+                        for m in batch {
+                            if let raw = raws[m.uid] { try out.write(contentsOf: Mbox.entry(raw, from: m.from, date: m.date)); written += 1 }
+                        }
                         done += batch.count
                         exporting = (done, total)
                     }
@@ -992,7 +1016,7 @@ final class MailStore {
                 }
             }
             notice = Task.isCancelled ? "Export stopped; what was written is in \(folder.lastPathComponent)."
-                : failed.isEmpty ? "Exported \(done) mails to \(folder.lastPathComponent)."
+                : failed.isEmpty ? "Exported \(written) mails to \(folder.lastPathComponent)."
                 : "Exported to \(folder.lastPathComponent), except \(failed.joined(separator: ", "))."
             exporting = nil
             exporter = nil
@@ -1229,7 +1253,7 @@ final class MailStore {
         } else if !m.seen {
             Task { await markSeenOnServer(m) }
         }
-        db.setSeen(m, true)
+        db.setSeen(m, true); touched[m.id] = Date()
         if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].seen = true }
         if let i = searchExtras.firstIndex(where: { $0.id == id }) { searchExtras[i].seen = true }
     }
@@ -1285,13 +1309,21 @@ final class MailStore {
             guard let password = await password(account.id) else { continue }
             let roles = [Folder.Role.sent, .archive].compactMap { folder($0, of: account.id)?.name }
             let boxes = Set(["INBOX"] + roles + db.mailboxes(account: account.id)).sorted()
-            let client = account.client()
+            var client = account.client()
             do {
                 try await client.connect()
                 try await client.login(user: account.username, password: password)
                 for box in boxes {
                     do { try await sync(box, of: account, on: client, since: cutoff) }
-                    catch { log.error("sync of a mailbox failed: \(String(describing: error), privacy: .public)") }
+                    catch {
+                        log.error("sync of a mailbox failed: \(String(describing: error), privacy: .public)")
+                        // A fresh connection for the next one: late replies on this one
+                        // (a timed-out FETCH) would otherwise be read as the next mailbox's.
+                        await client.close()
+                        client = account.client()
+                        try await client.connect()
+                        try await client.login(user: account.username, password: password)
+                    }
                 }
             } catch {
                 log.error("sync failed: \(String(describing: error), privacy: .public)")
@@ -1319,9 +1351,21 @@ final class MailStore {
             db.upsert(try await client.summaries(uids: missing, accountID: account.id).filter { !takingOut.contains($0.id) })
         }
         if let lowest = known.subtracting(gone).min() {
-            db.applyFlags(account: account.id, mailbox: mailbox, try await client.flags(from: lowest))
+            let flags = try await client.flags(from: lowest).filter { !justTouched("\(account.id)/\(mailbox)/\($0.key)") }
+            db.applyFlags(account: account.id, mailbox: mailbox, flags)
         }
         log.info("sync: \(missing.count) in, \(gone.count) gone")
+    }
+
+    /// Message id → when read or flag was changed here. The server may not have
+    /// it yet; a snapshot taken before would undo it, so for a minute it's left alone.
+    @ObservationIgnored private var touched: [String: Date] = [:]
+
+    private func justTouched(_ id: String) -> Bool {
+        guard let at = touched[id] else { return false }
+        if Date().timeIntervalSince(at) < 60 { return true }
+        touched[id] = nil
+        return false
     }
 
     private func markSeenOnServer(_ m: MessageSummary) async {

@@ -100,7 +100,7 @@ struct FocusMenu: View {
 extension MailStore {
     /// Unread in the inbox (screened senders only), newest first.
     var unreadInbox: [MessageSummary] {
-        messages.filter { !$0.seen && folder(.inbox, of: $0.accountID)?.name == $0.mailbox && verdict($0) == .yes }
+        messages.filter { !$0.seen && focusShows($0.accountID) && folder(.inbox, of: $0.accountID)?.name == $0.mailbox && verdict($0) == .yes }
     }
 }
 

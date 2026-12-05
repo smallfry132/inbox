@@ -624,3 +624,5 @@
 "New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q." = "关闭窗口后，新邮件和验证码仍会通知你；程序坞图标会隐藏，直到你再次打开窗口。可从菜单栏或按 ⌘Q 退出。";
 "Pair" = "组合";
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "请在 GitHub 上查看 LICENSE 和 THIRD_PARTY_NOTICES.md。";
+"%@ Focus is on." = "“%@”专注模式已打开。";
+"Focus is off." = "专注模式已关闭。";

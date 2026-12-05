@@ -70,7 +70,7 @@ public struct IMAPParser {
             return .string(Data(out))
         case 0x7B: // {n}\r\n then n bytes
             guard let end = bytes[i...].firstIndex(of: 0x7D),
-                  let n = Int(String(decoding: bytes[(i + 1)..<end], as: UTF8.self).replacingOccurrences(of: "+", with: ""))
+                  let n = Int(String(decoding: bytes[(i + 1)..<end], as: UTF8.self).replacingOccurrences(of: "+", with: "")), n >= 0
             else { throw Failure(description: "bad literal at \(i)") }
             var start = end + 1
             if start < bytes.count, bytes[start] == 0x0D { start += 1 }

@@ -624,3 +624,5 @@
 "New mail and codes still notify with the window closed; the Dock icon hides until you open it again. Quit from the menu bar or with ⌘Q." = "Neue E-Mails und Codes melden sich auch bei geschlossenem Fenster; das Dock-Symbol verschwindet, bis du es wieder öffnest. Beenden über die Menüleiste oder mit ⌘Q.";
 "Pair" = "Paar";
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "Siehe LICENSE und THIRD_PARTY_NOTICES.md auf GitHub.";
+"%@ Focus is on." = "Fokus „%@“ ist an.";
+"Focus is off." = "Fokus ist aus.";
