@@ -95,7 +95,7 @@ struct ComposeView: View {
                             ForEach(Array(suggestions.enumerated()), id: \.element.email) { i, p in
                                 Button { suggest(p) } label: {
                                     HStack(spacing: 6) {
-                                        if !p.name.isEmpty { Text(p.name) }
+                                        if !p.name.isEmpty, p.name.lowercased() != p.email.lowercased() { Text(p.name) }
                                         Text(p.email).foregroundStyle(Palette.muted)
                                         if i == 0 { Text("⇥").foregroundStyle(Palette.muted) }
                                     }
