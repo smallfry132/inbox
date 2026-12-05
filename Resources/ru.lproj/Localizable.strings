@@ -851,3 +851,9 @@
 "Your name" = "Ваше имя";
 "you" = "вы";
 "and" = "и";
+"Notification previews" = "Предпросмотр уведомлений";
+"Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS." = "Коды ищутся на этом iPhone, ничего никуда не отправляется. Показ уведомлений на заблокированном экране настраивается в iOS.";
+"Load images from the web" = "Загружать изображения из интернета";
+"Off: senders can't see when or where you open their mail. Each mail still has Load images." = "Выключено: отправители не видят, когда и где вы открываете их письма. В каждом письме можно нажать «Загрузить изображения».";
+"Version" = "Версия";
+"There is no Inbox server: no sign-up, no tracking, no analytics." = "У Inbox нет сервера: без регистрации, без отслеживания, без аналитики.";

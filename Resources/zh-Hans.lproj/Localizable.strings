@@ -851,3 +851,9 @@
 "Your name" = "你的名字";
 "you" = "你";
 "and" = "和";
+"Notification previews" = "通知预览";
+"Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS." = "验证码在这台 iPhone 上查找，不会发送到任何地方。锁定屏幕上是否显示通知，在 iOS 中设置。";
+"Load images from the web" = "从网络加载图像";
+"Off: senders can't see when or where you open their mail. Each mail still has Load images." = "关闭时：发件人无法知道你何时、在哪里打开了邮件。每封邮件仍可单独“加载图像”。";
+"Version" = "版本";
+"There is no Inbox server: no sign-up, no tracking, no analytics." = "Inbox 没有服务器：无需注册，不追踪，不做分析。";

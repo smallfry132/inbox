@@ -60,6 +60,8 @@ final class PhoneStore {
 
     /// The sign-in code in a mail: from its text once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
+        // Settings › Codes: off, no chips, cards or code notifications.
+        guard UserDefaults.standard.object(forKey: "findCodes") as? Bool ?? true else { return nil }
         if let known = codes[m.id] { return known }
         let body = bodies[m.id] ?? (demo ? nil : db.body(of: m))
         let code = CodeDetector.find(subject: m.subject, body: body?.text ?? "", bulk: body?.unsubscribe != nil)
@@ -369,12 +371,12 @@ final class PhoneStore {
         accounts = [Account(email: "you@icloud.com", provider: .icloud), Account(email: "you@gmail.com", provider: .gmail)]
         let now = Date()
         func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
-                  mailbox: String = "INBOX", id: String = "", replyTo: String? = nil) {
+                  mailbox: String = "INBOX", id: String = "", replyTo: String? = nil, html: String? = nil) {
             var m = MessageSummary(accountID: accounts[account].id, mailbox: mailbox, uid: uid, from: Address(name: name, email: email),
                                    subject: subject, date: now.addingTimeInterval(-minutes * 60), seen: seen, messageID: id)
             m.inReplyTo = replyTo
             messages.append(m)
-            bodies[m.id] = MIME.Body(text: text, attachments: [],
+            bodies[m.id] = MIME.Body(text: text, html: html, attachments: [],
                                      auth: MailAuth.Result(verdict: email.hasSuffix("github.com") ? .verified : nil, reasons: []))
         }
         mail(1, 1, "GitHub", "noreply@github.com", "Your GitHub sign-in code", minutes: 1, seen: false,
@@ -391,7 +393,13 @@ final class PhoneStore {
         mail(4, 0, "Jo Okafor", "jo@example.org", "Re: Photos from the weekend", minutes: 190, seen: true,
              "These came out so well. Sending the rest tonight.", id: "<t3@demo>", replyTo: "<t2@demo>")
         mail(5, 0, "Apple", "no_reply@email.apple.com", "Your receipt from Apple", minutes: 60 * 26, seen: true,
-             "Thank you for your purchase.")
+             "Thank you for your purchase.", html: """
+             <div style="font:15px -apple-system;max-width:560px;margin:auto">
+             <img src="https://receipts.example/logo.png" width="40" height="40" alt="">
+             <h2>Receipt</h2><p>Thank you for your purchase.</p>
+             <table width="100%"><tr><td>iCloud+ 50 GB</td><td align="right">0,99 €</td></tr>
+             <tr><td><b>Total</b></td><td align="right"><b>0,99 €</b></td></tr></table></div>
+             """)
         messages.sort { $0.date > $1.date }
         lastRefresh = now
     }

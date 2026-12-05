@@ -10,6 +10,10 @@ struct MessageView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
     @State private var expanded: Set<String> = []
+    @State private var webHeight: CGFloat = 200
+    /// Settings › Opening mail; or "Load images" for this one mail.
+    @AppStorage("loadRemoteImages") private var remoteAlways = false
+    @State private var remoteHere = false
 
     private var thread: [MessageSummary] { store.conversation(of: message) }
 
@@ -40,7 +44,21 @@ struct MessageView: View {
                 if let code = store.code(for: message) { codeCard(code) }
                 if let body = store.bodies[message.id] {
                     if let html = body.html {
-                        MailWeb(html: html).frame(minHeight: 400)
+                        if !remoteAlways, !remoteHere, MailHTML.hasRemoteContent(html) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "eye.slash").foregroundStyle(Ink.muted)
+                                Text("Images from the web are off, so the sender can't see that you opened this.".ui)
+                                    .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                                Spacer(minLength: 4)
+                                Button("Load images".ui) { remoteHere = true }
+                                    .font(.system(size: 13, weight: .semibold)).buttonStyle(.borderless)
+                            }
+                            .padding(12)
+                            .background(Ink.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        MailWeb(html: html, allowRemote: remoteAlways || remoteHere, height: $webHeight)
+                            .frame(height: webHeight)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     } else {
                         Text(body.text).font(.system(size: 16)).lineSpacing(5).foregroundStyle(Ink.body).textSelection(.enabled)
                     }
@@ -144,29 +162,62 @@ struct MessageView: View {
     }
 }
 
-/// The mail's HTML in WebKit: no scripts, no web images (the CSP in MailHTML), links to Safari.
+/// The mail's HTML in WebKit: no scripts; web images only when allowed (the CSP in MailHTML);
+/// links to Safari. Sized to its content, measured as on the Mac (to an end marker, zoom included).
 struct MailWeb: UIViewRepresentable {
     let html: String
+    var allowRemote = false
+    @Binding var height: CGFloat
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
+        config.websiteDataStore = .nonPersistent()
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         view.isOpaque = false
-        view.loadHTMLString(MailHTML.document(html, allowRemote: false), baseURL: nil)
+        view.scrollView.isScrollEnabled = false
         return view
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        let document = MailHTML.document(html, allowRemote: allowRemote)
+        guard context.coordinator.loaded != document else { return }
+        context.coordinator.loaded = document
+        view.loadHTMLString(document, baseURL: nil)
+    }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
+        @Binding var height: CGFloat
+        var loaded: String?
+        init(height: Binding<CGFloat>) { _height = height }
+
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-            guard action.navigationType == .linkActivated, let url = action.request.url else { return .allow }
-            await UIApplication.shared.open(url)
+            if action.navigationType == .other, action.request.url?.scheme == "about" { return .allow }
+            if action.navigationType == .linkActivated, let url = action.request.url { await UIApplication.shared.open(url) }
             return .cancel
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // Wide newsletters scaled to fit, then the height to where the mail ends.
+            let fit = """
+            (function () {
+              var b = document.body; b.style.zoom = '';
+              var view = document.documentElement.clientWidth, wide = b.scrollWidth;
+              var z = wide > view + 1 ? view / wide : 1;
+              b.style.zoom = z;
+              var end = document.getElementById('inbox-end');
+              if (!end) { end = document.createElement('div'); end.id = 'inbox-end';
+                end.style.cssText = 'clear:both;height:0;margin:0;padding:0'; b.appendChild(end); }
+              var margin = parseFloat(getComputedStyle(b).marginBottom) || 0;
+              return Math.ceil(end.getBoundingClientRect().bottom + window.scrollY + margin * z) + 2;
+            })()
+            """
+            webView.evaluateJavaScript(fit) { [weak self] value, _ in
+                if let h = (value as? NSNumber).map({ CGFloat(truncating: $0) }), h > 0 { self?.height = h }
+            }
         }
     }
 }

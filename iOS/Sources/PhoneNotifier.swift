@@ -29,7 +29,9 @@ enum PhoneNotifier {
         let content = UNMutableNotificationContent()
         content.title = m.from.display
         content.subtitle = String(format: "Sign-in code · %@".ui, account)
-        content.body = code
+        // Settings › Codes: the code itself can stay off the Lock Screen.
+        let shown = UserDefaults.standard.object(forKey: "codeInNotification") as? Bool ?? true
+        content.body = shown ? code : "Open Inbox or copy it from here.".ui
         content.categoryIdentifier = codeCategory
         content.userInfo = ["id": m.id, "code": code]
         content.sound = .default

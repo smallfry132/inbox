@@ -851,3 +851,9 @@
 "Your name" = "Dein Name";
 "you" = "du";
 "and" = "und";
+"Notification previews" = "Mitteilungsvorschauen";
+"Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS." = "Codes werden auf diesem iPhone gefunden; nichts wird irgendwohin gesendet. Ob Mitteilungen auf dem Sperrbildschirm erscheinen, stellst du in iOS ein.";
+"Load images from the web" = "Bilder aus dem Web laden";
+"Off: senders can't see when or where you open their mail. Each mail still has Load images." = "Aus: Absender sehen nicht, wann oder wo du ihre E-Mail öffnest. Jede E-Mail hat trotzdem „Bilder laden“.";
+"Version" = "Version";
+"There is no Inbox server: no sign-up, no tracking, no analytics." = "Es gibt keinen Inbox-Server: keine Registrierung, kein Tracking, keine Analysen.";

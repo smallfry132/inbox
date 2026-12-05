@@ -851,3 +851,9 @@
 "Your name" = "Tên của bạn";
 "you" = "bạn";
 "and" = "và";
+"Notification previews" = "Xem trước thông báo";
+"Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS." = "Mã được tìm ngay trên iPhone này; không gì được gửi đi. Việc thông báo hiện trên màn hình khóa được đặt trong iOS.";
+"Load images from the web" = "Tải ảnh từ web";
+"Off: senders can't see when or where you open their mail. Each mail still has Load images." = "Tắt: người gửi không thấy bạn mở thư khi nào hay ở đâu. Mỗi thư vẫn có nút Tải ảnh.";
+"Version" = "Phiên bản";
+"There is no Inbox server: no sign-up, no tracking, no analytics." = "Inbox không có máy chủ: không đăng ký, không theo dõi, không phân tích.";

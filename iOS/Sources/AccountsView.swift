@@ -1,11 +1,14 @@
 import SwiftUI
 import InboxCore
 
-/// Your accounts on this iPhone: add, remove.
+/// i6 · Settings: your name, accounts, codes, opening mail, about.
 struct AccountsView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    @AppStorage("findCodes") private var findCodes = true
+    @AppStorage("codeInNotification") private var codeInNotification = true
+    @AppStorage("loadRemoteImages") private var loadRemoteImages = false
 
     var body: some View {
         NavigationStack {
@@ -31,6 +34,33 @@ struct AccountsView: View {
                     Text("Accounts".ui)
                 } footer: {
                     Text("App passwords stay in this iPhone's keychain. Removing an account deletes its password and what Inbox keeps of it; nothing changes on the server.".ui)
+                }
+                Section {
+                    Toggle("Find codes in new mail".ui, isOn: $findCodes)
+                    Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes)
+                    Button("Notification previews".ui) {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                } header: {
+                    Text("Codes".ui)
+                } footer: {
+                    Text("Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS.".ui)
+                }
+                Section {
+                    Toggle("Load images from the web".ui, isOn: $loadRemoteImages)
+                } header: {
+                    Text("Opening mail".ui)
+                } footer: {
+                    Text("Off: senders can't see when or where you open their mail. Each mail still has Load images.".ui)
+                }
+                Section {
+                    Link("Privacy".ui, destination: URL(string: "https://github.com/smallfry132/inbox/blob/main/PRIVACY.md")!)
+                    Link("Source code".ui, destination: URL(string: "https://github.com/smallfry132/inbox")!)
+                    LabeledContent("Version".ui, value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                } header: {
+                    Text("About".ui)
+                } footer: {
+                    Text("There is no Inbox server: no sign-up, no tracking, no analytics.".ui)
                 }
             }
             .navigationTitle("Settings".ui)

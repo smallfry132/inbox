@@ -5,7 +5,8 @@ import InboxCore
 /// archive or mark read, codes copied right from the list.
 struct MailList: View {
     @Environment(PhoneStore.self) private var store
-    @State private var showingSettings = false
+    /// `-settings` opens it at launch, for screenshots.
+    @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
     var body: some View {
         @Bindable var store = store
