@@ -741,3 +741,14 @@
 "Opens the draft to go on writing" = "Открывает черновик, чтобы продолжить";
 "Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "Сохраняется по мере набора — здесь и в папке «Черновики» вашего аккаунта, поэтому при закрытии окна или выходе ничего не теряется.";
 "Saved in Drafts" = "Сохранено в черновиках";
+"%@, %@, %@" = "%@, %@, %@";
+"%lld being written" = "Пишется: %lld";
+"%lld events" = "Событий: %lld";
+"%lld waiting" = "Ожидают: %lld";
+"Hidden" = "Скрыт";
+"Shown" = "Показан";
+"Inbox, %lld unread" = "Входящие, непрочитанных: %lld";
+"Not sent: needs attention" = "Не отправлено: требуется внимание";
+"Outbox · not sent: needs attention" = "Исходящие · не отправлено: требуется внимание";
+"Screener · %lld" = "Фильтр · %lld";
+"Sending to %@. Command-Z to undo." = "Отправка %@. Command-Z — отменить.";

@@ -741,3 +741,14 @@
 "Opens the draft to go on writing" = "打开草稿继续撰写";
 "Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "随输入自动保存在此处和账户的“草稿”文件夹中，关闭窗口或退出都不会丢失内容。";
 "Saved in Drafts" = "已存入草稿";
+"%@, %@, %@" = "%@，%@，%@";
+"%lld being written" = "%lld 封正在撰写";
+"%lld events" = "%lld 个日程";
+"%lld waiting" = "%lld 封待发送";
+"Hidden" = "已隐藏";
+"Shown" = "已显示";
+"Inbox, %lld unread" = "收件箱，%lld 封未读";
+"Not sent: needs attention" = "未发送：需要处理";
+"Outbox · not sent: needs attention" = "发件箱 · 未发送：需要处理";
+"Screener · %lld" = "筛选 · %lld";
+"Sending to %@. Command-Z to undo." = "正在发送给 %@。按 Command-Z 撤销。";

@@ -15,6 +15,7 @@ struct UndoToast: View {
                     Text("Sending to \(item.message.to.first?.display ?? item.message.recipients.first ?? "") in \(left) s")
                         .font(size: 13)
                         .monospacedDigit()
+                        .lineLimit(1)
                     Button("Undo") {
                         if let back = store.undo(item.id) { store.composing = ComposeRequest(account: back.account, message: back.message, sign: false) }
                     }
@@ -26,12 +27,17 @@ struct UndoToast: View {
                 }
                 .foregroundStyle(Palette.ground)
                 .padding(.leading, 16).padding(.trailing, 6)
-                .frame(height: 40)
+                .frame(minHeight: 40)
                 .background(Palette.ink, in: Capsule())
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
                 .padding(.bottom, 24)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .accessibilityElement(children: .combine)
+                // Said once when it appears: the countdown is only on screen.
+                .task(id: item.id) {
+                    AccessibilityNotification.Announcement(String(format: "Sending to %@. Command-Z to undo.".ui,
+                        item.message.to.first?.display ?? item.message.recipients.first ?? "")).post()
+                }
             }
         }
     }

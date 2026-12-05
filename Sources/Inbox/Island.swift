@@ -158,9 +158,9 @@ struct IslandView: View {
                 .onHover { island.hover($0) }
                 .transition(.scale(scale: 0.6, anchor: .top).combined(with: .opacity))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Sign-in code from \(item.sender): \(item.code)")
+                .accessibilityLabel(String(format: "Sign-in code from %@: %@".ui, item.sender, item.code))
                 // Copy, Open and Delete show on hover only; for VoiceOver they're actions here.
-                .accessibilityAction(named: "Copy Code") { island.copy(item) }
+                .accessibilityAction(named: "Copy Code") { island.copyCode(); AccessibilityNotification.Announcement("Copied".ui).post() }
                 .accessibilityAction(named: "Open") { island.show(item) }
                 .accessibilityAction(named: "Delete") { island.delete(item) }
             }

@@ -741,3 +741,14 @@
 "Opens the draft to go on writing" = "Öffnet den Entwurf zum Weiterschreiben";
 "Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "Beim Tippen gespeichert, hier und im Entwürfe-Ordner deines Kontos – Schließen oder Beenden verliert nichts.";
 "Saved in Drafts" = "In Entwürfen gespeichert";
+"%@, %@, %@" = "%@, %@, %@";
+"%lld being written" = "%lld in Arbeit";
+"%lld events" = "%lld Termine";
+"%lld waiting" = "%lld wartend";
+"Hidden" = "Ausgeblendet";
+"Shown" = "Eingeblendet";
+"Inbox, %lld unread" = "Eingang, %lld ungelesen";
+"Not sent: needs attention" = "Nicht gesendet: bitte ansehen";
+"Outbox · not sent: needs attention" = "Postausgang · nicht gesendet: bitte ansehen";
+"Screener · %lld" = "Screener · %lld";
+"Sending to %@. Command-Z to undo." = "Wird an %@ gesendet. Befehl-Z macht es rückgängig.";

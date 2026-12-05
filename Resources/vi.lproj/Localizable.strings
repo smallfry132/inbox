@@ -741,3 +741,14 @@
 "Opens the draft to go on writing" = "Mở bản nháp để viết tiếp";
 "Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "Được lưu khi bạn gõ, tại đây và trong thư mục Bản nháp của tài khoản, nên đóng cửa sổ hay thoát cũng không mất gì.";
 "Saved in Drafts" = "Đã lưu vào Bản nháp";
+"%@, %@, %@" = "%@, %@, %@";
+"%lld being written" = "%lld đang viết";
+"%lld events" = "%lld sự kiện";
+"%lld waiting" = "%lld đang chờ";
+"Hidden" = "Đã ẩn";
+"Shown" = "Đang hiện";
+"Inbox, %lld unread" = "Hộp thư đến, %lld chưa đọc";
+"Not sent: needs attention" = "Chưa gửi: cần xem lại";
+"Outbox · not sent: needs attention" = "Hộp thư đi · chưa gửi: cần xem lại";
+"Screener · %lld" = "Sàng lọc · %lld";
+"Sending to %@. Command-Z to undo." = "Đang gửi tới %@. Command-Z để hoàn tác.";

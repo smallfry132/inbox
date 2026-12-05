@@ -83,6 +83,8 @@ struct Avatar: View {
     let person: Address
     var size: CGFloat = 34
 
+    @AppStorage("textScale") private var scale = 1.0
+
     var body: some View {
         let avatars = Avatars.shared
         Group {
@@ -94,7 +96,8 @@ struct Avatar: View {
                     .overlay(Circle().strokeBorder(Color.primary.opacity(0.08)))
             } else {
                 Text(person.initials)
-                    .font(.system(size: size * 0.36, weight: .semibold))
+                    // Larger with Text size, as far as the circle allows.
+                    .font(.system(size: min(size * 0.36 * scale, size * 0.5), weight: .semibold))
                     .foregroundStyle(Palette.muted)
                     .frame(width: size, height: size)
                     .background(Palette.wash, in: Circle())

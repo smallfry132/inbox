@@ -136,7 +136,7 @@ struct CalendarList: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(c.title), \(on ? "shown" : "hidden")")
+                        .accessibilityLabel(c.title).accessibilityValue(on ? "Shown".ui : "Hidden".ui)
                     }
                 }
                 Text("Unticked calendars are hidden here only. Add or colour calendars in the Calendar app; they appear here.")
@@ -181,8 +181,8 @@ struct Agenda: View {
     }
 
     static func dayTitle(_ day: Date) -> String {
-        if Calendar.current.isDateInToday(day) { return "Today" }
-        if Calendar.current.isDateInTomorrow(day) { return "Tomorrow" }
+        if Calendar.current.isDateInToday(day) { return "Today".ui }
+        if Calendar.current.isDateInTomorrow(day) { return "Tomorrow".ui }
         return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 }

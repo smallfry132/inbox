@@ -244,6 +244,7 @@ struct Sidebar: View {
     var compact = false
     @AppStorage("showCalendar") private var showCalendar = true
     private var commandKey = CommandKey.shared
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         if compact { strip } else { column }
@@ -343,7 +344,8 @@ struct Sidebar: View {
             .help("Which address got which mail, to spot a leaked alias")
             if !store.outbox.isEmpty {
                 Button { showingOutbox = true } label: {
-                    row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false)
+                    row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false,
+                        value: outboxStuck ? "Not sent: needs attention".ui : String(format: "%lld waiting".ui, store.outbox.count))
                         .foregroundStyle(outboxStuck ? Palette.unsafe : Palette.muted)
                         .contentShape(Rectangle())
                 }
@@ -351,7 +353,8 @@ struct Sidebar: View {
             }
             if !store.drafts.isEmpty {
                 Button { store.showingDrafts = true } label: {
-                    row("Drafts", icon: "doc.text", count: store.drafts.count, live: false).contentShape(Rectangle())
+                    row("Drafts", icon: "doc.text", count: store.drafts.count, live: false,
+                        value: String(format: "%lld being written".ui, store.drafts.count)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Mail you're writing, saved as you type".ui)
@@ -381,6 +384,7 @@ struct Sidebar: View {
                     .font(size: 11)
                     .foregroundStyle(Palette.muted)
                     .lineLimit(1)
+                    .help(footer)
             }
         }
         .padding(.horizontal, 10)
@@ -404,7 +408,7 @@ struct Sidebar: View {
                             Circle().fill(Palette.unsafe).frame(width: 8, height: 8)
                                 .overlay(Circle().strokeBorder(Palette.frame, lineWidth: 1.5))
                                 .offset(x: 2, y: -2)
-                                .accessibilityLabel("Needs attention")
+                                .accessibilityHidden(true)  // said by the square itself
                         }
                     }
             }
@@ -430,14 +434,15 @@ struct Sidebar: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .help(role.title)
-                .accessibilityLabel(role == .inbox ? "Inbox, \(store.unread(.inbox)) unread" : role.title)
+                .help(role.title.ui)
+                .accessibilityLabel(role == .inbox ? String(format: "Inbox, %lld unread".ui, store.unread(.inbox)) : role.title.ui)
+                .accessibilityAddTraits(store.place == .role(role) && !store.calendarOpen ? .isSelected : [])
             }
             if !store.snoozed.isEmpty {
-                Door(icon: "moon.zzz", help: "Snoozed · \(store.snoozed.count)") { store.show(.snoozed) }
+                Door(icon: "moon.zzz", help: String(format: "Snoozed · %lld".ui, store.snoozed.count)) { store.show(.snoozed) }
             }
             if store.waitingSenders > 0 {
-                Door(icon: "person.crop.circle.badge.questionmark", help: "Screener · \(store.waitingSenders)") { store.show(.screener) }
+                Door(icon: "person.crop.circle.badge.questionmark", help: String(format: "Screener · %lld".ui, store.waitingSenders)) { store.show(.screener) }
             }
             if store.hasFeed {
                 Door(icon: "newspaper", help: "Feed") { store.show(.feed) }
@@ -453,10 +458,11 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .help("Calendar")
                 .accessibilityLabel("Calendar")
+                .accessibilityAddTraits(store.calendarOpen ? .isSelected : [])
             }
             if !store.outbox.isEmpty {
                 Door(icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up",
-                     help: "Outbox · \(store.outbox.count) waiting") { showingOutbox = true }
+                     help: outboxStuck ? "Outbox · not sent: needs attention".ui : String(format: "Outbox · %lld waiting".ui, store.outbox.count)) { showingOutbox = true }
             }
             if !store.drafts.isEmpty {
                 Door(icon: "doc.text", help: String(format: "Drafts · %lld".ui, store.drafts.count)) { store.showingDrafts = true }
@@ -521,14 +527,17 @@ struct Sidebar: View {
                 .frame(width: Metrics.pin, height: Metrics.pin)
                 .background(live ? (color?.opacity(0.45) ?? Palette.hairline) : Palette.wash,
                             in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .animation(Motion.quick(false), value: showNumber)
+                .animation(Motion.quick(reduce), value: showNumber)
         }
         .buttonStyle(.plain)
         .help(name)
         .accessibilityLabel(name)
+        .accessibilityAddTraits(live ? .isSelected : [])
+        .accessibilityValue(id.flatMap { store.errors[$0] != nil ? "Needs attention".ui : nil } ?? "")
     }
 
-    private func row(_ title: String, icon: String, count: Int, live: Bool) -> some View {
+    /// `value`: what VoiceOver says the number is, where it isn't unread mail.
+    private func row(_ title: String, icon: String, count: Int, live: Bool, value: String? = nil) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).frame(width: 16).accessibilityHidden(true)
             Text(title.ui).lineLimit(1).truncationMode(.tail)
@@ -543,7 +552,7 @@ struct Sidebar: View {
         // The place you're in is shown by tint; say it, and what the number counts.
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(live ? .isSelected : [])
-        .accessibilityValue(count > 0 ? String(format: "%lld unread".ui, count) : "")
+        .accessibilityValue(value ?? (count > 0 ? String(format: "%lld unread".ui, count) : ""))
     }
 }
 
@@ -629,6 +638,15 @@ struct MessageList: View {
                                 // VoiceOver's "press" opens it too; a tap gesture alone it may not reach.
                                 .accessibilityAction { searching = false; Task { await store.open(m.id) } }
                                 .contextMenu { MessageActions(message: m) }
+                                // The context menu's everyday actions, in VoiceOver's Actions rotor.
+                                .accessibilityActions {
+                                    if let code = store.code(for: m) { Button("Copy Code") { store.copyCode(code, from: m.id) } }
+                                    Button("Archive") { store.archive(m) }
+                                    Button(store.deletesForGood(m) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(m) }
+                                    Button(m.flagged ? "Unflag" : "Flag") { store.toggleFlag(m) }
+                                    Button(m.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(m) }
+                                }
+                                .help(m.subject)
                         }
                     }
                     .padding(6)
@@ -652,6 +670,7 @@ struct MessageList: View {
 struct MessageRow: View {
     let message: MessageSummary
     let live: Bool
+    @Environment(\.colorScheme) private var scheme
     let code: String?
     let mark: String
     let selection: Namespace.ID
@@ -690,7 +709,8 @@ struct MessageRow: View {
                         // Which account, in words: no colour to learn, readable without telling colours apart.
                         Text(account.name)
                             .font(size: 10.5, weight: .semibold)
-                            .foregroundStyle(account.color)
+                            // Darkened on light backgrounds: amber or yellow on its own tint is hard to read.
+                            .foregroundStyle(scheme == .light ? Color(nsColor: NSColor(account.color).blended(withFraction: 0.45, of: .black) ?? NSColor(account.color)) : account.color)
                             .lineLimit(1)
                             .padding(.horizontal, 7).padding(.vertical, 1)
                             .background(account.color.opacity(0.14), in: Capsule())
@@ -735,7 +755,7 @@ struct MessageRow: View {
     static func time(_ date: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
-        if cal.isDateInYesterday(date) { return "Yesterday" }
+        if cal.isDateInYesterday(date) { return "Yesterday".ui }
         if let days = cal.dateComponents([.day], from: date, to: Date()).day, days < 7 { return date.formatted(.dateTime.weekday(.abbreviated)) }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
@@ -856,7 +876,7 @@ struct MessageView: View {
                             Spacer()
                             Button("Unsnooze") { store.unsnooze(m) }.font(size: 12)
                         }
-                        .padding(.horizontal, 12).frame(height: 36)
+                        .padding(.horizontal, 12).frame(minHeight: 36).fixedSize(horizontal: false, vertical: true)
                         .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     if store.folder(.inbox, of: m.accountID)?.name == m.mailbox, store.verdict(m) != .yes {

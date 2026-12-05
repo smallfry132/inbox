@@ -16,7 +16,7 @@ enum Palette {
     static let hover = pair(0.965, 0.15)
     static let frame = pair(0.955, 0.075)
     static let tile = pair(0.965, 0.14)
-    static let safe = tint(light: (0.08, 0.50, 0.24), dark: (0.29, 0.87, 0.50))
+    static let safe = tint(light: (0.05, 0.44, 0.20), dark: (0.29, 0.87, 0.50))
     static let unsafe = tint(light: (0.71, 0.33, 0.04), dark: (0.98, 0.75, 0.14))
 
     private static func pair(_ light: CGFloat, _ dark: CGFloat, contrast: (CGFloat, CGFloat)? = nil) -> Color {
@@ -104,13 +104,16 @@ struct Door: View {
 struct Mark: View {
     let text: String
     var size: CGFloat = 15
+    /// Settings › Look › Text size: the tile grows with the text beside it.
+    @AppStorage("textScale") private var scale = 1.0
 
     var body: some View {
+        let s = size * scale
         Text(text)
-            .font(.system(size: size * 0.55, weight: .semibold))
+            .font(.system(size: s * 0.55, weight: .semibold))
             .foregroundStyle(Palette.muted)
-            .frame(width: size, height: size)
-            .background(Palette.wash, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .frame(width: s, height: s)
+            .background(Palette.wash, in: RoundedRectangle(cornerRadius: s * 0.27, style: .continuous))
     }
 }
 

@@ -36,7 +36,7 @@ struct CalendarMain: View {
                     from = nil
                     withAnimation(Motion.quick(reduce)) { mode = new }
                 })) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue.ui).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) } label: {
@@ -276,7 +276,7 @@ struct WeekGrid: View {
         .onHover { inside in withAnimation(Motion.quick(reduce)) { hovered = inside ? e.occurrenceID : (hovered == e.occurrenceID ? nil : hovered) } }
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
-        .accessibilityLabel("\(line), \(e.startDate.formatted(date: .abbreviated, time: e.isAllDay ? .omitted : .shortened))")
+        .accessibilityLabel("\(line), \(e.startDate.formatted(date: .abbreviated, time: e.isAllDay ? .omitted : .shortened)), \(e.calendar.title)")
     }
 
     static func touches(_ e: EKEvent, _ day: Date) -> Bool {
@@ -328,7 +328,7 @@ struct MonthGrid: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(day.formatted(.dateTime.day()))
                 .font(size: 12, weight: today ? .semibold : .regular)
-                .foregroundStyle(today ? Palette.ground : (inMonth ? Palette.ink : Palette.faint))
+                .foregroundStyle(today ? Palette.ground : (inMonth ? Palette.ink : Palette.muted))
                 .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 20)
                 .background(today ? Palette.ink : .clear, in: Capsule())
             ForEach(events.prefix(3), id: \.occurrenceID) { e in line(e, inMonth: inMonth) }
@@ -347,7 +347,8 @@ struct MonthGrid: View {
         .onTapGesture(count: 2) { open(day) }
         .help("Double-click for the week of \(day.formatted(date: .complete, time: .omitted))")
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(events.count) events")
+        .accessibilityLabel(day.formatted(date: .complete, time: .omitted) + (today ? ", " + "today".ui : "") + ", " + String(format: "%lld events".ui, events.count))
+        .accessibilityAddTraits(today ? .isSelected : [])
         .accessibilityAction(named: "Show week") { open(day) }
     }
 
@@ -373,10 +374,10 @@ struct MonthGrid: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .opacity(inMonth ? 1 : 0.5)
+        .opacity(inMonth ? 1 : 0.7)
         .transition(.opacity)
         .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
-        .accessibilityLabel("\(e.title ?? ""), \(e.isAllDay ? "all day" : e.startDate.formatted(date: .omitted, time: .shortened))")
+        .accessibilityLabel("\(e.title ?? ""), \(e.isAllDay ? "all day".ui : e.startDate.formatted(date: .omitted, time: .shortened)), \(e.calendar.title)")
     }
 }
 
@@ -388,6 +389,8 @@ struct EventDetail: View {
     var close: () -> Void
     @State private var editing = false
     @State private var proposing: Invitation?
+    /// VoiceOver moves to the details when they open, instead of staying on the grid.
+    @AccessibilityFocusState private var heard: Bool
 
     var body: some View {
         let join = MeetingLink.find(in: event.url?.absoluteString, event.location, event.notes)
@@ -396,6 +399,8 @@ struct EventDetail: View {
                 RoundedRectangle(cornerRadius: 2).fill(Color(cgColor: event.calendar.cgColor)).frame(width: 4, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(event.title ?? "").font(size: 15, weight: .semibold).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityFocused($heard)
+                        .onAppear { heard = true }
                     Text(event.calendar.title).font(size: 11.5).foregroundStyle(Palette.muted)
                 }
                 Spacer()

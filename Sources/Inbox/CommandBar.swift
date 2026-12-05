@@ -61,6 +61,7 @@ struct CommandBar: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(i == choice ? .isSelected : [])
                             .id(e.id)
                         }
                         if entries.isEmpty {
@@ -69,7 +70,12 @@ struct CommandBar: View {
                     }
                     .padding(6)
                 }
-                .onChange(of: choice) { _, i in if entries.indices.contains(i) { proxy.scrollTo(entries[i].id) } }
+                .onChange(of: choice) { _, i in
+                    guard entries.indices.contains(i) else { return }
+                    proxy.scrollTo(entries[i].id)
+                    // The choice is shown by a wash; VoiceOver hears it.
+                    AccessibilityNotification.Announcement(entries[i].title.ui).post()
+                }
             }
             .frame(maxHeight: 360)
         }
@@ -78,6 +84,9 @@ struct CommandBar: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
         .onAppear { focused = true }
+        // A dialog over the window: VoiceOver stays in it, and esc closes it wherever focus is.
+        .accessibilityAddTraits(.isModal)
+        .onExitCommand { shown = false }
     }
 
     private func run(_ entries: [Entry]) {
