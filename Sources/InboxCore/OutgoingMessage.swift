@@ -14,7 +14,7 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
     public var references: [String]
     /// Chosen when the mail is queued, so a retry sends the same one.
     public var messageID: String
-    /// An invitation answer (iCalendar METHOD:REPLY) sent beside the text.
+    /// An invitation answer (iCalendar REPLY or COUNTER) sent beside the text.
     public var calendarReply: String?
 
     public init(from: Address, to: [Address], cc: [Address] = [], bcc: [Address] = [], subject: String, body: String,
@@ -83,10 +83,17 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
         h.append("Content-Type: multipart/alternative; boundary=\"\(boundary)\"")
         let parts = [
             "--\(boundary)\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\(text)\r\n",
-            "--\(boundary)\r\nContent-Type: text/calendar; charset=utf-8; method=REPLY\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n",
+            "--\(boundary)\r\nContent-Type: text/calendar; charset=utf-8; method=\(Self.method(of: calendarReply))\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n",
             "--\(boundary)--\r\n",
         ]
         return Data((h.joined(separator: "\r\n") + "\r\n\r\n" + parts.joined()).utf8)
+    }
+
+    /// The METHOD line of an iCalendar text, for the part's Content-Type.
+    static func method(of ics: String) -> String {
+        let line = ics.components(separatedBy: .newlines).first { $0.uppercased().hasPrefix("METHOD:") }
+        let value = line.map { String($0.dropFirst(7)).trimmingCharacters(in: .whitespaces).uppercased() } ?? "REPLY"
+        return value.allSatisfy { $0.isLetter || $0 == "-" } && !value.isEmpty ? value : "REPLY"
     }
 
     static func base64(_ s: String) -> String {

@@ -30,6 +30,28 @@ public struct Invitation: Equatable, Sendable {
         a.uid == b.uid && a.sequence == b.sequence && a.method == b.method && a.start == b.start
     }
 
+    /// An event known from a calendar rather than a mail: enough to propose
+    /// a new time for it. `uid` is the iCalendar UID the organizer's app gave it.
+    public init(uid: String, sequence: Int = 0, title: String, start: Date, end: Date?, allDay: Bool,
+                organizer: Address?, recurrenceID: Date? = nil) {
+        method = .request
+        self.uid = uid
+        self.sequence = sequence
+        self.title = title
+        self.start = start
+        self.end = end
+        self.allDay = allDay
+        zone = nil
+        location = nil
+        notes = nil
+        url = nil
+        self.organizer = organizer
+        attendees = []
+        repeats = false
+        dtstartLine = allDay ? "DTSTART;VALUE=DATE:\(Self.day(start))" : "DTSTART:\(Self.utc(start))"
+        self.recurrenceID = recurrenceID.map { "RECURRENCE-ID:\(Self.utc($0))" }
+    }
+
     /// nil when there's no VEVENT with a start.
     public init?(_ ics: String) {
         // Unfold (RFC 5545 §3.1): a line starting with a space or tab continues the one before.
@@ -89,6 +111,33 @@ public struct Invitation: Equatable, Sendable {
         lines.append("SUMMARY:\(Self.escape(title))")
         lines += ["END:VEVENT", "END:VCALENDAR"]
         return lines.map(Self.fold).joined(separator: "\r\n") + "\r\n"
+    }
+
+    /// A COUNTER (RFC 5546 §3.2.7): you propose another time to the organizer.
+    /// Outlook and Teams show it as "New time proposed" with Accept.
+    public func counter(from me: Address, start newStart: Date, end newEnd: Date, comment: String = "", now: Date = Date()) -> String {
+        let cn = me.name.isEmpty ? "" : ";CN=\"\(Self.clean(me.name).replacingOccurrences(of: "\"", with: "'"))\""
+        var lines = ["BEGIN:VCALENDAR", "PRODID:-//Inbox//Inbox//EN", "VERSION:2.0", "METHOD:COUNTER", "BEGIN:VEVENT",
+                     "UID:\(Self.clean(uid))", "SEQUENCE:\(sequence)", "DTSTAMP:\(Self.utc(now))"]
+        if allDay {
+            lines += ["DTSTART;VALUE=DATE:\(Self.day(newStart))", "DTEND;VALUE=DATE:\(Self.day(newEnd))"]
+        } else {
+            lines += ["DTSTART:\(Self.utc(newStart))", "DTEND:\(Self.utc(newEnd))"]
+        }
+        if let recurrenceID { lines.append(recurrenceID) }
+        if let organizer { lines.append("ORGANIZER:mailto:\(Self.clean(organizer.email))") }
+        lines.append("ATTENDEE;PARTSTAT=TENTATIVE\(cn):mailto:\(Self.clean(me.email))")
+        lines.append("SUMMARY:\(Self.escape(title))")
+        let note = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !note.isEmpty { lines.append("COMMENT:\(Self.escape(note))") }
+        lines += ["END:VEVENT", "END:VCALENDAR"]
+        return lines.map(Self.fold).joined(separator: "\r\n") + "\r\n"
+    }
+
+    static func day(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = .current; f.dateFormat = "yyyyMMdd"
+        return f.string(from: d)
     }
 
     // MARK: Reading

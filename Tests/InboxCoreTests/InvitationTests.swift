@@ -100,4 +100,33 @@ import Foundation
         #expect(back.text == "Accepted.")
         #expect(back.calendar?.contains("METHOD:REPLY") == true)
     }
+
+    @Test func counterProposesTheNewTime() throws {
+        let i = try #require(Invitation(Self.outlook))
+        let start = ISO8601DateFormatter().date(from: "2027-12-18T09:00:00Z")!
+        let ics = i.counter(from: Address(name: "Me", email: "me@example.org"), start: start, end: start.addingTimeInterval(3600),
+                            comment: "Thursday is full;\nFriday works", now: Date(timeIntervalSince1970: 0))
+        let lines = ics.components(separatedBy: "\r\n")
+        #expect(lines.contains("METHOD:COUNTER"))
+        #expect(lines.contains("UID:040000008200E00074C5B7101A82E008"))
+        #expect(lines.contains("SEQUENCE:2"))
+        #expect(lines.contains("DTSTART:20271218T090000Z"))
+        #expect(lines.contains("DTEND:20271218T100000Z"))
+        #expect(lines.contains("ORGANIZER:mailto:mara@example.com"))
+        #expect(lines.contains("COMMENT:Thursday is full\\;\\nFriday works"))
+        #expect(lines.filter { $0.hasPrefix("ATTENDEE") }.count == 1)
+    }
+
+    @Test func counterFromACalendarEvent() {
+        let start = ISO8601DateFormatter().date(from: "2027-12-18T09:00:00Z")!
+        let i = Invitation(uid: "abc@example.com", title: "Sync", start: start, end: nil, allDay: false,
+                           organizer: Address(name: "", email: "boss@example.com"))
+        let ics = i.counter(from: Address(name: "", email: "me@example.org"), start: start, end: start.addingTimeInterval(1800))
+        #expect(ics.contains("UID:abc@example.com"))
+        #expect(!ics.contains("COMMENT"))
+        var m = OutgoingMessage(from: Address(name: "", email: "me@example.org"), to: [Address(name: "", email: "boss@example.com")],
+                                subject: "New Time Proposed: Sync", body: "How about this?")
+        m.calendarReply = ics
+        #expect(String(decoding: (try? m.rfc822()) ?? Data(), as: UTF8.self).contains("method=COUNTER"))
+    }
 }

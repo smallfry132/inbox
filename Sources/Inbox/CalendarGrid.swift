@@ -9,6 +9,7 @@ struct CalendarMain: View {
     @State private var anchor = Date()
     /// The event clicked last, shown in the panel on the right.
     @State private var selected: EKEvent?
+    @State private var creating = false
 
     enum Mode: String, CaseIterable { case next = "Next", week = "Week", month = "Month" }
 
@@ -27,6 +28,7 @@ struct CalendarMain: View {
                         Door(icon: "chevron.right", help: mode == .week ? "Next week" : "Next month") { step(1) }
                     }
                 }
+                Door(icon: "plus", help: "New event") { creating = true }
                 Picker("View", selection: $mode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
@@ -41,13 +43,13 @@ struct CalendarMain: View {
             switch mode {
             case .next: Agenda(model: model)
             case .week: WeekGrid(model: model, start: weekStart, selected: $selected)
-            case .month: MonthGrid(model: model, month: anchor) { day in anchor = day; mode = .week }
+            case .month: MonthGrid(model: model, month: anchor, selected: $selected) { day in anchor = day; mode = .week }
             }
         }
         // Next to the event clicked: on its right when there's room, else its left.
         .overlayPreferenceValue(SelectedEventFrame.self) { anchor in
             GeometryReader { g in
-                if let anchor, let e = selected, mode == .week {
+                if let anchor, let e = selected, mode != .next {
                     let rect = g[anchor], width: CGFloat = 300, gap: CGFloat = 8
                     let x = rect.maxX + gap + width <= g.size.width - 8 ? rect.maxX + gap : max(8, rect.minX - gap - width)
                     let y = min(max(8, rect.minY), max(8, g.size.height - 380))
@@ -56,6 +58,9 @@ struct CalendarMain: View {
                         .transition(.opacity)
                 }
             }
+        }
+        .sheet(isPresented: $creating) {
+            EventEditor(event: nil, suggestedStart: Calendar.current.isDate(anchor, equalTo: Date(), toGranularity: .day) ? Date() : Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: anchor) ?? anchor)
         }
         .onChange(of: mode) { selected = nil }
         .onChange(of: anchor) { selected = nil }
@@ -243,6 +248,8 @@ struct WeekGrid: View {
 struct MonthGrid: View {
     let model: CalendarModel
     let month: Date
+    @Binding var selected: EKEvent?
+    /// Double-click on a day: its week.
     var open: (Date) -> Void
     private var cal: Calendar { Calendar.current }
 
@@ -274,50 +281,65 @@ struct MonthGrid: View {
 
     private func cell(_ day: Date, inMonth: Bool, events: [EKEvent]) -> some View {
         let today = cal.isDateInToday(day)
-        return Button { open(day) } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(day.formatted(.dateTime.day()))
-                    .font(.system(size: 12, weight: today ? .semibold : .regular))
-                    .foregroundStyle(today ? Palette.ground : (inMonth ? Palette.ink : Palette.faint))
-                    .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 20)
-                    .background(today ? Palette.ink : .clear, in: Capsule())
-                ForEach(events.prefix(3), id: \.occurrenceID) { e in
-                    let colour = Color(cgColor: e.calendar.cgColor)
-                    HStack(spacing: 4) {
-                        if e.isAllDay {
-                            Text(e.title ?? "").font(.system(size: 10.5, weight: .medium)).lineLimit(1)
-                                .padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(colour.opacity(0.22), in: RoundedRectangle(cornerRadius: 3))
-                        } else {
-                            Circle().fill(colour).frame(width: 6, height: 6)
-                            Text(e.title ?? "").font(.system(size: 10.5)).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                    .opacity(inMonth ? 1 : 0.5)
-                }
-                if events.count > 3 {
-                    Text("\(events.count - 3) more").font(.system(size: 10)).foregroundStyle(Palette.muted)
-                }
-                Spacer(minLength: 0)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(day.formatted(.dateTime.day()))
+                .font(.system(size: 12, weight: today ? .semibold : .regular))
+                .foregroundStyle(today ? Palette.ground : (inMonth ? Palette.ink : Palette.faint))
+                .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 20)
+                .background(today ? Palette.ink : .clear, in: Capsule())
+            ForEach(events.prefix(3), id: \.occurrenceID) { e in line(e, inMonth: inMonth) }
+            if events.count > 3 {
+                Text("\(events.count - 3) more").font(.system(size: 10)).foregroundStyle(Palette.muted)
             }
-            .padding(4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
-            .overlay(alignment: .leading) { Rectangle().fill(Palette.hairline).frame(width: 1) }
+            Spacer(minLength: 0)
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+        .overlay(alignment: .leading) { Rectangle().fill(Palette.hairline).frame(width: 1) }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { open(day) }
+        .help("Double-click for the week of \(day.formatted(date: .complete, time: .omitted))")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(events.count) events")
+        .accessibilityAction(named: "Show week") { open(day) }
+    }
+
+    /// One event in a day: click for its details, as in the week.
+    private func line(_ e: EKEvent, inMonth: Bool) -> some View {
+        let colour = Color(cgColor: e.calendar.cgColor)
+        let on = selected?.occurrenceID == e.occurrenceID
+        return Button { selected = on ? nil : e } label: {
+            HStack(spacing: 4) {
+                if e.isAllDay {
+                    Text(e.title ?? "").font(.system(size: 10.5, weight: .medium)).lineLimit(1)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(colour.opacity(on ? 0.45 : 0.22), in: RoundedRectangle(cornerRadius: 3))
+                } else {
+                    Circle().fill(colour).frame(width: 6, height: 6)
+                    Text(e.title ?? "").font(.system(size: 10.5, weight: on ? .semibold : .regular)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, on && !e.isAllDay ? 3 : 0)
+            .background(on && !e.isAllDay ? colour.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 3))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Show the week of \(day.formatted(date: .complete, time: .omitted))")
-        .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(events.count) events")
+        .opacity(inMonth ? 1 : 0.5)
+        .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
+        .accessibilityLabel("\(e.title ?? ""), \(e.isAllDay ? "all day" : e.startDate.formatted(date: .omitted, time: .shortened))")
     }
 }
 
 /// What Calendar would show for an event: when, where, which calendar,
 /// notes, link, who's invited; Join and Open in Calendar.
 struct EventDetail: View {
+    @Environment(MailStore.self) private var store
     let event: EKEvent
     var close: () -> Void
+    @State private var editing = false
+    @State private var proposing: Invitation?
 
     var body: some View {
         let join = MeetingLink.find(in: event.url?.absoluteString, event.location, event.notes)
@@ -360,6 +382,10 @@ struct EventDetail: View {
                     .frame(maxHeight: 140)
             }
             HStack {
+                Button("Edit") { editing = true }
+                if let invite = event.asInvitation {
+                    Button("Propose New Time") { proposing = invite }
+                }
                 Spacer()
                 Button("Open in Calendar") {
                     let id = event.calendarItemIdentifier.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -370,6 +396,11 @@ struct EventDetail: View {
         }
         .padding(14)
         .frame(width: 300)
+        .sheet(isPresented: $editing) { EventEditor(event: event) }
+        .sheet(item: Binding(get: { proposing.map { ProposeItem(invite: $0) } }, set: { proposing = $0?.invite })) { item in
+            ProposeTimeSheet(invite: item.invite,
+                             account: store.accounts.first { $0.email.lowercased() == event.myAddress?.lowercased() }?.id)
+        }
         .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
@@ -394,4 +425,9 @@ struct EventDetail: View {
 struct SelectedEventFrame: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+struct ProposeItem: Identifiable {
+    let invite: Invitation
+    var id: String { invite.uid + "\(invite.start.timeIntervalSince1970)" }
 }

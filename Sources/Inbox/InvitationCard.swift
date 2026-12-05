@@ -8,6 +8,7 @@ struct InvitationCard: View {
     let invite: Invitation
     let message: MessageSummary
     @State private var adding = false
+    @State private var proposing = false
     @State private var answered: String?
 
     var body: some View {
@@ -63,6 +64,11 @@ struct InvitationCard: View {
                             .help("Sends \(invite.organizer?.email ?? "the organizer") your answer")
                         }
                     }
+                    if invite.wantsAnswer(from: me) {
+                        Button { proposing = true } label: { Label("Propose New Time", systemImage: "clock.arrow.2.circlepath") }
+                            .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Palette.muted)
+                            .padding(.leading, 6)
+                    }
                     Spacer()
                     Button { adding = true } label: { Label("Add to Calendar", systemImage: "calendar.badge.plus") }
                         .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -77,6 +83,9 @@ struct InvitationCard: View {
         .padding(14)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onAppear { answered = UserDefaults.standard.string(forKey: MailStore.answerKey(invite)) }
+        .sheet(isPresented: $proposing) {
+            ProposeTimeSheet(invite: invite, account: message.accountID, inReplyTo: message.messageID.isEmpty ? nil : message.messageID)
+        }
         .sheet(isPresented: $adding) {
             AddEventView(found: FoundDate(text: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone),
                          message: message, title0: invite.title, end: invite.end, location: invite.location)

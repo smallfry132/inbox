@@ -679,6 +679,27 @@ final class MailStore {
         }
     }
 
+    /// Other times for a meeting: a COUNTER for the first (Outlook and Teams
+    /// offer to accept it), all of them in the text. Through the Outbox.
+    func proposeTimes(_ invite: Invitation, from accountID: String, inReplyTo: String?, starts: [Date], length: TimeInterval, comment: String) {
+        guard let account = account(accountID), let organizer = invite.organizer, let first = starts.first else { return }
+        let me = me(account)
+        let style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).hour().minute()
+        let zone = TimeZone.current.abbreviation() ?? TimeZone.current.identifier
+        let list = starts.enumerated().map { i, d in
+            invite.allDay ? "\(i + 1). \(d.formatted(.dateTime.weekday(.wide).day().month(.wide)))"
+                          : "\(i + 1). \(d.formatted(style)) – \(d.addingTimeInterval(length).formatted(date: .omitted, time: .shortened)) (\(zone))"
+        }
+        let who = me.name.isEmpty ? me.email : me.name
+        var text = "\(who) proposes \(starts.count == 1 ? "a new time" : "other times") for \u{201C}\(invite.title)\u{201D}:\n\n" + list.joined(separator: "\n")
+        let note = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !note.isEmpty { text += "\n\n" + note }
+        var mail = OutgoingMessage(from: me, to: [organizer], subject: "New Time Proposed: \(invite.title)", body: text,
+                                   inReplyTo: inReplyTo, references: inReplyTo.map { [$0] } ?? [])
+        mail.calendarReply = invite.counter(from: me, start: first, end: first.addingTimeInterval(length), comment: note)
+        do { try queue(mail, account: account) } catch { notice = error.localizedDescription }
+    }
+
     static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
 
     /// Queues a mail; it goes once the undo delay has passed.
