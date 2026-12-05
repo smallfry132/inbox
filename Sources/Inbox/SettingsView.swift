@@ -63,7 +63,7 @@ struct SettingsView: View {
                         }
                         .font(size: 13, weight: pane == p ? .semibold : .regular)
                         .foregroundStyle(pane == p ? Palette.ink : Palette.muted)
-                        .padding(.horizontal, 10).frame(minHeight: 30)
+                        .padding(.horizontal, 10).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
                         .background(pane == p ? Palette.hairline : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .contentShape(Rectangle())
                     }

@@ -166,7 +166,7 @@ struct WeekGrid: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .frame(minHeight: 32)
+            .frame(minHeight: 32).fixedSize(horizontal: false, vertical: true)
             if !allDay.isEmpty {
                 HStack(alignment: .top, spacing: 0) {
                     Text("all-day").font(size: 9.5).foregroundStyle(Palette.muted).frame(width: gutter, alignment: .trailing).padding(.trailing, 6)
@@ -406,7 +406,7 @@ struct EventDetail: View {
                 Button { LinkOpener.open(join) } label: {
                     Label("Join Meeting", systemImage: "video.fill")
                         .font(size: 13, weight: .semibold)
-                        .frame(maxWidth: .infinity).frame(minHeight: 30)
+                        .frame(maxWidth: .infinity).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)

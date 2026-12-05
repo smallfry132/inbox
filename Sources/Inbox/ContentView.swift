@@ -268,19 +268,23 @@ struct Sidebar: View {
                     Text(store.account(id)?.providerID == "gmail" ? "Labels" : "Folders")
                         .font(size: 11.5).foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10).padding(.top, 12)
-                    ScrollView {
-                        VStack(spacing: 2) {
-                            ForEach(own) { f in
-                                Button { store.show(.folder(f.id)) } label: {
-                                    row(f.display, icon: store.account(id)?.providerID == "gmail" ? "tag" : "folder", count: 0,
-                                        live: store.place == .folder(f.id))
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
+                    let list = VStack(spacing: 2) {
+                        ForEach(own) { f in
+                            Button { store.show(.folder(f.id)) } label: {
+                                row(f.display, icon: store.account(id)?.providerID == "gmail" ? "tag" : "folder", count: 0,
+                                    live: store.place == .folder(f.id))
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .frame(maxHeight: 280)
+                    // A scroll area takes all the height it may: only for a long list, so a few
+                    // folders don't push Calendar and the rest down.
+                    if own.count > 8 {
+                        ScrollView { list }.frame(maxHeight: 280)
+                    } else {
+                        list
+                    }
                 }
             } else if store.folders.contains(where: { $0.role == nil && $0.name != "INBOX" }) {
                 Text("Pick an account above to see its folders.")
@@ -503,7 +507,7 @@ struct Sidebar: View {
         .font(size: 13)
         .foregroundStyle(live ? Palette.ink : Palette.muted)
         .padding(.horizontal, 10)
-        .frame(minHeight: 32)
+        .frame(minHeight: 32).fixedSize(horizontal: false, vertical: true)
         .background(live ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
         // The place you're in is shown by tint; say it, and what the number counts.
         .accessibilityElement(children: .combine)
@@ -846,7 +850,7 @@ struct MessageView: View {
                             Button { store.openAttachment(name, of: m) } label: {
                                 Label(name, systemImage: AttachmentsSheet.icon(name))
                                     .font(size: 12.5)
-                                    .padding(.horizontal, 12).frame(minHeight: 30)
+                                    .padding(.horizontal, 12).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
                                     .overlay(Capsule().strokeBorder(Palette.hairline))
                                     .contentShape(Capsule())
                             }
@@ -897,7 +901,7 @@ struct Welcome: View {
             Button("Add your mail") { addingAccount = true }
                 .buttonStyle(.plain)
                 .font(size: 13, weight: .semibold)
-                .padding(.horizontal, 18).frame(minHeight: 34)
+                .padding(.horizontal, 18).frame(minHeight: 34).fixedSize(horizontal: false, vertical: true)
                 .background(Palette.ink, in: Capsule())
                 .foregroundStyle(Palette.ground)
                 .keyboardShortcut(.defaultAction)

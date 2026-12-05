@@ -56,7 +56,7 @@ struct CommandBar: View {
                                     Text(e.shortcut).font(size: 11).foregroundStyle(Palette.muted)
                                 }
                                 .font(size: 13)
-                                .padding(.horizontal, 12).frame(minHeight: 34)
+                                .padding(.horizontal, 12).frame(minHeight: 34).fixedSize(horizontal: false, vertical: true)
                                 .background(i == choice ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 .contentShape(Rectangle())
                             }

@@ -132,7 +132,7 @@ struct CalendarList: View {
                                 if let kind = Self.kind(c) { Image(systemName: kind).foregroundStyle(Palette.muted) }
                             }
                             .font(size: 13)
-                            .padding(.horizontal, 10).frame(minHeight: 30)
+                            .padding(.horizontal, 10).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
