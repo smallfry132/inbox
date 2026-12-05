@@ -835,3 +835,8 @@
 "updated just now" = "gerade aktualisiert";
 "updated %@" = "aktualisiert %@";
 "checking…" = "wird geprüft …";
+"Next %lld days" = "Nächste %lld Tage";
+"Next ⌘1 · Week ⌘2 · Month ⌘3" = "Nächste ⌘1 · Woche ⌘2 · Monat ⌘3";
+"Next, Week, Month" = "Nächste, Woche, Monat";
+"Previous / next week or month" = "Vorherige / nächste Woche oder Monat";
+"Two fingers sideways" = "Zwei Finger seitwärts";

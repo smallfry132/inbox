@@ -835,3 +835,8 @@
 "updated just now" = "vừa cập nhật";
 "updated %@" = "cập nhật %@";
 "checking…" = "đang kiểm tra…";
+"Next %lld days" = "%lld ngày tới";
+"Next ⌘1 · Week ⌘2 · Month ⌘3" = "Sắp tới ⌘1 · Tuần ⌘2 · Tháng ⌘3";
+"Next, Week, Month" = "Sắp tới, Tuần, Tháng";
+"Previous / next week or month" = "Tuần hoặc tháng trước / sau";
+"Two fingers sideways" = "Hai ngón tay vuốt ngang";

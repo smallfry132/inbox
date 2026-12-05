@@ -835,3 +835,8 @@
 "updated just now" = "обновлено только что";
 "updated %@" = "обновлено в %@";
 "checking…" = "проверка…";
+"Next %lld days" = "Следующие дни: %lld";
+"Next ⌘1 · Week ⌘2 · Month ⌘3" = "Далее ⌘1 · Неделя ⌘2 · Месяц ⌘3";
+"Next, Week, Month" = "Далее, неделя, месяц";
+"Previous / next week or month" = "Предыдущая / следующая неделя или месяц";
+"Two fingers sideways" = "Два пальца вбок";

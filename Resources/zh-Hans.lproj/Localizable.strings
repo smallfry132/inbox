@@ -835,3 +835,8 @@
 "updated just now" = "刚刚更新";
 "updated %@" = "%@ 更新";
 "checking…" = "正在检查…";
+"Next %lld days" = "接下来 %lld 天";
+"Next ⌘1 · Week ⌘2 · Month ⌘3" = "接下来 ⌘1 · 周 ⌘2 · 月 ⌘3";
+"Next, Week, Month" = "接下来、周、月";
+"Previous / next week or month" = "上一周或月 / 下一周或月";
+"Two fingers sideways" = "双指左右轻扫";

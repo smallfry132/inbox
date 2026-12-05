@@ -103,6 +103,11 @@ struct ContentView: View {
             // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
             ForEach(1...9, id: \.self) { n in
                 Button("Account \(n)") {
+                    // In the calendar, as in Calendar: ⌘1 Next, ⌘2 Week, ⌘3 Month.
+                    if store.calendarOpen {
+                        if n <= 3 { UserDefaults.standard.set(["Next", "Week", "Month"][n - 1], forKey: "calendarMode") }
+                        return
+                    }
                     if n == 1 { store.selectedAccount = nil }
                     else if n - 2 < store.pinnedAccounts.count { store.selectedAccount = store.pinnedAccounts[n - 2].id }
                 }

@@ -7,6 +7,7 @@ struct CalendarMain: View {
     let model: CalendarModel
     @AppStorage("calendarMode") private var mode = Mode.week
     @State private var anchor = Date()
+    @State private var swipes: CalendarSwipe?
     /// The event clicked last, shown in the panel on the right.
     @State private var selected: EKEvent?
     @State private var creating = false
@@ -25,10 +26,11 @@ struct CalendarMain: View {
                 Spacer()
                 if mode != .next {
                     HStack(spacing: 2) {
-                        Door(icon: "chevron.left", help: mode == .week ? "Previous week" : "Previous month") { step(-1) }
+                        Door(icon: "chevron.left", help: (mode == .week ? "Previous week" : "Previous month").ui + "  ⌘←") { step(-1) }
                         Button("Today") { go(to: Date()) }.buttonStyle(.plain).font(size: 12)
                             .padding(.horizontal, 8).frame(height: Metrics.door)
-                        Door(icon: "chevron.right", help: mode == .week ? "Next week" : "Next month") { step(1) }
+                            .help("Today".ui + "  ⌘T")
+                        Door(icon: "chevron.right", help: (mode == .week ? "Next week" : "Next month").ui + "  ⌘→") { step(1) }
                     }
                 }
                 Door(icon: "plus", help: "New event") { creating = true }
@@ -39,6 +41,7 @@ struct CalendarMain: View {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue.ui).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
+                .help("Next ⌘1 · Week ⌘2 · Month ⌘3".ui)
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) } label: {
                     Image(systemName: "arrow.up.forward.app")
                 }
@@ -85,6 +88,9 @@ struct CalendarMain: View {
         }
         .onChange(of: mode) { selected = nil }
         .onChange(of: anchor) { selected = nil }
+        // Two fingers sideways on the trackpad: the next or previous week or month.
+        .onAppear { swipes = CalendarSwipe { step($0) } }
+        .onDisappear { swipes = nil }
         // ⌘← / ⌘→ step, ⌘T today, as in Calendar.
         .background {
             Group {
@@ -123,13 +129,12 @@ struct CalendarMain: View {
 
     private var title: String {
         switch mode {
-        case .next: return "Next \(CalendarModel.days) days"
+        case .next: return String(format: "Next %lld days".ui, CalendarModel.days)
         case .month: return anchor.formatted(.dateTime.month(.wide).year())
         case .week:
+            // "December 7 – 13, 2026", "November 30 – December 6, 2026", as the system writes ranges.
             let end = cal.date(byAdding: .day, value: 6, to: weekStart)!
-            let sameMonth = cal.isDate(weekStart, equalTo: end, toGranularity: .month)
-            let first = weekStart.formatted(sameMonth ? .dateTime.day() : .dateTime.day().month(.wide))
-            return "\(first) – \(end.formatted(.dateTime.day().month(.wide).year()))"
+            return (weekStart..<end).formatted(Date.IntervalFormatStyle().day().month(.wide).year())
         }
     }
 }
@@ -516,4 +521,31 @@ struct SelectedEventFrame: PreferenceKey {
 struct ProposeItem: Identifiable {
     let invite: Invitation
     var id: String { invite.uid + "\(invite.start.timeIntervalSince1970)" }
+}
+
+/// A two-finger swipe sideways, as Calendar pages weeks: one step per swipe, in the direction
+/// the fingers move (left: forward), whichever way the Mac's scrolling is set.
+@MainActor final class CalendarSwipe {
+    nonisolated(unsafe) private var monitor: Any?
+    private var dx: CGFloat = 0
+    private var dy: CGFloat = 0
+    private var done = false
+
+    init(_ step: @escaping (Int) -> Void) {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, event.hasPreciseScrollingDeltas else { return event }
+            if event.phase == .began { dx = 0; dy = 0; done = false }
+            // Fingers' own direction: natural scrolling already follows them, the other setting is flipped.
+            dx += event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
+            dy += abs(event.scrollingDeltaY)
+            if !done, abs(dx) > 70, abs(dx) > dy * 1.5 {
+                done = true
+                step(dx < 0 ? 1 : -1)
+            }
+            if event.phase == .ended || event.phase == .cancelled { dx = 0; dy = 0; done = false }
+            return event
+        }
+    }
+
+    deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
 }
