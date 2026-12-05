@@ -195,6 +195,8 @@ private struct PDFReader: NSViewRepresentable {
         // Matches: all highlighted, the current one selected and scrolled to; only when they change.
         let shown = context.coordinator.shown
         if shown.hits.count != hits.count || !zip(shown.hits, hits).allSatisfy({ $0 === $1 }) || shown.hit != hit {
+            // The current match in orange, the others yellow.
+            for (i, match) in hits.enumerated() { match.color = i == hit ? .systemOrange : .systemYellow }
             view.highlightedSelections = hits.isEmpty ? nil : hits
             if hits.indices.contains(hit) {
                 view.setCurrentSelection(hits[hit], animate: true)
