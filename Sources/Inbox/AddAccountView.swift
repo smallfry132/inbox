@@ -136,7 +136,7 @@ struct AddAccountView: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(Palette.muted)
+        Text(text.ui).font(.system(size: 12)).foregroundStyle(Palette.muted)
     }
 
     private func field<C: View>(@ViewBuilder _ content: () -> C) -> some View {

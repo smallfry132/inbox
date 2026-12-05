@@ -11,8 +11,8 @@ enum Notifier {
     static func setUp(delegate: UNUserNotificationCenterDelegate) {
         let center = UNUserNotificationCenter.current()
         center.delegate = delegate
-        let copy = UNNotificationAction(identifier: "copy", title: "Copy Code")
-        let delete = UNNotificationAction(identifier: "delete", title: "Delete", options: [.destructive])
+        let copy = UNNotificationAction(identifier: "copy", title: "Copy Code".ui)
+        let delete = UNNotificationAction(identifier: "delete", title: "Delete".ui, options: [.destructive])
         center.setNotificationCategories([
             UNNotificationCategory(identifier: codeCategory, actions: [copy, delete], intentIdentifiers: []),
             UNNotificationCategory(identifier: mailCategory, actions: [], intentIdentifiers: []),
@@ -26,8 +26,8 @@ enum Notifier {
     static func code(_ code: String, in m: MessageSummary, account: String, showCode: Bool) {
         let content = UNMutableNotificationContent()
         content.title = m.from.display
-        content.subtitle = "Sign-in code · \(account)"
-        content.body = showCode ? code : "Open Inbox or copy it from here."
+        content.subtitle = String(format: "Sign-in code · %@".ui, account)
+        content.body = showCode ? code : "Open Inbox or copy it from here.".ui
         content.categoryIdentifier = codeCategory
         content.userInfo = ["id": m.id, "code": code]
         content.sound = .default
@@ -38,7 +38,7 @@ enum Notifier {
         let content = UNMutableNotificationContent()
         content.title = title.map { "\($0): \(m.from.display)" } ?? m.from.display
         content.subtitle = account
-        content.body = m.subject.isEmpty ? "(no subject)" : m.subject
+        content.body = m.subject.isEmpty ? "(no subject)".ui : m.subject
         content.categoryIdentifier = mailCategory
         content.userInfo = ["id": m.id]
         content.sound = .default

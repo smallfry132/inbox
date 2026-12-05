@@ -44,13 +44,13 @@ struct CommandBar: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                             if i == 0 || entries[i - 1].section != e.section {
-                                Text(e.section).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                                Text(e.section.ui).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                                     .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
                             }
                             Button { choice = i; run(entries) } label: {
                                 HStack(spacing: 10) {
                                     Image(systemName: e.icon).frame(width: 18).foregroundStyle(Palette.muted)
-                                    Text(e.title).lineLimit(1)
+                                    Text(e.title.ui).lineLimit(1)
                                     Text(e.detail).foregroundStyle(Palette.muted).lineLimit(1)
                                     Spacer()
                                     Text(e.shortcut).font(.system(size: 11)).foregroundStyle(Palette.muted)

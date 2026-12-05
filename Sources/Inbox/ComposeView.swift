@@ -258,7 +258,7 @@ struct ComposeView: View {
     private func row<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text(label).font(.system(size: 12)).foregroundStyle(Palette.muted).frame(width: 56, alignment: .leading)
+                Text(label.ui).font(.system(size: 12)).foregroundStyle(Palette.muted).frame(width: 56, alignment: .leading)
                 content()
             }
             .font(.system(size: 13))

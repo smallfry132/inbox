@@ -18,11 +18,11 @@ struct ShortcutsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(Self.groups, id: \.0) { title, rows in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                        Text(title.ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
                         ForEach(rows, id: \.0) { key, what in
                             HStack {
                                 Text(key).font(.system(size: 13, design: .monospaced)).frame(width: 90, alignment: .leading)
-                                Text(what).font(.system(size: 13))
+                                Text(what.ui).font(.system(size: 13))
                                 Spacer()
                             }
                         }

@@ -16,6 +16,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Inbox"
 
+# Languages: Resources/<lang>.lproj/Localizable.strings; English is the source.
+# An en.lproj tells macOS English is real too, so its own menus follow suit.
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
+mkdir -p "$APP/Contents/Resources/en.lproj"
+
 # The icon: an Icon Composer file (Icon/Inbox.icon), so macOS draws its
 # light, dark and tinted looks itself instead of darkening a flat picture.
 # actool also writes Inbox.icns for macOS before 26.
@@ -30,6 +35,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>Inbox</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>ru</string><string>vi</string><string>zh-Hans</string></array>
   <key>CFBundleDisplayName</key><string>Inbox</string>
   <key>CFBundleIdentifier</key><string>io.github.smallfry132.inbox</string>
   <key>CFBundleExecutable</key><string>Inbox</string>

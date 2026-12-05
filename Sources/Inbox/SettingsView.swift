@@ -57,7 +57,7 @@ struct SettingsView: View {
                     Button { pane = p } label: {
                         HStack(spacing: 9) {
                             Image(systemName: p.icon).frame(width: 18)
-                            Text(p.title)
+                            Text(p.title.ui)
                             Spacer()
                         }
                         .font(.system(size: 13, weight: pane == p ? .semibold : .regular))
@@ -83,8 +83,8 @@ struct SettingsView: View {
                             .frame(width: 38, height: 38)
                             .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(pane.title).font(.system(size: 20, weight: .semibold))
-                            Text(pane.line).font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                            Text(pane.title.ui).font(.system(size: 20, weight: .semibold))
+                            Text(pane.line.ui).font(.system(size: 12.5)).foregroundStyle(Palette.muted)
                         }
                     }
                     .padding(.bottom, 4)
@@ -127,12 +127,12 @@ struct SettingGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).padding(.leading, 4)
+            Text(title.ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).padding(.leading, 4)
             VStack(spacing: 0) { content }
                 .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.05)))
             if let footer {
-                Text(footer).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Text(footer.ui).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
         }
@@ -156,9 +156,9 @@ struct SettingRow<Trailing: View>: View {
                 .frame(width: 28, height: 28)
                 .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13))
+                Text(title.ui).font(.system(size: 13))
                 if !detail.isEmpty {
-                    Text(detail).font(.system(size: 11.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                    Text(detail.ui).font(.system(size: 11.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 12)
@@ -866,7 +866,7 @@ struct AboutPane: View {
                 Link("GitHub", destination: URL(string: "https://github.com/smallfry132/inbox")!)
             }
             SettingRow(icon: "paintbrush", title: "Design", detail: "Built on the design of Search by Office Commun, MIT licensed") {
-                Link("Search", destination: URL(string: "https://github.com/driceroland/Search")!)
+                Link(String("Search"), destination: URL(string: "https://github.com/driceroland/Search")!)
             }
             SettingRow(icon: "ladybug", title: "Report a problem", detail: "Opens an issue; Inbox sends nothing by itself") {
                 Link("Issues", destination: URL(string: "https://github.com/smallfry132/inbox/issues")!)

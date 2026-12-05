@@ -89,8 +89,8 @@ struct Door: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
+        .help(help.ui)
+        .accessibilityLabel(help.ui)
         .onHover { hovering = $0 }
     }
 }
@@ -107,4 +107,10 @@ struct Mark: View {
             .frame(width: size, height: size)
             .background(Palette.wash, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
     }
+}
+
+extension String {
+    /// This text in the Mac's language when Inbox has it (Resources/<lang>.lproj), else as written.
+    /// For text handed to a view as a String, which SwiftUI shows verbatim.
+    var ui: String { Bundle.main.localizedString(forKey: self, value: nil, table: nil) }
 }

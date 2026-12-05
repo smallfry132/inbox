@@ -74,7 +74,7 @@ struct WhatsNewView: View {
                         ForEach(note.items, id: \.self) { item in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Circle().fill(Palette.ink).frame(width: 5, height: 5).offset(y: -2)
-                                Text(item).font(.system(size: 13.5)).fixedSize(horizontal: false, vertical: true)
+                                Text(item.ui).font(.system(size: 13.5)).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
