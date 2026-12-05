@@ -6,12 +6,14 @@ import UserNotifications
 struct InboxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = MailStore()
+    @AppStorage("menuBarHelper") private var menuBar = true
 
     var body: some Scene {
-        WindowGroup("Inbox") {
+        WindowGroup("Inbox", id: "main") {
             ContentView()
                 .environment(store)
                 .onAppear { Live.store = store; Live.flush() }
+                .modifier(RemembersOpenWindow())
                 .frame(minWidth: 960, minHeight: 600)
         }
         .windowStyle(.hiddenTitleBar)
@@ -32,6 +34,22 @@ struct InboxApp: App {
 
         Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView() }
             .windowResizability(.contentSize)
+
+        MenuBarExtra(isInserted: $menuBar) {
+            MenuBarMenu().environment(store)
+        } label: {
+            let n = store.unread(.inbox)
+            Image(systemName: n > 0 ? "tray.full" : "tray")
+            if n > 0 { Text("\(n)") }
+        }
+    }
+}
+
+/// Hands the window's openWindow to Live, for when no window is left.
+private struct RemembersOpenWindow: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    func body(content: Content) -> some View {
+        content.onAppear { Live.openMain = { openWindow(id: "main") } }
     }
 }
 
@@ -58,6 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
         AppIcon.apply(AppIcon.chosen)
         AppDelegate.tidyAppMenu()
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Live.windowClosed() }
+        }
         // SwiftUI rebuilds the menu now and then; tidy it again when it does.
         NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { AppDelegate.tidyAppMenu() }
@@ -75,6 +96,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             for item in menu.items { item.image = nil }
         }
+    }
+
+    /// With the menu bar on, closing the window keeps Inbox (and its notifications) running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        MainActor.assumeIsolated { !Live.keepsRunning }
+    }
+
+    /// Clicking the Dock icon with no window open brings the window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { MainActor.assumeIsolated { Live.showWindow() } }
+        return true
     }
 
     /// mailto: links and .ics files, from other apps and Finder.
@@ -97,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             switch action {
             case "copy": if let code { Live.store?.copyCode(code, from: id) }
             case "delete": Live.store?.delete(id: id)
-            default: Live.store?.reveal(id)
+            default: Live.showWindow(); Live.store?.reveal(id)
             }
         }
     }

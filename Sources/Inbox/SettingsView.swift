@@ -271,8 +271,9 @@ struct GeneralPane: View {
                 }
             }
             WritingSettings()
+            BackgroundSettings()
             SettingGroup(title: "Notifications",
-                         footer: "Only while Inbox is open: there's no server of ours to tell you otherwise. If none appear, allow Inbox in System Settings › Notifications.") {
+                         footer: "Per account in Rules & VIPs. If none appear, allow Inbox in System Settings › Notifications.") {
                 ToggleRow(icon: "bell", title: "Notify about new mail", detail: "Sender and subject; codes have their own switches", isOn: $notifyMail, top: false)
             }
             SettingGroup(title: "Sidebar") {
