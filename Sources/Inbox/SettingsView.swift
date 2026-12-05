@@ -524,6 +524,7 @@ struct DataPane: View {
     @Environment(MailStore.self) private var store
     @State private var size: Int64?
     @State private var erasing = false
+    @AppStorage("keepMail") private var keep = MailStore.Keep.year.rawValue
 
     static var folder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox")
@@ -534,6 +535,18 @@ struct DataPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Sync",
+                         footer: "Inbox, Sent and Archive, and every folder you've opened. Flagged mail stays whatever its age.") {
+                SettingRow(icon: "arrow.triangle.2.circlepath", title: "Keep on this Mac",
+                           detail: store.syncing ? "Syncing…" : store.lastSync.map { "Synced \($0.formatted(date: .omitted, time: .shortened)) · searchable offline" }
+                               ?? "Mail this recent is searchable offline", top: false) {
+                    Picker("Keep on this Mac", selection: $keep) {
+                        ForEach(MailStore.Keep.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+            }
+            .onChange(of: keep) { Task { await store.syncEverything() } }
             SettingGroup(title: "Where it is") {
                 SettingRow(icon: "internaldrive", title: "Mail on this Mac",
                            detail: "Headers, opened mail and the search index\(size.map { " · " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")",

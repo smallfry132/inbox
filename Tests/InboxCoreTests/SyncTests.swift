@@ -1,0 +1,48 @@
+import Foundation
+import Testing
+@testable import InboxCore
+
+@Suite struct SyncTests {
+    @Test func uidSetsAndDates() {
+        #expect(IMAPClient.uidSet([9, 1, 2, 3, 7, 10, 2]) == "1:3,7,9:10")
+        #expect(IMAPClient.uidSet([5]) == "5")
+        #expect(IMAPClient.searchDate(Date(timeIntervalSince1970: 1_796_428_800)) == "5-Dec-2026")
+    }
+
+    @Test func searchesAndReadsFlags() async throws {
+        let server = FakeServer { line in
+            switch line {
+            case "A1 UID SEARCH ALL": return ["* SEARCH 3 4 9", "A1 OK done"]
+            case "A2 UID SEARCH SINCE 5-Dec-2026": return ["* SEARCH", "A2 OK done"]
+            case "A3 UID FETCH 3:* (UID FLAGS)":
+                return ["* 1 FETCH (UID 3 FLAGS (\\Seen \\Flagged))", "* 2 FETCH (FLAGS () UID 4)", "A3 OK done"]
+            default: return []
+            }
+        }
+        let client = IMAPClient(host: "test", port: 0)
+        try await client.start(server)
+        #expect(try await client.uids() == [3, 4, 9])
+        #expect(try await client.uids(since: Date(timeIntervalSince1970: 1_796_428_800)) == [])
+        let flags = try await client.flags(from: 3)
+        #expect(flags[3]?.seen == true && flags[3]?.flagged == true)
+        #expect(flags[4]?.seen == false && flags[4]?.flagged == false)
+    }
+
+    func message(_ uid: UInt32, _ subject: String, daysAgo: Double, flagged: Bool = false) -> MessageSummary {
+        MessageSummary(accountID: "a", mailbox: "INBOX", uid: uid, from: Address(name: "Mara", email: "m@studio.se"), to: [],
+                       subject: subject, date: Date().addingTimeInterval(-daysAgo * 86_400), seen: false, flagged: flagged, messageID: "<\(uid)@x>")
+    }
+
+    @Test func flagsFollowTheServerAndOldMailLeaves() throws {
+        let db = try MailDB(path: ":memory:")
+        db.upsert([message(1, "Ancient plan", daysAgo: 400), message(2, "Ancient but flagged", daysAgo: 400, flagged: true),
+                   message(3, "Recent plan", daysAgo: 1), message(4, "Deleted elsewhere", daysAgo: 1)])
+        db.applyFlags(account: "a", mailbox: "INBOX", [3: (seen: true, flagged: false)])
+        #expect(db.messages().first { $0.uid == 3 }?.seen == true)
+        db.remove(account: "a", mailbox: "INBOX", uids: [4])
+        #expect(db.prune(before: Date().addingTimeInterval(-365 * 86_400)) == 1)
+        #expect(db.uids(account: "a", mailbox: "INBOX") == [2, 3])
+        #expect(db.mailboxes(account: "a") == ["INBOX"])
+        #expect(db.searchMessages("plan").map(\.uid) == [3])
+    }
+}

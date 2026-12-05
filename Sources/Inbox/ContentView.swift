@@ -61,7 +61,7 @@ struct ContentView: View {
         // Not on the calendar page: ⌫ there must not delete a mail out of sight.
         .background(ArrowKeys(step: { delta in if !store.calendarOpen { Task { await store.step(delta) } } },
                               delete: {
-                                  if !store.calendarOpen, let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) { store.requestDelete(m) }
+                                  if !store.calendarOpen, let id = store.selectedMessage, let m = store.message(id) { store.requestDelete(m) }
                               }))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
@@ -689,7 +689,7 @@ struct MessageView: View {
     }
 
     var body: some View {
-        if let id = store.selectedMessage, let m = store.messages.first(where: { $0.id == id }) {
+        if let id = store.selectedMessage, let m = store.message(id) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 2) {

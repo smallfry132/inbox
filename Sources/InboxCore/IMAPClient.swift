@@ -143,6 +143,81 @@ public actor IMAPClient {
         }.sorted { $0.date > $1.date }
     }
 
+    // MARK: Full sync
+
+    /// UIDs in the selected mailbox received since `since`, or all of them.
+    public func uids(since: Date? = nil) async throws -> [UInt32] {
+        Self.searchUIDs(try await command(since.map { "UID SEARCH SINCE \(Self.searchDate($0))" } ?? "UID SEARCH ALL"))
+    }
+
+    /// Headers of these UIDs, in batches short enough for any server's line limit.
+    public func summaries(uids: [UInt32], accountID: String) async throws -> [MessageSummary] {
+        var out: [MessageSummary] = []
+        for start in stride(from: 0, to: uids.count, by: 500) {
+            let batch = Array(uids[start..<min(start + 500, uids.count)])
+            let untagged = try await command("UID FETCH \(Self.uidSet(batch)) (UID FLAGS INTERNALDATE ENVELOPE)")
+            out += try untagged.compactMap { response in
+                let nodes = try IMAPParser.parse(response)
+                guard nodes.count >= 4, nodes[2].text?.uppercased() == "FETCH" else { return nil }
+                return MessageSummary(accountID: accountID, mailbox: selected, fetch: nodes[3].items)
+            }
+        }
+        return out
+    }
+
+    /// Read and flagged, for every mail from `lowest` up: one short line each.
+    public func flags(from lowest: UInt32) async throws -> [UInt32: (seen: Bool, flagged: Bool)] {
+        var out: [UInt32: (seen: Bool, flagged: Bool)] = [:]
+        for response in try await command("UID FETCH \(max(lowest, 1)):* (UID FLAGS)") {
+            let nodes = try IMAPParser.parse(response)
+            guard nodes.count >= 4, nodes[2].text?.uppercased() == "FETCH" else { continue }
+            let attrs = nodes[3].items
+            var uid: UInt32?, flags: [String] = []
+            var k = 0
+            while k + 1 < attrs.count {
+                switch attrs[k].text?.uppercased() {
+                case "UID": uid = attrs[k + 1].text.flatMap { UInt32($0) }
+                case "FLAGS": flags = attrs[k + 1].items.compactMap { $0.text?.lowercased() }
+                default: break
+                }
+                k += 2
+            }
+            if let uid { out[uid] = (flags.contains("\\seen"), flags.contains("\\flagged")) }
+        }
+        return out
+    }
+
+    /// `* SEARCH 4 9 12` lines → [4, 9, 12].
+    static func searchUIDs(_ untagged: [Data]) -> [UInt32] {
+        untagged.flatMap { line -> [UInt32] in
+            let words = String(decoding: line, as: UTF8.self).split(whereSeparator: \.isWhitespace)
+            guard words.count >= 2, words[0] == "*", words[1].uppercased() == "SEARCH" else { return [] }
+            return words.dropFirst(2).compactMap { UInt32($0) }
+        }
+    }
+
+    /// [1, 2, 3, 7, 9, 10] → "1:3,7,9:10".
+    static func uidSet(_ uids: [UInt32]) -> String {
+        var parts: [String] = []
+        var run: (first: UInt32, last: UInt32)?
+        for uid in Set(uids).sorted() {
+            if let r = run, uid == r.last + 1 { run = (r.first, uid); continue }
+            if let r = run { parts.append(r.first == r.last ? "\(r.first)" : "\(r.first):\(r.last)") }
+            run = (uid, uid)
+        }
+        if let r = run { parts.append(r.first == r.last ? "\(r.first)" : "\(r.first):\(r.last)") }
+        return parts.joined(separator: ",")
+    }
+
+    /// RFC 3501 date: 5-Dec-2026.
+    static func searchDate(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "d-MMM-yyyy"
+        return f.string(from: date)
+    }
+
     /// The raw message, up to 1 MB: enough for the text and HTML of nearly every
     /// mail. shortcut: large attachments are cut off; fetch parts by
     /// BODYSTRUCTURE when attachments become downloadable.

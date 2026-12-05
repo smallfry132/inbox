@@ -39,6 +39,8 @@ final class MailStore {
     var filter = "" { didSet { updateSearch() } }
     /// Ids matching `filter` in the local index; nil when not searching.
     private var searchIDs: Set<String>?
+    /// Matches older than the newest 10,000 the list keeps in memory.
+    private var searchExtras: [MessageSummary] = []
     /// Messages whose web images the reader chose to load, this session.
     var remoteAllowed: Set<String> = []
 
@@ -81,16 +83,21 @@ final class MailStore {
 
     private func updateSearch() {
         let words = query.words
-        searchIDs = words.isEmpty ? nil : Set(db.search(words))
+        let found = words.isEmpty ? [] : db.searchMessages(words)
+        searchIDs = words.isEmpty ? nil : Set(found.map(\.id))
+        let inMemory = Set(messages.map(\.id))
+        searchExtras = found.filter { !inMemory.contains($0.id) }
     }
 
     var visibleMessages: [MessageSummary] {
         // Search covers every mailbox; otherwise the list is what the place holds.
         let q = query
-        let shown = messages.filter { m in
+        // Searching, one of each mail: Gmail's All Mail holds the inbox's again.
+        var once = Set<String>()
+        let shown = (q.isEmpty ? messages : messages + searchExtras).filter { m in
             guard selectedAccount == nil || m.accountID == selectedAccount else { return false }
             if q.isEmpty { return isIn(m, place) && (place == .snoozed || snoozed[m.id] == nil) }
-            return (searchIDs?.contains(m.id) ?? true) && q.matches(m)
+            return (searchIDs?.contains(m.id) ?? true) && q.matches(m) && (m.messageID.isEmpty || once.insert(m.messageID).inserted)
         }
         // Back from snooze: on top, as if it had just come.
         guard !resurfaced.isEmpty else { return shown }
@@ -634,6 +641,7 @@ final class MailStore {
     func goLive() {
         startWatching()
         startSending()
+        startFullSync()
         wireIsland()
         guard pathMonitor == nil else { return }
         let center = NSWorkspace.shared.notificationCenter
@@ -1023,7 +1031,7 @@ final class MailStore {
     /// server, and marks it read in both places.
     func open(_ id: String?) async {
         selectedMessage = id
-        guard let id, let m = messages.first(where: { $0.id == id }) else { return }
+        guard let id, let m = message(id) else { return }
         if bodies[id] == nil, let kept = db.body(of: m) { bodies[id] = kept }
         if bodies[id] == nil {
             await loadBody(m, markSeen: true)
@@ -1032,6 +1040,97 @@ final class MailStore {
         }
         db.setSeen(m, true)
         if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].seen = true }
+        if let i = searchExtras.firstIndex(where: { $0.id == id }) { searchExtras[i].seen = true }
+    }
+
+    /// A message in the list, or an older one search found.
+    func message(_ id: String) -> MessageSummary? {
+        messages.first { $0.id == id } ?? searchExtras.first { $0.id == id }
+    }
+
+    // MARK: Full sync
+
+    /// Settings › Your data: how far back mail is kept on this Mac.
+    enum Keep: String, CaseIterable, Identifiable {
+        case threeMonths = "3m", year = "1y", everything = "all"
+        var id: String { rawValue }
+        var title: String {
+            switch self { case .threeMonths: "3 months"; case .year: "1 year"; case .everything: "Everything" }
+        }
+        var cutoff: Date? {
+            switch self {
+            case .threeMonths: Calendar.current.date(byAdding: .month, value: -3, to: Date())
+            case .year: Calendar.current.date(byAdding: .year, value: -1, to: Date())
+            case .everything: nil
+            }
+        }
+        static var chosen: Keep { Keep(rawValue: UserDefaults.standard.string(forKey: "keepMail") ?? "") ?? .year }
+    }
+
+    private(set) var syncing = false
+    private(set) var lastSync: Date?
+    @ObservationIgnored private var syncer: Task<Void, Never>?
+
+    /// A full pass when Inbox opens and every 30 minutes; IDLE brings new mail in between.
+    func startFullSync() {
+        guard syncer == nil else { return }
+        syncer = Task {
+            while !Task.isCancelled {
+                if !offline { await syncEverything() }
+                try? await Task.sleep(for: .seconds(1800))
+            }
+        }
+    }
+
+    /// Every kept mailbox of every account, matched to the server: mail
+    /// that's missing comes in, mail deleted elsewhere goes, read and
+    /// flags follow other devices. Then older than "keep" leaves the Mac.
+    func syncEverything() async {
+        guard !syncing else { return }
+        syncing = true
+        defer { syncing = false; lastSync = Date() }
+        let cutoff = Keep.chosen.cutoff
+        for account in accounts {
+            guard let password = await password(account.id) else { continue }
+            let roles = [Folder.Role.sent, .archive].compactMap { folder($0, of: account.id)?.name }
+            let boxes = Set(["INBOX"] + roles + db.mailboxes(account: account.id)).sorted()
+            let client = account.client()
+            do {
+                try await client.connect()
+                try await client.login(user: account.username, password: password)
+                for box in boxes {
+                    do { try await sync(box, of: account, on: client, since: cutoff) }
+                    catch { log.error("sync of a mailbox failed: \(String(describing: error), privacy: .public)") }
+                }
+            } catch {
+                log.error("sync failed: \(String(describing: error), privacy: .public)")
+            }
+            await client.logout()
+        }
+        if let cutoff { db.prune(before: cutoff) }
+        reloadMessages()
+        updateSearch()
+    }
+
+    private func sync(_ mailbox: String, of account: Account, on client: IMAPClient, since cutoff: Date?) async throws {
+        // Read before asking the server: mail arriving meanwhile isn't taken for deleted.
+        var known = db.uids(account: account.id, mailbox: mailbox)
+        _ = try await client.select(mailbox)
+        if let validity = await client.uidValidity, db.resetIfChanged(account: account.id, mailbox: mailbox, uidValidity: validity) {
+            known = []
+        }
+        let onServer = Set(try await client.uids())
+        let gone = known.subtracting(onServer)
+        db.remove(account: account.id, mailbox: mailbox, uids: gone)
+        let wanted = cutoff == nil ? onServer : Set(try await client.uids(since: cutoff))
+        let missing = wanted.subtracting(known).sorted(by: >)
+        if !missing.isEmpty {
+            db.upsert(try await client.summaries(uids: missing, accountID: account.id).filter { !takingOut.contains($0.id) })
+        }
+        if let lowest = known.subtracting(gone).min() {
+            db.applyFlags(account: account.id, mailbox: mailbox, try await client.flags(from: lowest))
+        }
+        log.info("sync: \(missing.count) in, \(gone.count) gone")
     }
 
     private func markSeenOnServer(_ m: MessageSummary) async {

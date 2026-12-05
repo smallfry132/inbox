@@ -86,14 +86,31 @@ public final class MailDB {
         query("""
             SELECT account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id, in_reply_to
             FROM message ORDER BY date DESC LIMIT ?
-            """, [Int64(limit)]) { row in
-            out.append(MessageSummary(
-                accountID: row.text(0), mailbox: row.text(1), uid: UInt32(row.int(2)),
-                from: Address(name: row.text(3), email: row.text(4)),
-                to: (try? JSONDecoder().decode([Address].self, from: Data(row.text(5).utf8))) ?? [],
-                subject: row.text(6), date: Date(timeIntervalSince1970: row.double(7)),
-                seen: row.int(8) != 0, flagged: row.int(9) != 0, messageID: row.text(10), inReplyTo: row.optionalText(11)))
-        }
+            """, [Int64(limit)]) { out.append(Self.summary($0)) }
+        return out
+    }
+
+    /// A row of account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged, message_id, in_reply_to.
+    private static func summary(_ row: Row) -> MessageSummary {
+        MessageSummary(
+            accountID: row.text(0), mailbox: row.text(1), uid: UInt32(row.int(2)),
+            from: Address(name: row.text(3), email: row.text(4)),
+            to: (try? JSONDecoder().decode([Address].self, from: Data(row.text(5).utf8))) ?? [],
+            subject: row.text(6), date: Date(timeIntervalSince1970: row.double(7)),
+            seen: row.int(8) != 0, flagged: row.int(9) != 0, messageID: row.text(10), inReplyTo: row.optionalText(11))
+    }
+
+    /// The mail matching some words, newest first, from everything kept:
+    /// search reaches past what the list holds in memory.
+    public func searchMessages(_ typed: String, limit: Int = 500) -> [MessageSummary] {
+        guard let match = Self.ftsQuery(typed) else { return [] }
+        var out: [MessageSummary] = []
+        query("""
+            SELECT m.account, m.mailbox, m.uid, m.from_name, m.from_email, m.recipients, m.subject, m.date, m.seen, m.flagged,
+              m.message_id, m.in_reply_to
+            FROM search s JOIN message m ON m.account = s.account AND m.mailbox = s.mailbox AND m.uid = s.uid
+            WHERE search MATCH ? ORDER BY m.date DESC LIMIT ?
+            """, [match, Int64(limit)]) { out.append(Self.summary($0)) }
         return out
     }
 
@@ -113,6 +130,46 @@ public final class MailDB {
         }
         transaction { for uid in gone { delete(account: account, mailbox: mailbox, uid: uid) } }
         return gone.count
+    }
+
+    // MARK: Full sync
+
+    public func uids(account: String, mailbox: String) -> Set<UInt32> {
+        var out = Set<UInt32>()
+        query("SELECT uid FROM message WHERE account = ? AND mailbox = ?", [account, mailbox]) { out.insert(UInt32($0.int(0))) }
+        return out
+    }
+
+    /// Mailboxes with mail kept for an account.
+    public func mailboxes(account: String) -> [String] {
+        var out: [String] = []
+        query("SELECT DISTINCT mailbox FROM message WHERE account = ?", [account]) { out.append($0.text(0)) }
+        return out
+    }
+
+    /// Read and flagged as the server has them now.
+    public func applyFlags(account: String, mailbox: String, _ flags: [UInt32: (seen: Bool, flagged: Bool)]) {
+        transaction {
+            for (uid, f) in flags {
+                run("UPDATE message SET seen = ?, flagged = ? WHERE account = ? AND mailbox = ? AND uid = ? AND (seen != ? OR flagged != ?)",
+                    f.seen ? 1 : 0, f.flagged ? 1 : 0, account, mailbox, Int64(uid), f.seen ? 1 : 0, f.flagged ? 1 : 0)
+            }
+        }
+    }
+
+    public func remove(account: String, mailbox: String, uids: Set<UInt32>) {
+        transaction { for uid in uids { delete(account: account, mailbox: mailbox, uid: Int64(uid)) } }
+    }
+
+    /// Mail older than `date` leaves the Mac, flagged mail excepted. Returns how many.
+    @discardableResult
+    public func prune(before date: Date) -> Int {
+        var old: [(String, String, Int64)] = []
+        query("SELECT account, mailbox, uid FROM message WHERE date < ? AND flagged = 0", [date.timeIntervalSince1970]) {
+            old.append(($0.text(0), $0.text(1), $0.int(2)))
+        }
+        transaction { for (a, m, u) in old { delete(account: a, mailbox: m, uid: u) } }
+        return old.count
     }
 
     public func setSeen(_ m: MessageSummary, _ seen: Bool) {
