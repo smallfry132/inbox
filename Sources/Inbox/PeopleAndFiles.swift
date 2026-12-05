@@ -33,8 +33,8 @@ struct AttachmentsSheet: View {
                             Spacer()
                             Button("Show Mail") { dismiss(); store.reveal(entry.message.id) }
                                 .accessibilityLabel(String(format: "Show the mail with %@".ui, entry.name))
-                            Button("Open") { store.openAttachment(entry.name, of: entry.message) }
-                                .accessibilityLabel(String(format: "Open %@".ui, entry.name))
+                            Button("Preview") { store.openAttachment(entry.name, of: entry.message) }
+                                .accessibilityLabel(String(format: "Preview %@".ui, entry.name))
                         }
                         .controlSize(.small)
                         .padding(.horizontal, 10).padding(.vertical, 8)

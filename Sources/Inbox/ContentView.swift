@@ -82,6 +82,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
+        .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }
         .overlay(alignment: .bottom) { UndoToast() }
         .overlay(alignment: .bottom) { NoticeToast() }
         .overlay(alignment: .top) {
@@ -881,7 +882,8 @@ struct MessageView: View {
                             }
                         }
                         ForEach(body.attachments, id: \.self) { name in
-                            Button { store.openAttachment(name, of: m) } label: {
+                            // Click: Quick Look. ⌥-click: its own app.
+                            Button { store.openAttachment(name, of: m, NSEvent.modifierFlags.contains(.option) ? .open : .preview) } label: {
                                 Label(name, systemImage: AttachmentsSheet.icon(name))
                                     .font(size: 12.5)
                                     .padding(.horizontal, 12).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
@@ -889,10 +891,23 @@ struct MessageView: View {
                                     .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
-                            .help("Open \(name)")
+                            .help(String(format: "Preview %@; ⌥-click opens it in its app".ui, name))
                             .contextMenu {
-                                Button("Open") { store.openAttachment(name, of: m) }
-                                Button("Show in Finder") { store.openAttachment(name, of: m, reveal: true) }
+                                Button("Quick Look") { store.openAttachment(name, of: m) }
+                                Button("Open in Its App") { store.openAttachment(name, of: m, .open) }
+                                Button("Show in Finder") { store.openAttachment(name, of: m, .reveal) }
+                                if name.lowercased().hasSuffix(".pdf") {
+                                    Divider()
+                                    Button("Sign and Reply…") { store.sign(name, of: m) }
+                                }
+                            }
+                            // A form to sign: signed and answered without leaving Inbox.
+                            if name.lowercased().hasSuffix(".pdf") {
+                                Button { store.sign(name, of: m) } label: {
+                                    Label("Sign and Reply", systemImage: "signature").font(size: 12)
+                                }
+                                .buttonStyle(.plain).foregroundStyle(Palette.muted)
+                                .help(String(format: "Sign %@ and reply with the signed copy".ui, name))
                             }
                             // A ticket or boarding pass: to Wallet on the iPhone.
                             if name.lowercased().hasSuffix(".pkpass") {

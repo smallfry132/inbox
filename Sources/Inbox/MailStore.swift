@@ -246,19 +246,52 @@ final class MailStore {
         return db.attachments().compactMap { entry in byID[entry.id].map { ($0, entry.name) } }
     }
 
+    enum AttachmentAction { case preview, open, reveal }
+
     /// Fetches the whole mail, takes the attachment out, writes it to
     /// ~/Library/Caches/Inbox/Attachments/<new folder>/ marked as a
-    /// download (so Gatekeeper checks it), and opens it or shows it.
-    func openAttachment(_ name: String, of m: MessageSummary, reveal: Bool = false) {
+    /// download (so Gatekeeper checks it), then previews it in Quick Look,
+    /// opens it in its app, or shows it in the Finder.
+    func openAttachment(_ name: String, of m: MessageSummary, _ action: AttachmentAction = .preview) {
         Task {
             do {
                 let file = try await savedAttachment(name, of: m)
-                if reveal { NSWorkspace.shared.activateFileViewerSelecting([file]) } else { NSWorkspace.shared.open(file) }
+                switch action {
+                case .preview: AttachmentPreview.shared.show(file)
+                case .open: NSWorkspace.shared.open(file)
+                case .reveal: NSWorkspace.shared.activateFileViewerSelecting([file])
+                }
             } catch {
                 notice = "Couldn't open \(name): \(error.localizedDescription)"
             }
         }
     }
+
+    /// A PDF open for signing; answered with the signed copy attached.
+    var signing: SignRequest?
+
+    func sign(_ name: String, of m: MessageSummary) {
+        Task {
+            do { signing = SignRequest(name: name, file: try await savedAttachment(name, of: m), message: m) }
+            catch { notice = "Couldn't open \(name): \(error.localizedDescription)" }
+        }
+    }
+
+    /// Opens a reply to the mail the PDF came in, the signed copy attached.
+    func reply(to m: MessageSummary, with signed: Data, named name: String) throws {
+        let folder = Self.outgoingFiles.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base = (name as NSString).deletingPathExtension
+        let file = folder.appendingPathComponent(MIME.safeFileName("\(base) (signed).pdf"))
+        try signed.write(to: file, options: .atomic)
+        answer(m, all: false)
+        composing?.message.attachments = [file]
+    }
+
+    /// Your handwritten signature, drawn once in the signing window; kept only on this Mac,
+    /// and deleted with everything else from Settings › Your data.
+    static let handwrittenSignature = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Inbox/Handwritten signature.png")
 
     /// A ticket (.pkpass) to Wallet: AirDropped to the iPhone, whose Wallet asks to add it,
     /// or opened on the Mac.
@@ -1538,6 +1571,13 @@ final class MailStore {
 
 /// What the compose window opens with: a new mail, a reply, a forward, or
 /// one taken back with Undo.
+struct SignRequest: Identifiable {
+    let id = UUID()
+    let name: String
+    let file: URL
+    let message: MessageSummary
+}
+
 struct ComposeRequest: Identifiable {
     let id = UUID()
     var account: String
