@@ -814,3 +814,6 @@
 "Reset puts a sender back to how Inbox treats someone new." = "Сброс возвращает отправителю статус нового.";
 "Check…" = "Проверить…";
 "Only the address you check goes to XposedOrNot, and only when you ask" = "В XposedOrNot уходит только проверяемый адрес и только по вашему запросу";
+"In 1 leak" = "В 1 утечке";
+"No password leaked: nothing to change. Deleting the account later doesn't take the data back." = "Пароль не утёк: менять ничего не нужно. Удаление аккаунта потом не возвращает данные.";
+"Expect mail that knows what leaked, like your name, and treat it as a scam until proven otherwise. Don't use a leaked birthday as a security answer." = "Ждите писем, которые знают утёкшие данные, например ваше имя, и считайте их мошенничеством, пока не доказано обратное. Не используйте утёкшую дату рождения как ответ на контрольный вопрос.";

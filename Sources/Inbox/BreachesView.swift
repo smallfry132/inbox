@@ -39,7 +39,7 @@ struct BreachesSection: View {
                     Button {
                         if open.contains(email) { open.remove(email) } else { open.insert(email) }
                     } label: {
-                        Text(found.isEmpty ? "In no known leak".ui : String(format: "In %lld leaks".ui, found.count))
+                        Text(found.isEmpty ? "In no known leak".ui : found.count == 1 ? "In 1 leak".ui : String(format: "In %lld leaks".ui, found.count))
                             .font(size: 12, weight: .medium)
                             .foregroundStyle(found.isEmpty ? Palette.safe : Palette.unsafe)
                     }
@@ -52,10 +52,16 @@ struct BreachesSection: View {
                 Text(error).font(size: 11.5).foregroundStyle(Palette.unsafe)
             }
             if open.contains(email), let found = results[email], !found.isEmpty {
+                // What to do, in so many words: the list alone leaves people guessing.
                 if found.contains(where: \.passwords) {
                     Label("A password leaked: change it wherever you used it, and use a different one for each site.".ui, systemImage: "key")
                         .font(size: 11.5).foregroundStyle(Palette.unsafe).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Label("No password leaked: nothing to change. Deleting the account later doesn't take the data back.".ui, systemImage: "checkmark.circle")
+                        .font(size: 11.5).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
+                Label("Expect mail that knows what leaked, like your name, and treat it as a scam until proven otherwise. Don't use a leaked birthday as a security answer.".ui, systemImage: "exclamationmark.bubble")
+                    .font(size: 11.5).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 ForEach(found) { b in
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(b.name)\(b.year.isEmpty ? "" : " · " + b.year)\(b.domain.isEmpty ? "" : " · " + b.domain)")

@@ -814,3 +814,6 @@
 "Reset puts a sender back to how Inbox treats someone new." = "Zurücksetzen behandelt einen Absender wieder wie jemand Neues.";
 "Check…" = "Prüfen …";
 "Only the address you check goes to XposedOrNot, and only when you ask" = "Nur die Adresse, die du prüfst, geht an XposedOrNot – und nur, wenn du fragst";
+"In 1 leak" = "In 1 Leak";
+"No password leaked: nothing to change. Deleting the account later doesn't take the data back." = "Kein Passwort geleakt: nichts zu ändern. Das Konto später zu löschen, holt die Daten nicht zurück.";
+"Expect mail that knows what leaked, like your name, and treat it as a scam until proven otherwise. Don't use a leaked birthday as a security answer." = "Rechne mit E-Mails, die das Geleakte kennen, etwa deinen Namen – und halte sie für Betrug, bis das Gegenteil feststeht. Nutze ein geleaktes Geburtsdatum nicht als Sicherheitsantwort.";

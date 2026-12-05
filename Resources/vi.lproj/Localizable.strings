@@ -814,3 +814,6 @@
 "Reset puts a sender back to how Inbox treats someone new." = "Đặt lại sẽ coi người gửi như người mới.";
 "Check…" = "Kiểm tra…";
 "Only the address you check goes to XposedOrNot, and only when you ask" = "Chỉ địa chỉ bạn kiểm tra được gửi tới XposedOrNot, và chỉ khi bạn yêu cầu";
+"In 1 leak" = "Trong 1 vụ lộ";
+"No password leaked: nothing to change. Deleting the account later doesn't take the data back." = "Không lộ mật khẩu: không cần đổi gì. Xoá tài khoản sau đó cũng không lấy lại được dữ liệu.";
+"Expect mail that knows what leaked, like your name, and treat it as a scam until proven otherwise. Don't use a leaked birthday as a security answer." = "Hãy đề phòng thư biết những gì đã bị lộ, như tên bạn, và coi đó là lừa đảo cho đến khi chứng minh được ngược lại. Đừng dùng ngày sinh đã bị lộ làm câu trả lời bảo mật.";

@@ -814,3 +814,6 @@
 "Reset puts a sender back to how Inbox treats someone new." = "重置后，Inbox 会像对待新发件人一样对待此人。";
 "Check…" = "检查…";
 "Only the address you check goes to XposedOrNot, and only when you ask" = "只有你检查的地址会发送给 XposedOrNot，且仅在你要求时";
+"In 1 leak" = "出现在 1 次泄露中";
+"No password leaked: nothing to change. Deleting the account later doesn't take the data back." = "没有密码泄露：无需更改。事后删除账户也无法收回数据。";
+"Expect mail that knows what leaked, like your name, and treat it as a scam until proven otherwise. Don't use a leaked birthday as a security answer." = "预期会收到知道泄露信息（比如你的名字）的邮件，在确认可信之前一律当作诈骗。不要用已泄露的生日作为安全问题的答案。";
