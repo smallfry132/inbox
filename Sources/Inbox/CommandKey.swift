@@ -23,6 +23,6 @@ final class CommandKey {
         // A short wait, so a quick ⌘C or ⌘K doesn't flash the numbers.
         let work = DispatchWorkItem { [weak self] in self?.held = true }
         pending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
     }
 }
