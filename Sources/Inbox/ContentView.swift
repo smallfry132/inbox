@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var commandBar = false
     @State private var showingAttachments = false
     @State private var showingAddresses = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // Widths the reader dragged to, kept between launches.
     @AppStorage("sidebarWidth") private var sidebarWidth = Double(Metrics.side)
     @AppStorage("listWidth") private var listWidth = 360.0
@@ -24,7 +25,7 @@ struct ContentView: View {
             ResizeGrip(width: $sidebarWidth, range: 0...Metrics.sideMax) { w in
                 w < Metrics.sideMin - 40 ? Metrics.iconColumn - 1 : max(w, Metrics.sideMin)
             } toggle: {
-                sidebarWidth = compact ? Double(Metrics.side) : Metrics.iconColumn - 1
+                withAnimation(Motion.glide(reduceMotion)) { sidebarWidth = compact ? Double(Metrics.side) : Metrics.iconColumn - 1 }
             }
             // The column's width already holds the gap before the cards, as in
             // Search (the page card starts at the column's edge): the edge lies
@@ -37,6 +38,7 @@ struct ContentView: View {
             } else if store.calendarOpen {
                 CalendarPage()
                     .padding(.top, Metrics.cardGap)
+                    .transition(.opacity.combined(with: .scale(scale: 0.99)))
             } else {
                 // Gives way down to 260 when the window is too narrow for every width at once.
                 MessageList()
@@ -50,6 +52,7 @@ struct ContentView: View {
                     .padding(.top, Metrics.cardGap)
             }
         }
+        .animation(Motion.quick(reduceMotion), value: store.calendarOpen)
         .padding([.trailing, .bottom], Metrics.cardGap)
         .background(Palette.frame)
         .ignoresSafeArea(.container, edges: .top)
@@ -75,12 +78,15 @@ struct ContentView: View {
         .overlay(alignment: .bottom) { UndoToast() }
         .overlay(alignment: .bottom) { NoticeToast() }
         .overlay(alignment: .top) {
-            if commandBar {
-                ZStack(alignment: .top) {
+            ZStack(alignment: .top) {
+                if commandBar {
                     Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { commandBar = false }
+                        .transition(.opacity)
                     CommandBar(shown: $commandBar).padding(.top, 90)
+                        .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
                 }
             }
+            .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9), value: commandBar)
         }
         .background {
             Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
@@ -445,6 +451,8 @@ struct Sidebar: View {
 // MARK: List
 
 struct MessageList: View {
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var listReduce
     @Environment(MailStore.self) private var store
     @FocusState private var searching: Bool
 
@@ -494,13 +502,17 @@ struct MessageList: View {
                     LazyVStack(spacing: 2) {
                         ForEach(store.visibleMessages) { m in
                             MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
-                                       mark: store.account(m.accountID)?.provider.mark ?? "?")
+                                       mark: store.account(m.accountID)?.provider.mark ?? "?", selection: selection)
                                 .id(m.id)
+                                .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
+                                                        removal: .opacity.combined(with: .scale(scale: 0.97))))
                                 .onTapGesture { Task { await store.open(m.id) } }
                                 .contextMenu { MessageActions(message: m) }
                         }
                     }
                     .padding(6)
+                    // The highlight glides from one mail to the next.
+                    .animation(Motion.glide(listReduce), value: store.selectedMessage)
                 }
                 .onChange(of: store.selectedMessage) { _, id in
                     if let id { proxy.scrollTo(id) }
@@ -521,6 +533,7 @@ struct MessageRow: View {
     let live: Bool
     let code: String?
     let mark: String
+    let selection: Namespace.ID
     @State private var hovering = false
 
     var body: some View {
@@ -554,8 +567,14 @@ struct MessageRow: View {
         .padding(.vertical, 10)
         .padding(.leading, 8)
         .padding(.trailing, 10)
-        .background(live ? Palette.wash : hovering ? Palette.hover : .clear,
-                    in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
+        .background {
+            let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
+            if live {
+                shape.fill(Palette.wash).matchedGeometryEffect(id: "selection", in: selection)
+            } else if hovering {
+                shape.fill(Palette.hover)
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)

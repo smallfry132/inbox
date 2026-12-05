@@ -117,7 +117,9 @@ struct CalendarList: View {
                     ForEach(group.calendars, id: \.calendarIdentifier) { c in
                         let on = !model.hidden.contains(c.calendarIdentifier)
                         Button {
-                            if on { model.hidden.insert(c.calendarIdentifier) } else { model.hidden.remove(c.calendarIdentifier) }
+                            withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.18)) {
+                                if on { model.hidden.insert(c.calendarIdentifier) } else { model.hidden.remove(c.calendarIdentifier) }
+                            }
                         } label: {
                             HStack(spacing: 10) {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)

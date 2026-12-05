@@ -9,6 +9,7 @@ struct InvitationCard: View {
     let message: MessageSummary
     @State private var adding = false
     @State private var proposing = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var answered: String?
 
     var body: some View {
@@ -53,8 +54,17 @@ struct InvitationCard: View {
                     if invite.wantsAnswer(from: me) {
                         ForEach(Invitation.Answer.allCases, id: \.self) { a in
                             let chosen = (answered ?? invite.status(of: me)?.rawValue) == a.rawValue
-                            Button { store.answer(invite, in: message, with: a); answered = a.rawValue } label: {
-                                Text(Self.title(a))
+                            Button {
+                                store.answer(invite, in: message, with: a)
+                                withAnimation(reduce ? nil : .spring(response: 0.3, dampingFraction: 0.7)) { answered = a.rawValue }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if chosen {
+                                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
+                                            .transition(.scale(scale: 0.4).combined(with: .opacity))
+                                    }
+                                    Text(Self.title(a))
+                                }
                                     .font(.system(size: 12, weight: chosen ? .semibold : .regular))
                                     .padding(.horizontal, 14).frame(height: 28)
                                     .background(chosen ? Palette.ink : Palette.ground, in: Capsule())
@@ -77,6 +87,8 @@ struct InvitationCard: View {
                     Text(answered == nil ? "Answering sends a short reply to the organizer, after the undo delay."
                                          : "Your answer is in the Outbox; Undo takes it back.")
                         .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        .id(answered == nil)
+                        .transition(.opacity)
                 }
             }
         }

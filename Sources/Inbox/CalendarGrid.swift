@@ -137,6 +137,7 @@ struct WeekGrid: View {
     let start: Date
     @Binding var selected: EKEvent?
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var hovered: String?
     private let hour: CGFloat = 44
     private let gutter: CGFloat = 54
     private var cal: Calendar { Calendar.current }
@@ -263,12 +264,14 @@ struct WeekGrid: View {
             }
             .padding(.horizontal, 5).padding(.vertical, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(colour.opacity(on ? 0.45 : 0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(colour.opacity(on ? 0.45 : hovered == e.occurrenceID ? 0.28 : 0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1.5).fill(colour).frame(width: 3) }
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { inside in withAnimation(Motion.quick(reduce)) { hovered = inside ? e.occurrenceID : (hovered == e.occurrenceID ? nil : hovered) } }
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
         .accessibilityLabel("\(line), \(e.startDate.formatted(date: .abbreviated, time: e.isAllDay ? .omitted : .shortened))")
     }
@@ -286,6 +289,7 @@ struct MonthGrid: View {
     let month: Date
     @Binding var selected: EKEvent?
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var hoveredDay: Date?
     /// Double-click on a day: its week.
     var open: (Date) -> Void
     private var cal: Calendar { Calendar.current }
@@ -332,9 +336,11 @@ struct MonthGrid: View {
         }
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(hoveredDay == day ? Palette.hover : .clear)
         .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: 1) }
         .overlay(alignment: .leading) { Rectangle().fill(Palette.hairline).frame(width: 1) }
         .contentShape(Rectangle())
+        .onHover { inside in withAnimation(Motion.quick(reduce)) { hoveredDay = inside ? day : (hoveredDay == day ? nil : hoveredDay) } }
         .onTapGesture(count: 2) { open(day) }
         .help("Double-click for the week of \(day.formatted(date: .complete, time: .omitted))")
         .accessibilityElement(children: .contain)
@@ -365,6 +371,7 @@ struct MonthGrid: View {
         }
         .buttonStyle(.plain)
         .opacity(inMonth ? 1 : 0.5)
+        .transition(.opacity)
         .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
         .accessibilityLabel("\(e.title ?? ""), \(e.isAllDay ? "all day" : e.startDate.formatted(date: .omitted, time: .shortened))")
     }

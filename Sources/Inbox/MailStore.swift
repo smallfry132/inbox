@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import AppKit
 import Network
 import Observation
@@ -63,9 +64,17 @@ final class MailStore {
         folders = db.folders()
     }
 
+    /// Animated once the list is showing: taken-out mail closes its gap,
+    /// new mail fades in. The first fill isn't (hundreds of rows at once).
     private func reloadMessages() {
         let known = Set(accounts.map(\.id))
-        messages = db.messages().filter { known.contains($0.accountID) }
+        let fresh = db.messages().filter { known.contains($0.accountID) }
+        guard fresh != messages else { return }
+        if messages.isEmpty || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            messages = fresh
+        } else {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { messages = fresh }
+        }
     }
 
     var query: SearchQuery { SearchQuery(filter) }
