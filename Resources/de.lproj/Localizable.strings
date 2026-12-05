@@ -688,3 +688,6 @@
 "Colour for %@" = "Farbe für %@";
 "This account's colour: a line beside its mail and on its button" = "Die Farbe dieses Accounts: eine Linie neben seinen E-Mails und auf seiner Taste";
 "All accounts, then each account; hold ⌘ to see the numbers" = "Alle Konten, dann jedes Konto; ⌘ gedrückt halten zeigt die Nummern";
+"Find a setting" = "Einstellung suchen";
+"No setting matches “%@”." = "Keine Einstellung passt zu „%@“.";
+"Clear" = "Leeren";

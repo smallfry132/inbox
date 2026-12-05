@@ -10,6 +10,18 @@ import InboxCore
 /// detail and the control. Only settings that do something are here.
 struct SettingsView: View {
     @AppStorage("settingsPane") private var pane = Pane.general
+    @State private var query = ""
+    @FocusState private var searching: Bool
+
+    /// Settings whose name, detail or pane has every word typed, in English or the app's language.
+    static func find(_ query: String) -> [(pane: Pane, title: String, detail: String)] {
+        let words = query.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return [] }
+        return Pane.index.filter { e in
+            let text = [e.title, e.detail, e.title.ui, e.detail.ui, e.pane.title, e.pane.title.ui].joined(separator: " ")
+            return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+    }
 
     enum Pane: String, CaseIterable, Identifiable {
         case general, accounts, rules, focus, codes, calendar, links, look, privacy, data, keyboard, about
@@ -53,9 +65,10 @@ struct SettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(Pane.allCases) { p in
+                searchField.padding(.bottom, 8)
+                ForEach(Pane.allCases.filter { p in query.isEmpty || Self.find(query).contains { $0.pane == p } }) { p in
                     if p.dividerBefore { Divider().padding(.vertical, 6).padding(.horizontal, 8) }
-                    Button { pane = p } label: {
+                    Button { pane = p; query = "" } label: {
                         HStack(spacing: 9) {
                             Image(systemName: p.icon).frame(width: 18)
                             Text(p.title.ui)
@@ -77,6 +90,7 @@ struct SettingsView: View {
             .background(Palette.frame)
 
             ScrollView {
+                if !query.isEmpty { results.padding(26).frame(maxWidth: .infinity, alignment: .leading) } else {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 12) {
                         Image(systemName: pane.icon)
@@ -93,11 +107,59 @@ struct SettingsView: View {
                 }
                 .padding(26)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .background(Palette.ground)
         }
         .foregroundStyle(Palette.ink)
         .frame(minWidth: 780, minHeight: 580)
+    }
+
+    /// "Find a setting", ⌘F, as in Search's settings.
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
+            TextField("Find a setting".ui, text: $query)
+                .textFieldStyle(.plain).focused($searching)
+                .onSubmit { if let first = Self.find(query).first { pane = first.pane; query = "" } }
+                .onExitCommand { query = "" }
+            if query.isEmpty {
+                Text("⌘F").foregroundStyle(Palette.muted)
+            } else {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(Palette.muted).accessibilityLabel("Clear".ui)
+            }
+        }
+        .font(size: 12.5)
+        .padding(.horizontal, 9).frame(height: 30)
+        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline))
+        .background { Button("Find a setting") { searching = true }.keyboardShortcut("f", modifiers: .command).hidden() }
+    }
+
+    /// What the field found, by pane; a click opens the pane it's in. ↩ opens the first.
+    @ViewBuilder private var results: some View {
+        let found = Self.find(query)
+        VStack(alignment: .leading, spacing: 18) {
+            if found.isEmpty {
+                Text(String(format: "No setting matches “%@”.".ui, query))
+                    .font(size: 13).foregroundStyle(Palette.muted).padding(.top, 40).frame(maxWidth: .infinity)
+            }
+            ForEach(Pane.allCases.filter { p in found.contains { $0.pane == p } }) { p in
+                let rows = found.filter { $0.pane == p }
+                SettingGroup(title: p.title) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, e in
+                        Button { pane = p; query = "" } label: {
+                            SettingRow(icon: p.icon, title: e.title, detail: e.detail, top: i > 0) {
+                                Image(systemName: "chevron.right").font(size: 11).foregroundStyle(Palette.muted)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {

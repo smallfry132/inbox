@@ -27,7 +27,7 @@ public struct Provider: Sendable, Equatable {
         appPasswordHelp: "account.microsoft.com › Security › App passwords, where Microsoft still offers them", appPasswordURL: URL(string: "https://account.live.com/proofs/AppPassword"))
     public static let yahoo = Provider(id: "yahoo", name: "Yahoo", mark: "Y!",
         imapHost: "imap.mail.yahoo.com", imapPort: 993, smtpHost: "smtp.mail.yahoo.com", smtpPort: 465,
-        appPasswordHelp: "login.yahoo.com › Account security › Generate app password", appPasswordURL: URL(string: "https://login.yahoo.com/myaccount/security/app-password"))
+        appPasswordHelp: "Yahoo account › Security › External connections › Create app password. Turn on two-step verification first; Yahoo doesn't offer app passwords on every account, newer ones especially.", appPasswordURL: URL(string: "https://login.yahoo.com/account/security"))
     public static let yandex = Provider(id: "yandex", name: "Yandex", mark: "Я",
         imapHost: "imap.yandex.com", imapPort: 993, smtpHost: "smtp.yandex.com", smtpPort: 465,
         appPasswordHelp: "id.yandex.ru › Security › App passwords. Turn on IMAP in Yandex Mail settings first", appPasswordURL: URL(string: "https://id.yandex.ru/security/app-passwords"))

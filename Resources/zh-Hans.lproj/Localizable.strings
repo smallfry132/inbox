@@ -688,3 +688,6 @@
 "Colour for %@" = "%@ 的颜色";
 "This account's colour: a line beside its mail and on its button" = "此账户的颜色：显示在其邮件旁和按钮上的线条";
 "All accounts, then each account; hold ⌘ to see the numbers" = "所有账户，然后依次是各个账户；按住 ⌘ 可显示编号";
+"Find a setting" = "查找设置";
+"No setting matches “%@”." = "没有与“%@”匹配的设置。";
+"Clear" = "清除";

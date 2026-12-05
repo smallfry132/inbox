@@ -688,3 +688,6 @@
 "Colour for %@" = "Цвет для %@";
 "This account's colour: a line beside its mail and on its button" = "Цвет этой учетной записи: полоска у ее писем и на ее кнопке";
 "All accounts, then each account; hold ⌘ to see the numbers" = "Все аккаунты, затем каждый аккаунт; удерживайте ⌘, чтобы увидеть номера";
+"Find a setting" = "Найти настройку";
+"No setting matches “%@”." = "Нет настроек по запросу «%@».";
+"Clear" = "Очистить";
