@@ -103,8 +103,11 @@ struct ContentView: View {
             // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
             ForEach(1...9, id: \.self) { n in
                 Button("Account \(n)") {
-                    // Always an inbox, from the calendar too (it closes; N, W, M switch its views).
-                    store.calendarOpen = false
+                    // In the calendar, as in Apple's: ⌘1 Next, ⌘2 Week, ⌘3 Month; inboxes only in mail.
+                    if store.calendarOpen {
+                        if n <= 3 { UserDefaults.standard.set(["Next", "Week", "Month"][n - 1], forKey: "calendarMode") }
+                        return
+                    }
                     if n == 1 { store.selectedAccount = nil }
                     else if n - 2 < store.pinnedAccounts.count { store.selectedAccount = store.pinnedAccounts[n - 2].id }
                 }
@@ -521,7 +524,8 @@ struct Sidebar: View {
         let live = store.selectedAccount == id
         // Holding ⌘ shows each one's number, as Search does with its tabs: ⌘1 All, ⌘2 the first account…
         let number = id == nil ? 1 : (store.pinnedAccounts.firstIndex { $0.id == id }).map { $0 + 2 }
-        let showNumber = commandKey.held && (number ?? 10) <= 9
+        // Not in the calendar, where ⌘1–⌘3 are its views.
+        let showNumber = commandKey.held && !store.calendarOpen && (number ?? 10) <= 9
         // The chosen account's square takes its colour, a little see-through; the letter stays plain.
         let color: Color? = id.flatMap { store.accounts.count > 1 ? store.accountColor($0) : nil }
         return Button { store.selectedAccount = id } label: {

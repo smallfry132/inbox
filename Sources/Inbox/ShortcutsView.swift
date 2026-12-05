@@ -11,7 +11,7 @@ struct ShortcutsView: View {
         ("Writing", [("⌘N", "New mail"), ("⌘R", "Reply"), ("⇧⌘R", "Reply all"), ("⇧⌘F", "Forward"),
                      ("⌘↩", "Send"), ("⌘Z", "Undo send, while it waits")]),
         ("The open mail", [("⌃⌘A", "Archive"), ("⌫  ⌘⌫", "Delete (to Trash)"), ("⇧⌘L", "Flag or unflag"), ("⇧⌘U", "Mark as unread or read"), ("⌃⌘V", "Add or remove the sender as a VIP"), ("⌘P", "Print the conversation"), ("⌥⌘P", "Save as PDF"), ("⌘Y", "Preview its attachments")]),
-        ("Calendar", [("⌘← ⌘→", "Previous / next week or month"), ("⌘T", "Today"), ("N  W  M", "Next, Week, Month"),
+        ("Calendar", [("⌘← ⌘→", "Previous / next week or month"), ("⌘T", "Today"), ("⌘1 ⌘2 ⌘3", "Next, Week, Month (in mail: inboxes)"),
                       ("Two fingers sideways", "Previous / next week or month")]),
         ("Inbox", [("⌘,", "Settings"), ("⌘/", "This list")]),
     ]
