@@ -801,3 +801,14 @@
 "Blocked %@. %lld mails moved to the Trash." = "%@ blockiert. %lld E-Mails in den Papierkorb gelegt.";
 "Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "Legt alle E-Mails dieses Absenders in den Papierkorb und blendet künftige aus. Abmelden bei Spam bestätigt nur, dass deine Adresse gelesen wird.";
 "Blocked: its mail isn't shown" = "Blockiert: seine E-Mails werden nicht angezeigt";
+"Blocked senders" = "Blockierte Absender";
+"Senders in the Feed" = "Absender im Feed";
+"Trusted senders" = "Vertrauenswürdige Absender";
+"%lld: their mail isn't shown" = "%lld: ihre E-Mails werden nicht angezeigt";
+"%lld: their mail goes to the Feed" = "%lld: ihre E-Mails landen im Feed";
+"%lld: no phishing warning for them" = "%lld: keine Phishing-Warnung für sie";
+"Show…" = "Anzeigen …";
+"Find a sender" = "Absender suchen";
+"None left." = "Keine mehr.";
+"No sender matches." = "Kein Absender passt.";
+"Reset puts a sender back to how Inbox treats someone new." = "Zurücksetzen behandelt einen Absender wieder wie jemand Neues.";

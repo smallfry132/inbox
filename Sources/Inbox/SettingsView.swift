@@ -489,11 +489,80 @@ struct FocusPane: View {
 }
 
 /// Screener, VIPs, rules and what each account may notify about.
+/// Blocked, Feed or trusted senders: a list to search and undo, however long it grows.
+struct SenderList: View {
+    enum Kind: String, CaseIterable, Identifiable {
+        case blocked, feed, trusted
+        var id: String { rawValue }
+        var title: String {
+            switch self { case .blocked: "Blocked senders"; case .feed: "Senders in the Feed"; case .trusted: "Trusted senders" }
+        }
+        var detail: String {
+            switch self {
+            case .blocked: "%lld: their mail isn't shown"
+            case .feed: "%lld: their mail goes to the Feed"
+            case .trusted: "%lld: no phishing warning for them"
+            }
+        }
+        var icon: String {
+            switch self { case .blocked: "hand.raised"; case .feed: "newspaper"; case .trusted: "checkmark.shield" }
+        }
+    }
+
+    static func senders(_ kind: Kind, _ store: MailStore) -> [String] {
+        switch kind {
+        case .blocked: store.screener.verdicts.filter { $0.value == .no }.map(\.key).sorted()
+        case .feed: store.screener.verdicts.filter { $0.value == .feed }.map(\.key).sorted()
+        case .trusted: store.genuine.sorted()
+        }
+    }
+
+    let kind: Kind
+    @Environment(MailStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var filter = ""
+
+    var body: some View {
+        let all = Self.senders(kind, store)
+        let shown = filter.isEmpty ? all : all.filter { $0.localizedCaseInsensitiveContains(filter) }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(kind.title.ui).font(size: 17, weight: .semibold)
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            TextField("Find a sender".ui, text: $filter).textFieldStyle(.roundedBorder)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.element) { i, email in
+                        SettingRow(icon: kind.icon, title: email, top: i > 0) {
+                            Button("Reset") {
+                                if kind == .trusted { store.trust(email, false) } else { store.screen(email, nil) }
+                            }
+                        }
+                    }
+                }
+                .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                if shown.isEmpty {
+                    Text(all.isEmpty ? "None left.".ui : "No sender matches.".ui)
+                        .font(size: 12.5).foregroundStyle(Palette.muted).padding(20)
+                }
+            }
+            Text("Reset puts a sender back to how Inbox treats someone new.".ui)
+                .font(size: 11.5).foregroundStyle(Palette.muted)
+        }
+        .padding(22)
+        .frame(width: 520, height: 480)
+        .background(Palette.ground)
+    }
+}
+
 struct RulesPane: View {
     @Environment(MailStore.self) private var store
     @AppStorage("screenNewSenders") private var screenerOn = true
     @State private var newVIP = ""
     @State private var draft = MailRule(field: .from, contains: "", action: .archive)
+    @State private var showing: SenderList.Kind?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -502,19 +571,27 @@ struct RulesPane: View {
                 ToggleRow(icon: "person.crop.circle.badge.questionmark", title: "Screen new senders",
                           detail: "A first mail waits in the Screener, without a notification, until you say Yes, Feed or No. People you've written to never wait.",
                           isOn: $screenerOn, top: false)
-                let decided = store.screener.verdicts.filter { $0.value != .yes }.sorted { $0.key < $1.key }
-                ForEach(decided, id: \.key) { email, verdict in
-                    SettingRow(icon: verdict == .feed ? "newspaper" : "hand.raised", title: email,
-                               detail: verdict == .feed ? "In the Feed" : "Blocked: its mail isn't shown", indent: true) {
-                        Button("Reset") { store.screen(email, nil) }
+                // One line each, however many: the senders themselves in a searchable list.
+                let blocked = SenderList.senders(.blocked, store).count
+                let feed = SenderList.senders(.feed, store).count
+                let trusted = SenderList.senders(.trusted, store).count
+                if blocked > 0 {
+                    SettingRow(icon: "hand.raised", title: "Blocked senders", detail: String(format: SenderList.Kind.blocked.detail.ui, blocked), indent: true) {
+                        Button("Show…") { showing = .blocked }
                     }
                 }
-                ForEach(store.genuine.sorted(), id: \.self) { email in
-                    SettingRow(icon: "checkmark.shield", title: email, detail: "Trusted: no phishing warning", indent: true) {
-                        Button("Reset") { store.trust(email, false) }
+                if feed > 0 {
+                    SettingRow(icon: "newspaper", title: "Senders in the Feed", detail: String(format: SenderList.Kind.feed.detail.ui, feed), indent: true) {
+                        Button("Show…") { showing = .feed }
+                    }
+                }
+                if trusted > 0 {
+                    SettingRow(icon: "checkmark.shield", title: "Trusted senders", detail: String(format: SenderList.Kind.trusted.detail.ui, trusted), indent: true) {
+                        Button("Show…") { showing = .trusted }
                     }
                 }
             }
+            .sheet(item: $showing) { SenderList(kind: $0) }
             SettingGroup(title: "VIPs", footer: "VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail.") {
                 ForEach(Array(store.screener.vips.sorted().enumerated()), id: \.element) { i, email in
                     SettingRow(icon: "star", title: email, top: i > 0) {

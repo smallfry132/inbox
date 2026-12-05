@@ -801,3 +801,14 @@
 "Blocked %@. %lld mails moved to the Trash." = "已屏蔽 %@。%lld 封邮件已移到废纸篓。";
 "Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "将此发件人的所有邮件移到废纸篓，并隐藏以后的邮件。退订垃圾邮件只会确认你的地址有人在看。";
 "Blocked: its mail isn't shown" = "已屏蔽：不显示其邮件";
+"Blocked senders" = "已屏蔽的发件人";
+"Senders in the Feed" = "动态中的发件人";
+"Trusted senders" = "受信任的发件人";
+"%lld: their mail isn't shown" = "%lld 个：不显示其邮件";
+"%lld: their mail goes to the Feed" = "%lld 个：其邮件进入动态";
+"%lld: no phishing warning for them" = "%lld 个：不对其显示钓鱼警告";
+"Show…" = "显示…";
+"Find a sender" = "查找发件人";
+"None left." = "已没有。";
+"No sender matches." = "没有匹配的发件人。";
+"Reset puts a sender back to how Inbox treats someone new." = "重置后，Inbox 会像对待新发件人一样对待此人。";

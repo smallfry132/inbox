@@ -801,3 +801,14 @@
 "Blocked %@. %lld mails moved to the Trash." = "Đã chặn %@. Đã chuyển %lld thư vào Thùng rác.";
 "Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "Chuyển mọi thư của người gửi này vào Thùng rác và ẩn thư sau này. Huỷ đăng ký thư rác chỉ xác nhận địa chỉ của bạn đang được đọc.";
 "Blocked: its mail isn't shown" = "Đã chặn: thư của họ không được hiện";
+"Blocked senders" = "Người gửi bị chặn";
+"Senders in the Feed" = "Người gửi trong Bảng tin";
+"Trusted senders" = "Người gửi tin cậy";
+"%lld: their mail isn't shown" = "%lld: thư của họ không được hiện";
+"%lld: their mail goes to the Feed" = "%lld: thư của họ vào Bảng tin";
+"%lld: no phishing warning for them" = "%lld: không cảnh báo lừa đảo cho họ";
+"Show…" = "Hiện…";
+"Find a sender" = "Tìm người gửi";
+"None left." = "Không còn ai.";
+"No sender matches." = "Không có người gửi nào khớp.";
+"Reset puts a sender back to how Inbox treats someone new." = "Đặt lại sẽ coi người gửi như người mới.";
