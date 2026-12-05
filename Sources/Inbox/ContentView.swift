@@ -900,7 +900,9 @@ struct MessageView: View {
                         ScreenerCard(message: m)
                     }
                     if let body = store.bodies[m.id] {
-                        let bookings = body.html.map(Reservations.find(inHTML:)) ?? []
+                        // schema.org data first; else flights written out as text (Trip.com and the like).
+                        let found = body.html.map(Reservations.find(inHTML:)) ?? []
+                        let bookings = found.isEmpty ? Reservations.flights(inText: body.text) : found
                         if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
                             InvitationCard(invite: invite, message: m)
                         } else if !bookings.isEmpty {
