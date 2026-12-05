@@ -723,3 +723,8 @@
 "Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "Kéo bằng chuột, hoặc bấm Ký trên trackpad rồi ký bằng ngón tay, giống trong Xem trước.";
 "Sign on Trackpad" = "Ký trên trackpad";
 "Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "Ký bằng một ngón tay trên trackpad, không cần nhấn. Nhấn phím bất kỳ khi xong.";
+"Quit Inbox?" = "Thoát Inbox?";
+"The mail you're writing hasn't been sent. It will be lost." = "Thư bạn đang viết chưa được gửi. Thư sẽ bị mất.";
+"The PDF you're signing will be closed without being sent." = "PDF bạn đang ký sẽ bị đóng mà không được gửi.";
+"A window that's still open will be closed, and what's in it will be lost." = "Một cửa sổ đang mở sẽ bị đóng và nội dung trong đó sẽ bị mất.";
+"Quit" = "Thoát";

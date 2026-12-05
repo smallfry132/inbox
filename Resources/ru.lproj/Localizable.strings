@@ -723,3 +723,8 @@
 "Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "Рисуйте мышью или нажмите «Подписать на трекпаде» и распишитесь пальцем, как в Просмотре.";
 "Sign on Trackpad" = "Подписать на трекпаде";
 "Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "Распишитесь одним пальцем на трекпаде, не нажимая. Когда закончите, нажмите любую клавишу.";
+"Quit Inbox?" = "Завершить Inbox?";
+"The mail you're writing hasn't been sent. It will be lost." = "Письмо, которое вы пишете, не отправлено. Оно будет потеряно.";
+"The PDF you're signing will be closed without being sent." = "PDF, который вы подписываете, будет закрыт без отправки.";
+"A window that's still open will be closed, and what's in it will be lost." = "Открытое окно будет закрыто, и его содержимое будет потеряно.";
+"Quit" = "Завершить";

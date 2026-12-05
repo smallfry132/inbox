@@ -723,3 +723,8 @@
 "Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "用鼠标拖移，或点按“在触控板上签名”后用手指签名，与“预览”中相同。";
 "Sign on Trackpad" = "在触控板上签名";
 "Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "用一根手指在触控板上签名，无需按下。完成后按任意键。";
+"Quit Inbox?" = "要退出 Inbox 吗？";
+"The mail you're writing hasn't been sent. It will be lost." = "你正在写的邮件尚未发送，将会丢失。";
+"The PDF you're signing will be closed without being sent." = "你正在签署的 PDF 将被关闭且不会发送。";
+"A window that's still open will be closed, and what's in it will be lost." = "仍打开的窗口将被关闭，其中的内容会丢失。";
+"Quit" = "退出";

@@ -21,6 +21,10 @@ struct AppMenu: Commands {
             Button("Save as PDF…") { NotificationCenter.default.post(name: .savePDF, object: nil) }
                 .keyboardShortcut("p", modifiers: [.command, .option])
         }
+        // Asks before losing a mail being written, instead of macOS silently not quitting.
+        CommandGroup(replacing: .appTermination) {
+            Button("Quit Inbox") { QuitGuard.quit() }.keyboardShortcut("q", modifiers: .command)
+        }
         CommandGroup(replacing: .appSettings) {
             SettingsLink { Text("Settings…") }.keyboardShortcut(",", modifiers: .command)
             Button("Add Account…") { NotificationCenter.default.post(name: .addAccount, object: nil) }

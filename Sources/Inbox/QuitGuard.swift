@@ -1,0 +1,48 @@
+import AppKit
+
+/// Quitting with a sheet open (a mail being written, a PDF being signed): macOS would silently
+/// refuse. Inbox asks instead, says what would be lost, and on Quit closes the sheets and quits.
+@MainActor
+enum QuitGuard {
+    /// ⌘Q and Inbox › Quit Inbox.
+    private static var confirmed = false
+
+    static func quit() {
+        guard confirm() else { return }
+        confirmed = true
+        closeSheets()
+        // Next turn of the run loop, once the sheets are gone.
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
+
+    /// Quit from the Dock, logging out, a script: the same question, if anything is open.
+    static func shouldTerminate() -> NSApplication.TerminateReply {
+        guard confirmed || confirm() else { return .terminateCancel }
+        closeSheets()
+        return .terminateNow
+    }
+
+    private static var sheets: [NSWindow] { NSApp.windows.compactMap(\.attachedSheet) }
+
+    /// True to quit: nothing open, or the person said Quit.
+    private static func confirm() -> Bool {
+        guard !sheets.isEmpty else { return true }
+        let store = Live.store
+        let alert = NSAlert()
+        alert.messageText = "Quit Inbox?".ui
+        alert.informativeText = store?.composing != nil
+            ? "The mail you're writing hasn't been sent. It will be lost.".ui
+            : store?.signing != nil || NSApp.windows.contains(where: { $0.attachedSheet != nil && $0.title.lowercased().hasSuffix(".pdf") })
+            ? "The PDF you're signing will be closed without being sent.".ui
+            : "A window that's still open will be closed, and what's in it will be lost.".ui
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Quit".ui).hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel".ui)
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    private static func closeSheets() {
+        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+    }
+}
