@@ -128,6 +128,14 @@ struct ReservationCard: View {
 /// The event, checked before it goes into Calendar: title, time (yours,
 /// and as written), length, alert.
 struct AddEventView: View {
+    /// "45 min", "1 hr", "3 hr, 5 min": hours and minutes, in the reader's language.
+    static func length(_ minutes: Int) -> String {
+        let f = DateComponentsFormatter()
+        f.allowedUnits = [.hour, .minute]
+        f.unitsStyle = .short
+        return f.string(from: TimeInterval(minutes * 60)) ?? "\(minutes) min"
+    }
+
     let found: FoundDate
     /// nil for an .ics file opened from Finder.
     let message: MessageSummary?
@@ -159,7 +167,7 @@ struct AddEventView: View {
             }
             if !allDay {
                 Picker("Length", selection: $minutes) {
-                    ForEach(Array(Set([15, 30, 45, 60, 90, 120, minutes])).sorted(), id: \.self) { Text($0 < 60 ? "\($0) min" : "\(Double($0) / 60, specifier: "%.4g") h").tag($0) }
+                    ForEach(Array(Set([15, 30, 45, 60, 90, 120, minutes])).sorted(), id: \.self) { Text(Self.length($0)).tag($0) }
                 }
                 if let zone = found.zone, zone.secondsFromGMT(for: start) != TimeZone.current.secondsFromGMT(for: start) {
                     Label("Written as \(DateChips.written(start, in: zone)). Shown in your time; Calendar keeps the event in \(zone.identifier).",
