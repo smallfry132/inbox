@@ -54,6 +54,29 @@ public final class MailDB {
         // 0.12: when the server got it (a sender can't fake it), and the Screener's lookup by sender.
         addColumn("message", "received REAL")
         try? exec("CREATE INDEX IF NOT EXISTS message_sender ON message (lower(from_email))")
+        // 0.12: a search row's rowid is its message's rowid, so it's found directly. Before, each
+        // write looked it up by account/mailbox/uid, which a full-text table can only scan.
+        var version: Int64 = 0
+        query("PRAGMA user_version", []) { version = $0.int(0) }
+        if version < 1 {
+            transaction {
+                run("DELETE FROM search")
+                run("""
+                    INSERT INTO search (rowid, account, mailbox, uid, sender, subject, body)
+                    SELECT m.rowid, m.account, m.mailbox, m.uid, COALESCE(m.from_name, '') || ' ' || COALESCE(m.from_email, ''),
+                      COALESCE(m.subject, ''), COALESCE(b.text, '')
+                    FROM message m LEFT JOIN body b ON b.account = m.account AND b.mailbox = m.mailbox AND b.uid = m.uid
+                    """)
+                run("PRAGMA user_version = 1")
+            }
+        }
+    }
+
+    /// The message's rowid, which its search row shares.
+    private func rowid(_ account: String, _ mailbox: String, _ uid: Int64) -> Int64? {
+        var id: Int64?
+        query("SELECT rowid FROM message WHERE account = ? AND mailbox = ? AND uid = ?", [account, mailbox, uid]) { id = $0.int(0) }
+        return id
     }
 
     private func addColumn(_ table: String, _ column: String) {
@@ -240,7 +263,8 @@ public final class MailDB {
     }
 
     private func delete(account: String, mailbox: String, uid: Int64) {
-        for table in ["message", "body", "search"] {
+        if let id = rowid(account, mailbox, uid) { run("DELETE FROM search WHERE rowid = ?", id) }
+        for table in ["message", "body"] {
             run("DELETE FROM \(table) WHERE account = ? AND mailbox = ? AND uid = ?", account, mailbox, uid)
         }
     }
@@ -355,16 +379,13 @@ public final class MailDB {
     }
 
     private func index(_ m: MessageSummary, body: String?) {
+        guard let id = rowid(m.accountID, m.mailbox, Int64(m.uid)) else { return }
         // Keep an indexed body when only the headers are written again.
         var kept: String?
-        if body == nil {
-            query("SELECT body FROM search WHERE account = ? AND mailbox = ? AND uid = ?", [m.accountID, m.mailbox, Int64(m.uid)]) {
-                kept = $0.optionalText(0)
-            }
-        }
-        run("DELETE FROM search WHERE account = ? AND mailbox = ? AND uid = ?", m.accountID, m.mailbox, Int64(m.uid))
-        run("INSERT INTO search VALUES (?,?,?,?,?,?)", m.accountID, m.mailbox, Int64(m.uid),
-            "\(m.from.name) \(m.from.email)", m.subject, body ?? kept ?? "")
+        if body == nil { query("SELECT body FROM search WHERE rowid = ?", [id]) { kept = $0.optionalText(0) } }
+        run("DELETE FROM search WHERE rowid = ?", id)
+        run("INSERT INTO search (rowid, account, mailbox, uid, sender, subject, body) VALUES (?,?,?,?,?,?,?)", id,
+            m.accountID, m.mailbox, Int64(m.uid), "\(m.from.name) \(m.from.email)", m.subject, body ?? kept ?? "")
     }
 
     // MARK: SQLite
