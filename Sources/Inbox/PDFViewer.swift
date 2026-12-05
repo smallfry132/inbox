@@ -45,9 +45,13 @@ struct PDFViewerView: View {
                 }
             }
             ToolbarItemGroup {
+                // First, so a narrow window never pushes it out of sight.
+                Button { openInPreview() } label: { Label("Open in Preview", systemImage: "arrow.up.forward.app") }
+                    .help("Open in Preview".ui)
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
                 HStack(spacing: 6) {
                     TextField("Find".ui, text: $query)
-                        .textFieldStyle(.roundedBorder).frame(width: 150)
+                        .textFieldStyle(.roundedBorder).frame(width: 120)
                         .focused($finding)
                         .onSubmit { next() }
                         .accessibilityLabel("Find in PDF".ui)
@@ -71,8 +75,6 @@ struct PDFViewerView: View {
                     .help(String(format: "Sign %@ and reply with the signed copy".ui, file.name))
                 }
                 ShareLink(item: file.url) { Label("Share", systemImage: "square.and.arrow.up") }
-                Button { openInPreview() } label: { Text("Open in Preview") }
-                    .help("Open it in Apple's Preview app".ui)
             }
         }
         .sheet(item: $signing) { SignPDFView(request: $0) }
