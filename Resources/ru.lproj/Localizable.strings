@@ -556,7 +556,7 @@
 "Use an app password if your server offers them." = "Используйте пароль приложения, если сервер их поддерживает.";
 "User name" = "Имя пользователя";
 "User-Agent" = "User-Agent";
-"VIPs always get through, and can notify when an account is set to VIPs. Or press ⇧⌘V on any mail." = "VIP всегда доходят до вас и могут присылать уведомления, когда для учетной записи выбрано VIP. Или нажмите ⇧⌘V на любом письме.";
+"VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail." = "VIP всегда доходят до вас и могут присылать уведомления, когда для учетной записи выбрано VIP. Или нажмите ⌃⌘V на любом письме.";
 "VIPs and codes" = "VIP и коды";
 "Verified sender" = "Проверенный отправитель";
 "View" = "Вид";
@@ -626,3 +626,8 @@
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "См. LICENSE и THIRD_PARTY_NOTICES.md на GitHub.";
 "%@ Focus is on." = "Фокусирование «%@» включено.";
 "Focus is off." = "Фокусирование выключено.";
+"%@ doesn't take replies: nobody will read this." = "%@ не принимает ответы: это письмо никто не прочитает.";
+"Send Anyway" = "Все равно отправить";
+"Send to an address that doesn't take replies?" = "Отправить на адрес, который не принимает ответы?";
+"Suggested people" = "Предлагаемые получатели";
+"%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ — автоматический отправитель. Письма на этот адрес обычно возвращаются или их никто не читает. Лучше найдите в письме настоящий контактный адрес или ссылку.";

@@ -426,7 +426,7 @@ struct RulesPane: View {
                     }
                 }
             }
-            SettingGroup(title: "VIPs", footer: "VIPs always get through, and can notify when an account is set to VIPs. Or press ⇧⌘V on any mail.") {
+            SettingGroup(title: "VIPs", footer: "VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail.") {
                 ForEach(Array(store.screener.vips.sorted().enumerated()), id: \.element) { i, email in
                     SettingRow(icon: "star", title: email, top: i > 0) {
                         Button("Remove") { store.toggleVIP(email) }
@@ -555,7 +555,7 @@ struct SendingSettings: View {
 /// Sign-in codes; each step can be off.
 struct CodesPane: View {
     @AppStorage("findCodes") private var findCodes = true
-    @AppStorage("codesAtNotch") private var atNotch = true
+    @AppStorage("codesAtNotch") private var atNotch = false
     @AppStorage("notifyCodes") private var notifyCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
     @AppStorage("deleteAfterCopy") private var deleteAfterCopy = false

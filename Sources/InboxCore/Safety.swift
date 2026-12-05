@@ -33,10 +33,27 @@ public struct Unsubscribe: Codable, Equatable, Sendable {
 /// Signs that a mail pretends to be someone it isn't. Read on the Mac only;
 /// each sign is a sentence for the warning.
 public enum Phishing {
+    /// Brands phishers wear. Everyday words (meta, steam, hermes) aren't here: they'd flag honest newsletters.
     static let brands = ["paypal", "apple", "icloud", "amazon", "microsoft", "outlook", "google", "gmail", "netflix", "dhl", "dpd",
-                         "ups", "fedex", "hermes", "sparkasse", "volksbank", "commerzbank", "deutsche bank", "postbank", "n26",
-                         "revolut", "ing", "instagram", "facebook", "meta", "whatsapp", "linkedin", "ebay", "docusign", "dropbox",
-                         "yandex", "telekom", "vodafone", "o2", "finanzamt", "elster", "steam", "coinbase", "binance"]
+                         "ups", "fedex", "sparkasse", "volksbank", "commerzbank", "deutsche bank", "postbank", "n26",
+                         "revolut", "ing", "instagram", "facebook", "whatsapp", "linkedin", "ebay", "docusign", "dropbox",
+                         "yandex", "telekom", "vodafone", "o2", "finanzamt", "elster", "coinbase", "binance"]
+
+    /// Where a brand really sends from, besides a domain with its own name in it.
+    static let home: [String: [String]] = [
+        "dhl": ["deutschepost", "dhl"], "volksbank": ["vr.de", "vrbank", "volksbank", "vr-"], "telekom": ["telekom", "t-online"],
+        "microsoft": ["microsoft", "office", "live.com", "outlook", "xbox"], "outlook": ["microsoft", "outlook", "live.com"],
+        "apple": ["apple", "icloud"], "icloud": ["apple", "icloud"], "google": ["google", "gmail", "youtube"], "gmail": ["google"],
+        "instagram": ["instagram", "facebookmail", "meta"], "facebook": ["facebook", "facebookmail", "meta"],
+        "whatsapp": ["whatsapp", "facebookmail", "meta"], "finanzamt": ["elster", "finanzamt"], "elster": ["elster"],
+        "o2": ["o2online", "o2.", "telefonica"], "ing": ["ing.de", "ing.com", "ing-diba", "ing."], "ups": ["ups.com", "ups."],
+    ]
+
+    /// Two or three letters ("ups", "o2", "ing"): a sign only as the name's first word, not inside a sentence-like name.
+    static func wears(_ brand: String, _ name: String) -> Bool {
+        let word = #"\b\#(NSRegularExpression.escapedPattern(for: brand))\b"#
+        return name.range(of: brand.count <= 3 ? "^" + word : word, options: .regularExpression) != nil
+    }
 
     public static func check(from: Address, html: String?, text: String) -> [String] {
         var signs: [String] = []
@@ -49,9 +66,12 @@ public enum Phishing {
             signs.append("The name shows the address \(name[shown]), but the mail comes from \(from.email).")
         }
         // "PayPal Security" <x@elsewhere.example>
-        for brand in brands where name.range(of: #"\b\#(NSRegularExpression.escapedPattern(for: brand))\b"#, options: .regularExpression) != nil {
+        for brand in brands where wears(brand, name) {
             let joined = brand.replacingOccurrences(of: " ", with: "")
-            if !senderSite.contains(joined) && !from.email.lowercased().contains(joined) {
+            let email = from.email.lowercased()
+            let homes = home[brand] ?? [joined]
+            if !homes.contains(where: { senderSite.contains($0) || email.contains("@" + $0) || email.contains("." + $0) })
+                && !senderSite.contains(joined) {
                 signs.append("It's signed \u{201C}\(from.name)\u{201D}, but comes from \(senderSite), not from \(brand.capitalized).")
                 break
             }

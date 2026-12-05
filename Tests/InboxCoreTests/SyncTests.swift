@@ -57,4 +57,19 @@ import Testing
         #expect(db.mailboxes(account: "a") == ["INBOX"])
         #expect(db.searchMessages("plan").map(\.uid) == [3])
     }
+
+    /// A spammer's "Date: 2000" doesn't make them an old acquaintance, nor get pruned
+    /// and fetched again each pass; snoozed mail isn't pruned.
+    @Test func serverTimeBeatsTheDateHeader() throws {
+        let db = try MailDB(path: ":memory:")
+        var spam = message(5, "Hello old friend", daysAgo: 9000)
+        spam.from = Address(name: "", email: "spam@x.example")
+        spam.received = Date()
+        var snoozed = message(6, "Remind me", daysAgo: 400)
+        snoozed.received = Date().addingTimeInterval(-400 * 86_400)
+        db.upsert([spam, snoozed])
+        #expect(db.senderFirstSeen()["spam@x.example"]!.timeIntervalSinceNow > -60)
+        #expect(db.prune(before: Date().addingTimeInterval(-365 * 86_400), keeping: ["a/INBOX/6"]) == 0)
+        #expect(db.uids(account: "a", mailbox: "INBOX") == [5, 6])
+    }
 }

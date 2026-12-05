@@ -33,7 +33,14 @@ import Foundation
         #expect(shown.contains { $0.contains("support@apple.com") })
         #expect(Phishing.check(from: Address(name: "PayPal", email: "service@mail.paypal.com"), html: nil, text: "").isEmpty)
         #expect(Phishing.check(from: Address(name: "Tracking Team", email: "a@shop.example"), html: nil, text: "").isEmpty)   // "ing" is a word only
-    }
+        // Honest senders that used to be flagged.
+        #expect(Phishing.check(from: Address(name: "Shop: shipping with UPS", email: "a@shop.example"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "Deutsche Post DHL", email: "noreply@deutschepost.de"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "Volksbank Mittelhessen", email: "info@vrbank-mh.de"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "Steam Deals Weekly", email: "news@games.example"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "Instagram", email: "security@mail.instagram.com"), html: nil, text: "").isEmpty)
+        // Still caught.
+        #expect(!Phishing.check(from: Address(name: "UPS Delivery", email: "x@parcel-help.example"), html: nil, text: "").isEmpty)    }
 
     @Test func linksThatLie() {
         let html = """

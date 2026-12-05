@@ -32,6 +32,9 @@ public struct MessageSummary: Identifiable, Equatable, Sendable {
     public var messageID: String
     /// The Message-ID this answers, for conversations.
     public var inReplyTo: String? = nil
+    /// When the server got it (INTERNALDATE). `date` is what the sender wrote, which
+    /// they can fake; the Screener and pruning go by this.
+    public var received: Date? = nil
 }
 
 extension MessageSummary {
@@ -74,6 +77,7 @@ extension MessageSummary {
         self.flagged = flags.contains { $0.caseInsensitiveCompare("\\Flagged") == .orderedSame }
         self.messageID = envelope[9].text ?? ""
         self.inReplyTo = envelope[8].text.flatMap { $0.isEmpty ? nil : $0 }
+        self.received = internalDate
     }
 }
 

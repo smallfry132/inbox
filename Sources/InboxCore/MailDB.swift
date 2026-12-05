@@ -51,6 +51,9 @@ public final class MailDB {
         addColumn("body", "auth TEXT")
         addColumn("body", "calendar TEXT")
         addColumn("body", "unsubscribe TEXT")
+        // 0.12: when the server got it (a sender can't fake it), and the Screener's lookup by sender.
+        addColumn("message", "received REAL")
+        try? exec("CREATE INDEX IF NOT EXISTS message_sender ON message (lower(from_email))")
     }
 
     private func addColumn(_ table: String, _ column: String) {
@@ -69,12 +72,13 @@ public final class MailDB {
             for m in messages {
                 run("""
                     INSERT INTO message (account, mailbox, uid, from_name, from_email, recipients, subject, date, seen, flagged,
-                      message_id, in_reply_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                      message_id, in_reply_to, received) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                     ON CONFLICT (account, mailbox, uid) DO UPDATE SET seen = excluded.seen, flagged = excluded.flagged,
                       subject = excluded.subject, from_name = excluded.from_name, from_email = excluded.from_email,
-                      in_reply_to = excluded.in_reply_to
+                      in_reply_to = excluded.in_reply_to, received = COALESCE(excluded.received, received)
                     """, m.accountID, m.mailbox, Int64(m.uid), m.from.name, m.from.email, Self.json(m.to), m.subject,
-                    m.date.timeIntervalSince1970, m.seen ? 1 : 0, m.flagged ? 1 : 0, m.messageID, m.inReplyTo)
+                    m.date.timeIntervalSince1970, m.seen ? 1 : 0, m.flagged ? 1 : 0, m.messageID, m.inReplyTo,
+                    m.received?.timeIntervalSince1970)
                 index(m, body: nil)
             }
         }
@@ -146,7 +150,8 @@ public final class MailDB {
     /// Lowercased sender → their oldest mail kept, for the Screener.
     public func senderFirstSeen() -> [String: Date] {
         var out: [String: Date] = [:]
-        query("SELECT lower(from_email), min(date) FROM message GROUP BY lower(from_email)", []) {
+        // The server's receive time where known: a spammer writing "Date: 2000" isn't an old friend.
+        query("SELECT lower(from_email), min(COALESCE(received, date)) FROM message GROUP BY lower(from_email)", []) {
             out[$0.text(0)] = Date(timeIntervalSince1970: $0.double(1))
         }
         return out
@@ -184,10 +189,13 @@ public final class MailDB {
 
     /// Mail older than `date` leaves the Mac, flagged mail excepted. Returns how many.
     @discardableResult
-    public func prune(before date: Date) -> Int {
+    public func prune(before date: Date, keeping: Set<String> = []) -> Int {
         var old: [(String, String, Int64)] = []
-        query("SELECT account, mailbox, uid FROM message WHERE date < ? AND flagged = 0", [date.timeIntervalSince1970]) {
-            old.append(($0.text(0), $0.text(1), $0.int(2)))
+        // By when the server got it, as the sync's SEARCH SINCE does: a fresh mail with an old
+        // Date: header isn't fetched and pruned again every pass. `keeping`: ids still wanted (snoozed).
+        query("SELECT account, mailbox, uid FROM message WHERE COALESCE(received, date) < ? AND flagged = 0", [date.timeIntervalSince1970]) {
+            let id = "\($0.text(0))/\($0.text(1))/\($0.int(2))"
+            if !keeping.contains(id) { old.append(($0.text(0), $0.text(1), $0.int(2))) }
         }
         transaction { for (a, m, u) in old { delete(account: a, mailbox: m, uid: u) } }
         return old.count

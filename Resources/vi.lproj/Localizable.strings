@@ -556,7 +556,7 @@
 "Use an app password if your server offers them." = "Hãy dùng mật khẩu ứng dụng nếu máy chủ của bạn hỗ trợ.";
 "User name" = "Tên người dùng";
 "User-Agent" = "User-Agent";
-"VIPs always get through, and can notify when an account is set to VIPs. Or press ⇧⌘V on any mail." = "VIP luôn được thông qua, và có thể gửi thông báo khi một tài khoản được đặt thành VIP. Hoặc nhấn ⇧⌘V trên bất kỳ thư nào.";
+"VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail." = "VIP luôn được thông qua, và có thể gửi thông báo khi một tài khoản được đặt thành VIP. Hoặc nhấn ⌃⌘V trên bất kỳ thư nào.";
 "VIPs and codes" = "VIP và mã";
 "Verified sender" = "Người gửi đã xác minh";
 "View" = "Xem";
@@ -626,3 +626,8 @@
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "Xem LICENSE và THIRD_PARTY_NOTICES.md trên GitHub.";
 "%@ Focus is on." = "Đã bật Tập trung %@.";
 "Focus is off." = "Đã tắt Tập trung.";
+"%@ doesn't take replies: nobody will read this." = "%@ không nhận thư trả lời: sẽ không ai đọc thư này.";
+"Send Anyway" = "Vẫn gửi";
+"Send to an address that doesn't take replies?" = "Gửi đến địa chỉ không nhận thư trả lời?";
+"Suggested people" = "Người được gợi ý";
+"%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ là địa chỉ gửi tự động. Thư gửi đến đó thường bị trả lại hoặc không ai đọc. Hãy tìm trong thư một địa chỉ liên hệ thật hoặc một liên kết.";

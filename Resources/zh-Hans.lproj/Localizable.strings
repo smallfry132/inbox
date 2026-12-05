@@ -556,7 +556,7 @@
 "Use an app password if your server offers them." = "如果你的服务器提供 App 专用密码，请使用它。";
 "User name" = "用户名";
 "User-Agent" = "User-Agent";
-"VIPs always get through, and can notify when an account is set to VIPs. Or press ⇧⌘V on any mail." = "VIP 总能通过，当账户通知设为“VIP 和验证码”时可以通知你。也可以在任意邮件上按 ⇧⌘V。";
+"VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail." = "VIP 总能通过，当账户通知设为“VIP 和验证码”时可以通知你。也可以在任意邮件上按 ⌃⌘V。";
 "VIPs and codes" = "VIP 和验证码";
 "Verified sender" = "已验证的发件人";
 "View" = "视图";
@@ -626,3 +626,8 @@
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "请在 GitHub 上查看 LICENSE 和 THIRD_PARTY_NOTICES.md。";
 "%@ Focus is on." = "“%@”专注模式已打开。";
 "Focus is off." = "专注模式已关闭。";
+"%@ doesn't take replies: nobody will read this." = "%@ 不接收回复：没有人会读到这封邮件。";
+"Send Anyway" = "仍要发送";
+"Send to an address that doesn't take replies?" = "要发送到不接收回复的地址吗？";
+"Suggested people" = "建议的联系人";
+"%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ 是自动发件地址。发到这里的邮件通常会被退回或无人阅读。请在邮件中寻找真实的联系地址或链接。";

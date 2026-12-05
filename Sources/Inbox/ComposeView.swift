@@ -25,8 +25,38 @@ struct ComposeView: View {
     @State private var savingTemplate = false
     @State private var templateName = ""
     @FocusState private var focus: Field?
+    /// Everyone in your mail, best first, for the address suggestions.
+    @State private var people: [Address] = []
+    @State private var confirmNoReply = false
 
-    enum Field { case to, subject, body }
+    enum Field { case to, cc, bcc, subject, body }
+
+    /// The address field being typed in, if any.
+    private var addressField: Binding<String>? {
+        switch focus {
+        case .to: $to
+        case .cc: $cc
+        case .bcc: $bcc
+        default: nil
+        }
+    }
+
+    /// People matching what's typed in the focused address field.
+    private var suggestions: [Address] {
+        guard let field = addressField?.wrappedValue else { return [] }
+        let already = Set(AddressList.parse(field).map { $0.email.lowercased() })
+        return Recipients.matches(Recipients.typing(field).word, in: people, excluding: already)
+    }
+
+    private func suggest(_ person: Address) {
+        guard let field = addressField else { return }
+        field.wrappedValue = Recipients.complete(field.wrappedValue, with: Self.typed(person))
+    }
+
+    /// Recipients that won't read a reply: no-reply and bounce addresses.
+    private var noReply: [String] {
+        (AddressList.parse(to) + AddressList.parse(cc) + AddressList.parse(bcc)).map(\.email).filter(Recipients.isNoReply)
+    }
 
     /// One address to send from, and the account that sends it.
     struct Sender: Hashable { var account: String; var email: String }
@@ -49,13 +79,36 @@ struct ComposeView: View {
                     }
                 }
                 row("To") {
-                    TextField("Name <address>, …", text: $to).focused($focus, equals: .to)
+                    TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion)
                     Button(showCopies ? "Hide Cc, Bcc" : "Cc, Bcc") { showCopies.toggle() }
                         .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
                 if showCopies {
-                    row("Cc") { TextField("", text: $cc) }
-                    row("Bcc") { TextField("Not shown to the others", text: $bcc) }
+                    row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion) }
+                    row("Bcc") {
+                        TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion)
+                    }
+                }
+                if !suggestions.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(suggestions.enumerated()), id: \.element.email) { i, p in
+                                Button { suggest(p) } label: {
+                                    HStack(spacing: 6) {
+                                        if !p.name.isEmpty { Text(p.name) }
+                                        Text(p.email).foregroundStyle(Palette.muted)
+                                        if i == 0 { Text("⇥").foregroundStyle(Palette.muted) }
+                                    }
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(i == 0 ? Palette.hairline : Palette.wash, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .font(.system(size: 12))
+                        .padding(.vertical, 8)
+                    }
+                    .accessibilityLabel("Suggested people")
                 }
                 row("Subject") { TextField("", text: $subject).focused($focus, equals: .subject).accessibilityLabel("Subject") }
                 if !attachments.isEmpty {
@@ -126,6 +179,9 @@ struct ComposeView: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.system(size: 12)).foregroundStyle(Palette.unsafe).lineLimit(2)
+                } else if let first = noReply.first {
+                    Label("\(first) doesn't take replies: nobody will read this.", systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 12)).foregroundStyle(Palette.unsafe).lineLimit(2)
                 } else if Self.bytes(of: attachments) > 20_000_000 {
                     Label("\(Self.size(of: attachments)) attached. Most servers refuse mail over 20–25 MB.", systemImage: "exclamationmark.triangle")
                         .font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(2)
@@ -174,7 +230,14 @@ struct ComposeView: View {
                     }
                     .padding(14)
                 }
-                Button("Send") { send() }.keyboardShortcut(.return, modifiers: .command)
+                Button("Send") { if noReply.isEmpty { send() } else { confirmNoReply = true } }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .confirmationDialog("Send to an address that doesn't take replies?", isPresented: $confirmNoReply) {
+                        Button("Send Anyway") { send() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("\(noReply.joined(separator: ", ")) is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead.")
+                    }
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
@@ -207,6 +270,13 @@ struct ComposeView: View {
             attach(files)
             return !files.isEmpty
         }
+    }
+
+    /// ⇥ in an address field: the first suggestion, else on to the next field as usual.
+    private func takeSuggestion() -> KeyPress.Result {
+        guard let first = suggestions.first else { return .ignored }
+        suggest(first)
+        return .handled
     }
 
     private var snippetMatches: [Snippet] {
@@ -268,6 +338,7 @@ struct ComposeView: View {
     }
 
     private func fill() {
+        people = store.people()
         let m = request.message
         sender = Sender(account: request.account, email: m.from.email.isEmpty ? (store.account(request.account)?.email ?? "") : m.from.email)
         attachments = m.attachments ?? []

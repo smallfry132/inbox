@@ -71,6 +71,9 @@ the parts that aren't UI.
 
 ## 9 · Release
 
-- Developer ID signing, notarisation, updates
-- German and Russian; VoiceOver and Dynamic Type pass [i14]
+- App Store listing: "Inbox - Clean, Fast and Open Source" is 35 characters and the App Store allows 30 for a name, so: name "Inbox – Clean & Fast", subtitle "Open source mail" (30 max). The app itself stays "Inbox" in the Dock and menu bar.
+- Developer ID signing, notarisation, updates; for the Mac App Store also the sandbox entitlements, no "Check for Updates", and a privacy policy URL (PRIVACY.md)
+- [x] German, Russian, Vietnamese, Simplified Chinese
+- VoiceOver and Dynamic Type pass [i14]
+- [x] Codes at the notch are opt-in (off by default): it draws over the menu bar, an App Review risk
 - Apple's mail-client entitlement for the default mail app on iPhone

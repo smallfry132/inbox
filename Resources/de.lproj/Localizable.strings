@@ -556,7 +556,7 @@
 "Use an app password if your server offers them." = "Verwende ein App-Passwort, wenn dein Server welche anbietet.";
 "User name" = "Benutzername";
 "User-Agent" = "User-Agent";
-"VIPs always get through, and can notify when an account is set to VIPs. Or press ⇧⌘V on any mail." = "VIPs kommen immer durch und können sich melden, wenn ein Account auf „VIPs“ steht. Oder drücke ⇧⌘V bei einer E-Mail.";
+"VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail." = "VIPs kommen immer durch und können sich melden, wenn ein Account auf „VIPs“ steht. Oder drücke ⌃⌘V bei einer E-Mail.";
 "VIPs and codes" = "VIPs und Codes";
 "Verified sender" = "Verifizierter Absender";
 "View" = "Ansicht";
@@ -626,3 +626,8 @@
 "See LICENSE and THIRD_PARTY_NOTICES.md on GitHub." = "Siehe LICENSE und THIRD_PARTY_NOTICES.md auf GitHub.";
 "%@ Focus is on." = "Fokus „%@“ ist an.";
 "Focus is off." = "Fokus ist aus.";
+"%@ doesn't take replies: nobody will read this." = "%@ nimmt keine Antworten an: das wird niemand lesen.";
+"Send Anyway" = "Trotzdem senden";
+"Send to an address that doesn't take replies?" = "An eine Adresse senden, die keine Antworten annimmt?";
+"Suggested people" = "Vorgeschlagene Personen";
+"%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ ist ein automatischer Absender. E-Mails dorthin kommen meist zurück oder werden nie gelesen. Such in der E-Mail lieber nach einer echten Kontaktadresse oder einem Link.";

@@ -14,13 +14,13 @@ let log = Logger(subsystem: "io.github.smallfry132.inbox", category: "sync")
 final class MailStore {
     private(set) var accounts: [Account] = []
     private(set) var messages: [MessageSummary] = []
-    private(set) var bodies: [String: MIME.Body] = [:]
+    private(set) var bodies: [String: MIME.Body] = [:] { didSet { codes = [:] } }
     private(set) var errors: [String: String] = [:]
     private(set) var refreshing = false
     private(set) var lastRefresh: Date?
     var selectedAccount: String?     // nil = all accounts
     /// The account folders as last listed, kept for an offline start.
-    private(set) var folders: [Folder] = []
+    private(set) var folders: [Folder] = [] { didSet { byRole = Dictionary(folders.compactMap { f in f.role.map { ("\(f.account)/\($0.rawValue)", f) } }, uniquingKeysWith: { a, _ in a }) } }
     /// What the list shows: a role across accounts, or one folder.
     private(set) var place: Place = .role(.inbox)
     /// A short message about an action that didn't go through.
@@ -64,6 +64,13 @@ final class MailStore {
         reloadMessages()
         outbox = db.outbox()
         folders = db.folders()
+        // The Screener switch in Settings: picked up when it changes, not read per message.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let on = UserDefaults.standard.object(forKey: "screenNewSenders") as? Bool ?? true
+                if self?.screenOn != on { self?.screenOn = on }
+            }
+        }
     }
 
     /// Animated once the list is showing: taken-out mail closes its gap,
@@ -238,9 +245,16 @@ final class MailStore {
 
     /// The account's folder for a role; INBOX even before folders are listed.
     func folder(_ role: Folder.Role, of account: String) -> Folder? {
-        folders.first { $0.account == account && $0.role == role }
+        // A dictionary lookup: this runs for every message on every redraw.
+        byRole["\(account)/\(role.rawValue)"]
             ?? (role == .inbox ? Folder(account: account, name: "INBOX", delimiter: nil, attributes: []) : nil)
     }
+    /// "account/role" → its folder, kept with `folders`.
+    @ObservationIgnored private var byRole: [String: Folder] = [:]
+    /// Message id → its sign-in code (or none), so a redraw doesn't query and scan every row again.
+    @ObservationIgnored private var codes: [String: String?] = [:]
+    /// Settings › Rules & VIPs › Screen new senders, read once per change, not per message.
+    private var screenOn = UserDefaults.standard.object(forKey: "screenNewSenders") as? Bool ?? true
 
     private func isIn(_ m: MessageSummary, _ place: Place) -> Bool {
         guard focusShows(m.accountID) else { return false }
@@ -327,8 +341,11 @@ final class MailStore {
 
     /// The sign-in code in a message: from its body once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
+        if let cached = codes[m.id] { return cached }
         let body = bodies[m.id] ?? db.body(of: m)
-        return CodeDetector.find(subject: m.subject, body: body?.text ?? "", bulk: body?.unsubscribe != nil)
+        let code = CodeDetector.find(subject: m.subject, body: body?.text ?? "", bulk: body?.unsubscribe != nil)
+        codes[m.id] = code
+        return code
     }
 
     // MARK: Accounts
@@ -491,7 +508,7 @@ final class MailStore {
             let vip = screener.isVIP(m.from.email)
             if setting("findCodes", true), let code = code(for: m) {
                 guard focus?.notifies(account: m.accountID, isVIP: vip, isCode: true) ?? true else { continue }
-                if setting("codesAtNotch", true), !(focus?.darkIsland ?? false) {
+                if setting("codesAtNotch", false), !(focus?.darkIsland ?? false) {
                     Island.shared.present(.init(messageID: m.id, sender: m.from.display, account: name,
                                                 mark: account(m.accountID)?.provider.mark ?? "", code: code))
                 }
@@ -934,7 +951,7 @@ final class MailStore {
     /// nil while the sender waits in the Screener.
     func verdict(_ m: MessageSummary) -> Screener.Verdict? {
         let v = screener.verdict(for: m.from.email, firstSeen: firstSeen[m.from.email.lowercased()], known: knownPeople)
-        return v == nil && !setting("screenNewSenders", true) ? .yes : v
+        return v == nil && !screenOn ? .yes : v
     }
 
     /// Senders waiting, one each.
@@ -1045,6 +1062,15 @@ final class MailStore {
 
     /// Accounts the Focus hides stay out of the lists and counts.
     func focusShows(_ accountID: String) -> Bool { focus?.shows(account: accountID) ?? true }
+
+    /// Everyone to suggest in To, Cc and Bcc, best first: from the mail kept on this Mac.
+    func people() -> [Address] {
+        let sentBoxes = Set(accounts.compactMap { folder(.sent, of: $0.id).map { "\($0.account)/\($0.name)" } })
+        let sent = messages.filter { sentBoxes.contains("\($0.accountID)/\($0.mailbox)") }
+        let received = messages.filter { !sentBoxes.contains("\($0.accountID)/\($0.mailbox)") }
+        let own = Set(accounts.flatMap { sendAs($0).map { $0.lowercased() } })
+        return Recipients.ranked(sent: sent, received: received, own: own)
+    }
 
     // MARK: Snippets and templates (Settings › General; kept on this Mac)
 
@@ -1330,7 +1356,7 @@ final class MailStore {
             }
             await client.logout()
         }
-        if let cutoff { db.prune(before: cutoff) }
+        if let cutoff { db.prune(before: cutoff, keeping: Set(snoozed.keys)) }
         reloadMessages()
         updateSearch()
     }

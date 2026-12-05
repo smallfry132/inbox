@@ -734,7 +734,7 @@ struct MessageView: View {
                             .keyboardShortcut("u", modifiers: [.command, .shift])
                         Door(icon: store.screener.isVIP(m.from.email) ? "star.fill" : "star",
                              help: store.screener.isVIP(m.from.email) ? "Remove from VIPs" : "Add to VIPs") { store.toggleVIP(m.from.email) }
-                            .keyboardShortcut("v", modifiers: [.command, .shift])
+                            .keyboardShortcut("v", modifiers: [.command, .control])
                         Menu {
                             ForEach(store.moveTargets(for: m)) { f in Button(f.display) { store.move(m, to: f) } }
                         } label: {
