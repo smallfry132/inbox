@@ -37,6 +37,17 @@ import Testing
         #expect(CodeDetector.find(subject: "Your code", body: "© 2026 Example. Code: 3391. Price 12.50") == "3391")
     }
 
+    /// A bank's legal footer: a company code, an authorisation code, a Lithuanian postcode.
+    @Test func ignoresLegalFooters() {
+        let body = """
+            Quang Vinh, congrats on ordering your card. View card.
+            Revolut Bank UAB, company code 304580906 and authorisation code of LB002119.
+            Revolut Securities Europe UAB (company code: 305799582, address: Konstitucijos ave. 21B, Vilnius, LT-08130).
+            """
+        #expect(CodeDetector.find(subject: "Quang Vinh, congrats on ordering your card", body: body) == nil)
+        #expect(CodeDetector.find(subject: "Your code", body: "Your sign-in code is 482913. Zürich, CH-8001") == "482913")
+    }
+
     /// A newsletter with a promo code and digits inside a hex tracking id: no sign-in code.
     @Test func ignoresIdsInLinksAndWords() {
         let body = """

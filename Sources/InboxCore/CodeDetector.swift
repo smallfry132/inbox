@@ -27,7 +27,10 @@ public enum CodeDetector {
     /// Words that contain a keyword but aren't about signing in.
     static let notCodes = ["postcode", "zipcode", "zip code", "barcode", "bar code", "qr code", "qr-code", "promo code", "promocode",
                            "rabattcode", "gutscheincode", "discount code", "coupon code", "source code", "dress code", "postleitzahl",
-                           "aktionscode", "voucher code", "referral code", "empfehlungscode", "code of conduct"]
+                           "aktionscode", "voucher code", "referral code", "empfehlungscode", "code of conduct",
+                           // Company registers and banks in legal footers.
+                           "company code", "authorisation code", "authorization code", "bank code", "sort code", "tax code",
+                           "postal code", "swift code", "bic code", "registration code", "bankleitzahl"]
 
     /// The code, as written (spaces kept), or nil. `bulk`: the mail came
     /// from a mailing list (List-Unsubscribe); then the subject must say "code".
@@ -67,9 +70,10 @@ public enum CodeDetector {
 
     /// "91208 Erlangen", "D-40219": five digits before a place name.
     static func looksLikePostcode(_ r: NSRange, in ns: NSString) -> Bool {
+        // A country prefix, any country: D-40219, CH-8001, LT-08130, LV-1010.
+        let before = ns.substring(with: NSRange(location: max(0, r.location - 4), length: min(4, r.location)))
+        if (4...6).contains(r.length), before.range(of: #"(^|[^\p{L}])\p{Lu}{1,3}-$"#, options: .regularExpression) != nil { return true }
         guard r.length == 5 else { return false }
-        let before = ns.substring(with: NSRange(location: max(0, r.location - 2), length: min(2, r.location)))
-        if before.hasSuffix("D-") || before.hasSuffix("A-") || before.hasSuffix("CH-") { return true }
         let after = ns.substring(with: NSRange(location: r.upperBound, length: min(24, ns.length - r.upperBound)))
         return after.range(of: #"^ \p{Lu}\p{Ll}{2,}"#, options: .regularExpression) != nil
     }

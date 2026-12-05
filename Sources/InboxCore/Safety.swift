@@ -69,9 +69,11 @@ public enum Phishing {
         for brand in brands where wears(brand, name) {
             let joined = brand.replacingOccurrences(of: " ", with: "")
             let email = from.email.lowercased()
+            // Hide My Email relays write the real sender before "_at_": no-reply_at_revolut_com_…@icloud.com.
+            let relayed = email.components(separatedBy: "_at_").dropFirst().first.map { $0.replacingOccurrences(of: "_", with: ".") } ?? ""
             let homes = home[brand] ?? [joined]
-            if !homes.contains(where: { senderSite.contains($0) || email.contains("@" + $0) || email.contains("." + $0) })
-                && !senderSite.contains(joined) {
+            if !homes.contains(where: { senderSite.contains($0) || email.contains("@" + $0) || email.contains("." + $0) || relayed.hasPrefix($0) || relayed.contains("." + $0) })
+                && !senderSite.contains(joined) && !relayed.hasPrefix(joined) {
                 signs.append("It's signed \u{201C}\(from.name)\u{201D}, but comes from \(senderSite), not from \(brand.capitalized).")
                 break
             }

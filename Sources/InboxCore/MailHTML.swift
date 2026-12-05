@@ -23,7 +23,9 @@ public enum MailHTML {
         <!doctype html><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="\(policy)">
         <meta name="viewport" content="width=device-width">
+        <meta name="color-scheme" content="light only">
         <style>
+        :root { color-scheme: light only; }
         html { background: #fff; color: #171717; }
         body { margin: 0; font: 14px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; word-wrap: break-word; }
         img { max-width: 100%; height: auto; }

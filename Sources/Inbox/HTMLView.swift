@@ -23,6 +23,9 @@ struct HTMLView: NSViewRepresentable {
             if let view { coordinator?.measure(view) }
         }
         view.setAccessibilityLabel("Message")
+        // Mail is shown on white: a light page, so a mail's own dark-mode CSS
+        // (white text) doesn't switch on and vanish into the white card.
+        view.appearance = NSAppearance(named: .aqua)
         return view
     }
 

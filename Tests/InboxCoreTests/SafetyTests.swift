@@ -39,7 +39,9 @@ import Foundation
         #expect(Phishing.check(from: Address(name: "Volksbank Mittelhessen", email: "info@vrbank-mh.de"), html: nil, text: "").isEmpty)
         #expect(Phishing.check(from: Address(name: "Steam Deals Weekly", email: "news@games.example"), html: nil, text: "").isEmpty)
         #expect(Phishing.check(from: Address(name: "Instagram", email: "security@mail.instagram.com"), html: nil, text: "").isEmpty)
-        // Still caught.
+        // Through Hide My Email: the real sender is before "_at_".
+        #expect(Phishing.check(from: Address(name: "Revolut", email: "no-reply_at_revolut_com_b8f0@icloud.com"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "PayPal", email: "service_at_mail_paypal_de_x1@privaterelay.appleid.com"), html: nil, text: "").isEmpty)        // Still caught.
         #expect(!Phishing.check(from: Address(name: "UPS Delivery", email: "x@parcel-help.example"), html: nil, text: "").isEmpty)    }
 
     @Test func linksThatLie() {
