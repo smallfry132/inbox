@@ -38,6 +38,21 @@ public struct MessageSummary: Identifiable, Equatable, Sendable {
 }
 
 extension MessageSummary {
+    /// One made by hand: the iPhone's demo mail, tests.
+    public init(accountID: String, mailbox: String = "INBOX", uid: UInt32, from: Address, to: [Address] = [],
+                subject: String, date: Date, seen: Bool = false, flagged: Bool = false, messageID: String = "") {
+        self.accountID = accountID
+        self.mailbox = mailbox
+        self.uid = uid
+        self.from = from
+        self.to = to
+        self.subject = subject
+        self.date = date
+        self.seen = seen
+        self.flagged = flagged
+        self.messageID = messageID
+    }
+
     /// From one FETCH response's attribute list: UID, FLAGS, INTERNALDATE, ENVELOPE.
     public init?(accountID: String, mailbox: String = "INBOX", fetch attributes: [IMAPNode]) {
         var uid: UInt32?

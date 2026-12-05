@@ -77,6 +77,9 @@ the parts that aren't UI.
 
 ## 8 · iPhone, iPad, Watch, widgets
 
+- [x] Shared InboxCore, built for iOS; the app from `iOS/project.yml` (xcodegen), `./iOS/build.sh` runs it
+- [x] Step 1: add an account, the inbox with account chips and search [i1], codes copied from the list, read a mail with its code card and Verified badge [i2], swipe to archive, trash, read [i12], first run [i13]
+- Next: write and reply, threads [i11], codes notification [i3], new mail through the Mac [i4], settings [i5, i6], calendar [i7–i10], iPad [p1]
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
 - iCloud sync of settings (CloudKit, end to end encrypted)
 - New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]

@@ -14,6 +14,11 @@ public enum MailAuth {
         public var verdict: Verdict?
         /// For the amber badge: what didn't pass, in words.
         public var reasons: [String]
+
+        public init(verdict: Verdict?, reasons: [String]) {
+            self.verdict = verdict
+            self.reasons = reasons
+        }
     }
 
     /// Only the topmost header counts: the receiving provider adds its own

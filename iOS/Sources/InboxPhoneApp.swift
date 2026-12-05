@@ -20,35 +20,65 @@ extension String {
 struct RootView: View {
     @Environment(PhoneStore.self) private var store
     @State private var adding = false
+    @State private var path: [String] = []
 
     var body: some View {
         Group {
             if store.accounts.isEmpty {
                 Welcome { adding = true }
             } else {
-                NavigationStack { MailList() }
+                NavigationStack(path: $path) { MailList() }
+                    // `-demo -open`: straight to the first mail, for screenshots.
+                    .onAppear { if ProcessInfo.processInfo.arguments.contains("-open"), let first = store.visible.first { path = [first.id] } }
             }
         }
         .sheet(isPresented: $adding) { AddAccountView() }
     }
 }
 
+/// i13 · First run: what Inbox promises, then one button.
 struct Welcome: View {
     var add: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "tray").font(.system(size: 48, weight: .light)).foregroundStyle(.secondary)
-            Text("Inbox").font(.largeTitle.bold())
-            Text("Clean, fast, open source mail. No server of ours: your mail goes from your provider to this phone and nowhere else.".ui)
-                .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 32)
-            Spacer()
-            Button(action: add) {
-                Text("Add an account".ui).font(.headline).frame(maxWidth: .infinity).frame(minHeight: 50)
+        ScrollView {
+            VStack(spacing: 22) {
+                Image(systemName: "tray")
+                    .font(.system(size: 42, weight: .light)).foregroundStyle(Ink.ink)
+                    .frame(width: 104, height: 104)
+                    .background(Ink.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .padding(.top, 48)
+                VStack(spacing: 6) {
+                    Text("Inbox").font(.system(size: 32, weight: .bold))
+                    Text("Your mail, on your devices. No server of ours in between.".ui)
+                        .font(.system(size: 17)).foregroundStyle(Ink.muted).multilineTextAlignment(.center)
+                }
+                VStack(spacing: 0) {
+                    promise("key", "Passwords stay in your keychain".ui, "App passwords, never your real one. Only Inbox can read them.".ui)
+                    Divider().overlay(Ink.hairline).padding(.leading, 52)
+                    promise("eye.slash", "Senders can't watch you read".ui, "Tracking pixels blocked, remote images off until you say so.".ui)
+                    Divider().overlay(Ink.hairline).padding(.leading, 52)
+                    promise("person.crop.circle.badge.xmark", "No account to create".ui, "Your mail goes from your provider to this iPhone and nowhere else.".ui)
+                }
+                .background(Ink.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                PrimaryButton(title: "Add your mail".ui, height: 54, action: add)
             }
-            .buttonStyle(.borderedProminent)
-            .padding(.horizontal, 24).padding(.bottom, 24)
+            .padding(.horizontal, 20).padding(.bottom, 24)
         }
+        .background(Ink.ground)
+    }
+
+    private func promise(_ icon: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Ink.ink).frame(width: 24).padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 16, weight: .semibold))
+                Text(detail).font(.system(size: 14)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .accessibilityElement(children: .combine)
     }
 }

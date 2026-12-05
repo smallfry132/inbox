@@ -1,81 +1,147 @@
 import SwiftUI
 import InboxCore
 
-/// All inboxes, or one account's: newest first, pull to check for new mail.
+/// i1 · All inboxes, or one account's: account chips on top, search at the bottom, swipe to
+/// archive or mark read, codes copied right from the list.
 struct MailList: View {
     @Environment(PhoneStore.self) private var store
-    @State private var showingAccounts = false
+    @State private var showingSettings = false
 
     var body: some View {
         @Bindable var store = store
         List {
+            if store.accounts.count > 1 {
+                AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            }
             ForEach(Array(store.errors.keys.sorted()), id: \.self) { id in
                 Label("\(id): \(store.errors[id] ?? "")", systemImage: "exclamationmark.triangle")
                     .font(.footnote).foregroundStyle(.red)
             }
             ForEach(store.visible) { m in
-                NavigationLink(value: m.id) { MailRow(message: m, account: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.name : nil) }
+                NavigationLink(value: m.id) {
+                    MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
+                            code: store.code(for: m)) { store.copy($0) }
+                }
+                .navigationLinkIndicatorVisibility(.hidden)
+                .listRowSeparatorTint(Ink.hairline)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.ink)
+                    Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }.tint(.gray)
+                }
+                .swipeActions(edge: .leading) {
+                    Button { store.toggleSeen(m) } label: {
+                        Label(m.seen ? "Unread".ui : "Read".ui, systemImage: m.seen ? "envelope.badge" : "envelope.open")
+                    }
+                    .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
+                }
             }
             if store.visible.isEmpty {
-                Text(store.refreshing ? "Checking for mail…".ui : "No mail.".ui)
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                Text(store.refreshing ? "Checking for mail…".ui : store.query.isEmpty ? "No mail.".ui : "Nothing found.".ui)
+                    .foregroundStyle(Ink.muted).frame(maxWidth: .infinity).padding(.top, 40).listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
         .navigationTitle(title)
+        .navigationSubtitle(subtitle)
         .navigationDestination(for: String.self) { id in
             if let m = store.messages.first(where: { $0.id == id }) { MessageView(message: m) }
         }
+        .searchable(text: $store.query, prompt: "Search".ui)
         .refreshable { await store.refresh() }
         .task { await store.refresh() }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    Picker("Account", selection: $store.selectedAccount) {
-                        Text("All inboxes".ui).tag(String?.none)
-                        ForEach(store.accounts) { a in Text(a.email).tag(String?.some(a.id)) }
-                    }
-                } label: { Label("Accounts".ui, systemImage: "person.crop.circle") }
-            }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showingAccounts = true } label: { Label("Settings".ui, systemImage: "gearshape") }
+                Button { showingSettings = true } label: { Label("Settings".ui, systemImage: "gearshape") }
             }
         }
-        .sheet(isPresented: $showingAccounts) { AccountsView() }
+        .sheet(isPresented: $showingSettings) { AccountsView() }
     }
 
     private var title: String {
-        store.selectedAccount.flatMap { store.account($0)?.provider.name } ?? "All inboxes".ui
+        store.selectedAccount.flatMap { store.account($0)?.provider.name } ?? "Inbox".ui
+    }
+
+    /// "12 unread · updated just now"
+    private var subtitle: String {
+        let updated = store.refreshing ? "checking…".ui
+            : store.lastRefresh.map { Date().timeIntervalSince($0) < 60 ? "updated just now".ui
+                : String(format: "updated %@".ui, $0.formatted(date: .omitted, time: .shortened)) } ?? ""
+        return [String(format: "%lld unread".ui, store.unread), updated].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// "All", then each account's mark: the chosen one filled black.
+struct AccountChips: View {
+    @Environment(PhoneStore.self) private var store
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("All".ui, id: nil, name: "All inboxes".ui)
+                ForEach(store.accounts) { a in chip(a.provider.mark, id: a.id, name: a.email) }
+            }
+        }
+    }
+
+    private func chip(_ text: String, id: String?, name: String) -> some View {
+        let on = store.selectedAccount == id
+        return Button { store.selectedAccount = id } label: {
+            Text(text).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(on ? Ink.onInk : Ink.muted)
+                .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 34)
+                .background(on ? Ink.ink : Ink.chip, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 struct MailRow: View {
     let message: MessageSummary
-    let account: String?
+    let mark: String?
+    let code: String?
+    var copy: (String) -> Void = { _ in }
+    @State private var copied = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Circle().fill(message.seen ? Color.clear : Color.accentColor).frame(width: 8, height: 8).padding(.top, 6)
-                .accessibilityHidden(true)
+            // Unread: a dot and bold, never colour alone.
+            Circle().fill(message.seen ? Color.clear : Ink.ink).frame(width: 8, height: 8).padding(.top, 16)
+            Avatar(initials: message.from.initials, mark: mark)
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(message.from.display).font(.body.weight(message.seen ? .regular : .semibold)).lineLimit(1)
-                    Spacer()
-                    Text(Self.time(message.date)).font(.footnote).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(message.from.display).font(.system(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text(Self.time(message.date)).font(.system(size: 13)).foregroundStyle(Ink.muted)
                 }
-                HStack {
-                    Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                    Spacer(minLength: 4)
-                    if let account {
-                        Text(account).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
+                    .font(.system(size: 14, weight: message.seen ? .regular : .semibold))
+                    .foregroundStyle(message.seen ? Ink.body : Ink.ink)
+                    .lineLimit(2)
+                if let code {
+                    HStack(spacing: 8) {
+                        Text(Self.spaced(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).tracking(0.9)
+                            .foregroundStyle(Ink.safe)
+                        Button {
+                            copy(code)
+                            copied = true
+                        } label: {
+                            Text(copied ? "Copied".ui : "Copy".ui).font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(Ink.onInk).padding(.horizontal, 12).frame(height: 26)
+                                .background(Ink.ink, in: Capsule())
+                        }
+                        .buttonStyle(.borderless)
                     }
+                    .padding(.leading, 12).padding(.trailing, 3).frame(height: 32)
+                    .background(Ink.chip, in: Capsule())
+                    .padding(.top, 4)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(message.seen ? "" : "Unread".ui)
+        .accessibilityValue([message.seen ? "" : "unread".ui, code.map { String(format: "code %@".ui, $0) } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     static func time(_ date: Date) -> String {
@@ -83,5 +149,11 @@ struct MailRow: View {
         if cal.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
         if cal.isDateInYesterday(date) { return "Yesterday".ui }
         return date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    /// "482913" → "482 913", easier to read and type.
+    static func spaced(_ code: String) -> String {
+        guard code.count == 6, code.allSatisfy(\.isNumber) else { return code }
+        return String(code.prefix(3)) + " " + String(code.suffix(3))
     }
 }
