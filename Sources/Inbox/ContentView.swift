@@ -606,7 +606,7 @@ struct MessageList: View {
                         ForEach(store.visibleMessages) { m in
                             MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
                                        mark: store.account(m.accountID)?.provider.mark ?? "?", selection: selection,
-                                       account: store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
+                                       account: store.selectedAccount == nil && store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
                                 .id(m.id)
                                 .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
                                                         removal: .opacity.combined(with: .scale(scale: 0.97))))

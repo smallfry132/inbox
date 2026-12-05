@@ -51,7 +51,7 @@ enum Metrics {
     static let cardRadius: CGFloat = 10
     static let rowRadius: CGFloat = 9
     static let door: CGFloat = 26
-    static let pin: CGFloat = 30
+    static let pin: CGFloat = 32  // Search's tab squares
 }
 
 enum Motion {
