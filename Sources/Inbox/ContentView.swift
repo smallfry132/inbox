@@ -495,7 +495,7 @@ struct Sidebar: View {
 
     private func row(_ title: String, icon: String, count: Int, live: Bool) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 16)
+            Image(systemName: icon).frame(width: 16).accessibilityHidden(true)
             Text(title.ui)
             Spacer()
             if count > 0 { Text("\(count)").font(.system(size: 11.5)).foregroundStyle(Palette.muted).monospacedDigit() }
@@ -503,8 +503,12 @@ struct Sidebar: View {
         .font(.system(size: 13))
         .foregroundStyle(live ? Palette.ink : Palette.muted)
         .padding(.horizontal, 10)
-        .frame(height: 32)
+        .frame(minHeight: 32)
         .background(live ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
+        // The place you're in is shown by tint; say it, and what the number counts.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(live ? .isSelected : [])
+        .accessibilityValue(count > 0 ? String(format: "%lld unread".ui, count) : "")
     }
 }
 
@@ -562,6 +566,8 @@ struct MessageList: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .help("Filter: unread, flagged")
+                    .accessibilityLabel("Filter")
+                    .accessibilityValue(store.query.unread || store.query.flagged ? "On" : "Off")
                 }
                 .padding(.horizontal, 10)
                 .frame(width: 170, height: 28)
@@ -584,6 +590,8 @@ struct MessageList: View {
                                     searching = false
                                     Task { await store.open(m.id) }
                                 }
+                                // VoiceOver's "press" opens it too; a tap gesture alone it may not reach.
+                                .accessibilityAction { searching = false; Task { await store.open(m.id) } }
                                 .contextMenu { MessageActions(message: m) }
                         }
                     }
@@ -659,8 +667,19 @@ struct MessageRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(message.from.display), \(message.seen ? "" : "unread, ")\(message.subject)")
+        .accessibilityAddTraits(live ? [.isButton, .isSelected] : .isButton)
+        // Everything the row shows, in words: unread and flagged are otherwise only a dot and an icon.
+        .accessibilityLabel(Self.spoken(message, code: code))
+    }
+
+    static func spoken(_ m: MessageSummary, code: String?) -> String {
+        var parts = [m.from.display]
+        if !m.seen { parts.append("unread".ui) }
+        if m.flagged { parts.append("flagged".ui) }
+        parts.append(m.subject.isEmpty ? "(no subject)".ui : m.subject)
+        parts.append(time(m.date))
+        if let code { parts.append(String(format: "code %@".ui, code)) }
+        return parts.joined(separator: ", ")
     }
 
     static func time(_ date: Date) -> String {
@@ -744,6 +763,7 @@ struct MessageView: View {
                         .menuIndicator(.hidden)
                         .fixedSize()
                         .help("Move to…")
+                        .accessibilityLabel("Move to…")
                         Menu { SnoozeMenu(message: m) } label: {
                             Image(systemName: "moon.zzz").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.muted)
                         }
@@ -751,6 +771,7 @@ struct MessageView: View {
                         .menuIndicator(.hidden)
                         .fixedSize()
                         .help("Snooze: hide it until later")
+                        .accessibilityLabel("Snooze")
                         Divider().frame(height: 16).padding(.horizontal, 6)
                         Door(icon: "arrowshape.turn.up.left", help: "Reply") { answer(m, .reply) }
                             .keyboardShortcut("r", modifiers: .command)
@@ -1010,10 +1031,11 @@ struct NoticeToast: View {
                 .background(Palette.ink, in: Capsule())
                 .padding(.bottom, 72)
                 .task(id: notice) {
+                    // VoiceOver says it: a notice that only shows for 4 seconds is otherwise missed.
+                    AccessibilityNotification.Announcement(notice).post()
                     try? await Task.sleep(for: .seconds(4))
                     store.notice = nil
                 }
-                .accessibilityAddTraits(.updatesFrequently)
         }
     }
 }

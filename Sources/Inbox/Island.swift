@@ -38,6 +38,8 @@ final class Island {
         open = false
         withAnimation(Self.spring) { self.item = item }
         panel?.orderFrontRegardless()
+        // The panel never takes focus, so VoiceOver is told a code came.
+        AccessibilityNotification.Announcement(String(format: "Sign-in code from %@".ui, item.sender)).post()
         scheduleHide(after: 30)
     }
 
@@ -157,6 +159,10 @@ struct IslandView: View {
                 .transition(.scale(scale: 0.6, anchor: .top).combined(with: .opacity))
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Sign-in code from \(item.sender): \(item.code)")
+                // Copy, Open and Delete show on hover only; for VoiceOver they're actions here.
+                .accessibilityAction(named: "Copy Code") { island.copy(item) }
+                .accessibilityAction(named: "Open") { island.show(item) }
+                .accessibilityAction(named: "Delete") { island.delete(item) }
             }
             Spacer(minLength: 0)
         }

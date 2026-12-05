@@ -8,19 +8,24 @@ import AppKit
 enum Palette {
     static let ground = pair(1.0, 0.11)
     static let ink = pair(0.09, 0.93)
-    static let muted = pair(0.42, 0.58)
-    static let faint = pair(0.83, 0.32)
-    static let hairline = pair(0.91, 0.20)
-    static let wash = pair(0.937, 0.175)
+    // With Increase Contrast on: quiet text darker, lines and fills you can see.
+    static let muted = pair(0.42, 0.58, contrast: (0.28, 0.78))
+    static let faint = pair(0.83, 0.32, contrast: (0.60, 0.50))
+    static let hairline = pair(0.91, 0.20, contrast: (0.55, 0.55))
+    static let wash = pair(0.937, 0.175, contrast: (0.86, 0.26))
     static let hover = pair(0.965, 0.15)
     static let frame = pair(0.955, 0.075)
     static let tile = pair(0.965, 0.14)
     static let safe = tint(light: (0.08, 0.50, 0.24), dark: (0.29, 0.87, 0.50))
     static let unsafe = tint(light: (0.71, 0.33, 0.04), dark: (0.98, 0.75, 0.14))
 
-    private static func pair(_ light: CGFloat, _ dark: CGFloat) -> Color {
+    private static func pair(_ light: CGFloat, _ dark: CGFloat, contrast: (CGFloat, CGFloat)? = nil) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
-            NSColor(white: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light, alpha: 1)
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            if let contrast, NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+                return NSColor(white: isDark ? contrast.1 : contrast.0, alpha: 1)
+            }
+            return NSColor(white: isDark ? dark : light, alpha: 1)
         })
     }
 

@@ -656,3 +656,14 @@
 "Trusted: no phishing warning" = "已信任：不显示钓鱼警告";
 "Signature for %@" = "%@ 的签名";
 "Empty: the account's signature." = "留空：使用账户的签名。";
+"%lld unread" = "%lld 封未读";
+"Email address" = "电子邮件地址";
+"Filter" = "过滤";
+"IMAP port" = "IMAP 端口";
+"SMTP port" = "SMTP 端口";
+"Not the site you gave it to: possibly leaked" = "不是你提供给的网站：可能已泄露";
+"Show the mail with %@" = "显示含有 %@ 的邮件";
+"Sign-in code from %@" = "来自 %@ 的登录验证码";
+"unread" = "未读";
+"flagged" = "已加旗标";
+"code %@" = "验证码 %@";

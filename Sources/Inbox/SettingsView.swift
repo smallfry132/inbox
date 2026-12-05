@@ -156,6 +156,7 @@ struct SettingRow<Trailing: View>: View {
                 .font(.system(size: 13)).foregroundStyle(Palette.muted)
                 .frame(width: 28, height: 28)
                 .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.ui).font(.system(size: 13))
                 if !detail.isEmpty {

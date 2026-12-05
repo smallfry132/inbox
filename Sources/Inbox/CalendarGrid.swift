@@ -42,7 +42,7 @@ struct CalendarMain: View {
                 Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) } label: {
                     Image(systemName: "arrow.up.forward.app")
                 }
-                .buttonStyle(.plain).foregroundStyle(Palette.muted).help("Open Calendar")
+                .buttonStyle(.plain).foregroundStyle(Palette.muted).help("Open Calendar").accessibilityLabel("Open Calendar")
             }
             .padding(.horizontal, 20).frame(height: Metrics.strip)
             Divider().overlay(Palette.hairline)

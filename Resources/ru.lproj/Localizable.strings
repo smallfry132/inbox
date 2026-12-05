@@ -656,3 +656,14 @@
 "Trusted: no phishing warning" = "Доверенный: без предупреждения о фишинге";
 "Signature for %@" = "Подпись для %@";
 "Empty: the account's signature." = "Пусто: подпись учетной записи.";
+"%lld unread" = "Непрочитанных: %lld";
+"Email address" = "Адрес e-mail";
+"Filter" = "Фильтр";
+"IMAP port" = "Порт IMAP";
+"SMTP port" = "Порт SMTP";
+"Not the site you gave it to: possibly leaked" = "Не тот сайт, которому вы его дали: возможна утечка";
+"Show the mail with %@" = "Показать письмо с %@";
+"Sign-in code from %@" = "Код входа от %@";
+"unread" = "не прочитано";
+"flagged" = "с флажком";
+"code %@" = "код %@";

@@ -83,14 +83,14 @@ struct ComposeView: View {
                     }
                 }
                 row("To") {
-                    TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion)
+                    TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("To")
                     Button(showCopies ? "Hide Cc, Bcc" : "Cc, Bcc") { showCopies.toggle() }
                         .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
                 if showCopies {
-                    row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion) }
+                    row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc") }
                     row("Bcc") {
-                        TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion)
+                        TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Bcc")
                     }
                 }
                 if !suggestions.isEmpty {

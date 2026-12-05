@@ -63,7 +63,10 @@ struct AddressesSheet: View {
                 ForEach(r.sites, id: \.site) { s in
                     HStack {
                         Text(s.site).font(.system(size: 12.5))
-                        if s.site != r.firstSite, r.relay { Image(systemName: "exclamationmark.triangle").font(.system(size: 10)).foregroundStyle(Palette.unsafe) }
+                        if s.site != r.firstSite, r.relay {
+                            Image(systemName: "exclamationmark.triangle").font(.system(size: 10)).foregroundStyle(Palette.unsafe)
+                                .accessibilityLabel("Not the site you gave it to: possibly leaked")
+                        }
                         Spacer()
                         Text("\(s.count) · since \(s.since.formatted(date: .abbreviated, time: .omitted))")
                             .font(.system(size: 11.5)).foregroundStyle(Palette.muted)

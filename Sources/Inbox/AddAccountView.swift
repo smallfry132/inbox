@@ -34,7 +34,7 @@ struct AddAccountView: View {
             }
 
             field {
-                TextField("you@example.com", text: $email)
+                TextField("you@example.com", text: $email).accessibilityLabel("Email address")
                     .textContentType(.emailAddress)
                 if let provider {
                     Text(isCustom ? "Your own server" : "\(provider.name) · IMAP")
@@ -93,7 +93,7 @@ struct AddAccountView: View {
             GridRow {
                 label("IMAP server")
                 field {
-                    TextField("imap.example.com", text: $host)
+                    TextField("imap.example.com", text: $host).accessibilityLabel("IMAP server")
                         .onChange(of: host) { _, new in if new != provider?.imapHost { hostEdited = true } }
                 }
             }
@@ -112,15 +112,15 @@ struct AddAccountView: View {
                         if port == String(old.defaultPort) { port = String(new.defaultPort) }
                     }
                     label("Port")
-                    field { TextField("993", text: $port) }.frame(width: 80)
+                    field { TextField("993", text: $port).accessibilityLabel("IMAP port") }.frame(width: 80)
                 }
             }
             GridRow {
                 label("SMTP server")
                 HStack(spacing: 12) {
-                    field { TextField("smtp.example.com", text: $smtpHost) }
+                    field { TextField("smtp.example.com", text: $smtpHost).accessibilityLabel("SMTP server") }
                     label("Port")
-                    field { TextField("465", text: $smtpPort) }.frame(width: 80)
+                    field { TextField("465", text: $smtpPort).accessibilityLabel("SMTP port") }.frame(width: 80)
                 }
             }
             GridRow {
@@ -130,7 +130,7 @@ struct AddAccountView: View {
             }
             GridRow {
                 label("User name")
-                field { TextField(email.isEmpty ? "Same as the address" : email, text: $username) }
+                field { TextField(email.isEmpty ? "Same as the address" : email, text: $username).accessibilityLabel("User name") }
             }
         }
     }

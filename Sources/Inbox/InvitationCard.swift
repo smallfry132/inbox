@@ -72,6 +72,7 @@ struct InvitationCard: View {
                             }
                             .buttonStyle(.plain)
                             .help("Sends \(invite.organizer?.email ?? "the organizer") your answer")
+                            .accessibilityAddTraits(chosen ? .isSelected : [])
                         }
                     }
                     if invite.wantsAnswer(from: me) {

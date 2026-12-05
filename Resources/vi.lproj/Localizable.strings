@@ -656,3 +656,14 @@
 "Trusted: no phishing warning" = "Đã tin: không cảnh báo lừa đảo";
 "Signature for %@" = "Chữ ký cho %@";
 "Empty: the account's signature." = "Để trống: dùng chữ ký của tài khoản.";
+"%lld unread" = "%lld chưa đọc";
+"Email address" = "Địa chỉ email";
+"Filter" = "Bộ lọc";
+"IMAP port" = "Cổng IMAP";
+"SMTP port" = "Cổng SMTP";
+"Not the site you gave it to: possibly leaked" = "Không phải trang bạn đã cung cấp: có thể bị lộ";
+"Show the mail with %@" = "Xem thư có %@";
+"Sign-in code from %@" = "Mã đăng nhập từ %@";
+"unread" = "chưa đọc";
+"flagged" = "đã gắn cờ";
+"code %@" = "mã %@";
