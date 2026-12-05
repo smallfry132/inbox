@@ -781,3 +781,5 @@
 "Find…" = "Найти…";
 "More" = "Ещё";
 "Print…" = "Напечатать…";
+"Verified · %@" = "Проверено · %@";
+"Your provider checked that this mail really comes from %@ (DMARC, DKIM, SPF). That says who sent it, not that they're who they claim to be." = "Ваш провайдер проверил, что письмо действительно отправлено с %@ (DMARC, DKIM, SPF). Это говорит, кто его отправил, но не то, что отправитель — тот, за кого себя выдаёт.";

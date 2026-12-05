@@ -781,3 +781,5 @@
 "Find…" = "Suchen …";
 "More" = "Mehr";
 "Print…" = "Drucken …";
+"Verified · %@" = "Verifiziert · %@";
+"Your provider checked that this mail really comes from %@ (DMARC, DKIM, SPF). That says who sent it, not that they're who they claim to be." = "Dein Anbieter hat geprüft, dass diese E-Mail wirklich von %@ kommt (DMARC, DKIM, SPF). Das sagt, wer sie gesendet hat – nicht, dass der Absender ist, wer er vorgibt zu sein.";

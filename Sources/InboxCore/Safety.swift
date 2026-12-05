@@ -37,7 +37,10 @@ public enum Phishing {
     static let brands = ["paypal", "apple", "icloud", "amazon", "microsoft", "outlook", "google", "gmail", "netflix", "dhl", "dpd",
                          "ups", "fedex", "sparkasse", "volksbank", "commerzbank", "deutsche bank", "postbank", "n26",
                          "revolut", "ing", "instagram", "facebook", "whatsapp", "linkedin", "ebay", "docusign", "dropbox",
-                         "yandex", "telekom", "vodafone", "o2", "finanzamt", "elster", "coinbase", "binance"]
+                         "yandex", "telekom", "vodafone", "o2", "finanzamt", "elster", "coinbase", "binance",
+                         // Shops worn by "you've won" and survey scams.
+                         "lidl", "aldi", "rewe", "edeka", "kaufland", "ikea", "mediamarkt", "media markt", "saturn",
+                         "tchibo", "adac", "rossmann", "otto", "zalando", "temu", "shein"]
 
     /// Where a brand really sends from, besides a domain with its own name in it.
     static let home: [String: [String]] = [
@@ -46,7 +49,7 @@ public enum Phishing {
         "apple": ["apple", "icloud"], "icloud": ["apple", "icloud"], "google": ["google", "gmail", "youtube"], "gmail": ["google"],
         "instagram": ["instagram", "facebookmail", "meta"], "facebook": ["facebook", "facebookmail", "meta"],
         "whatsapp": ["whatsapp", "facebookmail", "meta"], "finanzamt": ["elster", "finanzamt"], "elster": ["elster"],
-        "o2": ["o2online", "o2.", "telefonica"], "ing": ["ing.de", "ing.com", "ing-diba", "ing."], "ups": ["ups.com", "ups."],
+        "o2": ["o2online", "o2.", "telefonica"], "aldi": ["aldi"], "media markt": ["mediamarkt"], "saturn": ["saturn.de", "mediamarkt"], "ing": ["ing.de", "ing.com", "ing-diba", "ing."], "ups": ["ups.com", "ups."],
     ]
 
     /// Two or three letters ("ups", "o2", "ing"): a sign only as the name's first word, not inside a sentence-like name.

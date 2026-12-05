@@ -869,7 +869,11 @@ struct MessageView: View {
                         if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty {
                             UnsubscribeButton(message: m, how: how)
                         }
-                        if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
+                        // A pass only says which domain sent it. With phishing signs, or in Junk, no green badge at all.
+                        if let auth = store.bodies[m.id]?.auth,
+                           auth.verdict != .verified || (store.phishing(m).isEmpty && store.folder(.junk, of: m.accountID)?.name != m.mailbox) {
+                            TrustBadge(auth: auth, domain: Leaks.site(m.from.email))
+                        }
                     }
                     if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m), sender: m.from.email) }
                     if let until = store.snoozed[m.id] {
@@ -1147,17 +1151,19 @@ struct NoticeToast: View {
 /// couldn't; nothing when it didn't say (Search's two colours).
 struct TrustBadge: View {
     let auth: MailAuth.Result
+    /// The domain that was checked: a pass proves only that this domain sent it.
+    let domain: String
     @State private var showing = false
 
     var body: some View {
         switch auth.verdict {
         case .verified:
-            Label("Verified sender", systemImage: "checkmark.shield")
+            Label(String(format: "Verified · %@".ui, domain), systemImage: "checkmark.shield")
                 .font(size: 11.5, weight: .medium)
                 .foregroundStyle(Palette.safe)
                 .padding(.horizontal, 10).frame(height: 24)
                 .background(Palette.wash, in: Capsule())
-                .help("Your provider checked that this mail really comes from the sender's domain (DMARC, DKIM, SPF).")
+                .help(String(format: "Your provider checked that this mail really comes from %@ (DMARC, DKIM, SPF). That says who sent it, not that they're who they claim to be.".ui, domain))
         case .suspicious:
             Button { showing.toggle() } label: {
                 Label("Look twice", systemImage: "exclamationmark.triangle")

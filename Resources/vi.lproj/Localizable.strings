@@ -781,3 +781,5 @@
 "Find…" = "Tìm…";
 "More" = "Thêm";
 "Print…" = "In…";
+"Verified · %@" = "Đã xác minh · %@";
+"Your provider checked that this mail really comes from %@ (DMARC, DKIM, SPF). That says who sent it, not that they're who they claim to be." = "Nhà cung cấp đã kiểm tra thư này thật sự đến từ %@ (DMARC, DKIM, SPF). Điều đó cho biết ai đã gửi, chứ không chứng minh họ đúng là người họ tự xưng.";

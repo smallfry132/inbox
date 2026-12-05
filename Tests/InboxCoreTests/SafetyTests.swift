@@ -42,7 +42,14 @@ import Foundation
         // Through Hide My Email: the real sender is before "_at_".
         #expect(Phishing.check(from: Address(name: "Revolut", email: "no-reply_at_revolut_com_b8f0@icloud.com"), html: nil, text: "").isEmpty)
         #expect(Phishing.check(from: Address(name: "PayPal", email: "service_at_mail_paypal_de_x1@privaterelay.appleid.com"), html: nil, text: "").isEmpty)        // Still caught.
-        #expect(!Phishing.check(from: Address(name: "UPS Delivery", email: "x@parcel-help.example"), html: nil, text: "").isEmpty)    }
+        #expect(!Phishing.check(from: Address(name: "UPS Delivery", email: "x@parcel-help.example"), html: nil, text: "").isEmpty)
+        // A prize scam wearing a shop, sent from a throwaway domain that passes DKIM for itself.
+        let lidl = Phishing.check(from: Address(name: "Lidl ®", email: "return@gurqzgfq.voidbanana.co.uk"), html: nil, text: "")
+        #expect(lidl.count == 1 && lidl[0].contains("voidbanana.co.uk") && lidl[0].contains("Lidl"))
+        #expect(Phishing.check(from: Address(name: "Lidl", email: "newsletter@mail.lidl.de"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "ALDI SÜD", email: "info@aldi-sued.de"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "Ottos Fahrradladen", email: "a@rad.example"), html: nil, text: "").isEmpty)   // "otto" is a word only
+    }
 
     @Test func linksThatLie() {
         let html = """

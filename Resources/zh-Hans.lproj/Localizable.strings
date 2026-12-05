@@ -781,3 +781,5 @@
 "Find…" = "查找…";
 "More" = "更多";
 "Print…" = "打印…";
+"Verified · %@" = "已验证 · %@";
+"Your provider checked that this mail really comes from %@ (DMARC, DKIM, SPF). That says who sent it, not that they're who they claim to be." = "你的邮件服务商已核实此邮件确实来自 %@（DMARC、DKIM、SPF）。这只说明是谁发送的，并不代表对方就是其自称的人。";
