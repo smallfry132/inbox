@@ -485,6 +485,16 @@ struct MessageList: View {
     @Environment(MailStore.self) private var store
     @FocusState private var searching: Bool
 
+    /// Leaves the search field for the list: the first result, or the one already open.
+    private func intoResults() {
+        searching = false
+        let shown = store.visibleMessages
+        guard let first = shown.first else { return }
+        if store.selectedMessage == nil || !shown.contains(where: { $0.id == store.selectedMessage }) {
+            Task { await store.open(first.id) }
+        }
+    }
+
     var body: some View {
         @Bindable var store = store
         VStack(spacing: 0) {
@@ -500,6 +510,10 @@ struct MessageList: View {
                     TextField("Search", text: $store.filter).textFieldStyle(.plain).font(.system(size: 12))
                         .focused($searching)
                         .onKeyPress(.escape) { store.filter = ""; searching = false; return .handled }
+                        // Into the results, as in Apple Mail: ↓ or ↩ leaves the field on the first one,
+                        // so ↑↓ and ⌘⌫ work on mail again.
+                        .onKeyPress(.downArrow) { intoResults(); return .handled }
+                        .onSubmit { intoResults() }
                         .background {
                             Button("Search") { searching = true }.keyboardShortcut("f", modifiers: [.command, .option]).hidden()
                         }
@@ -535,7 +549,10 @@ struct MessageList: View {
                                 .id(m.id)
                                 .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
                                                         removal: .opacity.combined(with: .scale(scale: 0.97))))
-                                .onTapGesture { Task { await store.open(m.id) } }
+                                .onTapGesture {
+                                    searching = false
+                                    Task { await store.open(m.id) }
+                                }
                                 .contextMenu { MessageActions(message: m) }
                         }
                     }
