@@ -654,3 +654,5 @@
 "Trust This Sender" = "Diesem Absender vertrauen";
 "Trust mail from %@?" = "E-Mails von %@ vertrauen?";
 "Trusted: no phishing warning" = "Vertraut: keine Phishing-Warnung";
+"Signature for %@" = "Signatur für %@";
+"Empty: the account's signature." = "Leer: die Signatur des Accounts.";

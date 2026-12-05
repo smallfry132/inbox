@@ -654,3 +654,5 @@
 "Trust This Sender" = "Tin người gửi này";
 "Trust mail from %@?" = "Tin thư từ %@?";
 "Trusted: no phishing warning" = "Đã tin: không cảnh báo lừa đảo";
+"Signature for %@" = "Chữ ký cho %@";
+"Empty: the account's signature." = "Để trống: dùng chữ ký của tài khoản.";

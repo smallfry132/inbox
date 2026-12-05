@@ -550,10 +550,12 @@ struct NotifyRow: View {
 
 /// An account's other addresses to send from, and its signature.
 struct SendingSettings: View {
+    let accountID: String
     @AppStorage private var aliases: String
     @AppStorage private var signature: String
 
     init(accountID: String) {
+        self.accountID = accountID
         _aliases = AppStorage(wrappedValue: "", "aliases.\(accountID)")
         _signature = AppStorage(wrappedValue: "", "signature.\(accountID)")
     }
@@ -569,6 +571,31 @@ struct SendingSettings: View {
                 .frame(width: 200, height: 54)
                 .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
                 .accessibilityLabel("Signature")
+        }
+        ForEach(AddressList.parse(aliases).map(\.email).filter { $0.contains("@") }, id: \.self) { alias in
+            AliasSignature(accountID: accountID, email: alias)
+        }
+    }
+}
+
+/// An alias's own signature; empty means the account's.
+private struct AliasSignature: View {
+    let email: String
+    @AppStorage private var signature: String
+
+    init(accountID: String, email: String) {
+        self.email = email
+        _signature = AppStorage(wrappedValue: "", MailStore.signatureKey(accountID, email))
+    }
+
+    var body: some View {
+        SettingRow(icon: "signature", title: String(format: "Signature for %@".ui, email),
+                   detail: "Empty: the account's signature.", indent: true) {
+            TextEditor(text: $signature)
+                .font(.system(size: 12.5))
+                .frame(width: 200, height: 54)
+                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
+                .accessibilityLabel(String(format: "Signature for %@".ui, email))
         }
     }
 }

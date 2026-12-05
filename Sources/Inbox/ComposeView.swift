@@ -256,14 +256,14 @@ struct ComposeView: View {
         .background(Palette.ground)
         .onAppear(perform: fill)
         .onChange(of: sender) { old, new in
-            if old.account != new.account, !old.account.isEmpty { swapSignature(store.signature(old.account), store.signature(new.account)) }
+            if old != new, !old.account.isEmpty { swapSignature(store.signature(old.account, email: old.email), store.signature(new.account, email: new.email)) }
         }
         .alert("Save as Template", isPresented: $savingTemplate) {
             TextField("Name", text: $templateName)
             Button("Save") {
                 // The text without the signature: that's added per account.
                 var body = text
-                let sig = store.signature(sender.account)
+                let sig = store.signature(sender.account, email: sender.email)
                 if !sig.isEmpty { body = body.replacingOccurrences(of: OutgoingMessage.signatureMark + sig, with: "") }
                 store.saveTemplates(store.templates + [MailTemplate(name: templateName.isEmpty ? "Untitled" : templateName, subject: subject, body: body)])
             }
@@ -368,7 +368,7 @@ struct ComposeView: View {
         bcc = m.bcc.map(Self.typed).joined(separator: ", ")
         showCopies = !m.cc.isEmpty || !m.bcc.isEmpty
         subject = m.subject
-        text = request.sign ? OutgoingMessage.signed(m.body, store.signature(request.account)) : m.body
+        text = request.sign ? OutgoingMessage.signed(m.body, store.signature(request.account, email: sender.email)) : m.body
         // A reply starts at the top of the text; a new mail or a forward at To.
         focus = m.to.isEmpty ? .to : .body
     }

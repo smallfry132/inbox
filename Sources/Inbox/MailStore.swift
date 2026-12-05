@@ -158,9 +158,18 @@ final class MailStore {
 
     // MARK: Signatures and send-from addresses (Settings › Accounts, kept on this Mac)
 
-    func signature(_ accountID: String) -> String {
-        UserDefaults.standard.string(forKey: "signature.\(accountID)")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    /// The address's own signature when it has one (an alias), else the account's.
+    func signature(_ accountID: String, email: String? = nil) -> String {
+        let d = UserDefaults.standard
+        func trimmed(_ key: String) -> String { d.string(forKey: key)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+        if let email {
+            let own = trimmed(Self.signatureKey(accountID, email))
+            if !own.isEmpty { return own }
+        }
+        return trimmed("signature.\(accountID)")
     }
+
+    static func signatureKey(_ accountID: String, _ email: String) -> String { "signature.\(accountID).\(email.lowercased())" }
 
     /// The addresses an account sends as: its own, then those added in Settings
     /// (aliases, Hide My Email addresses), as typed there.

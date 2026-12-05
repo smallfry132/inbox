@@ -654,3 +654,5 @@
 "Trust This Sender" = "Доверять этому отправителю";
 "Trust mail from %@?" = "Доверять письмам от %@?";
 "Trusted: no phishing warning" = "Доверенный: без предупреждения о фишинге";
+"Signature for %@" = "Подпись для %@";
+"Empty: the account's signature." = "Пусто: подпись учетной записи.";
