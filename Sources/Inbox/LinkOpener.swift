@@ -18,10 +18,14 @@ import InboxCore
         }
     }
 
-    /// The apps that open web pages, for the picker.
+    /// The apps that open web pages, for the picker: each browser once, though macOS may know
+    /// dozens of copies (every Xcode build of one): the copy in an Applications folder, else the first.
     static var browsers: [URL] {
-        NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
+        var seen = Set<String>()
+        return NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
             .filter { $0.pathExtension == "app" && $0 != Bundle.main.bundleURL }
+            .sorted { $0.path.contains("/Applications/") && !$1.path.contains("/Applications/") }
+            .filter { seen.insert(Bundle(url: $0)?.bundleIdentifier ?? $0.lastPathComponent).inserted }
     }
 
     static func name(of app: URL?) -> String {
