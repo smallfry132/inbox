@@ -3,9 +3,11 @@ import PackageDescription
 
 let package = Package(
     name: "Inbox",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .executable(name: "Inbox", targets: ["Inbox"]),
+        // The shared core, for the iPhone app (iOS/project.yml) to link.
+        .library(name: "InboxCore", targets: ["InboxCore"]),
     ],
     targets: [
         // Everything that isn't UI: IMAP, MIME, providers, codes, keychain.

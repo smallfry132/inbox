@@ -3,3 +3,5 @@ build/
 .DS_Store
 .swiftpm/
 *.xcodeproj/xcuserdata/
+# Made by xcodegen from iOS/project.yml.
+iOS/Inbox.xcodeproj/
