@@ -42,6 +42,7 @@ struct InboxApp: App {
             Image(systemName: n > 0 ? "tray.full" : "tray")
             if n > 0 { Text("\(n)") }
         }
+        .menuBarExtraStyle(.window)
     }
 }
 

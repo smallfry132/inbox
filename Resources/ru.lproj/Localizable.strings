@@ -605,3 +605,14 @@
 "Your own server" = "Собственный сервер";
 "Your provider checked that this mail really comes from the sender's domain (DMARC, DKIM, SPF)." = "Ваш провайдер проверил, что это письмо действительно отправлено с домена отправителя (DMARC, DKIM, SPF).";
 "Your provider couldn't verify the sender" = "Ваш провайдер не смог проверить отправителя";
+"Allowed by macOS" = "Разрешено в macOS";
+"Allow…" = "Разрешить…";
+"Inbox can't show any notification until you allow it" = "Inbox не может показывать уведомления, пока вы их не разрешите";
+"Not allowed yet" = "Пока не разрешено";
+"Nothing unread" = "Нет непрочитанных";
+"Notifications work. New mail and codes come like this." = "Уведомления работают. Новые письма и коды приходят вот так.";
+"Open Notification Settings" = "Открыть настройки уведомлений";
+"Send Test" = "Отправить тест";
+"Send a test to see how they look" = "Отправьте тест, чтобы увидеть, как они выглядят";
+"Sign-in code · %@" = "Код входа · %@";
+"Turned off in System Settings" = "Выключено в Системных настройках";

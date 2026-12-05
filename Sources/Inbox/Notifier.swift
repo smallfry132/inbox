@@ -22,6 +22,25 @@ enum Notifier {
         }
     }
 
+    /// Whether macOS lets Inbox notify: allowed, off, or not asked yet.
+    static func status() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    /// Asks again (only shows a prompt if never answered); true when allowed.
+    static func ask() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+    }
+
+    /// To check that notifications arrive at all.
+    static func test() {
+        let content = UNMutableNotificationContent()
+        content.title = "Inbox"
+        content.body = "Notifications work. New mail and codes come like this.".ui
+        content.sound = .default
+        post(content, id: "test-\(UUID().uuidString)")
+    }
+
     /// `showCode` off: the notification says a code came, not what it is.
     static func code(_ code: String, in m: MessageSummary, account: String, showCode: Bool) {
         let content = UNMutableNotificationContent()
@@ -61,6 +80,9 @@ enum Notifier {
     }
 
     private static func post(_ content: UNNotificationContent, id: String) {
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        // Logged as an error, which macOS keeps: a refusal (notifications off) was silent before.
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
+            if let error { log.error("notification refused: \(String(describing: error), privacy: .public)") }
+        }
     }
 }

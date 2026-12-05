@@ -605,3 +605,14 @@
 "Your own server" = "Dein eigener Server";
 "Your provider checked that this mail really comes from the sender's domain (DMARC, DKIM, SPF)." = "Dein Anbieter hat geprüft, dass diese E-Mail wirklich von der Domain des Absenders kommt (DMARC, DKIM, SPF).";
 "Your provider couldn't verify the sender" = "Dein Anbieter konnte den Absender nicht verifizieren";
+"Allowed by macOS" = "Von macOS erlaubt";
+"Allow…" = "Erlauben …";
+"Inbox can't show any notification until you allow it" = "Inbox kann keine Mitteilungen zeigen, bis du sie erlaubst";
+"Not allowed yet" = "Noch nicht erlaubt";
+"Nothing unread" = "Nichts ungelesen";
+"Notifications work. New mail and codes come like this." = "Mitteilungen funktionieren. Neue E-Mails und Codes kommen so an.";
+"Open Notification Settings" = "Mitteilungseinstellungen öffnen";
+"Send Test" = "Test senden";
+"Send a test to see how they look" = "Sende einen Test, um zu sehen, wie sie aussehen";
+"Sign-in code · %@" = "Anmeldecode · %@";
+"Turned off in System Settings" = "In den Systemeinstellungen ausgeschaltet";

@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import EventKit
 import Contacts
+import UserNotifications
 import InboxCore
 
 /// ⌘, — Search's settings: panes down the side, each a title, a line on
@@ -207,6 +208,31 @@ enum Appearance: String, CaseIterable {
     }
 }
 
+/// Whether macOS lets Inbox notify, the way to change it, and a test.
+struct NotificationPermissionRow: View {
+    @State private var status: UNAuthorizationStatus?
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        SettingRow(icon: status == .authorized ? "checkmark.circle" : "exclamationmark.triangle",
+                   title: status == .authorized || status == .provisional ? "Allowed by macOS"
+                       : status == .denied ? "Turned off in System Settings" : "Not allowed yet",
+                   detail: status == .authorized ? "Send a test to see how they look" : "Inbox can't show any notification until you allow it") {
+            if status == .notDetermined {
+                Button("Allow…") { Task { _ = await Notifier.ask(); status = await Notifier.status() } }
+            } else if status != .authorized && status != .provisional {
+                Button("Open Notification Settings") {
+                    let id = Bundle.main.bundleIdentifier ?? ""
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)")!)
+                }
+            }
+            Button("Send Test") { Notifier.test() }
+        }
+        .task { status = await Notifier.status() }
+        .onChange(of: phase) { Task { status = await Notifier.status() } }
+    }
+}
+
 /// Snippets (;;key while writing) and templates (saved from the compose window).
 struct WritingSettings: View {
     @Environment(MailStore.self) private var store
@@ -277,6 +303,7 @@ struct GeneralPane: View {
             SettingGroup(title: "Notifications",
                          footer: "Per account in Rules & VIPs. If none appear, allow Inbox in System Settings › Notifications.") {
                 ToggleRow(icon: "bell", title: "Notify about new mail", detail: "Sender and subject; codes have their own switches", isOn: $notifyMail, top: false)
+                NotificationPermissionRow()
             }
             SettingGroup(title: "Sidebar") {
                 ToggleRow(icon: "calendar", title: "Calendar", detail: "The calendar page under your folders", isOn: $showCalendar, top: false)

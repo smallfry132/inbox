@@ -605,3 +605,14 @@
 "Your own server" = "Máy chủ riêng của bạn";
 "Your provider checked that this mail really comes from the sender's domain (DMARC, DKIM, SPF)." = "Nhà cung cấp của bạn đã kiểm tra rằng thư này thật sự đến từ tên miền của người gửi (DMARC, DKIM, SPF).";
 "Your provider couldn't verify the sender" = "Nhà cung cấp của bạn không thể xác minh người gửi";
+"Allowed by macOS" = "Đã được macOS cho phép";
+"Allow…" = "Cho phép…";
+"Inbox can't show any notification until you allow it" = "Inbox không thể hiển thị thông báo cho đến khi bạn cho phép";
+"Not allowed yet" = "Chưa được cho phép";
+"Nothing unread" = "Không có thư chưa đọc";
+"Notifications work. New mail and codes come like this." = "Thông báo đang hoạt động. Thư mới và mã sẽ hiện như thế này.";
+"Open Notification Settings" = "Mở cài đặt Thông báo";
+"Send Test" = "Gửi thử";
+"Send a test to see how they look" = "Gửi thử để xem thông báo trông như thế nào";
+"Sign-in code · %@" = "Mã đăng nhập · %@";
+"Turned off in System Settings" = "Đã tắt trong Cài đặt hệ thống";

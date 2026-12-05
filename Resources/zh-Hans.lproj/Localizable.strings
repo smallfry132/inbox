@@ -605,3 +605,14 @@
 "Your own server" = "你自己的服务器";
 "Your provider checked that this mail really comes from the sender's domain (DMARC, DKIM, SPF)." = "你的服务商已验证此邮件确实来自发件人的域名（DMARC、DKIM、SPF）。";
 "Your provider couldn't verify the sender" = "你的服务商无法验证发件人";
+"Allowed by macOS" = "macOS 已允许";
+"Allow…" = "允许…";
+"Inbox can't show any notification until you allow it" = "在你允许之前，Inbox 无法显示任何通知";
+"Not allowed yet" = "尚未允许";
+"Nothing unread" = "没有未读邮件";
+"Notifications work. New mail and codes come like this." = "通知正常。新邮件和验证码会这样显示。";
+"Open Notification Settings" = "打开通知设置";
+"Send Test" = "发送测试";
+"Send a test to see how they look" = "发送一条测试，看看通知的样子";
+"Sign-in code · %@" = "登录验证码 · %@";
+"Turned off in System Settings" = "已在系统设置中关闭";
