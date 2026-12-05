@@ -10,6 +10,9 @@ struct CalendarMain: View {
     /// The event clicked last, shown in the panel on the right.
     @State private var selected: EKEvent?
     @State private var creating = false
+    /// Where the next page comes from: the side you stepped to, or nowhere (a fade).
+    @State private var from: Edge?
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     enum Mode: String, CaseIterable { case next = "Next", week = "Week", month = "Month" }
 
@@ -23,13 +26,16 @@ struct CalendarMain: View {
                 if mode != .next {
                     HStack(spacing: 2) {
                         Door(icon: "chevron.left", help: mode == .week ? "Previous week" : "Previous month") { step(-1) }
-                        Button("Today") { anchor = Date() }.buttonStyle(.plain).font(.system(size: 12))
+                        Button("Today") { go(to: Date()) }.buttonStyle(.plain).font(.system(size: 12))
                             .padding(.horizontal, 8).frame(height: Metrics.door)
                         Door(icon: "chevron.right", help: mode == .week ? "Next week" : "Next month") { step(1) }
                     }
                 }
                 Door(icon: "plus", help: "New event") { creating = true }
-                Picker("View", selection: $mode) {
+                Picker("View", selection: Binding(get: { mode }, set: { new in
+                    from = nil
+                    withAnimation(Motion.quick(reduce)) { mode = new }
+                })) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
@@ -40,11 +46,21 @@ struct CalendarMain: View {
             }
             .padding(.horizontal, 20).frame(height: Metrics.strip)
             Divider().overlay(Palette.hairline)
-            switch mode {
-            case .next: Agenda(model: model)
-            case .week: WeekGrid(model: model, start: weekStart, selected: $selected)
-            case .month: MonthGrid(model: model, month: anchor, selected: $selected) { day in anchor = day; mode = .week }
+            // Each week or month is its own page: stepping slides it in from that side.
+            Group {
+                switch mode {
+                case .next: Agenda(model: model)
+                case .week: WeekGrid(model: model, start: weekStart, selected: $selected)
+                case .month: MonthGrid(model: model, month: anchor, selected: $selected) { day in
+                    from = nil
+                    withAnimation(Motion.quick(reduce)) { anchor = day; mode = .week }
+                }
+                }
             }
+            .id(page)
+            .transition(from.map { reduce ? AnyTransition.opacity : .push(from: $0) } ?? .opacity)
+            .frame(maxHeight: .infinity)
+            .clipped()
         }
         // Next to the event clicked: on its right when there's room, else its left.
         .overlayPreferenceValue(SelectedEventFrame.self) { anchor in
@@ -53,9 +69,11 @@ struct CalendarMain: View {
                     let rect = g[anchor], width: CGFloat = 300, gap: CGFloat = 8
                     let x = rect.maxX + gap + width <= g.size.width - 8 ? rect.maxX + gap : max(8, rect.minX - gap - width)
                     let y = min(max(8, rect.minY), max(8, g.size.height - 380))
-                    EventDetail(event: e) { selected = nil }
+                    EventDetail(event: e) { withAnimation(Motion.quick(reduce)) { selected = nil } }
+                        .transition(.scale(scale: 0.96, anchor: x > rect.minX ? .leading : .trailing).combined(with: .opacity))
                         .offset(x: x, y: y)
-                        .transition(.opacity)
+                        .animation(Motion.glide(reduce), value: x)
+                        .animation(Motion.glide(reduce), value: y)
                 }
             }
         }
@@ -69,8 +87,8 @@ struct CalendarMain: View {
             Group {
                 Button("") { step(-1) }.keyboardShortcut(.leftArrow, modifiers: .command)
                 Button("") { step(1) }.keyboardShortcut(.rightArrow, modifiers: .command)
-                Button("") { anchor = Date() }.keyboardShortcut("t", modifiers: .command)
-                Button("") { selected = nil }.keyboardShortcut(.cancelAction)
+                Button("") { go(to: Date()) }.keyboardShortcut("t", modifiers: .command)
+                Button("") { withAnimation(Motion.quick(reduce)) { selected = nil } }.keyboardShortcut(.cancelAction)
             }
             .hidden()
         }
@@ -80,7 +98,24 @@ struct CalendarMain: View {
 
     private func step(_ n: Int) {
         guard mode != .next else { return }
-        anchor = cal.date(byAdding: mode == .week ? .weekOfYear : .month, value: n, to: anchor) ?? anchor
+        from = n > 0 ? .trailing : .leading
+        withAnimation(reduce ? nil : .easeOut(duration: 0.24)) {
+            anchor = cal.date(byAdding: mode == .week ? .weekOfYear : .month, value: n, to: anchor) ?? anchor
+        }
+    }
+
+    /// Today from wherever you are: slides from the side today lies on.
+    private func go(to day: Date) {
+        from = day > anchor ? .trailing : .leading
+        withAnimation(reduce ? nil : .easeOut(duration: 0.24)) { anchor = day }
+    }
+
+    private var page: String {
+        switch mode {
+        case .next: "next"
+        case .week: "w\(weekStart.timeIntervalSince1970)"
+        case .month: "m\(cal.dateInterval(of: .month, for: anchor)?.start.timeIntervalSince1970 ?? 0)"
+        }
     }
 
     private var title: String {
@@ -101,6 +136,7 @@ struct WeekGrid: View {
     let model: CalendarModel
     let start: Date
     @Binding var selected: EKEvent?
+    @Environment(\.accessibilityReduceMotion) private var reduce
     private let hour: CGFloat = 44
     private let gutter: CGFloat = 54
     private var cal: Calendar { Calendar.current }
@@ -215,7 +251,7 @@ struct WeekGrid: View {
     private func chip(_ e: EKEvent, line: String, time: Date? = nil, tall: Bool = false) -> some View {
         let colour = Color(cgColor: e.calendar.cgColor)
         let on = selected?.occurrenceID == e.occurrenceID
-        return Button { selected = on ? nil : e } label: {
+        return Button { withAnimation(Motion.quick(reduce)) { selected = on ? nil : e } } label: {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
                     if MeetingLink.find(in: e.url?.absoluteString, e.location, e.notes) != nil {
@@ -249,6 +285,7 @@ struct MonthGrid: View {
     let model: CalendarModel
     let month: Date
     @Binding var selected: EKEvent?
+    @Environment(\.accessibilityReduceMotion) private var reduce
     /// Double-click on a day: its week.
     var open: (Date) -> Void
     private var cal: Calendar { Calendar.current }
@@ -309,7 +346,7 @@ struct MonthGrid: View {
     private func line(_ e: EKEvent, inMonth: Bool) -> some View {
         let colour = Color(cgColor: e.calendar.cgColor)
         let on = selected?.occurrenceID == e.occurrenceID
-        return Button { selected = on ? nil : e } label: {
+        return Button { withAnimation(Motion.quick(reduce)) { selected = on ? nil : e } } label: {
             HStack(spacing: 4) {
                 if e.isAllDay {
                     Text(e.title ?? "").font(.system(size: 10.5, weight: .medium)).lineLimit(1)
@@ -317,12 +354,13 @@ struct MonthGrid: View {
                         .background(colour.opacity(on ? 0.45 : 0.22), in: RoundedRectangle(cornerRadius: 3))
                 } else {
                     Circle().fill(colour).frame(width: 6, height: 6)
-                    Text(e.title ?? "").font(.system(size: 10.5, weight: on ? .semibold : .regular)).lineLimit(1)
+                    Text(e.title ?? "").font(.system(size: 10.5)).lineLimit(1)
                     Spacer(minLength: 0)
                 }
             }
-            .padding(.horizontal, on && !e.isAllDay ? 3 : 0)
-            .background(on && !e.isAllDay ? colour.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 3))
+            // Selected: a wash behind, nothing that moves or reflows.
+            .padding(.horizontal, e.isAllDay ? 0 : 3)
+            .background(on && !e.isAllDay ? colour.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 3))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -351,6 +389,10 @@ struct EventDetail: View {
                     Text(event.calendar.title).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
                 Spacer()
+                Door(icon: "arrow.up.forward.app", help: "Open in Calendar") {
+                    let id = event.calendarItemIdentifier.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+                    if let url = URL(string: "ical://ekevent/\(id)?method=show&options=more") { NSWorkspace.shared.open(url) }
+                }
                 Door(icon: "xmark", help: "Close (esc)", action: close)
             }
             if let join {
@@ -365,21 +407,30 @@ struct EventDetail: View {
             }
             Label(when, systemImage: "clock").font(.system(size: 12.5))
             if event.hasRecurrenceRules { Label("Repeats", systemImage: "repeat").font(.system(size: 12.5)) }
-            if let place = event.location, !place.isEmpty, MeetingLink.find(in: place) == nil {
-                Label(place, systemImage: "mappin.and.ellipse").font(.system(size: 12.5)).lineLimit(3).textSelection(.enabled)
+            if let place = event.location?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty, MeetingLink.find(in: place) == nil {
+                // A place that's only a link shows as the site, not the whole address.
+                if let url = URL(string: place), url.scheme?.hasPrefix("http") == true, let host = url.host {
+                    Button { LinkOpener.open(url) } label: {
+                        Label(host.replacingOccurrences(of: "www.", with: ""), systemImage: "link")
+                    }
+                    .buttonStyle(.link).font(.system(size: 12.5)).help(place)
+                } else {
+                    Label(place, systemImage: "mappin.and.ellipse").font(.system(size: 12.5)).lineLimit(3).textSelection(.enabled)
+                }
             }
             if let people = event.attendees, !people.isEmpty {
                 Label("\(people.count) invited", systemImage: "person.2").font(.system(size: 12.5))
                     .help(people.compactMap(\.name).joined(separator: ", "))
             }
-            if let url = event.url, join == nil {
+            if let url = event.url, join == nil, url.absoluteString != event.location {
                 Button { LinkOpener.open(url) } label: { Label(url.host ?? url.absoluteString, systemImage: "link") }
                     .buttonStyle(.link).font(.system(size: 12.5))
             }
             if let notes = event.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
-                ScrollView { Text(notes).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)
+                ScrollView { Text(Self.readable(notes)).font(.system(size: 12)).foregroundStyle(Palette.muted).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading) }
                     .frame(maxHeight: 140)
+                    .environment(\.openURL, OpenURLAction { LinkOpener.open($0); return .handled })
             }
             HStack {
                 Button("Edit") { editing = true }
@@ -387,10 +438,6 @@ struct EventDetail: View {
                     Button("Propose New Time") { proposing = invite }
                 }
                 Spacer()
-                Button("Open in Calendar") {
-                    let id = event.calendarItemIdentifier.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
-                    if let url = URL(string: "ical://ekevent/\(id)?method=show&options=more") { NSWorkspace.shared.open(url) }
-                }
             }
             .font(.system(size: 12))
         }
@@ -404,6 +451,30 @@ struct EventDetail: View {
         .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+    }
+
+    /// Notes as calendars write them: entities decoded, each link shortened
+    /// to its site and clickable.
+    static func readable(_ notes: String) -> AttributedString {
+        var text = notes
+        for (k, v) in ["&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'", "&nbsp;": " "] {
+            text = text.replacingOccurrences(of: k, with: v)
+        }
+        var out = AttributedString()
+        let ns = text as NSString
+        var last = 0
+        let links = (try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue))?
+            .matches(in: text, range: NSRange(location: 0, length: ns.length)) ?? []
+        for m in links {
+            guard let url = m.url, url.scheme?.hasPrefix("http") == true else { continue }
+            out += AttributedString(ns.substring(with: NSRange(location: last, length: m.range.location - last)))
+            var link = AttributedString((url.host ?? "link").replacingOccurrences(of: "www.", with: "") + (url.path.count > 1 ? "/…" : ""))
+            link.link = url
+            out += link
+            last = m.range.upperBound
+        }
+        out += AttributedString(ns.substring(from: last))
+        return out
     }
 
     private var when: String {
