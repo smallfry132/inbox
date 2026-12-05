@@ -813,8 +813,12 @@ struct MessageView: View {
                         ScreenerCard(message: m)
                     }
                     if let body = store.bodies[m.id] {
+                        let bookings = body.html.map(Reservations.find(inHTML:)) ?? []
                         if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
                             InvitationCard(invite: invite, message: m)
+                        } else if !bookings.isEmpty {
+                            // A flight, hotel stay, table…: its own card, better than loose dates.
+                            ForEach(Array(bookings.enumerated()), id: \.offset) { _, r in ReservationCard(reservation: r, message: m) }
                         } else if findDates {
                             DateChips(message: m, text: body.text)
                         }
@@ -851,6 +855,17 @@ struct MessageView: View {
                             .contextMenu {
                                 Button("Open") { store.openAttachment(name, of: m) }
                                 Button("Show in Finder") { store.openAttachment(name, of: m, reveal: true) }
+                            }
+                            // A ticket or boarding pass: to Wallet on the iPhone.
+                            if name.lowercased().hasSuffix(".pkpass") {
+                                Menu {
+                                    Button("Send to iPhone with AirDrop") { store.addToWallet(name, of: m, viaAirDrop: true) }
+                                    Button("Open on This Mac") { store.addToWallet(name, of: m, viaAirDrop: false) }
+                                } label: {
+                                    Label("Add to Wallet", systemImage: "wallet.pass")
+                                }
+                                .fixedSize()
+                                .help("AirDrop it to your iPhone: Wallet there asks to add it")
                             }
                         }
                         if !thread.isEmpty { Conversation(messages: thread) }

@@ -674,3 +674,13 @@
 "Larger" = "Больше";
 "Even Larger" = "Еще больше";
 "Largest" = "Самый крупный";
+"Add to Wallet" = "Добавить в Wallet";
+"After you copy a code, its mail moves to Trash 20 seconds later, as Apple does" = "После копирования кода письмо через 20 секунд перемещается в Корзину, как у Apple";
+"AirDrop it to your iPhone: Wallet there asks to add it" = "Отправьте на iPhone через AirDrop: Wallet там предложит добавить";
+"Booking %@" = "Бронирование %@";
+"Code copied. The mail goes to Trash in 20 seconds." = "Код скопирован. Через 20 секунд письмо переместится в Корзину.";
+"Delete after use" = "Удалять после использования";
+"Flight %@" = "Рейс %@";
+"Open on This Mac" = "Открыть на этом Mac";
+"Send to iPhone with AirDrop" = "Отправить на iPhone через AirDrop";
+"Stay at %@" = "Проживание: %@";

@@ -674,3 +674,13 @@
 "Larger" = "较大";
 "Even Larger" = "更大";
 "Largest" = "最大";
+"Add to Wallet" = "添加到钱包";
+"After you copy a code, its mail moves to Trash 20 seconds later, as Apple does" = "拷贝验证码后，邮件会在 20 秒后移到废纸篓，与 Apple 的做法相同";
+"AirDrop it to your iPhone: Wallet there asks to add it" = "用隔空投送发送到 iPhone：iPhone 上的钱包会询问是否添加";
+"Booking %@" = "预订 %@";
+"Code copied. The mail goes to Trash in 20 seconds." = "验证码已拷贝。邮件将在 20 秒后移到废纸篓。";
+"Delete after use" = "使用后删除";
+"Flight %@" = "航班 %@";
+"Open on This Mac" = "在这台 Mac 上打开";
+"Send to iPhone with AirDrop" = "用隔空投送发送到 iPhone";
+"Stay at %@" = "入住 %@";

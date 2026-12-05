@@ -674,3 +674,13 @@
 "Larger" = "Lớn hơn";
 "Even Larger" = "Lớn hơn nữa";
 "Largest" = "Lớn nhất";
+"Add to Wallet" = "Thêm vào Ví";
+"After you copy a code, its mail moves to Trash 20 seconds later, as Apple does" = "Sau khi bạn sao chép mã, thư sẽ chuyển vào Thùng rác sau 20 giây, giống như Apple";
+"AirDrop it to your iPhone: Wallet there asks to add it" = "Gửi qua AirDrop đến iPhone: Ví trên iPhone sẽ hỏi để thêm";
+"Booking %@" = "Đặt chỗ %@";
+"Code copied. The mail goes to Trash in 20 seconds." = "Đã sao chép mã. Thư sẽ vào Thùng rác sau 20 giây.";
+"Delete after use" = "Xóa sau khi dùng";
+"Flight %@" = "Chuyến bay %@";
+"Open on This Mac" = "Mở trên máy Mac này";
+"Send to iPhone with AirDrop" = "Gửi đến iPhone qua AirDrop";
+"Stay at %@" = "Lưu trú tại %@";

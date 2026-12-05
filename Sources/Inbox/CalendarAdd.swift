@@ -54,6 +54,75 @@ struct DateChips: View {
     }
 }
 
+/// A booking found in the mail: a flight, a hotel stay, a table… with its
+/// times in your zone, and Add to Calendar.
+struct ReservationCard: View {
+    let reservation: Reservation
+    let message: MessageSummary
+    @State private var adding = false
+
+    var body: some View {
+        let r = reservation
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: Self.icon(r.kind))
+                .font(size: 15).foregroundStyle(Palette.muted)
+                .frame(width: 32, height: 32)
+                .background(Palette.ground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(r.title).font(size: 13.5, weight: .semibold)
+                Text(Self.when(r)).font(size: 12.5)
+                if let place = r.location { Text(place).font(size: 12).foregroundStyle(Palette.muted).lineLimit(2) }
+                if let c = r.confirmation {
+                    Text(String(format: "Booking %@".ui, c)).font(size: 12).foregroundStyle(Palette.muted).textSelection(.enabled)
+                }
+            }
+            Spacer(minLength: 8)
+            Button("Add to Calendar") { adding = true }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .sheet(isPresented: $adding) {
+            AddEventView(found: FoundDate(text: r.title, start: r.start, allDay: r.allDay, zone: r.zone), message: message,
+                         title0: Self.calendarTitle(r), end: r.end, location: r.location, note: r.confirmation.map { String(format: "Booking %@".ui, $0) })
+        }
+    }
+
+    static func icon(_ kind: Reservation.Kind) -> String {
+        switch kind {
+        case .flight: "airplane"
+        case .hotel: "bed.double"
+        case .event: "ticket"
+        case .train: "tram"
+        case .bus: "bus"
+        case .restaurant: "fork.knife"
+        }
+    }
+
+    /// "Stay at Hotel Alfama Lisboa", "Flight LH 1234 BER → LIS".
+    static func calendarTitle(_ r: Reservation) -> String {
+        switch r.kind {
+        case .hotel: String(format: "Stay at %@".ui, r.title)
+        case .flight: String(format: "Flight %@".ui, r.title)
+        default: r.title
+        }
+    }
+
+    /// In your time: "Fri 18 Dec, 10:45 – 14:20", or "Fri 18 Dec – Sun 27 Dec" for a stay.
+    static func when(_ r: Reservation) -> String {
+        if r.allDay {
+            let day = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            return r.end.map { "\(r.start.formatted(day)) – \($0.formatted(day))" } ?? r.start.formatted(day)
+        }
+        let start = r.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+        guard let end = r.end else { return start }
+        let sameDay = Calendar.current.isDate(r.start, inSameDayAs: end)
+        return "\(start) – \(sameDay ? end.formatted(date: .omitted, time: .shortened) : end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))"
+    }
+}
+
 /// The event, checked before it goes into Calendar: title, time (yours,
 /// and as written), length, alert.
 struct AddEventView: View {
@@ -64,9 +133,13 @@ struct AddEventView: View {
     var title0: String? = nil
     var end: Date? = nil
     var location: String? = nil
+    /// Added to the event's notes: a booking number.
+    var note: String? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var start = Date()
+    /// All-day events over several days: a hotel stay, check-in to check-out.
+    @State private var lastDay = Date()
     @State private var minutes = 60
     @State private var allDay = false
     @State private var alert = UserDefaults.standard.object(forKey: "eventAlert") as? Bool ?? true
@@ -79,6 +152,9 @@ struct AddEventView: View {
             TextField("Title", text: $title).textFieldStyle(.roundedBorder)
             Toggle("All day", isOn: $allDay)
             DatePicker("Starts", selection: $start, displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
+            if allDay {
+                DatePicker("Ends", selection: $lastDay, in: start..., displayedComponents: [.date])
+            }
             if !allDay {
                 Picker("Length", selection: $minutes) {
                     ForEach(Array(Set([15, 30, 45, 60, 90, 120, minutes])).sorted(), id: \.self) { Text($0 < 60 ? "\($0) min" : "\(Double($0) / 60, specifier: "%.4g") h").tag($0) }
@@ -110,6 +186,7 @@ struct AddEventView: View {
             title = title0 ?? (message?.subject ?? "").replacingOccurrences(of: #"^(re|fwd?|aw|wg):\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
             start = found.start
             allDay = found.allDay
+            lastDay = (found.allDay ? end : nil) ?? found.start
             if let end, end > found.start { minutes = max(5, Int(end.timeIntervalSince(found.start) / 60)) }
         }
     }
@@ -128,10 +205,11 @@ struct AddEventView: View {
             event.title = title
             event.isAllDay = allDay
             event.startDate = start
-            event.endDate = allDay ? start : start.addingTimeInterval(TimeInterval(minutes * 60))
+            event.endDate = allDay ? max(start, lastDay) : start.addingTimeInterval(TimeInterval(minutes * 60))
             if let zone = found.zone, !allDay { event.timeZone = zone }
             event.location = location
-            if let message { event.notes = "From \(message.from.display) <\(message.from.email)>, \u{201C}\(message.subject)\u{201D}" }
+            let from = message.map { "From \($0.from.display) <\($0.from.email)>, \u{201C}\($0.subject)\u{201D}" }
+            event.notes = [note, from].compactMap { $0 }.joined(separator: "\n")
             if alert, !allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
             event.calendar = events.defaultCalendarForNewEvents
             try events.save(event, span: .thisEvent)

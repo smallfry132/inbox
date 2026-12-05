@@ -674,3 +674,13 @@
 "Larger" = "Größer";
 "Even Larger" = "Noch größer";
 "Largest" = "Am größten";
+"Add to Wallet" = "Zu Wallet hinzufügen";
+"After you copy a code, its mail moves to Trash 20 seconds later, as Apple does" = "Nach dem Kopieren eines Codes kommt die E-Mail 20 Sekunden später in den Papierkorb, wie bei Apple";
+"AirDrop it to your iPhone: Wallet there asks to add it" = "Per AirDrop ans iPhone: Wallet fragt dort, ob es hinzugefügt werden soll";
+"Booking %@" = "Buchung %@";
+"Code copied. The mail goes to Trash in 20 seconds." = "Code kopiert. Die E-Mail kommt in 20 Sekunden in den Papierkorb.";
+"Delete after use" = "Nach Verwendung löschen";
+"Flight %@" = "Flug %@";
+"Open on This Mac" = "Auf diesem Mac öffnen";
+"Send to iPhone with AirDrop" = "Per AirDrop ans iPhone senden";
+"Stay at %@" = "Aufenthalt: %@";

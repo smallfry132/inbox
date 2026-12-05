@@ -225,22 +225,45 @@ final class MailStore {
     func openAttachment(_ name: String, of m: MessageSummary, reveal: Bool = false) {
         Task {
             do {
-                let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
-                guard let data = MIME.attachment(named: name, in: raw) else { throw IMAPError.badInput("\(name) isn't in this mail any more.") }
-                let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                    .appendingPathComponent("Inbox/Attachments/\(UUID().uuidString)", isDirectory: true)
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                var file = folder.appendingPathComponent(MIME.safeFileName(name))
-                try data.write(to: file, options: .atomic)
-                var values = URLResourceValues()
-                values.quarantineProperties = [kLSQuarantineAgentNameKey as String: "Inbox",
-                                               kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload]
-                try file.setResourceValues(values)
+                let file = try await savedAttachment(name, of: m)
                 if reveal { NSWorkspace.shared.activateFileViewerSelecting([file]) } else { NSWorkspace.shared.open(file) }
             } catch {
                 notice = "Couldn't open \(name): \(error.localizedDescription)"
             }
         }
+    }
+
+    /// A ticket (.pkpass) to Wallet: AirDropped to the iPhone, whose Wallet asks to add it,
+    /// or opened on the Mac.
+    func addToWallet(_ name: String, of m: MessageSummary, viaAirDrop: Bool) {
+        Task {
+            do {
+                let file = try await savedAttachment(name, of: m)
+                if viaAirDrop, let airDrop = NSSharingService(named: .sendViaAirDrop), airDrop.canPerform(withItems: [file]) {
+                    airDrop.perform(withItems: [file])
+                } else {
+                    NSWorkspace.shared.open(file)
+                }
+            } catch {
+                notice = "Couldn't open \(name): \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// The attachment fetched whole and written to Inbox's cache, marked as a download.
+    private func savedAttachment(_ name: String, of m: MessageSummary) async throws -> URL {
+        let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+        guard let data = MIME.attachment(named: name, in: raw) else { throw IMAPError.badInput("\(name) isn't in this mail any more.") }
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Inbox/Attachments/\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var file = folder.appendingPathComponent(MIME.safeFileName(name))
+        try data.write(to: file, options: .atomic)
+        var values = URLResourceValues()
+        values.quarantineProperties = [kLSQuarantineAgentNameKey as String: "Inbox",
+                                       kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload]
+        try file.setResourceValues(values)
+        return file
     }
 
     /// The conversation a message belongs to, newest first, it included.
@@ -553,7 +576,14 @@ final class MailStore {
     func copyCode(_ code: String, from id: String) {
         Clipboard.copyConcealed(code)
         Notifier.withdraw(id)
-        if setting("deleteAfterCopy", false), let m = messages.first(where: { $0.id == id }) { delete(m) }
+        // Delete after use, as Apple does: to Trash (never for good), a little later,
+        // so the code can be pasted first and the mail doesn't vanish while it's read.
+        guard setting("deleteAfterCopy", false), let m = messages.first(where: { $0.id == id }), !deletesForGood(m) else { return }
+        notice = "Code copied. The mail goes to Trash in 20 seconds.".ui
+        Task {
+            try? await Task.sleep(for: .seconds(20))
+            if let still = messages.first(where: { $0.id == id }) { delete(still) }
+        }
     }
 
     func delete(id: String) {

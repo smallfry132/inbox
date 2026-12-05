@@ -617,7 +617,7 @@ struct CodesPane: View {
             ToggleRow(icon: "bell", title: "Notify with a Copy button", isOn: $notifyCodes, indent: true, disabled: !findCodes)
             ToggleRow(icon: "eye", title: "Show the code in the notification", detail: "Off: it says a code came, not what it is",
                       isOn: $codeInNotification, indent: true, disabled: !findCodes || !notifyCodes)
-            ToggleRow(icon: "trash", title: "Move the mail to Trash after copying", detail: "As Apple Mail does", isOn: $deleteAfterCopy, indent: true, disabled: !findCodes)
+            ToggleRow(icon: "trash", title: "Delete after use", detail: "After you copy a code, its mail moves to Trash 20 seconds later, as Apple does", isOn: $deleteAfterCopy, indent: true, disabled: !findCodes)
         }
     }
 }
