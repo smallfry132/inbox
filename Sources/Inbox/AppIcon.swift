@@ -1,8 +1,8 @@
 import SwiftUI
 import AppKit
 
-/// Inbox's mark, after Search's: Search's pill, its 608 × 276 canvas and
-/// its place on the plate, with an i cut out where Search has its S.
+/// Inbox's mark: an envelope with its flap cut in, drawn in Search's way
+/// (one ink shape on a white plate, Apple's corners).
 /// The bundled icon is Icon/Inbox.icon (Icon Composer); this drawing makes
 /// the choices in Settings › Look.
 enum AppIcon: String, CaseIterable, Identifiable {
@@ -41,7 +41,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The i's dot in colour: the green of a found code.
+    /// The flap in colour: the green of a found code.
     var dot: Color? {
         switch self {
         case .signal: Self.hex(0x14803D)
@@ -68,7 +68,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
 }
 
 /// The macOS icon grid: an 824-point plate on a 1024 canvas, Apple's
-/// 22.37 % corners, the mark 75.4 % of the plate wide.
+/// 22.37 % corners, the envelope 61 % of the plate wide.
 struct AppIconView: View {
     let icon: AppIcon
     let size: CGFloat
@@ -83,28 +83,34 @@ struct AppIconView: View {
                 .overlay(RoundedRectangle(cornerRadius: plate * 0.2237, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: max(1, plate / 400)))
                 .shadow(color: .black.opacity(margin ? 0.22 : 0), radius: size * 0.012, y: size * 0.01)
                 .frame(width: plate, height: plate)
-            Mark(icon: icon).frame(width: plate * 0.754, height: plate * 0.754 * 276 / 608)
+            Envelope(icon: icon).frame(width: plate * 0.607, height: plate * 0.607 * 360 / 520)
         }
         .frame(width: size, height: size)
     }
 
-    struct Mark: View {
+    /// The same drawing as Icon/Inbox.icon/Assets/envelope.svg: a 520 × 360
+    /// envelope, its flap cut as a band.
+    struct Envelope: View {
         let icon: AppIcon
         var body: some View {
             Canvas { ctx, s in
-                let k = s.width / 608
-                func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * k, y: y * k, width: w * k, height: h * k) }
-                var path = Path(roundedRect: r(0, 0, 607.104, 275.321), cornerRadius: 137.66 * k, style: .circular)
-                let dot = Path(ellipseIn: r(117, 53, 42, 42))
-                let stem = Path(roundedRect: r(123, 110, 30, 112), cornerRadius: 15 * k, style: .circular)
-                path.addPath(dot)
-                path.addPath(stem)
-                if icon == .outline {
-                    ctx.stroke(path, with: .color(icon.mark), lineWidth: 14 * k)
-                } else {
-                    ctx.fill(path, with: .color(icon.mark), style: FillStyle(eoFill: true))
+                let k = s.width / 520
+                let body = Path(roundedRect: CGRect(x: 0, y: 0, width: 520 * k, height: 360 * k), cornerRadius: 88 * k, style: .continuous)
+                var flap = Path()
+                flap.addLines([CGPoint(x: 78 * k, y: 76 * k), CGPoint(x: 260 * k, y: 210 * k), CGPoint(x: 442 * k, y: 76 * k)])
+                let band = flap.strokedPath(StrokeStyle(lineWidth: 34 * k, lineCap: .round, lineJoin: .round))
+                ctx.drawLayer { c in
+                    if icon == .outline {
+                        c.stroke(body, with: .color(icon.mark), lineWidth: 24 * k)
+                        c.stroke(flap, with: .color(icon.mark), style: StrokeStyle(lineWidth: 24 * k, lineCap: .round, lineJoin: .round))
+                    } else {
+                        c.fill(body, with: .color(icon.mark))
+                        c.blendMode = .destinationOut
+                        c.fill(band, with: .color(.black))
+                    }
                 }
-                if let colour = icon.dot { ctx.fill(dot, with: .color(colour)) }
+                // Signal and Night: the flap in the green of a found code.
+                if let dot = icon.dot { ctx.fill(band, with: .color(dot)) }
             }
         }
     }
