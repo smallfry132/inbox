@@ -137,7 +137,23 @@ final class MailStore {
 
     func forward(_ m: MessageSummary) {
         guard let account = account(m.accountID) else { return }
-        composing = ComposeRequest(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account, answering: m)))
+        let hasFiles = !(bodies[m.id]?.attachments.isEmpty ?? true)
+        composing = ComposeRequest(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account, answering: m)),
+                                   forwarding: hasFiles ? m : nil)
+    }
+
+    /// A mail's attachments, fetched whole and kept for sending, for a forward.
+    func forwardedAttachments(of m: MessageSummary) async throws -> [URL] {
+        let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+        let names = bodies[m.id]?.attachments ?? MIME.body(of: raw).attachments
+        return try names.compactMap { name in
+            guard let data = MIME.attachment(named: name, in: raw) else { return nil }
+            let folder = Self.outgoingFiles.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent(MIME.safeFileName(name))
+            try data.write(to: file, options: .atomic)
+            return file
+        }
     }
 
     // MARK: Signatures and send-from addresses (Settings › Accounts, kept on this Mac)
@@ -873,6 +889,7 @@ final class MailStore {
 
     /// Signs the mail pretends to be someone else; worked out once per mail.
     func phishing(_ m: MessageSummary) -> [String] {
+        if genuine.contains(m.from.email.lowercased()) { return [] }
         if let known = phishingSigns[m.id] { return known }
         guard let body = bodies[m.id] else { return [] }
         let signs = Phishing.check(from: m.from, html: body.html, text: body.text)
@@ -916,9 +933,18 @@ final class MailStore {
             do { try queue(mail, account: account); done(); notice = "Unsubscribe mail is in the Outbox." }
             catch { notice = error.localizedDescription }
         } else if let page = how.web {
+            // Only their page knows whether it worked: not marked as left until it shows.
             LinkOpener.open(page)
-            done()
+            notice = String(format: "Finish on %@'s page; Inbox can't tell from here whether it worked.".ui, Leaks.site(m.from.email))
         }
+    }
+
+    /// Senders you said are genuine: no phishing warning for them again.
+    private(set) var genuine: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "genuineSenders") ?? [])
+
+    func trust(_ email: String, _ on: Bool = true) {
+        if on { genuine.insert(email.lowercased()) } else { genuine.remove(email.lowercased()) }
+        UserDefaults.standard.set(Array(genuine), forKey: "genuineSenders")
     }
 
     static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
@@ -1449,4 +1475,6 @@ struct ComposeRequest: Identifiable {
     var message: OutgoingMessage
     /// Add the account's signature; not to a mail taken back from the Outbox, which has it.
     var sign = true
+    /// A forward: this mail's attachments are fetched and added once compose is open.
+    var forwarding: MessageSummary? = nil
 }

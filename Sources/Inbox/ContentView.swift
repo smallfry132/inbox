@@ -777,7 +777,7 @@ struct MessageView: View {
                         }
                         if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
                     }
-                    if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m)) }
+                    if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m), sender: m.from.email) }
                     if let until = store.snoozed[m.id] {
                         HStack {
                             Label("Snoozed until \(until.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).hour().minute()))", systemImage: "moon.zzz")
@@ -1226,15 +1226,30 @@ struct UnsubscribeButton: View {
 
 /// "This mail may not be from who it says": each sign in a sentence.
 struct PhishingCard: View {
+    @Environment(MailStore.self) private var store
     let signs: [String]
+    var sender: String = ""
+    @State private var confirming = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("This mail may not be from who it says", systemImage: "exclamationmark.triangle.fill")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.unsafe)
             ForEach(signs, id: \.self) { Text("• " + $0).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
-            Text("Don't enter passwords or payment details from its links. If in doubt, open the site yourself.")
-                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Don't enter passwords or payment details from its links. If in doubt, open the site yourself.")
+                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Spacer(minLength: 8)
+                if !sender.isEmpty {
+                    Button("It's Genuine…") { confirming = true }.controlSize(.small)
+                }
+            }
+        }
+        .confirmationDialog(String(format: "Trust mail from %@?".ui, sender), isPresented: $confirming) {
+            Button("Trust This Sender") { store.trust(sender) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Inbox won't warn about this address again. Only do this if you know the sender really writes from it.")
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

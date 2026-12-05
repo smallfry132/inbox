@@ -646,3 +646,11 @@
 "Into %@" = "На: %@";
 "Translate into" = "Переводить на";
 "Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Язык вашего Mac: кнопка «Перевести» есть только у писем на других языках. Другой язык: у всех писем не на нем.";
+"Adding the attachments…" = "Добавление вложений…";
+"Couldn't add the attachments: %@" = "Не удалось добавить вложения: %@";
+"Finish on %@'s page; Inbox can't tell from here whether it worked." = "Завершите на странице %@; Inbox не может отсюда узнать, получилось ли.";
+"Inbox won't warn about this address again. Only do this if you know the sender really writes from it." = "Inbox больше не будет предупреждать об этом адресе. Делайте это, только если точно знаете, что отправитель пишет с него.";
+"It's Genuine…" = "Это настоящее…";
+"Trust This Sender" = "Доверять этому отправителю";
+"Trust mail from %@?" = "Доверять письмам от %@?";
+"Trusted: no phishing warning" = "Доверенный: без предупреждения о фишинге";

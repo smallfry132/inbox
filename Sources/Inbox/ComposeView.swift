@@ -28,6 +28,10 @@ struct ComposeView: View {
     /// Everyone in your mail, best first, for the address suggestions.
     @State private var people: [Address] = []
     @State private var confirmNoReply = false
+    /// A forward's attachments being fetched; Send waits for them.
+    @State private var addingForwarded = false
+    /// Closed (sent or cancelled): files that arrive after are deleted, not left behind.
+    @State private var closed = false
 
     enum Field { case to, cc, bcc, subject, body }
 
@@ -111,10 +115,14 @@ struct ComposeView: View {
                     .accessibilityLabel("Suggested people")
                 }
                 row("Subject") { TextField("", text: $subject).focused($focus, equals: .subject).accessibilityLabel("Subject") }
-                if !attachments.isEmpty {
+                if !attachments.isEmpty || addingForwarded {
                     row("Files") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
+                                if addingForwarded {
+                                    ProgressView().controlSize(.small)
+                                    Text("Adding the attachments…").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                }
                                 ForEach(attachments, id: \.self) { url in
                                     HStack(spacing: 4) {
                                         Image(systemName: "paperclip").foregroundStyle(Palette.muted)
@@ -215,7 +223,7 @@ struct ComposeView: View {
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 .help(followUp > 0 ? "Reminds you in \(followUp) day\(followUp == 1 ? "" : "s") if nobody answers" : "Remind me if no reply")
-                Button("Cancel") { store.dropAttachments(attachments); dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { closed = true; store.dropAttachments(attachments); dismiss() }.keyboardShortcut(.cancelAction)
                 Menu {
                     ForEach(Self.laterChoices(), id: \.title) { c in Button(c.title) { send(at: c.date) } }
                     Divider()
@@ -231,6 +239,7 @@ struct ComposeView: View {
                     .padding(14)
                 }
                 Button("Send") { if noReply.isEmpty { send() } else { confirmNoReply = true } }
+                    .disabled(addingForwarded)
                     .keyboardShortcut(.return, modifiers: .command)
                     .confirmationDialog("Send to an address that doesn't take replies?", isPresented: $confirmNoReply) {
                         Button("Send Anyway") { send() }
@@ -339,6 +348,18 @@ struct ComposeView: View {
 
     private func fill() {
         people = store.people()
+        if let original = request.forwarding {
+            addingForwarded = true
+            Task {
+                do {
+                    let files = try await store.forwardedAttachments(of: original)
+                    if closed { store.dropAttachments(files) } else { attachments += files }
+                } catch {
+                    self.error = String(format: "Couldn't add the attachments: %@".ui, error.localizedDescription)
+                }
+                addingForwarded = false
+            }
+        }
         let m = request.message
         sender = Sender(account: request.account, email: m.from.email.isEmpty ? (store.account(request.account)?.email ?? "") : m.from.email)
         attachments = m.attachments ?? []

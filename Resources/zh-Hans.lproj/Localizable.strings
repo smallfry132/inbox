@@ -646,3 +646,11 @@
 "Into %@" = "译为%@";
 "Translate into" = "翻译为";
 "Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Mac 的语言：只有其他语言的邮件会有“翻译”按钮。其他语言：凡不是该语言的邮件都会有。";
+"Adding the attachments…" = "正在添加附件…";
+"Couldn't add the attachments: %@" = "无法添加附件：%@";
+"Finish on %@'s page; Inbox can't tell from here whether it worked." = "请在 %@ 的页面上完成；Inbox 无法从这里得知是否成功。";
+"Inbox won't warn about this address again. Only do this if you know the sender really writes from it." = "Inbox 将不再对这个地址发出警告。只有在你确定发件人确实使用这个地址时才这样做。";
+"It's Genuine…" = "这是真的…";
+"Trust This Sender" = "信任此发件人";
+"Trust mail from %@?" = "信任来自 %@ 的邮件？";
+"Trusted: no phishing warning" = "已信任：不显示钓鱼警告";

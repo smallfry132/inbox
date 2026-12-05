@@ -646,3 +646,11 @@
 "Into %@" = "Sang %@";
 "Translate into" = "Dịch sang";
 "Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Ngôn ngữ của máy Mac: chỉ thư bằng ngôn ngữ khác có nút Dịch. Ngôn ngữ khác: mọi thư không viết bằng ngôn ngữ đó đều có.";
+"Adding the attachments…" = "Đang thêm tệp đính kèm…";
+"Couldn't add the attachments: %@" = "Không thể thêm tệp đính kèm: %@";
+"Finish on %@'s page; Inbox can't tell from here whether it worked." = "Hãy hoàn tất trên trang của %@; Inbox không thể biết từ đây là đã thành công hay chưa.";
+"Inbox won't warn about this address again. Only do this if you know the sender really writes from it." = "Inbox sẽ không cảnh báo về địa chỉ này nữa. Chỉ làm vậy nếu bạn biết chắc người gửi thật sự dùng địa chỉ này.";
+"It's Genuine…" = "Thư thật…";
+"Trust This Sender" = "Tin người gửi này";
+"Trust mail from %@?" = "Tin thư từ %@?";
+"Trusted: no phishing warning" = "Đã tin: không cảnh báo lừa đảo";

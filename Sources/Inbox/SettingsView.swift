@@ -441,6 +441,11 @@ struct RulesPane: View {
                         Button("Reset") { store.screen(email, nil) }
                     }
                 }
+                ForEach(store.genuine.sorted(), id: \.self) { email in
+                    SettingRow(icon: "checkmark.shield", title: email, detail: "Trusted: no phishing warning", indent: true) {
+                        Button("Reset") { store.trust(email, false) }
+                    }
+                }
             }
             SettingGroup(title: "VIPs", footer: "VIPs always get through, and can notify when an account is set to VIPs. Or press ⌃⌘V on any mail.") {
                 ForEach(Array(store.screener.vips.sorted().enumerated()), id: \.element) { i, email in

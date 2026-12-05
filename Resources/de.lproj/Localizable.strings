@@ -646,3 +646,11 @@
 "Into %@" = "Nach: %@";
 "Translate into" = "Übersetzen in";
 "Your Mac's language: only mail in other languages gets a Translate button. Another language: every mail not in it does." = "Sprache deines Mac: Nur E-Mails in anderen Sprachen bekommen „Übersetzen“. Eine andere Sprache: jede E-Mail, die nicht in ihr ist.";
+"Adding the attachments…" = "Anhänge werden hinzugefügt …";
+"Couldn't add the attachments: %@" = "Die Anhänge konnten nicht hinzugefügt werden: %@";
+"Finish on %@'s page; Inbox can't tell from here whether it worked." = "Schließ es auf der Seite von %@ ab; Inbox kann von hier aus nicht sehen, ob es geklappt hat.";
+"Inbox won't warn about this address again. Only do this if you know the sender really writes from it." = "Inbox warnt bei dieser Adresse nicht mehr. Tu das nur, wenn du weißt, dass der Absender wirklich von ihr schreibt.";
+"It's Genuine…" = "Ist echt …";
+"Trust This Sender" = "Diesem Absender vertrauen";
+"Trust mail from %@?" = "E-Mails von %@ vertrauen?";
+"Trusted: no phishing warning" = "Vertraut: keine Phishing-Warnung";
