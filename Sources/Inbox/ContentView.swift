@@ -496,7 +496,7 @@ struct Sidebar: View {
     private func row(_ title: String, icon: String, count: Int, live: Bool) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).frame(width: 16).accessibilityHidden(true)
-            Text(title.ui)
+            Text(title.ui).lineLimit(1).truncationMode(.tail)
             Spacer()
             if count > 0 { Text("\(count)").font(size: 11.5).foregroundStyle(Palette.muted).monospacedDigit() }
         }
