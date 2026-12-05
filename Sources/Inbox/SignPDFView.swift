@@ -4,46 +4,51 @@ import InboxCore
 
 /// Sign a PDF and answer with it: click where the signature goes, drag it into place,
 /// then Reply opens a reply with the signed copy attached. The signature is drawn once
-/// here and kept on this Mac.
+/// here and kept on this Mac as its pen strokes, so it's sharp at any size.
 struct SignPDFView: View {
     let request: SignRequest
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var signature: NSImage? = NSImage(contentsOf: MailStore.handwrittenSignature)
+    @State private var ink: PDFSigning.Ink? = Self.kept()
     @State private var drawing = false
     @State private var stamps: [PDFSigning.Stamp] = []
     @State private var width: Double = 150
     @State private var removeLast = 0
     @State private var error: String?
 
+    /// The kept signature. One kept as a picture by an earlier version is blurry, so it's dropped and drawn again.
+    private static func kept() -> PDFSigning.Ink? {
+        try? FileManager.default.removeItem(at: MailStore.handwrittenSignature.deletingLastPathComponent().appendingPathComponent("Handwritten signature.png"))
+        guard let data = try? Data(contentsOf: MailStore.handwrittenSignature) else { return nil }
+        return try? JSONDecoder().decode(PDFSigning.Ink.self, from: data)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(String(format: "Sign %@".ui, request.name)).font(size: 15, weight: .semibold).lineLimit(1)
-                Text(signature == nil || drawing
+                Text(ink == nil || drawing
                      ? "Draw your signature with the trackpad or mouse. It stays on this Mac.".ui
                      : "Click where your signature goes; drag it to move it.".ui)
                     .font(size: 12).foregroundStyle(Palette.muted)
             }
 
-            if let signature, !drawing {
-                SigningPDF(url: request.file, signature: signature, width: width, removeLast: removeLast, stamps: $stamps)
+            if let ink, !drawing {
+                SigningPDF(url: request.file, ink: ink, width: width, removeLast: removeLast, stamps: $stamps)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
             } else {
-                SignaturePad { image in
+                SignaturePad { newInk in
                     do {
                         try FileManager.default.createDirectory(at: MailStore.handwrittenSignature.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        if let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
-                            try png.write(to: MailStore.handwrittenSignature, options: .atomic)
-                        }
+                        try JSONEncoder().encode(newInk).write(to: MailStore.handwrittenSignature, options: .atomic)
                     } catch {
                         self.error = String(format: "Couldn't keep the signature: %@".ui, error.localizedDescription)
                     }
-                    signature = image
+                    ink = newInk
                     drawing = false
                 } cancel: {
-                    if signature == nil { dismiss() } else { drawing = false }
+                    if ink == nil { dismiss() } else { drawing = false }
                 }
             }
 
@@ -51,7 +56,7 @@ struct SignPDFView: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(size: 12).foregroundStyle(Palette.unsafe)
             }
 
-            if signature != nil, !drawing {
+            if ink != nil, !drawing {
                 HStack(spacing: 12) {
                     Button("Change signature") { drawing = true }
                     if !stamps.isEmpty {
@@ -78,8 +83,8 @@ struct SignPDFView: View {
 
     private func reply() {
         do {
-            guard let signature, let ink = signature.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-            let signed = try PDFSigning.signed(try Data(contentsOf: request.file), stamps: stamps, signature: ink)
+            guard let ink else { return }
+            let signed = try PDFSigning.signed(try Data(contentsOf: request.file), stamps: stamps, ink: ink)
             try store.reply(to: request.message, with: signed, named: request.name)
             dismiss()
         } catch {
@@ -88,9 +93,9 @@ struct SignPDFView: View {
     }
 }
 
-/// Draw a signature: strokes on a white card, then Use keeps it as a transparent image.
+/// Draw a signature on a white card; Use keeps its strokes.
 private struct SignaturePad: View {
-    var done: (NSImage) -> Void
+    var done: (PDFSigning.Ink) -> Void
     var cancel: () -> Void
     @State private var strokes: [[CGPoint]] = []
     private let size = CGSize(width: 520, height: 200)
@@ -98,7 +103,10 @@ private struct SignaturePad: View {
     var body: some View {
         VStack(spacing: 12) {
             Canvas { ctx, _ in
-                for stroke in strokes { ctx.stroke(path(stroke), with: .color(.black), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)) }
+                // The same smoothing the signed PDF gets.
+                let path = PDFSigning.Ink(strokes: strokes, size: size).path(in: CGRect(origin: .zero, size: size))
+                ctx.stroke(Path(path), with: .color(Color(red: 0.05, green: 0.07, blue: 0.2)),
+                           style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
             }
             .frame(width: size.width, height: size.height)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -106,14 +114,14 @@ private struct SignaturePad: View {
                 Rectangle().fill(Color.black.opacity(0.15)).frame(height: 1).padding(.horizontal, 30).padding(.bottom, 46)
             }
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                if v.translation == .zero { strokes.append([v.location]) } else { strokes[strokes.count - 1].append(v.location) }
+                if v.translation == .zero || strokes.isEmpty { strokes.append([v.location]) } else { strokes[strokes.count - 1].append(v.location) }
             })
             .accessibilityLabel("Signature pad".ui)
             HStack {
                 Button("Clear") { strokes = [] }.disabled(strokes.isEmpty)
                 Spacer()
                 Button("Cancel", action: cancel)
-                Button("Use this signature") { if let image = rendered() { done(image) } }
+                Button("Use this signature") { if let ink = PDFSigning.Ink(padStrokes: strokes) { done(ink) } }
                     .keyboardShortcut(.defaultAction)
                     .disabled(strokes.isEmpty)
             }
@@ -122,47 +130,12 @@ private struct SignaturePad: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-
-    private func path(_ points: [CGPoint]) -> Path {
-        var p = Path()
-        guard let first = points.first else { return p }
-        p.move(to: first)
-        if points.count == 1 { p.addLine(to: CGPoint(x: first.x + 0.5, y: first.y)) }
-        for point in points.dropFirst() { p.addLine(to: point) }
-        return p
-    }
-
-    /// Only the ink, cropped to it, on a transparent ground, at 3× for print.
-    private func rendered() -> NSImage? {
-        let all = strokes.flatMap { $0 }
-        guard let minX = all.map(\.x).min(), let maxX = all.map(\.x).max(),
-              let minY = all.map(\.y).min(), let maxY = all.map(\.y).max() else { return nil }
-        let pad: CGFloat = 4
-        let box = CGRect(x: minX - pad, y: minY - pad, width: maxX - minX + pad * 2, height: maxY - minY + pad * 2)
-        let scale: CGFloat = 3
-        guard let ctx = CGContext(data: nil, width: Int(box.width * scale), height: Int(box.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        // The pad's y runs down; the image's runs up.
-        ctx.scaleBy(x: scale, y: -scale)
-        ctx.translateBy(x: -box.minX, y: -box.maxY)
-        ctx.setStrokeColor(red: 0.05, green: 0.07, blue: 0.2, alpha: 1)
-        ctx.setLineWidth(2.4); ctx.setLineCap(.round); ctx.setLineJoin(.round)
-        for stroke in strokes {
-            guard let first = stroke.first else { continue }
-            ctx.move(to: first)
-            if stroke.count == 1 { ctx.addLine(to: CGPoint(x: first.x + 0.5, y: first.y)) }
-            for point in stroke.dropFirst() { ctx.addLine(to: point) }
-            ctx.strokePath()
-        }
-        guard let image = ctx.makeImage() else { return nil }
-        return NSImage(cgImage: image, size: box.size)
-    }
 }
 
 /// The PDF, where a click places the signature and a drag moves it.
 private struct SigningPDF: NSViewRepresentable {
     let url: URL
-    let signature: NSImage
+    let ink: PDFSigning.Ink
     let width: Double
     let removeLast: Int
     @Binding var stamps: [PDFSigning.Stamp]
@@ -178,7 +151,7 @@ private struct SigningPDF: NSViewRepresentable {
     }
 
     func updateNSView(_ view: StampingPDFView, context: Context) {
-        view.signature = signature
+        view.ink = ink
         view.changed = { stamps = $0 }
         view.resize(to: CGFloat(width))
         if removeLast != view.removed { view.removed = removeLast; view.removeLast() }
@@ -187,15 +160,14 @@ private struct SigningPDF: NSViewRepresentable {
 
 /// The signature drawn as an annotation while placing it; the sent copy has it burnt in.
 private final class SignatureStamp: PDFAnnotation {
-    var image: CGImage?
+    var ink: PDFSigning.Ink?
     override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        guard let image else { return }
-        context.draw(image, in: bounds)
+        ink?.draw(in: bounds, of: context)
     }
 }
 
 final class StampingPDFView: PDFView {
-    var signature: NSImage?
+    var ink: PDFSigning.Ink?
     var changed: ([PDFSigning.Stamp]) -> Void = { _ in }
     var removed = 0
     private var width: CGFloat = 150
@@ -204,15 +176,15 @@ final class StampingPDFView: PDFView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard let page = page(for: point, nearest: true), let ink = signature?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        guard let page = page(for: point, nearest: true), let ink else { return }
         let p = convert(point, to: page)
         if let hit = placed.last(where: { $0.page === page && $0.bounds.contains(p) }) {
             dragging = (hit, CGPoint(x: p.x - hit.bounds.minX, y: p.y - hit.bounds.minY))
             return
         }
-        let height = width * CGFloat(ink.height) / CGFloat(max(ink.width, 1))
+        let height = width * ink.size.height / max(ink.size.width, 1)
         let stamp = SignatureStamp(bounds: CGRect(x: p.x - width / 2, y: p.y - height / 2, width: width, height: height), forType: .stamp, withProperties: nil)
-        stamp.image = ink
+        stamp.ink = ink
         page.addAnnotation(stamp)
         placed.append(stamp)
         dragging = (stamp, CGPoint(x: width / 2, y: height / 2))

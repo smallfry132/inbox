@@ -295,7 +295,7 @@ final class MailStore {
     /// Your handwritten signature, drawn once in the signing window; kept only on this Mac,
     /// and deleted with everything else from Settings › Your data.
     static let handwrittenSignature = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Inbox/Handwritten signature.png")
+        .appendingPathComponent("Inbox/Handwritten signature.json")
 
     /// A ticket (.pkpass) to Wallet: AirDropped to the iPhone, whose Wallet asks to add it,
     /// or opened on the Mac.
