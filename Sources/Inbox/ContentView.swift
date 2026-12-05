@@ -67,6 +67,7 @@ struct ContentView: View {
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
         .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
         .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
+        .onReceive(NotificationCenter.default.publisher(for: .addAccount)) { _ in addingAccount = true }
         .sheet(isPresented: $showingAddresses) { AddressesSheet() }
         .sheet(item: Binding(get: { store.openedInvite }, set: { store.openedInvite = $0 })) { opened in
             let i = opened.invite

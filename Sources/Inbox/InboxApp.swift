@@ -20,11 +20,15 @@ struct InboxApp: App {
             // ⌘F is Forward here; finding is search (⌥⌘F) and ⌘K.
             CommandGroup(replacing: .textEditing) {}
             CommandGroup(replacing: .help) { ShortcutsMenu() }
+            AppMenu()
         }
 
         Settings {
             SettingsView().environment(store)
         }
+
+        Window("What's New", id: "whatsnew") { WhatsNewView() }
+            .windowResizability(.contentSize)
 
         Window("Keyboard Shortcuts", id: "shortcuts") { ShortcutsView() }
             .windowResizability(.contentSize)
@@ -53,6 +57,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.activate(ignoringOtherApps: true)
         Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
         AppIcon.apply(AppIcon.chosen)
+        AppDelegate.tidyAppMenu()
+        // SwiftUI rebuilds the menu now and then; tidy it again when it does.
+        NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AppDelegate.tidyAppMenu() }
+        }
+    }
+
+    /// Search's app menu has no icons and one Settings item; SwiftUI adds
+    /// its own Settings… (with a gear) next to ours. Keep the first, plainly.
+    @MainActor static func tidyAppMenu() {
+        DispatchQueue.main.async {
+            guard let menu = NSApp.mainMenu?.items.first?.submenu else { return }
+            var seen = false
+            for item in menu.items where item.title == "Settings…" {
+                if seen { menu.removeItem(item) } else { seen = true; item.image = nil }
+            }
+            for item in menu.items { item.image = nil }
+        }
     }
 
     /// mailto: links and .ics files, from other apps and Finder.
