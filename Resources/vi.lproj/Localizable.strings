@@ -639,3 +639,6 @@
 "Translate mail automatically" = "Tự động dịch thư";
 "Translated from %@ on this Mac." = "Đã dịch từ %@ trên máy Mac này.";
 "With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15." = "Dùng tính năng dịch của Apple ngay trên máy Mac: thư không bao giờ được gửi đến dịch vụ dịch. Lần đầu, macOS sẽ hỏi tải ngôn ngữ. Cần macOS 15.";
+"The language wasn't downloaded. Click Translate with Inbox in front, or add it in System Settings." = "Ngôn ngữ chưa được tải về. Bấm Dịch khi Inbox đang ở phía trước, hoặc thêm ngôn ngữ trong Cài đặt hệ thống.";
+"macOS downloads %@ once, then it works offline." = "macOS tải %@ một lần, sau đó dịch được cả khi ngoại tuyến.";
+"Languages…" = "Ngôn ngữ…";

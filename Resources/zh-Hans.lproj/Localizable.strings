@@ -639,3 +639,6 @@
 "Translate mail automatically" = "自动翻译邮件";
 "Translated from %@ on this Mac." = "已在这台 Mac 上从%@翻译。";
 "With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15." = "使用 Apple 翻译，在这台 Mac 上完成：邮件不会发送到翻译服务。首次使用时 macOS 会询问是否下载语言。需要 macOS 15。";
+"The language wasn't downloaded. Click Translate with Inbox in front, or add it in System Settings." = "语言未下载。请在 Inbox 处于前台时点按“翻译”，或在系统设置中添加该语言。";
+"macOS downloads %@ once, then it works offline." = "macOS 会下载一次%@，之后离线也能翻译。";
+"Languages…" = "语言…";
