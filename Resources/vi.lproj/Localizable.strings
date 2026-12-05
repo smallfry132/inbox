@@ -720,3 +720,6 @@
 "This PDF can't be shown. It may be damaged or locked." = "Không thể hiển thị PDF này. Có thể tệp bị hỏng hoặc bị khoá.";
 "Zoom In" = "Phóng to";
 "Zoom Out" = "Thu nhỏ";
+"Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "Kéo bằng chuột, hoặc bấm Ký trên trackpad rồi ký bằng ngón tay, giống trong Xem trước.";
+"Sign on Trackpad" = "Ký trên trackpad";
+"Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "Ký bằng một ngón tay trên trackpad, không cần nhấn. Nhấn phím bất kỳ khi xong.";

@@ -720,3 +720,6 @@
 "This PDF can't be shown. It may be damaged or locked." = "Dieses PDF kann nicht angezeigt werden. Es ist vielleicht beschädigt oder geschützt.";
 "Zoom In" = "Vergrößern";
 "Zoom Out" = "Verkleinern";
+"Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "Mit der Maus ziehen, oder auf „Auf dem Trackpad unterschreiben“ klicken und mit dem Finger unterschreiben, wie in Vorschau.";
+"Sign on Trackpad" = "Auf dem Trackpad unterschreiben";
+"Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "Unterschreibe mit einem Finger auf dem Trackpad, ohne zu drücken. Drücke eine beliebige Taste, wenn du fertig bist.";

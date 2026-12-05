@@ -720,3 +720,6 @@
 "This PDF can't be shown. It may be damaged or locked." = "Этот PDF нельзя показать. Возможно, он повреждён или защищён.";
 "Zoom In" = "Увеличить";
 "Zoom Out" = "Уменьшить";
+"Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "Рисуйте мышью или нажмите «Подписать на трекпаде» и распишитесь пальцем, как в Просмотре.";
+"Sign on Trackpad" = "Подписать на трекпаде";
+"Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "Распишитесь одним пальцем на трекпаде, не нажимая. Когда закончите, нажмите любую клавишу.";

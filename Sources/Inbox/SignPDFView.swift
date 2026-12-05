@@ -93,12 +93,15 @@ struct SignPDFView: View {
     }
 }
 
-/// Draw a signature on a white card; Use keeps its strokes.
+/// Draw a signature on a white card; Use keeps its strokes. With the mouse (drag), or as in
+/// Preview: Sign on Trackpad, then one finger on the trackpad without pressing, any key to end.
 private struct SignaturePad: View {
     var done: (PDFSigning.Ink) -> Void
     var cancel: () -> Void
     @State private var strokes: [[CGPoint]] = []
-    private let size = CGSize(width: 520, height: 200)
+    @State private var onTrackpad = false
+    /// About a trackpad's shape, so a signature made on it isn't squashed.
+    private let size = CGSize(width: 520, height: 320)
 
     var body: some View {
         VStack(spacing: 12) {
@@ -111,17 +114,30 @@ private struct SignaturePad: View {
             .frame(width: size.width, height: size.height)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(alignment: .bottom) {
-                Rectangle().fill(Color.black.opacity(0.15)).frame(height: 1).padding(.horizontal, 30).padding(.bottom, 46)
+                Rectangle().fill(Color.black.opacity(0.15)).frame(height: 1).padding(.horizontal, 30).padding(.bottom, 70)
             }
+            .overlay {
+                TrackpadSigning(active: $onTrackpad, size: size) { strokes.append([$0]) } moved: { point in
+                    if !strokes.isEmpty { strokes[strokes.count - 1].append(point) }
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.accentColor, lineWidth: onTrackpad ? 2 : 0))
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                guard !onTrackpad else { return }
                 if v.translation == .zero || strokes.isEmpty { strokes.append([v.location]) } else { strokes[strokes.count - 1].append(v.location) }
             })
             .accessibilityLabel("Signature pad".ui)
+            Text(onTrackpad
+                 ? "Sign with one finger on the trackpad, without pressing. Press any key when you're done.".ui
+                 : "Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview.".ui)
+                .font(size: 12).foregroundStyle(onTrackpad ? Palette.ink : Palette.muted)
+                .frame(width: size.width, alignment: .leading)
             HStack {
                 Button("Clear") { strokes = [] }.disabled(strokes.isEmpty)
+                Button(onTrackpad ? "Done" : "Sign on Trackpad") { onTrackpad.toggle() }
                 Spacer()
-                Button("Cancel", action: cancel)
-                Button("Use this signature") { if let ink = PDFSigning.Ink(padStrokes: strokes) { done(ink) } }
+                Button("Cancel") { onTrackpad = false; cancel() }
+                Button("Use this signature") { onTrackpad = false; if let ink = PDFSigning.Ink(padStrokes: strokes) { done(ink) } }
                     .keyboardShortcut(.defaultAction)
                     .disabled(strokes.isEmpty)
             }
@@ -129,6 +145,93 @@ private struct SignaturePad: View {
             .frame(width: size.width)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The trackpad as a drawing surface: where one finger rests on it, mapped onto the pad.
+/// While on, the pointer is held still and hidden, so the finger moves only the pen.
+private struct TrackpadSigning: NSViewRepresentable {
+    @Binding var active: Bool
+    let size: CGSize
+    var began: (CGPoint) -> Void
+    var moved: (CGPoint) -> Void
+
+    func makeNSView(context: Context) -> FingerCatcher { FingerCatcher() }
+
+    func updateNSView(_ view: FingerCatcher, context: Context) {
+        view.size = size
+        view.began = began
+        view.moved = moved
+        view.finished = { active = false }
+        view.active = active
+    }
+
+    static func dismantleNSView(_ view: FingerCatcher, coordinator: ()) { view.active = false }
+}
+
+final class FingerCatcher: NSView {
+    var size: CGSize = .zero
+    var began: (CGPoint) -> Void = { _ in }
+    var moved: (CGPoint) -> Void = { _ in }
+    var finished: () -> Void = {}
+    private var finger: (any NSCopying & NSObjectProtocol)?
+    private var returnTo: CGPoint?
+
+    var active = false {
+        didSet {
+            guard active != oldValue else { return }
+            if active {
+                allowedTouchTypes = [.indirect]
+                window?.makeFirstResponder(self)
+                // Touches go to the view under the pointer: park it on the pad, and keep it there.
+                returnTo = CGEvent(source: nil)?.location
+                if let window, let screen = NSScreen.screens.first {
+                    let centre = window.convertToScreen(convert(bounds, to: nil))
+                    CGWarpMouseCursorPosition(CGPoint(x: centre.midX, y: screen.frame.maxY - centre.midY))
+                }
+                CGAssociateMouseAndMouseCursorPosition(0)
+                NSCursor.hide()
+            } else {
+                allowedTouchTypes = []
+                finger = nil
+                CGAssociateMouseAndMouseCursorPosition(1)
+                if let returnTo { CGWarpMouseCursorPosition(returnTo) }
+                NSCursor.unhide()
+                if window?.firstResponder === self { window?.makeFirstResponder(nil) }
+            }
+        }
+    }
+
+    override var acceptsFirstResponder: Bool { active }
+    override func hitTest(_ point: NSPoint) -> NSView? { active ? super.hitTest(point) : nil }
+    override func viewWillMove(toWindow newWindow: NSWindow?) { if newWindow == nil { active = false } }
+
+    /// Any key ends it; a press on the trackpad does nothing.
+    override func keyDown(with event: NSEvent) { if active { finished() } }
+    override func mouseDown(with event: NSEvent) {}
+
+    private func point(_ touch: NSTouch) -> CGPoint {
+        // The trackpad's y runs up; the pad's runs down.
+        CGPoint(x: touch.normalizedPosition.x * size.width, y: (1 - touch.normalizedPosition.y) * size.height)
+    }
+
+    override func touchesBegan(with event: NSEvent) {
+        guard active, finger == nil, let touch = event.touches(matching: .began, in: self).first else { return }
+        finger = touch.identity
+        began(point(touch))
+    }
+
+    override func touchesMoved(with event: NSEvent) {
+        guard active, let finger else { return }
+        for touch in event.touches(matching: .moved, in: self) where touch.identity.isEqual(finger) { moved(point(touch)) }
+    }
+
+    override func touchesEnded(with event: NSEvent) { lift(event, .ended) }
+    override func touchesCancelled(with event: NSEvent) { lift(event, .cancelled) }
+
+    private func lift(_ event: NSEvent, _ phase: NSTouch.Phase) {
+        guard let finger else { return }
+        if event.touches(matching: phase, in: self).contains(where: { $0.identity.isEqual(finger) }) { self.finger = nil }
     }
 }
 

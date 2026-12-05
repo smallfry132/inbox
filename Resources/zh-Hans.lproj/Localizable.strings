@@ -720,3 +720,6 @@
 "This PDF can't be shown. It may be damaged or locked." = "无法显示此 PDF。它可能已损坏或被锁定。";
 "Zoom In" = "放大";
 "Zoom Out" = "缩小";
+"Drag with the mouse, or click Sign on Trackpad and sign with your finger, as in Preview." = "用鼠标拖移，或点按“在触控板上签名”后用手指签名，与“预览”中相同。";
+"Sign on Trackpad" = "在触控板上签名";
+"Sign with one finger on the trackpad, without pressing. Press any key when you're done." = "用一根手指在触控板上签名，无需按下。完成后按任意键。";
