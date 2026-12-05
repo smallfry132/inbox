@@ -500,14 +500,14 @@ struct Sidebar: View {
         // Holding ⌘ shows each one's number, as Search does with its tabs: ⌘1 All, ⌘2 the first account…
         let number = id == nil ? 1 : (store.pinnedAccounts.firstIndex { $0.id == id }).map { $0 + 2 }
         let showNumber = commandKey.held && (number ?? 10) <= 9
-        // The letter in the account's colour, the same as its name in the list; the chosen one gets a wash of it.
+        // The chosen account's square takes its colour, a little see-through; the letter stays plain.
         let color: Color? = id.flatMap { store.accounts.count > 1 ? store.accountColor($0) : nil }
         return Button { store.selectedAccount = id } label: {
             Text(showNumber ? "\(number ?? 0)" : mark)
                 .font(size: 11.5, weight: .semibold)
-                .foregroundStyle(color ?? (live || showNumber ? Palette.ink : Palette.muted))
+                .foregroundStyle(live || showNumber ? Palette.ink : Palette.muted)
                 .frame(width: Metrics.pin, height: Metrics.pin)
-                .background(live ? (color?.opacity(0.2) ?? Palette.hairline) : Palette.wash,
+                .background(live ? (color?.opacity(0.45) ?? Palette.hairline) : Palette.wash,
                             in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .animation(Motion.quick(false), value: showNumber)
         }
