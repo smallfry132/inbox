@@ -149,6 +149,15 @@ public final class MailDB {
         return out
     }
 
+    /// UID → sender and date, oldest first, for an export's "From " lines.
+    public func envelopes(account: String, mailbox: String) -> [(uid: UInt32, from: String, date: Date)] {
+        var out: [(uid: UInt32, from: String, date: Date)] = []
+        query("SELECT uid, from_email, date FROM message WHERE account = ? AND mailbox = ? ORDER BY date", [account, mailbox]) {
+            out.append((UInt32($0.int(0)), $0.text(1), Date(timeIntervalSince1970: $0.double(2))))
+        }
+        return out
+    }
+
     /// Mailboxes with mail kept for an account.
     public func mailboxes(account: String) -> [String] {
         var out: [String] = []

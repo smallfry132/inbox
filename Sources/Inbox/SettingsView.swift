@@ -717,6 +717,8 @@ struct LookPane: View {
 }
 
 struct PrivacyPane: View {
+    @Environment(MailStore.self) private var store
+    @AppStorage("spotlight") private var spotlight = false
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
     @AppStorage("settingsPane") private var pane = SettingsView.Pane.privacy
 
@@ -730,6 +732,12 @@ struct PrivacyPane: View {
                     Text("Blocked").font(.system(size: 12)).foregroundStyle(Palette.muted)
                 }
             }
+            SettingGroup(title: "Spotlight") {
+                ToggleRow(icon: "magnifyingglass", title: "Find mail with Spotlight",
+                          detail: "Subject, sender, recipients and date go in your Mac's own search index, never the text. Other apps and Siri can read that index. Off removes them.",
+                          isOn: $spotlight, top: false)
+            }
+            .onChange(of: spotlight) { _, on in if on { Spotlight.update(store.messages) } else { Spotlight.clear() } }
             SettingGroup(title: "What leaves this Mac") {
                 SettingRow(icon: "server.rack", title: "Your mail provider", detail: "Inbox talks to your provider's mail servers, encrypted, and to nothing else", top: false) {
                     Text("Only").font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -785,6 +793,26 @@ struct DataPane: View {
                     Button("Show in Finder") {
                         try? FileManager.default.createDirectory(at: Self.cache, withIntermediateDirectories: true)
                         NSWorkspace.shared.activateFileViewerSelecting([Self.cache])
+                    }
+                }
+            }
+            SettingGroup(title: "Take it with you",
+                         footer: "Fetched whole from your servers, so attachments come too. Only what's kept on this Mac: set Keep on this Mac to Everything first for all of it.") {
+                SettingRow(icon: "square.and.arrow.up", title: "Export all mail",
+                           detail: store.exporting.map { "\($0.done) of \($0.total) mails…" }
+                               ?? "Every folder as an .mbox file, for Apple Mail, Thunderbird or a backup", top: false) {
+                    if let e = store.exporting {
+                        ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 90)
+                        Button("Stop") { store.cancelExport() }
+                    } else {
+                        Button("Export…") {
+                            let panel = NSOpenPanel()
+                            panel.canChooseDirectories = true
+                            panel.canChooseFiles = false
+                            panel.canCreateDirectories = true
+                            panel.prompt = "Export Here"
+                            if panel.runModal() == .OK, let url = panel.url { store.exportAll(to: url) }
+                        }
                     }
                 }
             }

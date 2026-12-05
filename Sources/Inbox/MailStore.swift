@@ -76,6 +76,7 @@ final class MailStore {
         knownPeople = Set(fresh.filter { sentBoxes.contains("\($0.accountID)/\($0.mailbox)") }.flatMap { $0.to.map { $0.email.lowercased() } })
             .union(accounts.flatMap { sendAs($0).map { $0.lowercased() } })
         guard fresh != messages else { return }
+        Spotlight.update(fresh)
         if messages.isEmpty || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             messages = fresh
         } else {
@@ -359,6 +360,7 @@ final class MailStore {
     }
 
     func removeAccount(_ id: String) {
+        Spotlight.clear(account: id)
         watchers.removeValue(forKey: id)?.cancel()
         live.remove(id)
         Keychain.delete(for: id)
@@ -942,6 +944,58 @@ final class MailStore {
         self.rules = rules
         Self.save(rules, "rules")
     }
+
+    // MARK: Export (Settings › Your data)
+
+    /// Mails written so far, of how many; nil when no export runs.
+    private(set) var exporting: (done: Int, total: Int)?
+    @ObservationIgnored private var exporter: Task<Void, Never>?
+
+    /// Every folder kept on this Mac, fetched whole from the server, as
+    /// <folder>/<account>/<folder name>.mbox: what Apple Mail and Thunderbird import.
+    func exportAll(to folder: URL) {
+        guard exporter == nil else { return }
+        let jobs = accounts.flatMap { a in db.mailboxes(account: a.id).map { (account: a, mailbox: $0, mails: db.envelopes(account: a.id, mailbox: $0)) } }
+        let total = jobs.reduce(0) { $0 + $1.mails.count }
+        exporting = (0, total)
+        exporter = Task {
+            var done = 0, failed: [String] = []
+            for job in jobs where !Task.isCancelled {
+                let name = folders.first { $0.account == job.account.id && $0.name == job.mailbox }?.display ?? job.mailbox
+                do {
+                    guard let password = await password(job.account.id) else { throw IMAPError.badInput("No app password in the keychain.") }
+                    let dir = folder.appendingPathComponent(MIME.safeFileName(job.account.email), isDirectory: true)
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let file = dir.appendingPathComponent(MIME.safeFileName(name) + ".mbox")
+                    FileManager.default.createFile(atPath: file.path, contents: nil)
+                    let out = try FileHandle(forWritingTo: file)
+                    defer { try? out.close() }
+                    let client = job.account.client()
+                    try await client.connect()
+                    try await client.login(user: job.account.username, password: password)
+                    _ = try await client.select(job.mailbox)
+                    for start in stride(from: 0, to: job.mails.count, by: 50) where !Task.isCancelled {
+                        let batch = job.mails[start..<min(start + 50, job.mails.count)]
+                        let raws = try await client.wholeMessages(uids: batch.map(\.uid))
+                        for m in batch { if let raw = raws[m.uid] { try out.write(contentsOf: Mbox.entry(raw, from: m.from, date: m.date)) } }
+                        done += batch.count
+                        exporting = (done, total)
+                    }
+                    await client.logout()
+                } catch {
+                    failed.append("\(job.account.email) › \(name)")
+                    log.error("export failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+            notice = Task.isCancelled ? "Export stopped; what was written is in \(folder.lastPathComponent)."
+                : failed.isEmpty ? "Exported \(done) mails to \(folder.lastPathComponent)."
+                : "Exported to \(folder.lastPathComponent), except \(failed.joined(separator: ", "))."
+            exporting = nil
+            exporter = nil
+        }
+    }
+
+    func cancelExport() { exporter?.cancel() }
 
     // MARK: Focus (Settings › Focus; kept on this Mac)
 

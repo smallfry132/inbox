@@ -109,6 +109,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// A mail chosen in Spotlight.
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        MainActor.assumeIsolated {
+            guard let url = Spotlight.url(for: userActivity) else { return false }
+            Live.open([url])
+            return true
+        }
+    }
+
     /// mailto: links and .ics files, from other apps and Finder.
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { Live.open(urls) }

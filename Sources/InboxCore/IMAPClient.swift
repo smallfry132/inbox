@@ -187,6 +187,27 @@ public actor IMAPClient {
         return out
     }
 
+    /// Whole messages, as the server keeps them, for export: UID → bytes.
+    /// Not marked read (BODY.PEEK).
+    public func wholeMessages(uids: [UInt32]) async throws -> [UInt32: Data] {
+        var out: [UInt32: Data] = [:]
+        for response in try await command("UID FETCH \(Self.uidSet(uids)) (UID BODY.PEEK[])") {
+            let nodes = try IMAPParser.parse(response)
+            guard nodes.count >= 4, nodes[2].text?.uppercased() == "FETCH" else { continue }
+            let attrs = nodes[3].items
+            var uid: UInt32?, body: Data?
+            var k = 0
+            while k + 1 < attrs.count {
+                let key = attrs[k].text?.uppercased() ?? ""
+                if key == "UID" { uid = attrs[k + 1].text.flatMap { UInt32($0) } }
+                if key.hasPrefix("BODY["), case .string(let data) = attrs[k + 1] { body = data }
+                k += 2
+            }
+            if let uid, let body { out[uid] = body }
+        }
+        return out
+    }
+
     /// `* SEARCH 4 9 12` lines → [4, 9, 12].
     static func searchUIDs(_ untagged: [Data]) -> [UInt32] {
         untagged.flatMap { line -> [UInt32] in

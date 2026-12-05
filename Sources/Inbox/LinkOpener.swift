@@ -46,6 +46,10 @@ extension Live {
         for url in urls {
             if let focus = FocusProfile.id(from: url) {
                 store?.setFocus(focus)
+            } else if url.scheme == "inbox", url.host == "message",
+                      let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value {
+                Live.showWindow()
+                store?.reveal(id)
             } else if url.isFileURL {
                 guard let text = try? String(contentsOf: url, encoding: .utf8), let invite = Invitation(text) else {
                     store?.notice = "\(url.lastPathComponent) has no event Inbox can read."

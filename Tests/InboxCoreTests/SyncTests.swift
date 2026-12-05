@@ -28,6 +28,18 @@ import Testing
         #expect(flags[4]?.seen == false && flags[4]?.flagged == false)
     }
 
+    @Test func fetchesWholeMessagesByUID() async throws {
+        let server = FakeServer { line in
+            guard line == "A1 UID FETCH 4,9 (UID BODY.PEEK[])" else { return [] }
+            return ["* 1 FETCH (UID 4 BODY[] {4}", "Hi", ")", "* 2 FETCH (BODY[] {5}", "Yo!", " UID 9)", "A1 OK done"]
+        }
+        let client = IMAPClient(host: "test", port: 0)
+        try await client.start(server)
+        let got = try await client.wholeMessages(uids: [9, 4])
+        #expect(got[4] == Data("Hi\r\n".utf8))
+        #expect(got[9] == Data("Yo!\r\n".utf8))
+    }
+
     func message(_ uid: UInt32, _ subject: String, daysAgo: Double, flagged: Bool = false) -> MessageSummary {
         MessageSummary(accountID: "a", mailbox: "INBOX", uid: uid, from: Address(name: "Mara", email: "m@studio.se"), to: [],
                        subject: subject, date: Date().addingTimeInterval(-daysAgo * 86_400), seen: false, flagged: flagged, messageID: "<\(uid)@x>")
