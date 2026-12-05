@@ -111,12 +111,58 @@ final class MailStore {
     func answer(_ m: MessageSummary, all: Bool) {
         guard let account = account(m.accountID) else { return }
         composing = ComposeRequest(account: account.id,
-                                   message: .reply(to: m, body: bodies[m.id]?.text ?? "", from: me(account), all: all))
+                                   message: .reply(to: m, body: bodies[m.id]?.text ?? "", from: me(account, answering: m), all: all))
     }
 
     func forward(_ m: MessageSummary) {
         guard let account = account(m.accountID) else { return }
-        composing = ComposeRequest(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account)))
+        composing = ComposeRequest(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account, answering: m)))
+    }
+
+    // MARK: Signatures and send-from addresses (Settings › Accounts, kept on this Mac)
+
+    func signature(_ accountID: String) -> String {
+        UserDefaults.standard.string(forKey: "signature.\(accountID)")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    /// The addresses an account sends as: its own, then those added in Settings
+    /// (aliases, Hide My Email addresses), as typed there.
+    func sendAs(_ account: Account) -> [String] {
+        let extra = AddressList.parse(UserDefaults.standard.string(forKey: "aliases.\(account.id)") ?? "").map(\.email)
+        return [account.email] + extra.filter { $0.lowercased() != account.email.lowercased() }
+    }
+
+    /// You, as the mail was addressed: the alias it came to when it's one of yours.
+    func me(_ account: Account, answering m: MessageSummary) -> Address {
+        let mine = sendAs(account)
+        let hit = m.to.lazy.compactMap { to in mine.first { $0.lowercased() == to.email.lowercased() } }.first
+        return Address(name: me(account).name, email: hit ?? account.email)
+    }
+
+    // MARK: Files to send
+
+    private static let outgoingFiles = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Inbox/Outgoing", isDirectory: true)
+
+    /// A copy of a file to attach, kept until the mail has gone, so moving
+    /// or editing the original before a Send Later doesn't change what's sent.
+    func keepForSending(_ url: URL) throws -> URL {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let folder = Self.outgoingFiles.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let copy = folder.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.copyItem(at: url, to: copy)
+        return copy
+    }
+
+    /// Deletes kept copies; only ever inside Outgoing.
+    func dropAttachments(_ urls: [URL]?) {
+        for url in urls ?? [] {
+            let folder = url.deletingLastPathComponent().standardizedFileURL
+            guard folder.deletingLastPathComponent().path == Self.outgoingFiles.standardizedFileURL.path else { continue }
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     // MARK: Attachments
@@ -541,6 +587,22 @@ final class MailStore {
         takeOut(m) { try await $0.move(uid: m.uid, to: target.name) }
     }
 
+    /// Read ↔ unread, here at once and then on the server; undone here if the server says no.
+    func toggleSeen(_ m: MessageSummary) {
+        let seen = !m.seen
+        db.setSeen(m, seen)
+        reloadMessages()
+        Task {
+            do {
+                try await onServer(m) { try await $0.markSeen(uid: m.uid, seen) }
+            } catch {
+                db.setSeen(m, !seen)
+                reloadMessages()
+                notice = "Couldn't mark it \(seen ? "read" : "unread"): \(error.localizedDescription)"
+            }
+        }
+    }
+
     func toggleFlag(_ m: MessageSummary) {
         let on = !m.flagged
         db.setFlagged(m, on)
@@ -881,6 +943,7 @@ final class MailStore {
 
     func discard(_ id: String) {
         guard !sending.contains(id) else { return }
+        dropAttachments(outbox.first { $0.id == id }?.message.attachments)
         db.removeFromOutbox(id)
         outbox = db.outbox()
     }
@@ -922,6 +985,7 @@ final class MailStore {
             try await smtp.send(from: account.email, to: item.message.recipients, message: raw)
             await smtp.quit()
             db.removeFromOutbox(item.id)
+            dropAttachments(item.message.attachments)
             log.info("sent via \(account.providerID, privacy: .public)")
             if !account.serverKeepsSentCopy { await fileInSent(raw, account: account, password: password) }
         } catch {
@@ -1023,4 +1087,6 @@ struct ComposeRequest: Identifiable {
     let id = UUID()
     var account: String
     var message: OutgoingMessage
+    /// Add the account's signature; not to a mail taken back from the Outbox, which has it.
+    var sign = true
 }

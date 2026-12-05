@@ -134,6 +134,8 @@ struct CommandBar: View {
                 Entry(id: "flag", section: "Actions", icon: "flag", title: m.flagged ? "Unflag" : "Flag", detail: m.subject, shortcut: "⇧⌘L") {
                     store.toggleFlag(m)
                 },
+                Entry(id: "unread", section: "Actions", icon: "envelope.badge", title: m.seen ? "Mark as Unread" : "Mark as Read",
+                      detail: m.subject, shortcut: "⇧⌘U") { store.toggleSeen(m) },
             ]
         }
         let words = typed.trimmingCharacters(in: .whitespaces)

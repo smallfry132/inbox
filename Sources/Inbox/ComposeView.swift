@@ -10,7 +10,9 @@ struct ComposeView: View {
     @State private var followUp = 0
     @State private var choosing = false
     @State private var later = Date().addingTimeInterval(3600)
-    @State private var accountID = ""
+    @State private var sender = Sender(account: "", email: "")
+    @State private var attachments: [URL] = []
+    @State private var importing = false
     @State private var to = ""
     @State private var cc = ""
     @State private var bcc = ""
@@ -22,13 +24,20 @@ struct ComposeView: View {
 
     enum Field { case to, subject, body }
 
+    /// One address to send from, and the account that sends it.
+    struct Sender: Hashable { var account: String; var email: String }
+
+    private var senders: [Sender] {
+        store.accounts.flatMap { a in store.sendAs(a).map { Sender(account: a.id, email: $0) } }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                if store.accounts.count > 1 {
+                if senders.count > 1 {
                     row("From") {
-                        Picker("From", selection: $accountID) {
-                            ForEach(store.accounts) { Text($0.email).tag($0.id) }
+                        Picker("From", selection: $sender) {
+                            ForEach(senders, id: \.self) { Text($0.email).tag($0) }
                         }
                         .labelsHidden()
                         .fixedSize()
@@ -45,6 +54,27 @@ struct ComposeView: View {
                     row("Bcc") { TextField("Not shown to the others", text: $bcc) }
                 }
                 row("Subject") { TextField("", text: $subject).focused($focus, equals: .subject) }
+                if !attachments.isEmpty {
+                    row("Files") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(attachments, id: \.self) { url in
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "paperclip").foregroundStyle(Palette.muted)
+                                        Text(url.lastPathComponent).lineLimit(1)
+                                        Text(Self.size(of: [url])).foregroundStyle(Palette.muted)
+                                        Button { remove(url) } label: { Image(systemName: "xmark") }
+                                            .buttonStyle(.plain).foregroundStyle(Palette.muted)
+                                            .accessibilityLabel("Remove \(url.lastPathComponent)")
+                                    }
+                                    .font(.system(size: 12))
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .background(Palette.tile, in: Capsule())
+                                }
+                            }
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 20)
 
@@ -60,12 +90,19 @@ struct ComposeView: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.system(size: 12)).foregroundStyle(Palette.unsafe).lineLimit(2)
+                } else if Self.bytes(of: attachments) > 20_000_000 {
+                    Label("\(Self.size(of: attachments)) attached. Most servers refuse mail over 20–25 MB.", systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(2)
                 } else {
                     Text(store.undoSeconds > 0 ? "Waits \(Int(store.undoSeconds)) s in the Outbox, so you can undo."
                                                : "Goes at once.")
                         .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
                 Spacer()
+                Button { importing = true } label: { Image(systemName: "paperclip") }
+                    .buttonStyle(.borderless)
+                    .help("Attach Files… (⇧⌘A)")
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
                 Menu {
                     Picker("Remind me if no reply", selection: $followUp) {
                         Text("Don't remind me").tag(0)
@@ -79,7 +116,7 @@ struct ComposeView: View {
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 .help(followUp > 0 ? "Reminds you in \(followUp) day\(followUp == 1 ? "" : "s") if nobody answers" : "Remind me if no reply")
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { store.dropAttachments(attachments); dismiss() }.keyboardShortcut(.cancelAction)
                 Menu {
                     ForEach(Self.laterChoices(), id: \.title) { c in Button(c.title) { send(at: c.date) } }
                     Divider()
@@ -103,6 +140,43 @@ struct ComposeView: View {
         .frame(width: 660, height: 540)
         .background(Palette.ground)
         .onAppear(perform: fill)
+        .onChange(of: sender) { old, new in
+            if old.account != new.account, !old.account.isEmpty { swapSignature(store.signature(old.account), store.signature(new.account)) }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { attach(urls) }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter { $0.isFileURL && !$0.hasDirectoryPath }
+            attach(files)
+            return !files.isEmpty
+        }
+    }
+
+    private func attach(_ urls: [URL]) {
+        for url in urls {
+            do { attachments.append(try store.keepForSending(url)) } catch { self.error = "Couldn't attach \(url.lastPathComponent): \(error.localizedDescription)" }
+        }
+    }
+
+    private func remove(_ url: URL) {
+        attachments.removeAll { $0 == url }
+        store.dropAttachments([url])
+    }
+
+    static func bytes(of urls: [URL]) -> Int {
+        urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    static func size(of urls: [URL]) -> String { ByteCountFormatter.string(fromByteCount: Int64(bytes(of: urls)), countStyle: .file) }
+
+    /// From another account: its signature in place of the old one, if that's still there unchanged.
+    private func swapSignature(_ old: String, _ new: String) {
+        guard old != new else { return }
+        if old.isEmpty { text = OutgoingMessage.signed(text, new); return }
+        if let r = text.range(of: OutgoingMessage.signatureMark + old) {
+            text.replaceSubrange(r, with: new.isEmpty ? "" : OutgoingMessage.signatureMark + new)
+        }
     }
 
     private func row<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -119,13 +193,14 @@ struct ComposeView: View {
 
     private func fill() {
         let m = request.message
-        accountID = request.account
+        sender = Sender(account: request.account, email: m.from.email.isEmpty ? (store.account(request.account)?.email ?? "") : m.from.email)
+        attachments = m.attachments ?? []
         to = m.to.map(Self.typed).joined(separator: ", ")
         cc = m.cc.map(Self.typed).joined(separator: ", ")
         bcc = m.bcc.map(Self.typed).joined(separator: ", ")
         showCopies = !m.cc.isEmpty || !m.bcc.isEmpty
         subject = m.subject
-        text = m.body
+        text = request.sign ? OutgoingMessage.signed(m.body, store.signature(request.account)) : m.body
         // A reply starts at the top of the text; a new mail or a forward at To.
         focus = m.to.isEmpty ? .to : .body
     }
@@ -145,9 +220,10 @@ struct ComposeView: View {
     }
 
     private func send(at date: Date? = nil) {
-        guard let account = store.account(accountID) else { error = "Choose an account to send from."; return }
+        guard let account = store.account(sender.account) else { error = "Choose an account to send from."; return }
         var message = request.message
-        message.from = store.me(account)
+        message.from = Address(name: store.me(account).name, email: sender.email)
+        message.attachments = attachments.isEmpty ? nil : attachments
         message.to = AddressList.parse(to)
         message.cc = AddressList.parse(cc)
         message.bcc = AddressList.parse(bcc)

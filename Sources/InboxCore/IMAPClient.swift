@@ -239,8 +239,8 @@ public actor IMAPClient {
         }
     }
 
-    public func markSeen(uid: UInt32) async throws {
-        _ = try await command("UID STORE \(uid) +FLAGS.SILENT (\\Seen)")
+    public func markSeen(uid: UInt32, _ seen: Bool = true) async throws {
+        _ = try await command("UID STORE \(uid) \(seen ? "+" : "-")FLAGS.SILENT (\\Seen)")
     }
 
     /// Waits in IDLE (RFC 2177) until the selected mailbox changes (new mail,

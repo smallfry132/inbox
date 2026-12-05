@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// A mail being sent: what the compose window holds, turned into RFC 5322
 /// bytes at the moment it goes out.
@@ -16,6 +17,9 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
     public var messageID: String
     /// An invitation answer (iCalendar REPLY or COUNTER) sent beside the text.
     public var calendarReply: String?
+    /// Files sent along, read when the mail goes out. Optional so Outbox
+    /// items saved before attachments existed still load.
+    public var attachments: [URL]?
 
     public init(from: Address, to: [Address], cc: [Address] = [], bcc: [Address] = [], subject: String, body: String,
                 inReplyTo: String? = nil, references: [String] = [], messageID: String? = nil) {
@@ -37,11 +41,13 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
     public enum Problem: LocalizedError, Equatable {
         case noRecipient
         case badAddress(String)
+        case missingAttachment(String)
 
         public var errorDescription: String? {
             switch self {
             case .noRecipient: return "Add at least one recipient."
             case .badAddress(let a): return "\u{201C}\(a)\u{201D} isn't an email address."
+            case .missingAttachment(let name): return "\u{201C}\(name)\u{201D} can't be read any more. Attach it again."
             }
         }
     }
@@ -73,20 +79,42 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
         if !references.isEmpty { h.append("References: \(references.map(Self.clean).joined(separator: " "))") }
         h.append("MIME-Version: 1.0")
         h.append("User-Agent: Inbox")
-        let text = Self.base64(body)
-        guard let calendarReply else {
-            h += ["Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64"]
-            return Data((h.joined(separator: "\r\n") + "\r\n\r\n" + text + "\r\n").utf8)
+        let text = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(body))\r\n"
+        var content = text
+        if let calendarReply {
+            // Calendar apps read the text/calendar part; everyone else, the text.
+            let calendar = "Content-Type: text/calendar; charset=utf-8; method=\(Self.method(of: calendarReply))\r\n"
+                + "Content-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n"
+            content = Self.multipart("alternative", [text, calendar])
         }
-        // Calendar apps read the text/calendar part; everyone else, the text.
+        let files = try (attachments ?? []).map(Self.attachmentPart)
+        if !files.isEmpty { content = Self.multipart("mixed", [content] + files) }
+        return Data((h.joined(separator: "\r\n") + "\r\n" + content).utf8)
+    }
+
+    /// Parts (each its own headers, a blank line, the body) under one boundary.
+    static func multipart(_ kind: String, _ parts: [String]) -> String {
         let boundary = "inbox-" + UUID().uuidString
-        h.append("Content-Type: multipart/alternative; boundary=\"\(boundary)\"")
-        let parts = [
-            "--\(boundary)\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\(text)\r\n",
-            "--\(boundary)\r\nContent-Type: text/calendar; charset=utf-8; method=\(Self.method(of: calendarReply))\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n",
-            "--\(boundary)--\r\n",
-        ]
-        return Data((h.joined(separator: "\r\n") + "\r\n\r\n" + parts.joined()).utf8)
+        return "Content-Type: multipart/\(kind); boundary=\"\(boundary)\"\r\n\r\n"
+            + parts.map { "--\(boundary)\r\n\($0)" }.joined() + "--\(boundary)--\r\n"
+    }
+
+    /// A file as a base64 part. The name in RFC 2231 form, and the older
+    /// quoted form for mail apps that only read that.
+    static func attachmentPart(_ url: URL) throws -> String {
+        // Composed (NFC): file systems hand out "u" + "¨" where mail apps expect "ü".
+        let name = clean(url.lastPathComponent).precomposedStringWithCanonicalMapping
+        guard let data = try? Data(contentsOf: url) else { throw Problem.missingAttachment(name) }
+        let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        let quoted = name.unicodeScalars.allSatisfy({ $0.isASCII })
+            ? name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            : encodedWords(name).replacingOccurrences(of: "\r\n ", with: " ")
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let encoded = name.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "attachment"
+        let body = data.base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed])
+        return "Content-Type: \(type); name=\"\(quoted)\"\r\n"
+            + "Content-Disposition: attachment; filename=\"\(quoted)\"; filename*=UTF-8''\(encoded)\r\n"
+            + "Content-Transfer-Encoding: base64\r\n\r\n\(body)\r\n"
     }
 
     /// The METHOD line of an iCalendar text, for the part's Content-Type.
@@ -172,6 +200,17 @@ extension OutgoingMessage {
             Subject: \(original.subject)
             """
         return OutgoingMessage(from: me, to: [], subject: subject, body: "\n\n\(header)\n\n\(originalText)")
+    }
+
+    /// "-- " on its own line: mail apps know what follows is a signature.
+    public static let signatureMark = "\n\n-- \n"
+
+    /// The signature under what you'll write: above a quote or a forward,
+    /// after text a mailto: link filled in.
+    public static func signed(_ body: String, _ signature: String) -> String {
+        guard !signature.isEmpty else { return body }
+        let block = signatureMark + signature
+        return body.isEmpty || body.hasPrefix("\n\n") ? block + body : body + block
     }
 
     static func quote(_ m: MessageSummary, _ text: String) -> String {

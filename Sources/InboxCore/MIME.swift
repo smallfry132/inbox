@@ -165,7 +165,12 @@ public enum MIME {
             for piece in value.split(separator: ";").dropFirst() {
                 let kv = piece.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
                 if kv.count == 2, kv[0].lowercased() == name || kv[0].lowercased() == name + "*" {
-                    return kv[1].trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                    let value = kv[1].trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                    // RFC 2231: name*=UTF-8''Gr%C3%BC%C3%9Fe.jpg
+                    if kv[0].hasSuffix("*"), let quotes = value.range(of: "''") {
+                        return String(value[quotes.upperBound...]).removingPercentEncoding ?? value
+                    }
+                    return value.replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
                 }
             }
             return nil

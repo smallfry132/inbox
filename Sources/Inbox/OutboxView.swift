@@ -16,7 +16,7 @@ struct UndoToast: View {
                         .font(.system(size: 13))
                         .monospacedDigit()
                     Button("Undo") {
-                        if let back = store.undo(item.id) { store.composing = ComposeRequest(account: back.account, message: back.message) }
+                        if let back = store.undo(item.id) { store.composing = ComposeRequest(account: back.account, message: back.message, sign: false) }
                     }
                     .keyboardShortcut("z", modifiers: .command)
                     .buttonStyle(.plain)
@@ -82,7 +82,7 @@ struct OutboxSheet: View {
                 Button("Edit") {
                     if let back = store.undo(item.id) {
                         dismiss()
-                        store.composing = ComposeRequest(account: back.account, message: back.message)
+                        store.composing = ComposeRequest(account: back.account, message: back.message, sign: false)
                     }
                 }
                 Button("Delete") { store.discard(item.id) }

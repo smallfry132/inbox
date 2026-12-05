@@ -700,6 +700,8 @@ struct MessageView: View {
                             .keyboardShortcut(.delete, modifiers: .command)
                         Door(icon: m.flagged ? "flag.fill" : "flag", help: m.flagged ? "Unflag" : "Flag") { store.toggleFlag(m) }
                             .keyboardShortcut("l", modifiers: [.command, .shift])
+                        Door(icon: m.seen ? "envelope.badge" : "envelope.open", help: m.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(m) }
+                            .keyboardShortcut("u", modifiers: [.command, .shift])
                         Menu {
                             ForEach(store.moveTargets(for: m)) { f in Button(f.display) { store.move(m, to: f) } }
                         } label: {
@@ -877,6 +879,7 @@ struct MessageActions: View {
         Button("Archive") { store.archive(message) }
         Button(store.deletesForGood(message) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(message) }
         Button(message.flagged ? "Unflag" : "Flag") { store.toggleFlag(message) }
+        Button(message.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(message) }
         Menu("Move to") {
             ForEach(store.moveTargets(for: message)) { f in Button(f.display) { store.move(message, to: f) } }
         }

@@ -71,6 +71,38 @@ import Testing
         #expect(list == [Address(name: "Mara Lindqvist", email: "mara@studio.se"), Address(name: "", email: "jo@studio.se"),
                          Address(name: "Kenji W", email: "k@x.jp")])
     }
+
+    @Test func signatureSitsAboveTheQuote() {
+        #expect(OutgoingMessage.signed("", "Q") == "\n\n-- \nQ")
+        #expect(OutgoingMessage.signed("\n\nOn Monday, Mara wrote:\n> Hi", "Q") == "\n\n-- \nQ\n\nOn Monday, Mara wrote:\n> Hi")
+        #expect(OutgoingMessage.signed("Hello from a link", "Q") == "Hello from a link\n\n-- \nQ")
+        #expect(OutgoingMessage.signed("\n\n> x", "") == "\n\n> x")
+    }
+
+    /// What Inbox sends, Inbox reads back: text, both files, their names.
+    @Test func attachmentsRoundTrip() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let pdf = dir.appendingPathComponent("Plan \"v2\".pdf"), photo = dir.appendingPathComponent("Grüße.jpg")
+        let bytes = Data((0..<3000).map { UInt8($0 % 256) })
+        try bytes.write(to: pdf)
+        try Data("jpeg".utf8).write(to: photo)
+        var m = OutgoingMessage(from: me, to: [Address(name: "", email: "a@b.de")], subject: "Files", body: "Both attached.")
+        m.attachments = [pdf, photo]
+        let raw = try m.rfc822()
+        let s = String(decoding: raw, as: UTF8.self)
+        #expect(s.contains("Content-Type: multipart/mixed; boundary="))
+        #expect(s.contains("Content-Type: application/pdf; name=\"Plan \\\"v2\\\".pdf\""))
+        #expect(s.contains("filename*=UTF-8''Gr%C3%BC%C3%9Fe.jpg"))
+        let body = MIME.body(of: raw)
+        #expect(body.text.contains("Both attached."))
+        #expect(body.attachments.count == 2)
+        #expect(MIME.attachment(named: "Plan \"v2\".pdf", in: raw) == bytes)
+
+        m.attachments = [dir.appendingPathComponent("gone.zip")]
+        #expect(throws: OutgoingMessage.Problem.missingAttachment("gone.zip")) { try m.rfc822() }
+    }
 }
 
 @Suite struct SMTPTests {

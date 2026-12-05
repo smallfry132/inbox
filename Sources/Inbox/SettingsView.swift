@@ -259,6 +259,7 @@ struct AccountsPane: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 52) } }
+                SendingSettings(accountID: a.id)
             }
             SettingRow(icon: "plus", title: "Add an account", detail: "iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or your own domain",
                        top: !store.accounts.isEmpty) {
@@ -270,6 +271,31 @@ struct AccountsPane: View {
             Button("Remove", role: .destructive) { if let a = removing { store.removeAccount(a.id) }; removing = nil }
         } message: {
             Text("Its app password is deleted from the keychain. Your mail stays on the server.")
+        }
+    }
+}
+
+/// An account's other addresses to send from, and its signature.
+struct SendingSettings: View {
+    @AppStorage private var aliases: String
+    @AppStorage private var signature: String
+
+    init(accountID: String) {
+        _aliases = AppStorage(wrappedValue: "", "aliases.\(accountID)")
+        _signature = AppStorage(wrappedValue: "", "signature.\(accountID)")
+    }
+
+    var body: some View {
+        SettingRow(icon: "at", title: "Also send as", detail: "Aliases or Hide My Email addresses, separated by commas. Replies go from the one a mail came to.", indent: true) {
+            TextField("", text: $aliases, prompt: Text("me@alias.com"))
+                .textFieldStyle(.roundedBorder).frame(width: 200)
+        }
+        SettingRow(icon: "signature", title: "Signature", detail: "Added under new mails, replies and forwards.", indent: true) {
+            TextEditor(text: $signature)
+                .font(.system(size: 12.5))
+                .frame(width: 200, height: 54)
+                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
+                .accessibilityLabel("Signature")
         }
     }
 }
