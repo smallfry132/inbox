@@ -30,17 +30,18 @@ enum QuitGuard {
 
     private static var sheets: [NSWindow] { NSApp.windows.compactMap(\.attachedSheet) }
 
-    /// True to quit: nothing open, or the person said Quit.
+    /// True to quit. Asks only when something would be lost: a mail being written, a PDF being
+    /// signed. Any other sheet (Attachments, Outbox…) just closes.
     private static func confirm() -> Bool {
         guard !sheets.isEmpty else { return true }
         let store = Live.store
+        let signing = store?.signing != nil || NSApp.windows.contains { $0.attachedSheet != nil && $0.title.lowercased().hasSuffix(".pdf") }
+        guard store?.composing != nil || signing else { return true }
         let alert = NSAlert()
         alert.messageText = "Quit Inbox?".ui
         alert.informativeText = store?.composing != nil
             ? "The mail you're writing hasn't been sent. It will be lost.".ui
-            : store?.signing != nil || NSApp.windows.contains(where: { $0.attachedSheet != nil && $0.title.lowercased().hasSuffix(".pdf") })
-            ? "The PDF you're signing will be closed without being sent.".ui
-            : "A window that's still open will be closed, and what's in it will be lost.".ui
+            : "The PDF you're signing will be closed without being sent.".ui
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Quit".ui).hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel".ui)
