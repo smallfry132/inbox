@@ -82,8 +82,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
-        .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }
-        .overlay(alignment: .bottom) { UndoToast() }
+        .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }        .overlay(alignment: .bottom) { UndoToast() }
         .overlay(alignment: .bottom) { NoticeToast() }
         .overlay(alignment: .top) {
             ZStack(alignment: .top) {
@@ -98,6 +97,7 @@ struct ContentView: View {
         }
         .background {
             Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
+            PDFOpener()
             // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
             ForEach(1...9, id: \.self) { n in
                 Button("Account \(n)") {

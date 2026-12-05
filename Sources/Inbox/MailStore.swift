@@ -144,7 +144,7 @@ final class MailStore {
 
     /// A mail's attachments, fetched whole and kept for sending, for a forward.
     func forwardedAttachments(of m: MessageSummary) async throws -> [URL] {
-        let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+        let raw = try await wholeMail(m)
         let names = bodies[m.id]?.attachments ?? MIME.body(of: raw).attachments
         return try names.compactMap { name in
             guard let data = MIME.attachment(named: name, in: raw) else { return nil }
@@ -257,6 +257,7 @@ final class MailStore {
             do {
                 let file = try await savedAttachment(name, of: m)
                 switch action {
+                case .preview where name.lowercased().hasSuffix(".pdf"): viewingPDF = PDFFile(url: file, name: name, messageID: m.id)
                 case .preview: AttachmentPreview.shared.show(file)
                 case .open: NSWorkspace.shared.open(file)
                 case .reveal: NSWorkspace.shared.activateFileViewerSelecting([file])
@@ -266,6 +267,9 @@ final class MailStore {
             }
         }
     }
+
+    /// A PDF to show in Inbox's own viewer window; ContentView opens it.
+    var viewingPDF: PDFFile?
 
     /// A PDF open for signing; answered with the signed copy attached.
     var signing: SignRequest?
@@ -310,9 +314,30 @@ final class MailStore {
         }
     }
 
-    /// The attachment fetched whole and written to Inbox's cache, marked as a download.
-    private func savedAttachment(_ name: String, of m: MessageSummary) async throws -> URL {
+    /// The whole mail of the last few opened mails with attachments: opening one then needs
+    /// no new connection to the server, which is most of the wait.
+    private var wholeMails: [(id: String, raw: Data)] = []
+    /// Attachments already written to the cache this session, by "<mail id>/<name>".
+    private var savedFiles: [String: URL] = [:]
+
+    private func keepWhole(_ raw: Data, of id: String) {
+        wholeMails.removeAll { $0.id == id }
+        wholeMails.append((id, raw))
+        if wholeMails.count > 4 { wholeMails.removeFirst() }
+    }
+
+    private func wholeMail(_ m: MessageSummary) async throws -> Data {
+        if let kept = wholeMails.first(where: { $0.id == m.id }) { return kept.raw }
         let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+        keepWhole(raw, of: m.id)
+        return raw
+    }
+
+    /// The attachment written to Inbox's cache, marked as a download.
+    private func savedAttachment(_ name: String, of m: MessageSummary) async throws -> URL {
+        let key = "\(m.id)/\(name)"
+        if let file = savedFiles[key], FileManager.default.fileExists(atPath: file.path) { return file }
+        let raw = try await wholeMail(m)
         guard let data = MIME.attachment(named: name, in: raw) else { throw IMAPError.badInput("\(name) isn't in this mail any more.") }
         let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Inbox/Attachments/\(UUID().uuidString)", isDirectory: true)
@@ -323,6 +348,7 @@ final class MailStore {
         values.quarantineProperties = [kLSQuarantineAgentNameKey as String: "Inbox",
                                        kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload]
         try file.setResourceValues(values)
+        savedFiles[key] = file
         return file
     }
 
@@ -1407,6 +1433,10 @@ final class MailStore {
         } else if !m.seen {
             Task { await markSeenOnServer(m) }
         }
+        // A mail with attachments: fetch it whole while it's read, so they open at once.
+        if bodies[id]?.attachments.isEmpty == false, !wholeMails.contains(where: { $0.id == id }) {
+            Task { _ = try? await wholeMail(m) }
+        }
         db.setSeen(m, true); touched[m.id] = Date()
         if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].seen = true }
         if let i = searchExtras.firstIndex(where: { $0.id == id }) { searchExtras[i].seen = true }
@@ -1560,6 +1590,8 @@ final class MailStore {
             await client.logout()
             let body = MIME.body(of: raw)
             bodies[m.id] = body
+            // Under the 1 MB first fetch, this is the whole mail: its attachments open at once.
+            if !body.attachments.isEmpty, raw.count < 1_048_576 { keepWhole(raw, of: m.id) }
             db.saveBody(body, for: m)
             if markSeen { db.setSeen(m, true) }
             updateSearch()

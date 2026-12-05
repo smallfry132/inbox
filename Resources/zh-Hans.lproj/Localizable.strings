@@ -711,3 +711,12 @@
 "Signature pad" = "签名板";
 "Signature size" = "签名大小";
 "Use this signature" = "使用此签名";
+"Actual Fit" = "适合窗口";
+"Fit to the window" = "缩放以适合窗口";
+"Open in Preview" = "在“预览”中打开";
+"Open it in Apple's Preview app" = "在 Apple 的“预览”App 中打开";
+"Page %d of %d" = "第 %d 页，共 %d 页";
+"Share" = "共享";
+"This PDF can't be shown. It may be damaged or locked." = "无法显示此 PDF。它可能已损坏或被锁定。";
+"Zoom In" = "放大";
+"Zoom Out" = "缩小";

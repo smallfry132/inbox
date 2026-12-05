@@ -711,3 +711,12 @@
 "Signature pad" = "Bảng ký tên";
 "Signature size" = "Cỡ chữ ký";
 "Use this signature" = "Dùng chữ ký này";
+"Actual Fit" = "Vừa cửa sổ";
+"Fit to the window" = "Vừa với cửa sổ";
+"Open in Preview" = "Mở bằng Xem trước";
+"Open it in Apple's Preview app" = "Mở bằng ứng dụng Xem trước của Apple";
+"Page %d of %d" = "Trang %d / %d";
+"Share" = "Chia sẻ";
+"This PDF can't be shown. It may be damaged or locked." = "Không thể hiển thị PDF này. Có thể tệp bị hỏng hoặc bị khoá.";
+"Zoom In" = "Phóng to";
+"Zoom Out" = "Thu nhỏ";

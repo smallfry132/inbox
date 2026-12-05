@@ -27,6 +27,12 @@ struct InboxApp: App {
             SettingsView().environment(store)
         }
 
+        // PDF attachments, in Inbox's own viewer.
+        WindowGroup("PDF", id: "pdf", for: PDFFile.self) { $file in
+            if let file { PDFViewerView(file: file).environment(store) }
+        }
+        .defaultSize(width: 760, height: 900)
+
         Window("What's New", id: "whatsnew") { WhatsNewView() }
             .windowResizability(.contentSize)
 

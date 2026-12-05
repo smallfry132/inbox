@@ -711,3 +711,12 @@
 "Signature pad" = "Unterschriftenfeld";
 "Signature size" = "Größe der Unterschrift";
 "Use this signature" = "Diese Unterschrift verwenden";
+"Actual Fit" = "Einpassen";
+"Fit to the window" = "An das Fenster anpassen";
+"Open in Preview" = "In Vorschau öffnen";
+"Open it in Apple's Preview app" = "In Apples App „Vorschau“ öffnen";
+"Page %d of %d" = "Seite %d von %d";
+"Share" = "Teilen";
+"This PDF can't be shown. It may be damaged or locked." = "Dieses PDF kann nicht angezeigt werden. Es ist vielleicht beschädigt oder geschützt.";
+"Zoom In" = "Vergrößern";
+"Zoom Out" = "Verkleinern";

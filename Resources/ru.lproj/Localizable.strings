@@ -711,3 +711,12 @@
 "Signature pad" = "Поле для подписи";
 "Signature size" = "Размер подписи";
 "Use this signature" = "Использовать эту подпись";
+"Actual Fit" = "По размеру окна";
+"Fit to the window" = "Подогнать под окно";
+"Open in Preview" = "Открыть в Просмотре";
+"Open it in Apple's Preview app" = "Открыть в приложении «Просмотр» от Apple";
+"Page %d of %d" = "Страница %d из %d";
+"Share" = "Поделиться";
+"This PDF can't be shown. It may be damaged or locked." = "Этот PDF нельзя показать. Возможно, он повреждён или защищён.";
+"Zoom In" = "Увеличить";
+"Zoom Out" = "Уменьшить";
