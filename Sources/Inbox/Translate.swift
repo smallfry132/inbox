@@ -45,7 +45,8 @@ struct TranslatableBody<Original: View>: View {
     @State private var needsDownload = false
 
     private func offered(_ language: String?) -> Bool {
-        guard let language else { return false }
+        // The demo shows nobody's language settings in screenshots.
+        guard let language, !MailStore.demo else { return false }
         return target.isEmpty ? MailLanguage.isForeign(language) : !MailLanguage.same(language, target)
     }
 

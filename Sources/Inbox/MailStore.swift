@@ -48,15 +48,20 @@ final class MailStore {
 
     /// Mail kept on the Mac: ~/Library/Application Support/Inbox/mail.sqlite.
     /// In memory only if the file can't be opened, so the app still works.
-    private let db: MailDB = {
+    let db: MailDB = {
+        if MailStore.demo { return try! MailDB(path: ":memory:") }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox")
         if let db = try? MailDB(path: dir.appendingPathComponent("mail.sqlite").path) { return db }
         log.error("mail.sqlite can't be opened; keeping mail in memory")
         return try! MailDB(path: ":memory:")
     }()
 
+    /// INBOX_DEMO=1: made-up accounts and mail in memory, for screenshots. Never online, never
+    /// reads or saves the real accounts, nothing written to disk but ordinary preferences.
+    static let demo = ProcessInfo.processInfo.environment["INBOX_DEMO"] == "1"
+
     init() {
-        if let data = UserDefaults.standard.data(forKey: Self.accountsKey),
+        if Self.demo { accounts = loadDemo() } else if let data = UserDefaults.standard.data(forKey: Self.accountsKey),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved
         }
@@ -74,7 +79,7 @@ final class MailStore {
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 let on = UserDefaults.standard.object(forKey: "screenNewSenders") as? Bool ?? true
-                if self?.screenOn != on { self?.screenOn = on }
+                if !MailStore.demo, self?.screenOn != on { self?.screenOn = on }
             }
         }
     }
@@ -465,7 +470,8 @@ final class MailStore {
     /// Message id → its sign-in code (or none), so a redraw doesn't query and scan every row again.
     @ObservationIgnored private var codes: [String: String?] = [:]
     /// Settings › Rules & VIPs › Screen new senders, read once per change, not per message.
-    private var screenOn = UserDefaults.standard.object(forKey: "screenNewSenders") as? Bool ?? true
+    // The demo has no history of who you write to: every sender would wait in the Screener.
+    private var screenOn = MailStore.demo ? false : UserDefaults.standard.object(forKey: "screenNewSenders") as? Bool ?? true
 
     private func isIn(_ m: MessageSummary, _ place: Place) -> Bool {
         guard focusShows(m.accountID) else { return false }
@@ -626,6 +632,7 @@ final class MailStore {
     }
 
     private func save() {
+        guard !Self.demo else { return }
         if let data = try? JSONEncoder().encode(accounts) { UserDefaults.standard.set(data, forKey: Self.accountsKey) }
     }
 
@@ -633,7 +640,7 @@ final class MailStore {
 
     /// The newest 50 of every inbox, side by side.
     func refresh() async {
-        guard !refreshing else { return }
+        guard !refreshing, !Self.demo else { lastRefresh = Date(); return }
         refreshing = true
         defer { refreshing = false; lastRefresh = Date() }
         await withTaskGroup(of: Void.self) { group in
@@ -955,6 +962,7 @@ final class MailStore {
     /// Starts the watchers and keeps them right across sleep, wake and
     /// network changes. Called once, after the first refresh.
     func goLive() {
+        guard !Self.demo else { live = Set(accounts.map(\.id)); return }
         startWatching()
         startSending()
         // Accounts from before this asked in context: ask now (a no-op once answered).
