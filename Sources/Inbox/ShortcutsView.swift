@@ -9,7 +9,7 @@ struct ShortcutsView: View {
                            ("⌥⌘F", "Search; esc clears it"), ("⇧⌘N", "Check for new mail")]),
         ("Writing", [("⌘N", "New mail"), ("⌘R", "Reply"), ("⇧⌘R", "Reply all"), ("⌘F", "Forward"),
                      ("⌘↩", "Send"), ("⌘Z", "Undo send, while it waits")]),
-        ("The open mail", [("⌃⌘A", "Archive"), ("⌫  ⌘⌫", "Delete (to Trash)"), ("⇧⌘L", "Flag or unflag"), ("⇧⌘U", "Mark as unread or read"), ("⇧⌘V", "Add or remove the sender as a VIP")]),
+        ("The open mail", [("⌃⌘A", "Archive"), ("⌫  ⌘⌫", "Delete (to Trash)"), ("⇧⌘L", "Flag or unflag"), ("⇧⌘U", "Mark as unread or read"), ("⇧⌘V", "Add or remove the sender as a VIP"), ("⌘P", "Print the conversation"), ("⇧⌘P", "Save as PDF")]),
         ("Inbox", [("⌘,", "Settings"), ("⌘/", "This list")]),
     ]
 

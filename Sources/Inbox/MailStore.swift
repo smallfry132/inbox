@@ -939,6 +939,21 @@ final class MailStore {
         Self.save(rules, "rules")
     }
 
+    // MARK: Snippets and templates (Settings › General; kept on this Mac)
+
+    private(set) var snippets: [Snippet] = MailStore.load("snippets") ?? []
+    private(set) var templates: [MailTemplate] = MailStore.load("templates") ?? []
+
+    func saveSnippets(_ list: [Snippet]) {
+        snippets = list
+        Self.save(list, "snippets")
+    }
+
+    func saveTemplates(_ list: [MailTemplate]) {
+        templates = list
+        Self.save(list, "templates")
+    }
+
     /// The first matching rule's action; true when it took the mail out of the inbox's way.
     private func applyRules(to m: MessageSummary) -> Bool {
         guard let rule = rules.first(where: { $0.matches(m) }) else { return false }

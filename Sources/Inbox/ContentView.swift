@@ -68,6 +68,12 @@ struct ContentView: View {
         .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
         .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
         .onReceive(NotificationCenter.default.publisher(for: .addAccount)) { _ in addingAccount = true }
+        .onReceive(NotificationCenter.default.publisher(for: .printMail)) { _ in
+            if let id = store.selectedMessage, let m = store.message(id) { store.print(m) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .savePDF)) { _ in
+            if let id = store.selectedMessage, let m = store.message(id) { store.savePDF(m) }
+        }
         .sheet(isPresented: $showingAddresses) { AddressesSheet() }
         .sheet(item: Binding(get: { store.openedInvite }, set: { store.openedInvite = $0 })) { opened in
             let i = opened.invite
@@ -937,6 +943,12 @@ struct MessageActions: View {
         Button(message.flagged ? "Unflag" : "Flag") { store.toggleFlag(message) }
         Button(message.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(message) }
         Button(store.screener.isVIP(message.from.email) ? "Remove from VIPs" : "Add to VIPs") { store.toggleVIP(message.from.email) }
+        Menu("Print or Save as PDF") {
+            Button("Print Conversation…") { store.print(message) }
+            Button("Print This Message…") { store.print(message, whole: false) }
+            Button("Save Conversation as PDF…") { store.savePDF(message) }
+            Button("Save This Message as PDF…") { store.savePDF(message, whole: false) }
+        }
         Menu("Mail from \(message.from.email)") {
             Button("In the Inbox") { store.screen(message.from.email, .yes) }
             Button("In the Feed") { store.screen(message.from.email, .feed) }

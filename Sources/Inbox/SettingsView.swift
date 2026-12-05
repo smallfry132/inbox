@@ -205,6 +205,55 @@ enum Appearance: String, CaseIterable {
     }
 }
 
+/// Snippets (;;key while writing) and templates (saved from the compose window).
+struct WritingSettings: View {
+    @Environment(MailStore.self) private var store
+    @State private var draft = Snippet(name: "", key: "", text: "")
+
+    var body: some View {
+        SettingGroup(title: "Snippets", footer: "Type ;; and the key while writing, then ⇥ or click. Templates are saved from the compose window's template menu.") {
+            ForEach(Array(store.snippets.enumerated()), id: \.element.id) { i, s in
+                SettingRow(icon: "text.insert", title: "\(s.name)  ;;\(s.key)", detail: s.text, top: i > 0) {
+                    Button { store.saveSnippets(store.snippets.filter { $0.id != s.id }) } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).accessibilityLabel("Delete \(s.name)")
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    TextField("", text: $draft.name, prompt: Text("Name, like Studio address"))
+                    TextField("", text: $draft.key, prompt: Text("Key, like st")).frame(width: 110)
+                }
+                HStack(alignment: .bottom, spacing: 6) {
+                    TextEditor(text: $draft.text)
+                        .font(.system(size: 12.5)).frame(height: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
+                        .accessibilityLabel("Snippet text")
+                    Button("Add") {
+                        draft.key = draft.key.replacingOccurrences(of: ";", with: "").trimmingCharacters(in: .whitespaces)
+                        store.saveSnippets(store.snippets + [draft])
+                        draft = Snippet(name: "", key: "", text: "")
+                    }
+                    .disabled(draft.name.isEmpty || draft.key.trimmingCharacters(in: CharacterSet(charactersIn: "; ")).isEmpty || draft.text.isEmpty)
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .font(.system(size: 12.5))
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .overlay(alignment: .top) { if !store.snippets.isEmpty { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12) } }
+        }
+        if !store.templates.isEmpty {
+            SettingGroup(title: "Templates") {
+                ForEach(Array(store.templates.enumerated()), id: \.element.id) { i, t in
+                    SettingRow(icon: "doc.text", title: t.name, detail: t.subject, top: i > 0) {
+                        Button { store.saveTemplates(store.templates.filter { $0.id != t.id }) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless).accessibilityLabel("Delete \(t.name)")
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct GeneralPane: View {
     @AppStorage("undoSendSeconds") private var undoSeconds = 10.0
     @AppStorage("notifyMail") private var notifyMail = true
@@ -221,6 +270,7 @@ struct GeneralPane: View {
                     .labelsHidden().fixedSize()
                 }
             }
+            WritingSettings()
             SettingGroup(title: "Notifications",
                          footer: "Only while Inbox is open: there's no server of ours to tell you otherwise. If none appear, allow Inbox in System Settings › Notifications.") {
                 ToggleRow(icon: "bell", title: "Notify about new mail", detail: "Sender and subject; codes have their own switches", isOn: $notifyMail, top: false)

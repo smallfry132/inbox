@@ -15,6 +15,12 @@ struct AppMenu: Commands {
             }
             Button("What's New…") { openWindow(id: "whatsnew") }
         }
+        CommandGroup(replacing: .printItem) {
+            Button("Print Conversation…") { NotificationCenter.default.post(name: .printMail, object: nil) }
+                .keyboardShortcut("p", modifiers: .command)
+            Button("Save as PDF…") { NotificationCenter.default.post(name: .savePDF, object: nil) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+        }
         CommandGroup(replacing: .appSettings) {
             SettingsLink { Text("Settings…") }.keyboardShortcut(",", modifiers: .command)
             Button("Add Account…") { NotificationCenter.default.post(name: .addAccount, object: nil) }

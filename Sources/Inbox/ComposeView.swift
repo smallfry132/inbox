@@ -20,6 +20,10 @@ struct ComposeView: View {
     @State private var subject = ""
     @State private var text = ""
     @State private var error: String?
+    /// The ";;word" being typed, for the snippet strip.
+    @State private var typing: (word: String, start: Int, length: Int)?
+    @State private var savingTemplate = false
+    @State private var templateName = ""
     @FocusState private var focus: Field?
 
     enum Field { case to, subject, body }
@@ -84,6 +88,38 @@ struct ComposeView: View {
                 .padding(.horizontal, 15)
                 .padding(.vertical, 12)
                 .focused($focus, equals: .body)
+                .onChange(of: text) { old, new in typing = SnippetTyping.token(old: old, new: new) }
+                .onKeyPress(.tab) {
+                    guard let first = snippetMatches.first else { return .ignored }
+                    insert(first)
+                    return .handled
+                }
+
+            if typing != nil {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if snippetMatches.isEmpty {
+                            Text(store.snippets.isEmpty ? "No snippets yet: add them in Settings › General." : "No snippet starts with that.")
+                                .foregroundStyle(Palette.muted)
+                        }
+                        ForEach(Array(snippetMatches.enumerated()), id: \.element.id) { i, s in
+                            Button { insert(s) } label: {
+                                HStack(spacing: 6) {
+                                    Text(s.name)
+                                    Text(";;\(s.key)").font(.system(size: 11, design: .monospaced)).foregroundStyle(Palette.muted)
+                                    if i == 0 { Text("⇥").foregroundStyle(Palette.muted) }
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(i == 0 ? Palette.hairline : Palette.wash, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help(s.text)
+                        }
+                    }
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 20).padding(.vertical, 8)
+                }
+            }
 
             Divider().overlay(Palette.hairline)
             HStack(spacing: 10) {
@@ -99,6 +135,13 @@ struct ComposeView: View {
                         .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
                 Spacer()
+                Menu {
+                    ForEach(store.templates) { t in Button(t.name) { apply(t) } }
+                    if !store.templates.isEmpty { Divider() }
+                    Button("Save as Template…") { templateName = subject; savingTemplate = true }
+                } label: { Image(systemName: "doc.text") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help("Templates")
                 Button { importing = true } label: { Image(systemName: "paperclip") }
                     .buttonStyle(.borderless)
                     .help("Attach Files… (⇧⌘A)")
@@ -143,6 +186,19 @@ struct ComposeView: View {
         .onChange(of: sender) { old, new in
             if old.account != new.account, !old.account.isEmpty { swapSignature(store.signature(old.account), store.signature(new.account)) }
         }
+        .alert("Save as Template", isPresented: $savingTemplate) {
+            TextField("Name", text: $templateName)
+            Button("Save") {
+                // The text without the signature: that's added per account.
+                var body = text
+                let sig = store.signature(sender.account)
+                if !sig.isEmpty { body = body.replacingOccurrences(of: OutgoingMessage.signatureMark + sig, with: "") }
+                store.saveTemplates(store.templates + [MailTemplate(name: templateName.isEmpty ? "Untitled" : templateName, subject: subject, body: body)])
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Write {name} for the first recipient's first name and {date} for the day. Other words in braces, like {project}, stay for you to fill in.")
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { attach(urls) }
         }
@@ -151,6 +207,26 @@ struct ComposeView: View {
             attach(files)
             return !files.isEmpty
         }
+    }
+
+    private var snippetMatches: [Snippet] {
+        typing.map { SnippetTyping.matches($0.word, in: store.snippets) } ?? []
+    }
+
+    /// The snippet in place of ";;word".
+    private func insert(_ s: Snippet) {
+        guard let t = typing, t.start + t.length <= text.count else { return }
+        let from = text.index(text.startIndex, offsetBy: t.start)
+        text.replaceSubrange(from..<text.index(from, offsetBy: t.length), with: s.text)
+        typing = nil
+    }
+
+    /// A template's text above what's there (the signature, a quote); its subject if there's none yet.
+    private func apply(_ t: MailTemplate) {
+        let first = AddressList.parse(to).first.map { $0.name.split(separator: " ").first.map(String.init) ?? "" } ?? ""
+        if subject.isEmpty { subject = MailTemplate.fill(t.subject, firstName: first, date: Date()) }
+        text = MailTemplate.fill(t.body, firstName: first, date: Date()) + text
+        focus = .body
     }
 
     private func attach(_ urls: [URL]) {
