@@ -119,10 +119,23 @@ struct ArrowKeys: NSViewRepresentable {
         var delete: (() -> Void)?
         private var monitor: Any?
 
+        private var keyObserver: Any?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
-            guard window != nil else { return }
+            if let keyObserver { NotificationCenter.default.removeObserver(keyObserver); self.keyObserver = nil }
+            guard let window else { return }
+            // macOS puts the cursor in the first text field (search) when the
+            // window first becomes key, and then the arrows belong to it. Take
+            // it back out once; clicking the field or ⌥⌘F still goes there.
+            Self.unfocusText(in: window)
+            keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    Self.unfocusText(in: window)
+                    if let o = self?.keyObserver { NotificationCenter.default.removeObserver(o); self?.keyObserver = nil }
+                }
+            }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, let window = self.window, event.window === window,
                       event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
@@ -134,6 +147,12 @@ struct ArrowKeys: NSViewRepresentable {
                 case 51, 117: self.delete?(); return nil // ⌫, ⌦
                 default: return event
                 }
+            }
+        }
+
+        static func unfocusText(in window: NSWindow) {
+            DispatchQueue.main.async {
+                if window.firstResponder is NSText { window.makeFirstResponder(nil) }
             }
         }
     }
