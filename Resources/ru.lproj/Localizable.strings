@@ -842,3 +842,12 @@
 "Two fingers sideways" = "Два пальца вбок";
 "Next N · Week W · Month M" = "Далее N · Неделя W · Месяц M";
 "Next, Week, Month (in mail: inboxes)" = "Далее, неделя, месяц (в почте: ящики)";
+"%lld messages · %@" = "Сообщений: %lld · %@";
+"Earlier" = "Ранее";
+"New Message" = "Новое письмо";
+"Sending to %@" = "Отправка: %@";
+"Shown next to your address on mail you send." = "Показывается рядом с вашим адресом в отправленных письмах.";
+"Shows the whole mail" = "Показывает письмо целиком";
+"Your name" = "Ваше имя";
+"you" = "вы";
+"and" = "и";

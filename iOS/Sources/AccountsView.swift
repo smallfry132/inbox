@@ -11,6 +11,14 @@ struct AccountsView: View {
         NavigationStack {
             List {
                 Section {
+                    TextField("Your name".ui, text: Binding(get: { store.myName }, set: { store.myName = $0 }))
+                        .textContentType(.name)
+                } header: {
+                    Text("Your name".ui)
+                } footer: {
+                    Text("Shown next to your address on mail you send.".ui)
+                }
+                Section {
                     ForEach(store.accounts) { a in
                         VStack(alignment: .leading) {
                             Text(a.email)

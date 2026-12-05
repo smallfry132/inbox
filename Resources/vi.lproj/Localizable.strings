@@ -842,3 +842,12 @@
 "Two fingers sideways" = "Hai ngón tay vuốt ngang";
 "Next N · Week W · Month M" = "Sắp tới N · Tuần W · Tháng M";
 "Next, Week, Month (in mail: inboxes)" = "Sắp tới, Tuần, Tháng (trong thư: hộp thư)";
+"%lld messages · %@" = "%lld thư · %@";
+"Earlier" = "Trước đó";
+"New Message" = "Thư mới";
+"Sending to %@" = "Đang gửi tới %@";
+"Shown next to your address on mail you send." = "Hiện cạnh địa chỉ của bạn trên thư bạn gửi.";
+"Shows the whole mail" = "Hiện toàn bộ thư";
+"Your name" = "Tên của bạn";
+"you" = "bạn";
+"and" = "và";

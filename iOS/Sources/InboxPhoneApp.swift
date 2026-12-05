@@ -7,7 +7,8 @@ struct InboxPhoneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(store)
+            // Greyscale with green for meaning (i1–i14): no system blue on buttons and links.
+            RootView().environment(store).tint(Ink.ink)
         }
     }
 }
@@ -29,10 +30,20 @@ struct RootView: View {
             } else {
                 NavigationStack(path: $path) { MailList() }
                     // `-demo -open`: straight to the first mail, for screenshots.
-                    .onAppear { if ProcessInfo.processInfo.arguments.contains("-open"), let first = store.visible.first { path = [first.id] } }
+                    // `-open 3`: the fourth mail; `-open` alone the first.
+                    .onAppear {
+                        let args = ProcessInfo.processInfo.arguments
+                        guard let i = args.firstIndex(of: "-open") else { return }
+                        let n = args.indices.contains(i + 1) ? Int(args[i + 1]) ?? 0 : 0
+                        if store.visible.indices.contains(n) { path = [store.visible[n].id] }
+                        // `-compose`: a reply to it, for a screenshot of the compose sheet.
+                        if args.contains("-compose"), store.visible.indices.contains(n) { store.reply(store.visible[n], all: false) }
+                    }
             }
         }
         .sheet(isPresented: $adding) { AddAccountView() }
+        .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(start: $0) }
+        .overlay(alignment: .bottom) { UndoToast() }
     }
 }
 

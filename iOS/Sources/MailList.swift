@@ -53,6 +53,12 @@ struct MailList: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingSettings = true } label: { Label("Settings".ui, systemImage: "gearshape") }
             }
+            // i1: search and a round "New message" at the bottom.
+            DefaultToolbarItem(kind: .search, placement: .bottomBar)
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button { store.newMail() } label: { Label("New Message".ui, systemImage: "square.and.pencil") }
+            }
         }
         .sheet(isPresented: $showingSettings) { AccountsView() }
     }

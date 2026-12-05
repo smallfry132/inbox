@@ -842,3 +842,12 @@
 "Two fingers sideways" = "Zwei Finger seitwärts";
 "Next N · Week W · Month M" = "Nächste N · Woche W · Monat M";
 "Next, Week, Month (in mail: inboxes)" = "Nächste, Woche, Monat (in Mail: Postfächer)";
+"%lld messages · %@" = "%lld Nachrichten · %@";
+"Earlier" = "Früher";
+"New Message" = "Neue E-Mail";
+"Sending to %@" = "Wird an %@ gesendet";
+"Shown next to your address on mail you send." = "Steht neben deiner Adresse auf E-Mails, die du sendest.";
+"Shows the whole mail" = "Zeigt die ganze E-Mail";
+"Your name" = "Dein Name";
+"you" = "du";
+"and" = "und";

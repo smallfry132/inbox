@@ -9,12 +9,19 @@ struct MessageView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
+    @State private var expanded: Set<String> = []
+
+    private var thread: [MessageSummary] { store.conversation(of: message) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
                     .font(.system(size: 24, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                if thread.count > 1 {
+                    Text(String(format: "%lld messages · %@".ui, thread.count, people))
+                        .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                }
                 HStack(spacing: 10) {
                     Avatar(initials: message.from.initials)
                     VStack(alignment: .leading, spacing: 2) {
@@ -41,6 +48,7 @@ struct MessageView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
                 }
+                if thread.count > 1 { earlier }
             }
             .padding(.horizontal, 20).padding(.bottom, 24)
         }
@@ -53,7 +61,68 @@ struct MessageView: View {
                 }
                 Button { store.delete(message); dismiss() } label: { Label("Move to Trash".ui, systemImage: "trash") }
                 Spacer()
-                Button { store.toggleSeen(message); dismiss() } label: { Label("Mark as Unread".ui, systemImage: "envelope.badge") }
+                Menu {
+                    Button { store.reply(message, all: false) } label: { Label("Reply".ui, systemImage: "arrowshape.turn.up.left") }
+                    Button { store.reply(message, all: true) } label: { Label("Reply All".ui, systemImage: "arrowshape.turn.up.left.2") }
+                    Button { store.forward(message) } label: { Label("Forward".ui, systemImage: "arrowshape.turn.up.right") }
+                    Divider()
+                    Button { store.toggleSeen(message); dismiss() } label: { Label("Mark as Unread".ui, systemImage: "envelope.badge") }
+                } label: {
+                    Label("Reply".ui, systemImage: "arrowshape.turn.up.left")
+                } primaryAction: {
+                    store.reply(message, all: false)
+                }
+            }
+        }
+    }
+
+    /// "Jo and you", "Mara, Jo and you".
+    private var people: String {
+        var names: [String] = []
+        for m in thread {
+            let name = store.accounts.contains(where: { $0.email == m.from.email.lowercased() }) ? "you".ui : m.from.display.components(separatedBy: " ").first ?? m.from.display
+            if !names.contains(name) { names.append(name) }
+        }
+        guard names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " " + "and".ui + " " + names.last!
+    }
+
+    /// i11 · The rest of the conversation, newest first: a line each, the whole mail on a tap.
+    private var earlier: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Rectangle().fill(Ink.hairline).frame(height: 1)
+                Text("Earlier".ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.muted)
+                Rectangle().fill(Ink.hairline).frame(height: 1)
+            }
+            .padding(.vertical, 12)
+            ForEach(thread.filter { $0.id != message.id }) { m in
+                let open = expanded.contains(m.id)
+                Button {
+                    if open { expanded.remove(m.id) } else {
+                        expanded.insert(m.id)
+                        Task { await store.open(m) }
+                    }
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Avatar(initials: m.from.initials, size: open ? 28 : 24)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(m.from.display).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                                Spacer()
+                                Text(MailRow.time(m.date)).font(.system(size: 12)).foregroundStyle(Ink.muted)
+                            }
+                            let text = store.bodies[m.id]?.text ?? m.subject
+                            Text(open ? Quotes.strip(text).text : text.replacingOccurrences(of: "\n", with: " "))
+                                .font(.system(size: open ? 15 : 13)).foregroundStyle(open ? Ink.body : Ink.muted)
+                                .lineLimit(open ? nil : 1).multilineTextAlignment(.leading)
+                        }
+                    }
+                    .padding(.vertical, 8).frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(open ? "" : "Shows the whole mail".ui)
             }
         }
     }

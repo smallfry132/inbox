@@ -842,3 +842,12 @@
 "Two fingers sideways" = "双指左右轻扫";
 "Next N · Week W · Month M" = "接下来 N · 周 W · 月 M";
 "Next, Week, Month (in mail: inboxes)" = "接下来、周、月（在邮件中：收件箱）";
+"%lld messages · %@" = "%lld 封邮件 · %@";
+"Earlier" = "更早";
+"New Message" = "新邮件";
+"Sending to %@" = "正在发送给 %@";
+"Shown next to your address on mail you send." = "显示在你所发邮件的地址旁。";
+"Shows the whole mail" = "显示完整邮件";
+"Your name" = "你的名字";
+"you" = "你";
+"and" = "和";

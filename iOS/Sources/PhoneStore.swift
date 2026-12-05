@@ -39,13 +39,15 @@ final class PhoneStore {
         }
         folders = db.folders()
         reload()
+        // Mail left in the Outbox last time goes now.
+        if !db.outbox().isEmpty { startSending() }
     }
 
     var visible: [MessageSummary] {
         let words = query.trimmingCharacters(in: .whitespaces)
         let found = words.isEmpty || demo ? nil : Set(db.search(words))
         return messages.filter { m in
-            (selectedAccount == nil || m.accountID == selectedAccount)
+            m.mailbox == "INBOX" && (selectedAccount == nil || m.accountID == selectedAccount)
                 && (words.isEmpty || found?.contains(m.id) == true
                     || m.subject.localizedCaseInsensitiveContains(words) || m.from.display.localizedCaseInsensitiveContains(words))
         }
@@ -226,15 +228,125 @@ final class PhoneStore {
         }
     }
 
+    // MARK: Writing
+
+    /// What's being written: a new mail, a reply, a forward, or one taken back with Undo.
+    var composing: Compose?
+    struct Compose: Identifiable {
+        let id = UUID()
+        var account: String
+        var message: OutgoingMessage
+    }
+
+    /// Mail waiting to go: a few seconds to undo, then retried while the app is open.
+    private(set) var outbox: [OutboxItem] = []
+    static let undoSeconds: TimeInterval = 5
+    private var sender: Task<Void, Never>?
+    private var sending: Set<String> = []
+
+    /// Your name on mail you send: Settings, else none (the address alone).
+    var myName = UserDefaults.standard.string(forKey: "myName") ?? "" {
+        didSet { UserDefaults.standard.set(myName, forKey: "myName") }
+    }
+
+    func me(_ account: Account) -> Address { Address(name: myName, email: account.email) }
+
+    func newMail() {
+        guard let account = accounts.first(where: { $0.id == selectedAccount }) ?? accounts.first else { return }
+        composing = Compose(account: account.id, message: OutgoingMessage(from: me(account), to: [], subject: "", body: ""))
+    }
+
+    func reply(_ m: MessageSummary, all: Bool) {
+        guard let account = account(m.accountID) else { return }
+        composing = Compose(account: account.id, message: .reply(to: m, body: bodies[m.id]?.text ?? "", from: me(account), all: all))
+    }
+
+    func forward(_ m: MessageSummary) {
+        guard let account = account(m.accountID) else { return }
+        composing = Compose(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account)))
+    }
+
+    /// Into the Outbox: it goes after the undo seconds.
+    func queue(_ message: OutgoingMessage, account: String) throws {
+        try message.validate()
+        let item = OutboxItem(account: account, message: message, sendAfter: Date().addingTimeInterval(Self.undoSeconds))
+        if demo { outbox.append(item) } else { db.enqueue(item); outbox = db.outbox() }
+        startSending()
+    }
+
+    /// Taken back before it went: back into the compose sheet.
+    func undo(_ id: String) {
+        guard let item = outbox.first(where: { $0.id == id }), !sending.contains(id) else { return }
+        if !demo { db.removeFromOutbox(id) }
+        outbox.removeAll { $0.id == id }
+        composing = Compose(account: item.account, message: item.message)
+    }
+
+    func startSending() {
+        guard sender == nil else { return }
+        if !demo { outbox = db.outbox() }
+        sender = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                for item in self.outbox where !item.failed && item.sendAfter <= Date() && !self.sending.contains(item.id) {
+                    self.sending.insert(item.id)
+                    Task { await self.deliver(item) }
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    /// SMTP, then a copy in Sent where the server keeps none, as on the Mac. A refusal that won't
+    /// change stops; anything else is tried again later, waiting longer each time.
+    private func deliver(_ item: OutboxItem) async {
+        defer { sending.remove(item.id) }
+        if demo { outbox.removeAll { $0.id == item.id }; return }
+        defer { outbox = db.outbox() }
+        guard let account = account(item.account), let password = Keychain.password(for: account.id) else {
+            db.recordFailure(item.id, error: "The account or its password is gone.", retryAt: Date(), permanent: true)
+            return
+        }
+        do {
+            let raw = try item.message.rfc822()
+            let smtp = account.smtpClient()
+            try await smtp.connect()
+            try await smtp.login(user: account.username, password: password)
+            try await smtp.send(from: account.email, to: item.message.recipients, message: raw)
+            await smtp.quit()
+            db.removeFromOutbox(item.id)
+            if !account.serverKeepsSentCopy {
+                let client = account.client()
+                try? await client.connect()
+                try? await client.login(user: account.username, password: password)
+                if let sent = try? await client.sentMailbox() { try? await client.append(raw, to: sent) }
+                await client.logout()
+            }
+        } catch {
+            let permanent = (error as? SMTPError)?.isPermanent ?? (error is OutgoingMessage.Problem)
+            let wait = min(30 * pow(2, Double(item.attempts)), 1800)
+            db.recordFailure(item.id, error: error.localizedDescription, retryAt: Date().addingTimeInterval(wait), permanent: permanent)
+        }
+    }
+
+    // MARK: Conversations
+
+    /// A mail and the others of its conversation, newest first.
+    func conversation(of m: MessageSummary) -> [MessageSummary] {
+        Threads.conversation(of: m, in: messages.filter { $0.accountID == m.accountID })
+    }
+
     // MARK: Demo
 
     /// Two made-up accounts and a morning's mail, a code among it: what the screenshots show.
     private func loadDemo() {
         accounts = [Account(email: "you@icloud.com", provider: .icloud), Account(email: "you@gmail.com", provider: .gmail)]
         let now = Date()
-        func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String) {
-            let m = MessageSummary(accountID: accounts[account].id, uid: uid, from: Address(name: name, email: email),
-                                   subject: subject, date: now.addingTimeInterval(-minutes * 60), seen: seen)
+        func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
+                  mailbox: String = "INBOX", id: String = "", replyTo: String? = nil) {
+            var m = MessageSummary(accountID: accounts[account].id, mailbox: mailbox, uid: uid, from: Address(name: name, email: email),
+                                   subject: subject, date: now.addingTimeInterval(-minutes * 60), seen: seen, messageID: id)
+            m.inReplyTo = replyTo
             messages.append(m)
             bodies[m.id] = MIME.Body(text: text, attachments: [],
                                      auth: MailAuth.Result(verdict: email.hasSuffix("github.com") ? .verified : nil, reasons: []))
@@ -245,10 +357,16 @@ final class PhoneStore {
              "Hi! Thursday at 10 works for us. I'll send the floor plan before then. Shall we meet at the entrance?")
         mail(3, 1, "Deutsche Bahn", "noreply@bahn.de", "Ihre Fahrkarte: Hamburg → Berlin", minutes: 64, seen: true,
              "Gute Reise! Ihre Fahrkarte für den 17. Dezember liegt im Anhang.")
+        // A conversation: yours, Jo's answer, then Jo again.
+        mail(10, 0, "You", "you@icloud.com", "Photos from the weekend", minutes: 60 * 50, seen: true,
+             "Here are the first ones from the lake! More once I've sorted them.", mailbox: "Sent Messages", id: "<t1@demo>")
+        mail(11, 0, "Jo Okafor", "jo@example.org", "Re: Photos from the weekend", minutes: 60 * 26, seen: true,
+             "Wow, the light on the water! Can you send the one with the boat in full size?", id: "<t2@demo>", replyTo: "<t1@demo>")
         mail(4, 0, "Jo Okafor", "jo@example.org", "Re: Photos from the weekend", minutes: 190, seen: true,
-             "These came out so well. Sending the rest tonight.")
+             "These came out so well. Sending the rest tonight.", id: "<t3@demo>", replyTo: "<t2@demo>")
         mail(5, 0, "Apple", "no_reply@email.apple.com", "Your receipt from Apple", minutes: 60 * 26, seen: true,
              "Thank you for your purchase.")
+        messages.sort { $0.date > $1.date }
         lastRefresh = now
     }
 
