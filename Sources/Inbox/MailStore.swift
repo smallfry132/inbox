@@ -158,6 +158,24 @@ final class MailStore {
 
     // MARK: Signatures and send-from addresses (Settings › Accounts, kept on this Mac)
 
+    // MARK: Account colours (Settings › Accounts)
+
+    /// Told apart at a glance: blue, orange, green, purple, pink, teal, red, indigo, by the order added.
+    static let accountPalette = ["#3B82F6", "#F59E0B", "#10B981", "#A855F7", "#EC4899", "#14B8A6", "#EF4444", "#6366F1"]
+    /// Account id → "#RRGGBB" chosen in Settings.
+    private(set) var accountColors: [String: String] = UserDefaults.standard.dictionary(forKey: "accountColors") as? [String: String] ?? [:]
+
+    func accountColor(_ id: String) -> Color {
+        if let chosen = accountColors[id] { return Color(hex: chosen) }
+        let i = accounts.firstIndex { $0.id == id } ?? 0
+        return Color(hex: Self.accountPalette[i % Self.accountPalette.count])
+    }
+
+    func setAccountColor(_ id: String, _ color: Color) {
+        accountColors[id] = color.hex
+        UserDefaults.standard.set(accountColors, forKey: "accountColors")
+    }
+
     /// The address's own signature when it has one (an alias), else the account's.
     func signature(_ accountID: String, email: String? = nil) -> String {
         let d = UserDefaults.standard

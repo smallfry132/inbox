@@ -291,6 +291,9 @@ struct Sidebar: View {
                     .font(size: 11).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).padding(.top, 10)
             }
+            // Mail above, the other places below.
+            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
+                .accessibilityHidden(true)
             if showCalendar {
                 Button { store.calendarOpen = true } label: {
                     row("Calendar", icon: "calendar", count: 0, live: store.calendarOpen).contentShape(Rectangle())
@@ -491,6 +494,12 @@ struct Sidebar: View {
                 .foregroundStyle(live ? Palette.ink : Palette.muted)
                 .frame(width: Metrics.pin, height: Metrics.pin)
                 .background(live ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                // The account's colour, the same as the line beside its mail.
+                .overlay(alignment: .bottom) {
+                    if let id, store.accounts.count > 1 {
+                        Capsule().fill(store.accountColor(id)).frame(width: 12, height: 3).padding(.bottom, 3)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .help(name)
@@ -586,7 +595,8 @@ struct MessageList: View {
                     LazyVStack(spacing: 2) {
                         ForEach(store.visibleMessages) { m in
                             MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
-                                       mark: store.account(m.accountID)?.provider.mark ?? "?", selection: selection)
+                                       mark: store.account(m.accountID)?.provider.mark ?? "?", selection: selection,
+                                       tint: store.accounts.count > 1 ? store.accountColor(m.accountID) : nil)
                                 .id(m.id)
                                 .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
                                                         removal: .opacity.combined(with: .scale(scale: 0.97))))
@@ -623,6 +633,8 @@ struct MessageRow: View {
     let code: String?
     let mark: String
     let selection: Namespace.ID
+    /// The account's colour, as a line at the left: with several accounts, which one at a glance.
+    var tint: Color? = nil
     @State private var hovering = false
 
     var body: some View {
@@ -660,6 +672,9 @@ struct MessageRow: View {
         .padding(.vertical, 10)
         .padding(.leading, 8)
         .padding(.trailing, 10)
+        .overlay(alignment: .leading) {
+            if let tint { Capsule().fill(tint).frame(width: 3).padding(.vertical, 9).accessibilityHidden(true) }
+        }
         .background {
             let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
             if live {

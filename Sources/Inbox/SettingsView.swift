@@ -354,6 +354,11 @@ struct AccountsPane: View {
                     if let url = a.provider.appPasswordURL, store.errors[a.id] != nil {
                         Link("New app password", destination: url).font(size: 12)
                     }
+                    ColorPicker("Colour", selection: Binding(get: { store.accountColor(a.id) }, set: { store.setAccountColor(a.id, $0) }),
+                                supportsOpacity: false)
+                        .labelsHidden()
+                        .help("This account's colour: a line beside its mail and on its button")
+                        .accessibilityLabel(String(format: "Colour for %@".ui, a.email))
                     Button("Remove…") { removing = a }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)

@@ -140,6 +140,20 @@ extension View {
     }
 }
 
+extension Color {
+    /// "#3B82F6" → that colour (sRGB); anything else → grey.
+    init(hex: String) {
+        let v = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), radix: 16) ?? 0x888888
+        self.init(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+
+    /// As "#RRGGBB", for keeping in settings.
+    var hex: String {
+        let c = NSColor(self).usingColorSpace(.sRGB) ?? .gray
+        return String(format: "#%02X%02X%02X", Int(round(c.redComponent * 255)), Int(round(c.greenComponent * 255)), Int(round(c.blueComponent * 255)))
+    }
+}
+
 extension String {
     /// This text in the Mac's language when Inbox has it (Resources/<lang>.lproj), else as written.
     /// For text handed to a view as a String, which SwiftUI shows verbatim.
