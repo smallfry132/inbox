@@ -21,6 +21,7 @@ struct AddressesSheet: View {
                 .font(size: 12).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
+                    BreachesSection().padding(.bottom, 10)
                     ForEach(reports) { r in row(r) }
                     if reports.isEmpty {
                         Text("No mail kept yet.").font(size: 13).foregroundStyle(Palette.muted).padding(16)

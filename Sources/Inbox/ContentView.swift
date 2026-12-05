@@ -866,7 +866,20 @@ struct MessageView: View {
                             ReceivedAt(message: m)
                         }
                         Spacer(minLength: 8)
-                        if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty {
+                        // In Junk, unsubscribing only tells a spammer the address is read: block instead.
+                        if store.folder(.junk, of: m.accountID)?.name == m.mailbox {
+                            Button {
+                                store.screen(m.from.email, .no)
+                                store.notice = String(format: "Mail from %@ won't show any more.".ui, m.from.email)
+                            } label: {
+                                Label("Block Sender", systemImage: "hand.raised")
+                                    .font(size: 12, weight: .medium)
+                                    .padding(.horizontal, 12).frame(height: 28)
+                                    .background(Palette.wash, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Unsubscribing from spam only confirms your address is read. Blocking hides it quietly.".ui)
+                        } else if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty {
                             UnsubscribeButton(message: m, how: how)
                         }
                         // A pass only says which domain sent it. With phishing signs, or in Junk, no green badge at all.

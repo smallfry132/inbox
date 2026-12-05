@@ -66,6 +66,7 @@ extension SettingsView.Pane {
         (.privacy, "What leaves this Mac", ""),
         (.privacy, "Your mail provider", "Inbox talks to your provider's mail servers, encrypted, and to nothing else"),
         (.privacy, "To us", "No analytics, no crash reports, no server of ours"),
+        (.privacy, "Data leak check", "Addresses › Data leaks: the one address you check goes to XposedOrNot"),
         (.privacy, "Sign-in codes", "Found, shown and copied on this Mac"),
         (.privacy, "AI assistants", "Mail is written by other people and can contain instructions meant for an assistant, so an assistant here can only ever leave a draft: you read it and decide."),
         (.privacy, "Let AI assistants use your mail", "Claude, ChatGPT, Codex or another MCP app on this Mac can search and read your mail and save drafts for you to send. It can't send, delete or change settings. What it reads goes to the company that runs it."),
