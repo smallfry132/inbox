@@ -32,6 +32,13 @@ struct ComposeView: View {
     @State private var addingForwarded = false
     /// Closed (sent or cancelled): files that arrive after are deleted, not left behind.
     @State private var closed = false
+    /// The mail as the window opened: only a change from it makes a draft.
+    @State private var start: OutgoingMessage?
+
+    private var draftID: String { request.message.messageID }
+    private var isDraft: Bool { store.drafts.contains { $0.id == draftID } }
+    /// Everything that's typed, to save a second after it last changed.
+    private var typed: String { [sender.email, to, cc, bcc, subject, text, attachments.map(\.path).joined()].joined(separator: "\u{1}") }
 
     enum Field { case to, cc, bcc, subject, body }
 
@@ -223,7 +230,24 @@ struct ComposeView: View {
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 .help(followUp > 0 ? "Reminds you in \(followUp) day\(followUp == 1 ? "" : "s") if nobody answers" : "Remind me if no reply")
-                Button("Cancel") { closed = true; store.dropAttachments(attachments); dismiss() }.keyboardShortcut(.cancelAction)
+                if isDraft {
+                    Button(role: .destructive) {
+                        closed = true
+                        store.discardDraft(draftID)
+                        store.dropAttachments(attachments)
+                        dismiss()
+                    } label: { Image(systemName: "trash") }
+                    .buttonStyle(.borderless)
+                    .help("Delete this draft".ui).accessibilityLabel("Delete Draft".ui)
+                }
+                // Close keeps what's written in Drafts; nothing to lose, so nothing to ask.
+                Button("Close") {
+                    saveDraft()
+                    closed = true
+                    if isDraft { store.notice = "Saved in Drafts".ui } else { store.dropAttachments(attachments) }
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
                 Menu {
                     ForEach(Self.laterChoices(), id: \.title) { c in Button(c.title) { send(at: c.date) } }
                     Divider()
@@ -254,7 +278,16 @@ struct ComposeView: View {
         .textFieldStyle(.plain)
         .frame(minWidth: 660, minHeight: 540)
         .background(Palette.ground)
-        .onAppear(perform: fill)
+        .onAppear {
+            fill()
+            start = current()
+            store.flushDraft = { saveDraft() }
+        }
+        .onDisappear { store.flushDraft = nil }
+        .task(id: typed) {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { saveDraft() }
+        }
         .onChange(of: sender) { old, new in
             if old != new, !old.account.isEmpty { swapSignature(store.signature(old.account, email: old.email), store.signature(new.account, email: new.email)) }
         }
@@ -353,7 +386,11 @@ struct ComposeView: View {
             Task {
                 do {
                     let files = try await store.forwardedAttachments(of: original)
-                    if closed { store.dropAttachments(files) } else { attachments += files }
+                    if closed { store.dropAttachments(files) } else {
+                        attachments += files
+                        // Part of how the forward opened, not a change to it.
+                        start?.attachments = (start?.attachments ?? []) + files
+                    }
                 } catch {
                     self.error = String(format: "Couldn't add the attachments: %@".ui, error.localizedDescription)
                 }
@@ -392,18 +429,34 @@ struct ComposeView: View {
         return out.map { (title: $0.0, date: $0.1) }
     }
 
-    private func send(at date: Date? = nil) {
-        guard let account = store.account(sender.account) else { error = "Choose an account to send from."; return }
+    /// The mail as it stands in the window.
+    private func current() -> OutgoingMessage {
         var message = request.message
-        message.from = Address(name: store.me(account).name, email: sender.email)
+        if let account = store.account(sender.account) { message.from = Address(name: store.me(account).name, email: sender.email) }
         message.attachments = attachments.isEmpty ? nil : attachments
         message.to = AddressList.parse(to)
         message.cc = AddressList.parse(cc)
         message.bcc = AddressList.parse(bcc)
         message.subject = subject
         message.body = text
+        return message
+    }
+
+    /// Into Drafts, once it differs from how the window opened (or is a draft already).
+    private func saveDraft() {
+        guard !closed, let start, !sender.account.isEmpty else { return }
+        let now = current()
+        guard isDraft || Draft.changed(now, from: start) else { return }
+        store.keepDraft(Draft(account: sender.account, message: now))
+    }
+
+    private func send(at date: Date? = nil) {
+        guard let account = store.account(sender.account) else { error = "Choose an account to send from."; return }
+        let message = current()
         do {
             try store.queue(message, account: account, at: date, followUp: followUp)
+            closed = true
+            store.discardDraft(draftID, keepFiles: true)
             if let date { store.notice = "Scheduled for \(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())). Inbox needs to be open then." }
             dismiss()
         } catch {

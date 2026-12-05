@@ -730,3 +730,14 @@
 "Quit" = "Завершить";
 "Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "Распишитесь одним пальцем на трекпаде, не нажимая. Через 3 секунды после остановки подпись завершится, или нажмите любую клавишу.";
 "Get ready…" = "Приготовьтесь…";
+"Close" = "Закрыть";
+"Delete Draft" = "Удалить черновик";
+"Delete the draft %@" = "Удалить черновик %@";
+"Delete this draft" = "Удалить этот черновик";
+"Drafts · %lld" = "Черновики · %lld";
+"Mail you're writing, saved as you type" = "Письма, которые вы пишете, сохраняются по мере набора";
+"No recipient yet" = "Получатель ещё не указан";
+"Nothing being written." = "Сейчас ничего не пишется.";
+"Opens the draft to go on writing" = "Открывает черновик, чтобы продолжить";
+"Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "Сохраняется по мере набора — здесь и в папке «Черновики» вашего аккаунта, поэтому при закрытии окна или выходе ничего не теряется.";
+"Saved in Drafts" = "Сохранено в черновиках";

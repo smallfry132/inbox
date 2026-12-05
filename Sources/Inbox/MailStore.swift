@@ -64,6 +64,12 @@ final class MailStore {
         reloadMessages()
         outbox = db.outbox()
         folders = db.folders()
+        // Drafts saved just before quitting didn't reach the server: copied now, once the network is up.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            guard let self else { return }
+            for draft in self.drafts { self.upload(draft, after: 0) }
+        }
         // The Screener switch in Settings: picked up when it changes, not read per message.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -266,6 +272,64 @@ final class MailStore {
                 notice = "Couldn't open \(name): \(error.localizedDescription)"
             }
         }
+    }
+
+    // MARK: Drafts
+
+    /// Mail being written, newest first: kept on this Mac as typed, copied to each account's Drafts folder.
+    private(set) var drafts: [Draft] = MailStore.loadDrafts()
+    /// The open compose window's "save now", for quitting between keystrokes and the next save.
+    @ObservationIgnored var flushDraft: (() -> Void)?
+    var showingDrafts = false
+    @ObservationIgnored private var draftUploads: [String: Task<Void, Never>] = [:]
+
+    private static let draftsFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Inbox/Drafts.json")
+
+    private static func loadDrafts() -> [Draft] {
+        guard let data = try? Data(contentsOf: draftsFile) else { return [] }
+        return (try? JSONDecoder().decode([Draft].self, from: data)) ?? []
+    }
+
+    private func writeDrafts() {
+        try? FileManager.default.createDirectory(at: Self.draftsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(drafts).write(to: Self.draftsFile, options: .atomic)
+    }
+
+    /// Saved at once on this Mac; to the server once typing has paused for a few seconds.
+    func keepDraft(_ draft: Draft) {
+        drafts.removeAll { $0.id == draft.id }
+        drafts.insert(draft, at: 0)
+        writeDrafts()
+        upload(draft, after: 5)
+    }
+
+    private func upload(_ draft: Draft, after seconds: Double) {
+        draftUploads[draft.id]?.cancel()
+        draftUploads[draft.id] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, let folder = self.folder(.drafts, of: draft.account),
+                  let data = try? draft.message.rfc822(draft: true) else { return }
+            // shortcut: a failed upload waits for the next save; the copy on this Mac is what counts.
+            try? await self.onServer(account: draft.account, mailbox: folder.name) {
+                try await $0.saveDraft(data, messageID: draft.id, in: folder.name)
+            }
+        }
+    }
+
+    /// Sent or thrown away: gone here and from the Drafts folder. `keepFiles` when the Outbox now has them.
+    func discardDraft(_ id: String, keepFiles: Bool = false) {
+        guard let draft = drafts.first(where: { $0.id == id }) else { return }
+        drafts.removeAll { $0.id == id }
+        writeDrafts()
+        draftUploads[id]?.cancel()
+        if !keepFiles { dropAttachments(draft.message.attachments) }
+        guard let folder = folder(.drafts, of: draft.account) else { return }
+        Task { try? await onServer(account: draft.account, mailbox: folder.name) { try await $0.deleteDrafts(messageID: id) } }
+    }
+
+    func openDraft(_ draft: Draft) {
+        composing = ComposeRequest(account: draft.account, message: draft.message, sign: false)
     }
 
     /// A PDF to show in Inbox's own viewer window; ContentView opens it.
@@ -516,6 +580,10 @@ final class MailStore {
 
     func removeAccount(_ id: String) {
         Spotlight.clear(account: id)
+        // Its drafts go too, on this Mac only: the server's copies stay with the account.
+        for draft in drafts where draft.account == id { dropAttachments(draft.message.attachments) }
+        drafts.removeAll { $0.account == id }
+        writeDrafts()
         watchers.removeValue(forKey: id)?.cancel()
         live.remove(id)
         Keychain.delete(for: id)
@@ -719,14 +787,18 @@ final class MailStore {
     /// Runs `change` on the message's mailbox in a connection of its own.
     @discardableResult
     private func onServer<T: Sendable>(_ m: MessageSummary, _ change: @escaping @Sendable (IMAPClient) async throws -> T) async throws -> T {
-        guard let account = account(m.accountID), let password = await password(account.id) else {
+        try await onServer(account: m.accountID, mailbox: m.mailbox, change)
+    }
+
+    private func onServer<T: Sendable>(account id: String, mailbox: String, _ change: @escaping @Sendable (IMAPClient) async throws -> T) async throws -> T {
+        guard let account = account(id), let password = await password(account.id) else {
             throw IMAPError.badInput("The account or its app password is gone.")
         }
         let client = account.client()
         do {
             try await client.connect()
             try await client.login(user: account.username, password: password)
-            _ = try await client.select(m.mailbox)
+            _ = try await client.select(mailbox)
             let result = try await change(client)
             await client.logout()
             return result

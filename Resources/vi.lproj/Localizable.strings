@@ -730,3 +730,14 @@
 "Quit" = "Thoát";
 "Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "Ký bằng một ngón tay trên trackpad, không cần nhấn. Sẽ tự xong 3 giây sau khi bạn dừng, hoặc nhấn phím bất kỳ.";
 "Get ready…" = "Chuẩn bị…";
+"Close" = "Đóng";
+"Delete Draft" = "Xoá bản nháp";
+"Delete the draft %@" = "Xoá bản nháp %@";
+"Delete this draft" = "Xoá bản nháp này";
+"Drafts · %lld" = "Bản nháp · %lld";
+"Mail you're writing, saved as you type" = "Thư bạn đang viết, được lưu khi bạn gõ";
+"No recipient yet" = "Chưa có người nhận";
+"Nothing being written." = "Không có thư nào đang viết.";
+"Opens the draft to go on writing" = "Mở bản nháp để viết tiếp";
+"Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "Được lưu khi bạn gõ, tại đây và trong thư mục Bản nháp của tài khoản, nên đóng cửa sổ hay thoát cũng không mất gì.";
+"Saved in Drafts" = "Đã lưu vào Bản nháp";

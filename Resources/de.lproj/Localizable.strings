@@ -730,3 +730,14 @@
 "Quit" = "Beenden";
 "Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "Unterschreibe mit einem Finger auf dem Trackpad, ohne zu drücken. 3 Sekunden nachdem du aufhörst, ist es fertig – oder drücke eine beliebige Taste.";
 "Get ready…" = "Gleich geht’s los …";
+"Close" = "Schließen";
+"Delete Draft" = "Entwurf löschen";
+"Delete the draft %@" = "Den Entwurf %@ löschen";
+"Delete this draft" = "Diesen Entwurf löschen";
+"Drafts · %lld" = "Entwürfe · %lld";
+"Mail you're writing, saved as you type" = "E-Mails, die du schreibst, beim Tippen gespeichert";
+"No recipient yet" = "Noch kein Empfänger";
+"Nothing being written." = "Gerade wird nichts geschrieben.";
+"Opens the draft to go on writing" = "Öffnet den Entwurf zum Weiterschreiben";
+"Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "Beim Tippen gespeichert, hier und im Entwürfe-Ordner deines Kontos – Schließen oder Beenden verliert nichts.";
+"Saved in Drafts" = "In Entwürfen gespeichert";

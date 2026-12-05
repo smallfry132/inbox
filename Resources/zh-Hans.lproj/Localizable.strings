@@ -730,3 +730,14 @@
 "Quit" = "退出";
 "Sign with one finger on the trackpad, without pressing. It finishes 3 seconds after you stop, or press any key." = "用一根手指在触控板上签名，无需按下。停下 3 秒后自动完成，或按任意键。";
 "Get ready…" = "准备…";
+"Close" = "关闭";
+"Delete Draft" = "删除草稿";
+"Delete the draft %@" = "删除草稿 %@";
+"Delete this draft" = "删除此草稿";
+"Drafts · %lld" = "草稿 · %lld";
+"Mail you're writing, saved as you type" = "你正在写的邮件，随输入自动保存";
+"No recipient yet" = "尚无收件人";
+"Nothing being written." = "没有正在写的邮件。";
+"Opens the draft to go on writing" = "打开草稿继续撰写";
+"Saved as you type, here and in your account's Drafts folder, so closing the window or quitting loses nothing." = "随输入自动保存在此处和账户的“草稿”文件夹中，关闭窗口或退出都不会丢失内容。";
+"Saved in Drafts" = "已存入草稿";

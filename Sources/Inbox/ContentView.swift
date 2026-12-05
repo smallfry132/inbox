@@ -98,6 +98,7 @@ struct ContentView: View {
         .background {
             Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
             PDFOpener()
+            DraftsPresenter()
             // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
             ForEach(1...9, id: \.self) { n in
                 Button("Account \(n)") {
@@ -348,6 +349,13 @@ struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
             }
+            if !store.drafts.isEmpty {
+                Button { store.showingDrafts = true } label: {
+                    row("Drafts", icon: "doc.text", count: store.drafts.count, live: false).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Mail you're writing, saved as you type".ui)
+            }
 
             ForEach(store.accounts.filter { store.errors[$0.id] != nil }) { a in
                 SettingsLink {
@@ -449,6 +457,9 @@ struct Sidebar: View {
             if !store.outbox.isEmpty {
                 Door(icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up",
                      help: "Outbox · \(store.outbox.count) waiting") { showingOutbox = true }
+            }
+            if !store.drafts.isEmpty {
+                Door(icon: "doc.text", help: String(format: "Drafts · %lld".ui, store.drafts.count)) { store.showingDrafts = true }
             }
             Spacer()
             settingsDoor

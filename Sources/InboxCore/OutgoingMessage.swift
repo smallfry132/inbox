@@ -66,8 +66,9 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
 
     /// The mail as sent: headers, then the text as UTF-8 in base64, which
     /// survives every server unchanged.
-    public func rfc822(date: Date = Date()) throws -> Data {
-        try validate()
+    /// `draft`: for the Drafts folder, so it may have no recipient yet.
+    public func rfc822(date: Date = Date(), draft: Bool = false) throws -> Data {
+        if !draft { try validate() }
         var h: [String] = []
         h.append("From: \(Self.header(from))")
         if !to.isEmpty { h.append("To: \(to.map(Self.header).joined(separator: ", "))") }

@@ -315,11 +315,11 @@ public actor IMAPClient {
 
     /// Files a message in a mailbox, marked read: the server asks for the
     /// bytes with "+" before they're sent (a synchronising literal).
-    public func append(_ message: Data, to mailbox: String) async throws {
+    public func append(_ message: Data, to mailbox: String, flags: String = "\\Seen") async throws {
         guard let transport else { throw IMAPError.closed }
         tagCounter += 1
         let tag = "A\(tagCounter)"
-        try await transport.write(Data("\(tag) APPEND \(try Self.quote(mailbox)) (\\Seen) {\(message.count)}\r\n".utf8))
+        try await transport.write(Data("\(tag) APPEND \(try Self.quote(mailbox)) (\(flags)) {\(message.count)}\r\n".utf8))
         while true {
             let line = String(decoding: try await readResponse().prefix(200), as: UTF8.self)
             if line.hasPrefix("+") { break }
@@ -333,6 +333,20 @@ public actor IMAPClient {
                 throw IMAPError.rejected(String(line.dropFirst(tag.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
+    }
+
+    /// A draft kept in the selected Drafts mailbox: earlier copies (same Message-ID) deleted,
+    /// this one added, marked \Draft so every mail app shows it as one.
+    public func saveDraft(_ message: Data, messageID: String, in mailbox: String) async throws {
+        try await deleteDrafts(messageID: messageID)
+        try await append(message, to: mailbox, flags: "\\Seen \\Draft")
+    }
+
+    /// Removes a draft's copies from the selected mailbox, once sent or thrown away.
+    public func deleteDrafts(messageID: String) async throws {
+        let id = messageID.filter { !"\"\\\r\n".contains($0) }
+        let uids = Self.searchUIDs(try await command("UID SEARCH HEADER Message-ID \"\(id)\""))
+        for uid in uids { try await deletePermanently(uid: uid) }
     }
 
     public func markSeen(uid: UInt32, _ seen: Bool = true) async throws {
