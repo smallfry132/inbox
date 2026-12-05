@@ -66,6 +66,10 @@ private struct RemembersOpenWindow: ViewModifier {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Notifier.setUp(delegate: self)
+        // Quit from the Dock, logout or a script: AppKit would refuse it silently while a sheet
+        // is open, before asking us. Taken over, so Inbox asks instead.
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(quitEvent(_:reply:)),
+                                                     forEventClass: AEEventClass(kCoreEventClass), andEventID: AEEventID(kAEQuitApplication))
         // INBOX_DEMO_ISLAND=1: shows a sample code at the notch, to check how it sits.
         if ProcessInfo.processInfo.environment["INBOX_DEMO_ISLAND"] == "1" {
             Task { @MainActor in
@@ -104,6 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// With the menu bar on, closing the window keeps Inbox (and its notifications) running.
+    @objc func quitEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        MainActor.assumeIsolated { QuitGuard.quit() }
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated { QuitGuard.shouldTerminate() }
     }
