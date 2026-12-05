@@ -812,3 +812,5 @@
 "None left." = "已没有。";
 "No sender matches." = "没有匹配的发件人。";
 "Reset puts a sender back to how Inbox treats someone new." = "重置后，Inbox 会像对待新发件人一样对待此人。";
+"Check…" = "检查…";
+"Only the address you check goes to XposedOrNot, and only when you ask" = "只有你检查的地址会发送给 XposedOrNot，且仅在你要求时";

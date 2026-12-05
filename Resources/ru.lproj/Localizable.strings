@@ -812,3 +812,5 @@
 "None left." = "Больше нет.";
 "No sender matches." = "Нет подходящих отправителей.";
 "Reset puts a sender back to how Inbox treats someone new." = "Сброс возвращает отправителю статус нового.";
+"Check…" = "Проверить…";
+"Only the address you check goes to XposedOrNot, and only when you ask" = "В XposedOrNot уходит только проверяемый адрес и только по вашему запросу";

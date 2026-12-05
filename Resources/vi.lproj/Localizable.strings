@@ -812,3 +812,5 @@
 "None left." = "Không còn ai.";
 "No sender matches." = "Không có người gửi nào khớp.";
 "Reset puts a sender back to how Inbox treats someone new." = "Đặt lại sẽ coi người gửi như người mới.";
+"Check…" = "Kiểm tra…";
+"Only the address you check goes to XposedOrNot, and only when you ask" = "Chỉ địa chỉ bạn kiểm tra được gửi tới XposedOrNot, và chỉ khi bạn yêu cầu";

@@ -973,8 +973,13 @@ struct PrivacyPane: View {
                 SettingRow(icon: "chart.bar.xaxis", title: "To us", detail: "No analytics, no crash reports, no server of ours") {
                     Text("Nothing").font(size: 12).foregroundStyle(Palette.muted)
                 }
-                SettingRow(icon: "exclamationmark.lock", title: "Data leak check", detail: "Addresses › Data leaks: the one address you check goes to XposedOrNot") {
-                    Text("When you ask").font(size: 12).foregroundStyle(Palette.muted)
+                SettingRow(icon: "exclamationmark.lock", title: "Data leak check", detail: "Only the address you check goes to XposedOrNot, and only when you ask") {
+                    Button("Check…") {
+                        // The check lives in Addresses, in the main window: close Settings and open it there.
+                        NSApp.keyWindow?.close()
+                        Live.showWindow()
+                        NotificationCenter.default.post(name: .showAddresses, object: nil)
+                    }
                 }
                 SettingRow(icon: "number", title: "Sign-in codes", detail: "Found, shown and copied on this Mac") {
                     Button("Codes…") { pane = .codes }
