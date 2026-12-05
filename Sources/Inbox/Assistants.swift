@@ -29,7 +29,7 @@ final class Assistants {
     // MARK: On and off
 
     func set(on: Bool) {
-        if on { start() } else { stop() }
+        if on { start() } else { stop(); unlink(Self.socketPath) }   // a socket left from the last run goes too
     }
 
     private func start() {
