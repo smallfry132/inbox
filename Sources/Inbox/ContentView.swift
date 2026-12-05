@@ -538,15 +538,18 @@ struct MessageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
+            // Unread: a clear dot, the sender bold, the subject in ink.
+            // Read: no dot, nothing bold, the subject quiet.
             Circle()
                 .fill(message.seen ? .clear : Palette.ink)
-                .frame(width: 6, height: 6)
-                .padding(.top, 6)
+                .frame(width: 8, height: 8)
+                .padding(.top, 5)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Mark(text: mark)
                     Text(message.from.display).lineLimit(1)
                         .font(.system(size: 13, weight: message.seen ? .regular : .semibold))
+                        .foregroundStyle(message.seen ? Palette.ink.opacity(0.85) : Palette.ink)
                     Spacer(minLength: 4)
                     Text(Self.time(message.date)).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                 }
@@ -557,7 +560,8 @@ struct MessageRow: View {
                     }
                     Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                 }
-                    .font(.system(size: 12.5, weight: message.seen ? .regular : .semibold))
+                    .font(.system(size: 12.5, weight: message.seen ? .regular : .medium))
+                    .foregroundStyle(message.seen ? Palette.muted : Palette.ink)
                     .lineLimit(1)
                 if let code {
                     CodeChip(code: code, messageID: message.id).padding(.top, 3)
