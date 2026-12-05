@@ -65,8 +65,11 @@ struct CalendarMain: View {
         // Next to the event clicked: on its right when there's room, else its left.
         .overlayPreferenceValue(SelectedEventFrame.self) { anchor in
             GeometryReader { g in
-                if let anchor, let e = selected, mode != .next {
-                    let rect = g[anchor], width: CGFloat = 300, gap: CGFloat = 8
+                if let e = selected, mode != .next {
+                    // Where the event sits isn't always reported yet on the first click after the
+                    // calendar opens; then the panel shows near the top and slides over once it is.
+                    let rect = anchor.map { g[$0] } ?? CGRect(x: g.size.width / 2 - 150, y: 60, width: 0, height: 0)
+                    let width: CGFloat = 300, gap: CGFloat = 8
                     let x = rect.maxX + gap + width <= g.size.width - 8 ? rect.maxX + gap : max(8, rect.minX - gap - width)
                     let y = min(max(8, rect.minY), max(8, g.size.height - 380))
                     EventDetail(event: e) { withAnimation(Motion.quick(reduce)) { selected = nil } }

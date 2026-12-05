@@ -272,7 +272,7 @@ struct Sidebar: View {
                         ForEach(own) { f in
                             Button { store.show(.folder(f.id)) } label: {
                                 row(f.display, icon: store.account(id)?.providerID == "gmail" ? "tag" : "folder", count: 0,
-                                    live: store.place == .folder(f.id))
+                                    live: store.place == .folder(f.id) && !store.calendarOpen)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
