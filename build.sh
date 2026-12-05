@@ -43,7 +43,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>Email address</string>
-    <key>CFBundleURLSchemes</key><array><string>mailto</string></array>
+    <key>CFBundleURLSchemes</key><array><string>mailto</string><string>inbox</string></array>
   </dict></array>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>Calendar invitation</string>

@@ -99,7 +99,7 @@ final class MailStore {
         // Searching, one of each mail: Gmail's All Mail holds the inbox's again.
         var once = Set<String>()
         let shown = (q.isEmpty ? messages : messages + searchExtras).filter { m in
-            guard selectedAccount == nil || m.accountID == selectedAccount else { return false }
+            guard selectedAccount == nil || m.accountID == selectedAccount, focusShows(m.accountID) else { return false }
             if q.isEmpty { return isIn(m, place) && (place == .snoozed || snoozed[m.id] == nil) }
             return (searchIDs?.contains(m.id) ?? true) && q.matches(m) && (m.messageID.isEmpty || once.insert(m.messageID).inserted)
         }
@@ -240,6 +240,7 @@ final class MailStore {
     }
 
     private func isIn(_ m: MessageSummary, _ place: Place) -> Bool {
+        guard focusShows(m.accountID) else { return false }
         switch place {
         case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox && (role != .inbox || inInbox(m))
         case .folder(let id): return "\(m.accountID)/\(m.mailbox)" == id
@@ -466,8 +467,10 @@ final class MailStore {
         for m in news.prefix(10) {
             if setting("findCodes", true), bodies[m.id] == nil, db.body(of: m) == nil { await loadBody(m, markSeen: false) }
             let name = account(m.accountID)?.provider.name ?? ""
+            let vip = screener.isVIP(m.from.email)
             if setting("findCodes", true), let code = code(for: m) {
-                if setting("codesAtNotch", true) {
+                guard focus?.notifies(account: m.accountID, isVIP: vip, isCode: true) ?? true else { continue }
+                if setting("codesAtNotch", true), !(focus?.darkIsland ?? false) {
                     Island.shared.present(.init(messageID: m.id, sender: m.from.display, account: name,
                                                 mark: account(m.accountID)?.provider.mark ?? "", code: code))
                 }
@@ -475,7 +478,8 @@ final class MailStore {
                     Notifier.code(code, in: m, account: name, showCode: setting("codeInNotification", true))
                 }
             } else if setting("notifyMail", true), verdict(m) == .yes,
-                      notifyLevel(m.accountID) == .all || (notifyLevel(m.accountID) == .vips && screener.isVIP(m.from.email)) {
+                      focus?.notifies(account: m.accountID, isVIP: vip, isCode: false) ?? true,
+                      notifyLevel(m.accountID) == .all || (notifyLevel(m.accountID) == .vips && vip) {
                 Notifier.mail(m, account: name)
             }
         }
@@ -938,6 +942,27 @@ final class MailStore {
         self.rules = rules
         Self.save(rules, "rules")
     }
+
+    // MARK: Focus (Settings › Focus; kept on this Mac)
+
+    private(set) var focusProfiles: [FocusProfile] = MailStore.load("focusProfiles") ?? FocusProfile.defaults
+    /// The profile's id; "" for none.
+    private(set) var focusID: String = UserDefaults.standard.string(forKey: "focus") ?? ""
+    var focus: FocusProfile? { focusProfiles.first { $0.id == focusID } }
+
+    func setFocus(_ id: String) {
+        focusID = focusProfiles.contains { $0.id == id } ? id : ""
+        UserDefaults.standard.set(focusID, forKey: "focus")
+        if let id = selectedAccount, !(focus?.shows(account: id) ?? true) { selectedAccount = nil }
+    }
+
+    func saveFocusProfiles(_ list: [FocusProfile]) {
+        focusProfiles = list
+        Self.save(list, "focusProfiles")
+    }
+
+    /// Accounts the Focus hides stay out of the lists and counts.
+    func focusShows(_ accountID: String) -> Bool { focus?.shows(account: accountID) ?? true }
 
     // MARK: Snippets and templates (Settings › General; kept on this Mac)
 

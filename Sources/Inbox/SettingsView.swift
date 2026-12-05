@@ -11,19 +11,19 @@ struct SettingsView: View {
     @AppStorage("settingsPane") private var pane = Pane.general
 
     enum Pane: String, CaseIterable, Identifiable {
-        case general, accounts, rules, codes, calendar, links, look, privacy, data, keyboard, about
+        case general, accounts, rules, focus, codes, calendar, links, look, privacy, data, keyboard, about
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .general: "General"; case .accounts: "Accounts"; case .rules: "Rules & VIPs"; case .codes: "Codes"; case .calendar: "Calendar"; case .links: "Links & apps"
+            case .general: "General"; case .accounts: "Accounts"; case .rules: "Rules & VIPs"; case .focus: "Focus"; case .codes: "Codes"; case .calendar: "Calendar"; case .links: "Links & apps"
             case .look: "Look"; case .privacy: "Privacy"; case .data: "Your data"; case .keyboard: "Keyboard"; case .about: "About"
             }
         }
 
         var icon: String {
             switch self {
-            case .general: "gearshape"; case .accounts: "at"; case .rules: "line.3.horizontal.decrease.circle"; case .codes: "number"; case .calendar: "calendar"; case .links: "link"
+            case .general: "gearshape"; case .accounts: "at"; case .rules: "line.3.horizontal.decrease.circle"; case .focus: "moon"; case .codes: "number"; case .calendar: "calendar"; case .links: "link"
             case .look: "paintbrush"; case .privacy: "hand.raised"; case .data: "folder"; case .keyboard: "keyboard"; case .about: "info.circle"
             }
         }
@@ -33,6 +33,7 @@ struct SettingsView: View {
             case .general: "Sending, notifications and the sidebar."
             case .accounts: "Your accounts and their servers. App passwords stay in your keychain."
             case .rules: "People who always get through, new senders, mail that sorts itself, and what each account may notify you about."
+            case .focus: "What Inbox shows and lets through during Work, Personal and Sleep."
             case .codes: "Sign-in codes: found on this Mac, shown at the notch, copied safely."
             case .calendar: "Dates in your mail, invitations, and your calendars through Apple Calendar."
             case .links: "Where links open, and which app handles mail and invitations on this Mac."
@@ -103,6 +104,7 @@ struct SettingsView: View {
         case .general: GeneralPane()
         case .accounts: AccountsPane()
         case .rules: RulesPane()
+        case .focus: FocusPane()
         case .codes: CodesPane()
         case .calendar: CalendarPane()
         case .links: LinksPane()
@@ -325,6 +327,53 @@ struct AccountsPane: View {
         } message: {
             Text("Its app password is deleted from the keychain. Your mail stays on the server.")
         }
+    }
+}
+
+/// Work, Personal, Sleep: which accounts show, what may notify.
+struct FocusPane: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Now",
+                         footer: "Switch from the menu bar too. To follow your Mac's Focus, add a Shortcuts automation for it that opens inbox://focus/work (or personal, sleep, off).") {
+                SettingRow(icon: "moon", title: "Focus in Inbox", top: false) {
+                    FocusMenu().labelsHidden().fixedSize()
+                }
+            }
+            ForEach(Array(store.focusProfiles.enumerated()), id: \.element.id) { i, p in
+                SettingGroup(title: p.name) {
+                    SettingRow(icon: "at", title: "Accounts shown", detail: p.accounts.isEmpty ? "All of them" : "\(p.accounts.count) of \(store.accounts.count)", top: false) {
+                        Menu("Choose") {
+                            ForEach(store.accounts) { a in
+                                Toggle(a.email, isOn: binding(i) { p in p.accounts.contains(a.id) } set: { p, on in
+                                    if on { p.accounts.insert(a.id) } else { p.accounts.remove(a.id) }
+                                })
+                            }
+                        }
+                        .fixedSize()
+                    }
+                    ToggleRow(icon: "number", title: "Codes always come through", detail: "From any account, even hidden ones",
+                              isOn: binding(i) { $0.codesAlways } set: { $0.codesAlways = $1 })
+                    ToggleRow(icon: "star", title: "Only VIPs and codes notify", detail: "Everything else waits until the Focus ends",
+                              isOn: binding(i) { $0.onlyVIPs } set: { $0.onlyVIPs = $1 })
+                    ToggleRow(icon: "app.badge", title: "Hide the unread count", detail: "In the menu bar",
+                              isOn: binding(i) { $0.hideBadge } set: { $0.hideBadge = $1 })
+                    ToggleRow(icon: "capsule", title: "Keep the notch dark", detail: "Codes come as notifications only",
+                              isOn: binding(i) { $0.darkIsland } set: { $0.darkIsland = $1 })
+                }
+            }
+        }
+    }
+
+    /// A switch over one field of profile `i`, saved as it changes.
+    private func binding(_ i: Int, get: @escaping (FocusProfile) -> Bool, set: @escaping (inout FocusProfile, Bool) -> Void) -> Binding<Bool> {
+        Binding(get: { get(store.focusProfiles[i]) }, set: { on in
+            var all = store.focusProfiles
+            set(&all[i], on)
+            store.saveFocusProfiles(all)
+        })
     }
 }
 

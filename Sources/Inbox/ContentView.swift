@@ -246,7 +246,7 @@ struct Sidebar: View {
 
             HStack(spacing: 6) {
                 pin("All", id: nil, name: "All accounts")
-                ForEach(store.accounts) { a in pin(a.provider.mark, id: a.id, name: a.email) }
+                ForEach(store.accounts.filter { store.focusShows($0.id) }) { a in pin(a.provider.mark, id: a.id, name: a.email) }
             }
             .padding(.bottom, 10)
 
@@ -467,7 +467,7 @@ struct Sidebar: View {
 
     private var footer: String {
         let n = store.accounts.count
-        let accounts = n == 1 ? "1 account" : "\(n) accounts"
+        let accounts = (store.focus.map { "\($0.name) Focus · " } ?? "") + (n == 1 ? "1 account" : "\(n) accounts")
         if store.offline { return "\(accounts) · offline" }
         if n > 0, store.live.count == n { return "\(accounts) · live" }
         if store.refreshing { return "\(accounts) · checking…" }

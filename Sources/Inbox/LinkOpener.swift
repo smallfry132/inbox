@@ -44,7 +44,9 @@ extension Live {
     static func open(_ urls: [URL]) {
         guard store != nil else { pending += urls; return }
         for url in urls {
-            if url.isFileURL {
+            if let focus = FocusProfile.id(from: url) {
+                store?.setFocus(focus)
+            } else if url.isFileURL {
                 guard let text = try? String(contentsOf: url, encoding: .utf8), let invite = Invitation(text) else {
                     store?.notice = "\(url.lastPathComponent) has no event Inbox can read."
                     continue

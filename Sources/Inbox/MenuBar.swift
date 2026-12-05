@@ -23,10 +23,23 @@ struct MenuBarMenu: View {
             }
         }
         Divider()
+        FocusMenu()
         Button("Check for New Mail") { Task { await store.refresh() } }
         SettingsLink { Text("Settings…") }
         Divider()
         Button("Quit Inbox") { NSApp.terminate(nil) }
+    }
+}
+
+/// Off, Work, Personal, Sleep: for the menu bar and the column.
+struct FocusMenu: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        Picker("Focus", selection: Binding(get: { store.focusID }, set: { store.setFocus($0) })) {
+            Text("Off").tag("")
+            ForEach(store.focusProfiles) { Text($0.name).tag($0.id) }
+        }
     }
 }
 

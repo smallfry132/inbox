@@ -38,7 +38,7 @@ struct InboxApp: App {
         MenuBarExtra(isInserted: $menuBar) {
             MenuBarMenu().environment(store)
         } label: {
-            let n = store.unread(.inbox)
+            let n = store.focus?.hideBadge == true ? 0 : store.unread(.inbox)
             Image(systemName: n > 0 ? "tray.full" : "tray")
             if n > 0 { Text("\(n)") }
         }
