@@ -18,7 +18,13 @@ public struct FoundDate: Equatable, Sendable {
 /// Dates and times in text: NSDataDetector, plus the zone written next
 /// to them ("CET", "UTC+9", "Tokyo time"), which wins over the Mac's own.
 public enum DateFinder {
-    public static func find(in text: String, now: Date = Date(), calendar: Calendar = .current) -> [FoundDate] {
+    /// Words right before a date that make it a reference, not something to put in a calendar:
+    /// "as of Dec 6", "Stand: 5.12.", "issued on", "expires", "valid until", "seit".
+    static let notAnEvent = #"(as of|as at|stand|dated|issued( on)?|since|seit|vom|expires?( on)?|expiry( date)?|valid (until|through|thru)|gültig (bis|ab)|effective( from)?|(last )?updated( on)?|posted( on)?|ordered( on)?|bestellt am|purchased( on)?|statement (date|for)|summary (as of|for))\s*[:,]?\s*$"#
+
+    /// `bulk`: a newsletter or other mass mail (it has an unsubscribe header). Its dates without
+    /// a time are nearly always offers and balances, so only dates with a time are kept there.
+    public static func find(in text: String, now: Date = Date(), calendar: Calendar = .current, bulk: Bool = false) -> [FoundDate] {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return [] }
         let ns = text as NSString
         var out: [FoundDate] = []
@@ -27,7 +33,12 @@ public enum DateFinder {
             let written = ns.substring(with: match.range)
             // "until 31 December": a deadline (an offer ending), read as starting now. Not an event.
             if written.range(of: #"^(until|till|til|by|through|bis|до)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { continue }
+            let before = ns.substring(with: NSRange(location: max(0, match.range.location - 28),
+                                                    length: min(28, match.range.location)))
+            if before.range(of: notAnEvent, options: [.regularExpression, .caseInsensitive]) != nil { continue }
+            guard hasDay(written) else { continue }
             let allDay = !hasTime(written)
+            if bulk, allDay { continue }
             // The few words after the date may name its zone.
             let tail = ns.substring(with: NSRange(location: match.range.upperBound,
                                                   length: min(24, ns.length - match.range.upperBound)))
@@ -49,8 +60,19 @@ public enum DateFinder {
         return out
     }
 
+    /// Something that names a day, not only a clock time ("10:00-14:00" is opening hours), and
+    /// not "Hier": German "here", which the detector reads as French "yesterday".
+    static func hasDay(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if t == "hier" { return false }
+        let words = t.replacingOccurrences(of: #"\b(am|pm|uhr|h)\b"#, with: "", options: .regularExpression)
+        return words.rangeOfCharacter(from: .letters) != nil
+            || t.range(of: #"\d{1,2}[./]\d{1,2}"#, options: .regularExpression) != nil
+    }
+
     static func hasTime(_ s: String) -> Bool {
-        s.range(of: #"\d{1,2}[:.]\d{2}|\b\d{1,2}\s?(am|pm|a\.m\.|p\.m\.)|\bUhr\b|\bnoon\b|\bmidnight\b"#,
+        // "at 10" and "um 10" are a time too: without this, "Thursday at 10" read as a day.
+        s.range(of: #"\d{1,2}[:.]\d{2}|\b\d{1,2}\s?(am|pm|a\.m\.|p\.m\.|h)\b|\b(at|um|ab|à)\s+\d{1,2}\b|\bUhr\b|\bnoon\b|\bmidnight\b"#,
                 options: [.regularExpression, .caseInsensitive]) != nil
     }
 

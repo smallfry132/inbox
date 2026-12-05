@@ -907,7 +907,7 @@ struct MessageView: View {
                             // A flight, hotel stay, table…: its own card, better than loose dates.
                             ForEach(Array(bookings.enumerated()), id: \.offset) { _, r in ReservationCard(reservation: r, message: m) }
                         } else if findDates {
-                            DateChips(message: m, text: body.text)
+                            DateChips(message: m, text: body.text, bulk: body.unsubscribe != nil)
                         }
                     }
                     if let code = store.code(for: m) {

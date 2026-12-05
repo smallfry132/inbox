@@ -40,7 +40,35 @@ import Testing
         #expect(DateFinder.find(in: "Gültig bis 31. Dezember.", now: now, calendar: berlin).isEmpty)
     }
 
+    /// A balance "as of" a day, a statement date, an expiry: references, not appointments.
+    @Test func referenceDatesAreNotEvents() {
+        #expect(DateFinder.find(in: "* Total Trip Coins as of Dec 6, 2026. Unless otherwise specified", now: now, calendar: berlin).isEmpty)
+        #expect(DateFinder.find(in: "Kontostand, Stand: 7. Dezember 2026", now: now, calendar: berlin).isEmpty)
+        #expect(DateFinder.find(in: "Your card expires on 20 December 2026.", now: now, calendar: berlin).isEmpty)
+        #expect(DateFinder.find(in: "Invoice dated 10 December 2026", now: now, calendar: berlin).isEmpty)
+        // A real appointment still counts.
+        #expect(DateFinder.find(in: "See you on 10 December 2026 at 14:00", now: now, calendar: berlin).count == 1)
+    }
+
+    /// In a newsletter, a bare day is an offer or a balance; a day with a time can be an event.
+    @Test func bulkMailKeepsOnlyDatesWithATime() {
+        #expect(DateFinder.find(in: "Big sale on 12 December 2026!", now: now, calendar: berlin, bulk: true).isEmpty)
+        #expect(DateFinder.find(in: "Big sale on 12 December 2026!", now: now, calendar: berlin).count == 1)
+        #expect(DateFinder.find(in: "Webinar on 12 December 2026 at 18:00 CET", now: now, calendar: berlin, bulk: true).count == 1)
+    }
+
+    /// Opening hours and German "Hier" (here) aren't days.
+    @Test func onlyTimesAndHierAreNotDates() {
+        #expect(!DateFinder.hasDay("10:00-14:00"))
+        #expect(!DateFinder.hasDay("Hier"))
+        #expect(DateFinder.hasDay("17.12."))
+        #expect(DateFinder.hasDay("Thursday at 10"))
+        #expect(DateFinder.find(in: "Geöffnet 10:00-14:00. Hier klicken.", now: now, calendar: berlin).isEmpty)
+    }
+
     @Test func timeWords() {
+        #expect(DateFinder.hasTime("Thursday at 10"))
+        #expect(DateFinder.hasTime("Donnerstag um 10"))
         #expect(DateFinder.hasTime("Thursday at 10:30"))
         #expect(DateFinder.hasTime("tomorrow at 3pm"))
         #expect(DateFinder.hasTime("Donnerstag um 15 Uhr"))
