@@ -286,9 +286,16 @@ struct GeneralPane: View {
     @AppStorage("undoSendSeconds") private var undoSeconds = 10.0
     @AppStorage("notifyMail") private var notifyMail = true
     @AppStorage("showCalendar") private var showCalendar = true
+    @AppStorage("autoTranslate") private var autoTranslate = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Reading",
+                         footer: "With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15.") {
+                ToggleRow(icon: "translate", title: "Translate mail automatically",
+                          detail: "Mail that isn't in one of your Mac's languages opens translated; Show Original is a click away. Off: a Translate button on such mail.",
+                          isOn: $autoTranslate, top: false)
+            }
             SettingGroup(title: "Sending") {
                 SettingRow(icon: "arrow.uturn.backward", title: "Undo send", detail: "How long a sent mail waits in the Outbox, so it can be taken back", top: false) {
                     Picker("Undo send", selection: $undoSeconds) {

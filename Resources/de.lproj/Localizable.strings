@@ -631,3 +631,11 @@
 "Send to an address that doesn't take replies?" = "An eine Adresse senden, die keine Antworten annimmt?";
 "Suggested people" = "Vorgeschlagene Personen";
 "%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ ist ein automatischer Absender. E-Mails dorthin kommen meist zurück oder werden nie gelesen. Such in der E-Mail lieber nach einer echten Kontaktadresse oder einem Link.";
+"Mail that isn't in one of your Mac's languages opens translated; Show Original is a click away. Off: a Translate button on such mail." = "E-Mails, die nicht in einer Sprache deines Mac sind, öffnen sich übersetzt; „Original zeigen“ ist einen Klick entfernt. Aus: eine Taste „Übersetzen“ bei solchen E-Mails.";
+"Reading" = "Lesen";
+"Show Original" = "Original zeigen";
+"This mail is in %@." = "Diese E-Mail ist auf %@.";
+"Translate" = "Übersetzen";
+"Translate mail automatically" = "E-Mails automatisch übersetzen";
+"Translated from %@ on this Mac." = "Auf diesem Mac aus dem %@ übersetzt.";
+"With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15." = "Mit Apples Übersetzung, auf diesem Mac: Die E-Mail geht nie an einen Übersetzungsdienst. macOS fragt beim ersten Mal, ob eine Sprache geladen werden soll. Ab macOS 15.";

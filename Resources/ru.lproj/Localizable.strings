@@ -631,3 +631,11 @@
 "Send to an address that doesn't take replies?" = "Отправить на адрес, который не принимает ответы?";
 "Suggested people" = "Предлагаемые получатели";
 "%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ — автоматический отправитель. Письма на этот адрес обычно возвращаются или их никто не читает. Лучше найдите в письме настоящий контактный адрес или ссылку.";
+"Mail that isn't in one of your Mac's languages opens translated; Show Original is a click away. Off: a Translate button on such mail." = "Письма не на языках вашего Mac открываются переведенными; оригинал — в один клик. Выключено: у таких писем есть кнопка «Перевести».";
+"Reading" = "Чтение";
+"Show Original" = "Показать оригинал";
+"This mail is in %@." = "Язык письма: %@.";
+"Translate" = "Перевести";
+"Translate mail automatically" = "Переводить письма автоматически";
+"Translated from %@ on this Mac." = "Переведено на этом Mac. Язык оригинала: %@.";
+"With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15." = "Перевод Apple прямо на этом Mac: письмо не отправляется в сервис перевода. При первом использовании macOS предложит загрузить язык. Нужна macOS 15.";

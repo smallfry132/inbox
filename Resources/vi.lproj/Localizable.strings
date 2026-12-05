@@ -631,3 +631,11 @@
 "Send to an address that doesn't take replies?" = "Gửi đến địa chỉ không nhận thư trả lời?";
 "Suggested people" = "Người được gợi ý";
 "%@ is an automatic sender. Mail to it usually bounces or is never read. Look in the mail for a real contact address or a link instead." = "%@ là địa chỉ gửi tự động. Thư gửi đến đó thường bị trả lại hoặc không ai đọc. Hãy tìm trong thư một địa chỉ liên hệ thật hoặc một liên kết.";
+"Mail that isn't in one of your Mac's languages opens translated; Show Original is a click away. Off: a Translate button on such mail." = "Thư không thuộc ngôn ngữ của máy Mac sẽ mở ở dạng đã dịch; bấm Xem bản gốc để quay lại. Tắt: thư như vậy có nút Dịch.";
+"Reading" = "Đọc";
+"Show Original" = "Xem bản gốc";
+"This mail is in %@." = "Thư này viết bằng %@.";
+"Translate" = "Dịch";
+"Translate mail automatically" = "Tự động dịch thư";
+"Translated from %@ on this Mac." = "Đã dịch từ %@ trên máy Mac này.";
+"With Apple's translation, on this Mac: the mail never goes to a translation service. macOS asks to download a language the first time. Needs macOS 15." = "Dùng tính năng dịch của Apple ngay trên máy Mac: thư không bao giờ được gửi đến dịch vụ dịch. Lần đầu, macOS sẽ hỏi tải ngôn ngữ. Cần macOS 15.";

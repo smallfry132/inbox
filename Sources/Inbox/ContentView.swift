@@ -810,10 +810,12 @@ struct MessageView: View {
                     }
                     if let body = store.bodies[m.id] {
                         let thread = store.conversation(of: m).filter { $0.id != m.id }
-                        if let html = body.html {
-                            MailHTMLBody(id: m.id, html: html)
-                        } else {
-                            PlainBody(text: body.text, stripQuotes: !thread.isEmpty)
+                        TranslatableBody(id: m.id, text: body.text) {
+                            if let html = body.html {
+                                MailHTMLBody(id: m.id, html: html)
+                            } else {
+                                PlainBody(text: body.text, stripQuotes: !thread.isEmpty)
+                            }
                         }
                         ForEach(body.attachments, id: \.self) { name in
                             Button { store.openAttachment(name, of: m) } label: {
