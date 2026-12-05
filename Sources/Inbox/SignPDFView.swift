@@ -142,6 +142,7 @@ private struct SigningPDF: NSViewRepresentable {
 
     func makeNSView(context: Context) -> StampingPDFView {
         let view = StampingPDFView()
+        view.pageOverlayViewProvider = view
         view.document = PDFDocument(url: url)
         view.autoScales = true
         view.displayMode = .singlePageContinuous
@@ -158,44 +159,69 @@ private struct SigningPDF: NSViewRepresentable {
     }
 }
 
-/// The signature drawn as an annotation while placing it; the sent copy has it burnt in.
-private final class SignatureStamp: PDFAnnotation {
-    var ink: PDFSigning.Ink?
-    override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        ink?.draw(in: bounds, of: context)
+/// A page's layer above the PDF, where the placed signatures are drawn at screen resolution.
+/// (Drawn as a PDF annotation, PDFKit renders it into its low-resolution page tiles: blurry.)
+private final class StampOverlay: NSView {
+    weak var host: StampingPDFView?
+    weak var page: PDFPage?
+    override var isFlipped: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }   // clicks go to the PDF view
+    override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); needsDisplay = true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let host, let page, let ink = host.ink, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        for stamp in host.placed where stamp.page === page {
+            ink.draw(in: convert(host.convert(stamp.rect, from: page), from: host), of: ctx)
+        }
     }
 }
 
-final class StampingPDFView: PDFView {
+final class StampingPDFView: PDFView, @preconcurrency PDFPageOverlayViewProvider {
+    struct Placed { let page: PDFPage; var rect: CGRect }
+
     var ink: PDFSigning.Ink?
     var changed: ([PDFSigning.Stamp]) -> Void = { _ in }
     var removed = 0
+    private(set) var placed: [Placed] = []
     private var width: CGFloat = 150
-    private var placed: [SignatureStamp] = []
-    private var dragging: (stamp: SignatureStamp, offset: CGPoint)?
+    private var dragging: (index: Int, offset: CGPoint)?
+    private var overlays: [ObjectIdentifier: StampOverlay] = [:]
+
+    func pdfView(_ view: PDFView, overlayViewFor page: PDFPage) -> NSView? {
+        let overlay = StampOverlay()
+        overlay.host = self
+        overlay.page = page
+        overlays[ObjectIdentifier(page)] = overlay
+        return overlay
+    }
+
+    func pdfView(_ pdfView: PDFView, willEndDisplayingOverlayView overlayView: NSView, for page: PDFPage) {
+        overlays[ObjectIdentifier(page)] = nil
+    }
+
+    private func redraw(_ page: PDFPage) { overlays[ObjectIdentifier(page)]?.needsDisplay = true }
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard let page = page(for: point, nearest: true), let ink else { return }
         let p = convert(point, to: page)
-        if let hit = placed.last(where: { $0.page === page && $0.bounds.contains(p) }) {
-            dragging = (hit, CGPoint(x: p.x - hit.bounds.minX, y: p.y - hit.bounds.minY))
+        if let i = placed.lastIndex(where: { $0.page === page && $0.rect.contains(p) }) {
+            dragging = (i, CGPoint(x: p.x - placed[i].rect.minX, y: p.y - placed[i].rect.minY))
             return
         }
         let height = width * ink.size.height / max(ink.size.width, 1)
-        let stamp = SignatureStamp(bounds: CGRect(x: p.x - width / 2, y: p.y - height / 2, width: width, height: height), forType: .stamp, withProperties: nil)
-        stamp.ink = ink
-        page.addAnnotation(stamp)
-        placed.append(stamp)
-        dragging = (stamp, CGPoint(x: width / 2, y: height / 2))
+        placed.append(Placed(page: page, rect: CGRect(x: p.x - width / 2, y: p.y - height / 2, width: width, height: height)))
+        dragging = (placed.count - 1, CGPoint(x: width / 2, y: height / 2))
+        redraw(page)
         report()
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let (stamp, offset) = dragging, let page = stamp.page else { return }
+        guard let (i, offset) = dragging, placed.indices.contains(i) else { return }
+        let page = placed[i].page
         let p = convert(convert(event.locationInWindow, from: nil), to: page)
-        stamp.bounds.origin = CGPoint(x: p.x - offset.x, y: p.y - offset.y)
-        annotationsChanged(on: page)
+        placed[i].rect.origin = CGPoint(x: p.x - offset.x, y: p.y - offset.y)
+        redraw(page)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -207,22 +233,22 @@ final class StampingPDFView: PDFView {
     func resize(to newWidth: CGFloat) {
         guard newWidth != width else { return }
         width = newWidth
-        guard let stamp = placed.last, let page = stamp.page else { return }
-        let b = stamp.bounds, height = newWidth * b.height / max(b.width, 1)
-        stamp.bounds = CGRect(x: b.midX - newWidth / 2, y: b.midY - height / 2, width: newWidth, height: height)
-        annotationsChanged(on: page)
+        guard let last = placed.indices.last else { return }
+        let b = placed[last].rect, height = newWidth * b.height / max(b.width, 1)
+        placed[last].rect = CGRect(x: b.midX - newWidth / 2, y: b.midY - height / 2, width: newWidth, height: height)
+        redraw(placed[last].page)
         report()
     }
 
     func removeLast() {
-        guard let stamp = placed.popLast(), let page = stamp.page else { return }
-        page.removeAnnotation(stamp)
+        guard let stamp = placed.popLast() else { return }
+        redraw(stamp.page)
         report()
     }
 
     private func report() {
         guard let document else { return }
-        let stamps = placed.compactMap { s in s.page.map { PDFSigning.Stamp(page: document.index(for: $0), rect: s.bounds) } }
+        let stamps = placed.map { PDFSigning.Stamp(page: document.index(for: $0.page), rect: $0.rect) }
         DispatchQueue.main.async { [changed] in changed(stamps) }
     }
 }
