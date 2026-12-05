@@ -773,3 +773,7 @@
 "Your assistant saved a draft: %@" = "Trợ lý đã lưu một bản nháp: %@";
 "assistant connected" = "trợ lý đã kết nối";
 "Nothing yet" = "Chưa có gì";
+"Find in PDF (⌘F)" = "Tìm trong PDF (⌘F)";
+"Previous match" = "Kết quả trước";
+"Next match" = "Kết quả tiếp theo";
+"Find Previous" = "Tìm lùi";

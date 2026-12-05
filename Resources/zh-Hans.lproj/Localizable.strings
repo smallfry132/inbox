@@ -773,3 +773,7 @@
 "Your assistant saved a draft: %@" = "你的助手保存了一份草稿：%@";
 "assistant connected" = "助手已连接";
 "Nothing yet" = "暂无";
+"Find in PDF (⌘F)" = "在 PDF 中查找（⌘F）";
+"Previous match" = "上一个匹配项";
+"Next match" = "下一个匹配项";
+"Find Previous" = "查找上一个";

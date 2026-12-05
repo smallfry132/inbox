@@ -24,9 +24,13 @@ struct PDFViewerView: View {
     @State private var hits: [PDFSelection] = []
     @State private var hit = 0
     @FocusState private var finding: Bool
+    /// The find bar under the toolbar, as in Safari and Preview. (A field in the toolbar
+    /// itself can't be focused from ⌘F in SwiftUI on the Mac.)
+    @State private var findShown = false
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            if findShown { findBar }
             if let document {
                 PDFReader(document: document, page: $page, zoom: zoom, hits: hits, hit: hit)
             } else {
@@ -49,17 +53,8 @@ struct PDFViewerView: View {
                 Button { openInPreview() } label: { Label("Open in Preview", systemImage: "arrow.up.forward.app") }
                     .help("Open in Preview".ui)
                     .keyboardShortcut("o", modifiers: [.command, .shift])
-                HStack(spacing: 6) {
-                    TextField("Find".ui, text: $query)
-                        .textFieldStyle(.roundedBorder).frame(width: 120)
-                        .focused($finding)
-                        .onSubmit { next() }
-                        .accessibilityLabel("Find in PDF".ui)
-                    if !query.isEmpty {
-                        Text(hits.isEmpty ? "None".ui : String(format: "%lld of %lld".ui, hit + 1, hits.count))
-                            .font(size: 11.5).foregroundStyle(Palette.muted).monospacedDigit()
-                    }
-                }
+                Button { openFind() } label: { Label("Find", systemImage: "magnifyingglass") }
+                    .help("Find in PDF (⌘F)".ui)
                 Button { print() } label: { Label("Print", systemImage: "printer") }
                     .keyboardShortcut("p", modifiers: .command)
                 Button { zoom.out += 1 } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
@@ -83,17 +78,54 @@ struct PDFViewerView: View {
         .onChange(of: query) { _, text in
             let words = text.trimmingCharacters(in: .whitespaces)
             hits = words.count < 2 ? [] : (document?.findString(words, withOptions: [.caseInsensitive, .diacriticInsensitive]) ?? [])
+            for match in hits { match.color = .systemYellow }
             hit = 0
         }
         .background {
-            Button("Find") { finding = true }.keyboardShortcut("f", modifiers: .command).hidden()
-            Button("Find Next") { next() }.keyboardShortcut("g", modifiers: .command).hidden()
+            Button("Find") { openFind() }.keyboardShortcut("f", modifiers: .command).hidden()
+            Button("Find Next") { step(1) }.keyboardShortcut("g", modifiers: .command).hidden()
+            Button("Find Previous") { step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).hidden()
         }
     }
 
-    private func next() {
+    private var findBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
+            TextField("Find in PDF".ui, text: $query)
+                .textFieldStyle(.plain)
+                .focused($finding)
+                .onSubmit { step(1) }
+                .onExitCommand { closeFind() }
+            if !query.isEmpty {
+                Text(hits.isEmpty ? "None".ui : String(format: "%lld of %lld".ui, hit + 1, hits.count))
+                    .font(size: 11.5).foregroundStyle(Palette.muted).monospacedDigit()
+            }
+            Button { step(-1) } label: { Image(systemName: "chevron.up") }
+                .buttonStyle(.borderless).disabled(hits.isEmpty).accessibilityLabel("Previous match".ui)
+            Button { step(1) } label: { Image(systemName: "chevron.down") }
+                .buttonStyle(.borderless).disabled(hits.isEmpty).accessibilityLabel("Next match".ui)
+            Button("Done") { closeFind() }.buttonStyle(.borderless)
+        }
+        .font(size: 13)
+        .padding(.horizontal, 12).frame(minHeight: 36)
+        .background(Palette.ground)
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+    }
+
+    private func openFind() {
+        findShown = true
+        // Focus once the bar exists.
+        DispatchQueue.main.async { finding = true }
+    }
+
+    private func closeFind() {
+        findShown = false
+        query = ""
+    }
+
+    private func step(_ by: Int) {
         guard !hits.isEmpty else { return }
-        hit = (hit + 1) % hits.count
+        hit = (hit + by + hits.count) % hits.count
     }
 
     /// The PDF as it is, to the printer (or, from the panel, to a PDF file).

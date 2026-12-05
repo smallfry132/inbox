@@ -773,3 +773,7 @@
 "Your assistant saved a draft: %@" = "Dein Assistent hat einen Entwurf gespeichert: %@";
 "assistant connected" = "Assistent verbunden";
 "Nothing yet" = "Noch nichts";
+"Find in PDF (⌘F)" = "Im PDF suchen (⌘F)";
+"Previous match" = "Vorheriger Treffer";
+"Next match" = "Nächster Treffer";
+"Find Previous" = "Rückwärts suchen";

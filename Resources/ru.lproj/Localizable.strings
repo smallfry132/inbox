@@ -773,3 +773,7 @@
 "Your assistant saved a draft: %@" = "Ваш ассистент сохранил черновик: %@";
 "assistant connected" = "ассистент подключён";
 "Nothing yet" = "Пока ничего";
+"Find in PDF (⌘F)" = "Найти в PDF (⌘F)";
+"Previous match" = "Предыдущее совпадение";
+"Next match" = "Следующее совпадение";
+"Find Previous" = "Найти предыдущее";
