@@ -13,6 +13,12 @@ enum QuitGuard {
         closeSheets()
         // Next turn of the run loop, once the sheets are gone.
         DispatchQueue.main.async { NSApp.terminate(nil) }
+        // A sheet SwiftUI still holds makes AppKit refuse even now. The person said Quit and
+        // nothing more is kept at quit (the database writes as it goes), so leave anyway.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            UserDefaults.standard.synchronize()
+            exit(0)
+        }
     }
 
     /// Quit from the Dock, logging out, a script: the same question, if anything is open.
@@ -43,6 +49,12 @@ enum QuitGuard {
     }
 
     private static func closeSheets() {
-        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+        Live.store?.composing = nil
+        Live.store?.signing = nil
+        for window in NSApp.windows {
+            guard let sheet = window.attachedSheet else { continue }
+            window.endSheet(sheet)
+            sheet.orderOut(nil)
+        }
     }
 }
