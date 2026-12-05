@@ -6,7 +6,8 @@ import SwiftUI
 struct ShortcutsView: View {
     static let groups: [(String, [(String, String)])] = [
         ("Moving around", [("↑ ↓", "Previous / next mail"), ("⌘K", "Jump to a mail, folder or action"),
-                           ("⌥⌘F", "Search; esc clears it"), ("⇧⌘N", "Check for new mail")]),
+                           ("⌥⌘F", "Search; esc clears it"), ("⇧⌘N", "Check for new mail"),
+                           ("⌘1 … ⌘9", "All accounts, then each account; hold ⌘ to see the numbers")]),
         ("Writing", [("⌘N", "New mail"), ("⌘R", "Reply"), ("⇧⌘R", "Reply all"), ("⇧⌘F", "Forward"),
                      ("⌘↩", "Send"), ("⌘Z", "Undo send, while it waits")]),
         ("The open mail", [("⌃⌘A", "Archive"), ("⌫  ⌘⌫", "Delete (to Trash)"), ("⇧⌘L", "Flag or unflag"), ("⇧⌘U", "Mark as unread or read"), ("⌃⌘V", "Add or remove the sender as a VIP"), ("⌘P", "Print the conversation"), ("⌥⌘P", "Save as PDF")]),

@@ -97,6 +97,14 @@ struct ContentView: View {
         }
         .background {
             Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
+            // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
+            ForEach(1...9, id: \.self) { n in
+                Button("Account \(n)") {
+                    if n == 1 { store.selectedAccount = nil }
+                    else if n - 2 < store.pinnedAccounts.count { store.selectedAccount = store.pinnedAccounts[n - 2].id }
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command).hidden()
+            }
         }
         .confirmationDialog("Delete this message for good?",
                             isPresented: Binding(get: { store.confirmDelete != nil }, set: { if !$0 { store.confirmDelete = nil } })) {
@@ -233,6 +241,7 @@ struct Sidebar: View {
     /// The icon strip: everything the column has, as icons in one line down.
     var compact = false
     @AppStorage("showCalendar") private var showCalendar = true
+    private var commandKey = CommandKey.shared
 
     var body: some View {
         if compact { strip } else { column }
@@ -250,7 +259,7 @@ struct Sidebar: View {
 
             HStack(spacing: 6) {
                 pin("All", id: nil, name: "All accounts")
-                ForEach(store.accounts.filter { store.focusShows($0.id) }) { a in pin(a.provider.mark, id: a.id, name: a.email) }
+                ForEach(store.pinnedAccounts) { a in pin(a.provider.mark, id: a.id, name: a.email) }
             }
             .padding(.bottom, 10)
 
@@ -379,7 +388,7 @@ struct Sidebar: View {
             Door(icon: "plus", help: "Add an account") { addingAccount = true }
             Divider().frame(width: 24).padding(.vertical, 4)
             pin("All", id: nil, name: "All accounts")
-            ForEach(store.accounts) { a in
+            ForEach(store.pinnedAccounts) { a in
                 pin(a.provider.mark, id: a.id, name: a.email)
                     .overlay(alignment: .topTrailing) {
                         if store.errors[a.id] != nil {
@@ -488,18 +497,19 @@ struct Sidebar: View {
 
     private func pin(_ mark: String, id: String?, name: String) -> some View {
         let live = store.selectedAccount == id
+        // Holding ⌘ shows each one's number, as Search does with its tabs: ⌘1 All, ⌘2 the first account…
+        let number = id == nil ? 1 : (store.pinnedAccounts.firstIndex { $0.id == id }).map { $0 + 2 }
+        let showNumber = commandKey.held && (number ?? 10) <= 9
+        // The letter in the account's colour, the same as its name in the list; the chosen one gets a wash of it.
+        let color: Color? = id.flatMap { store.accounts.count > 1 ? store.accountColor($0) : nil }
         return Button { store.selectedAccount = id } label: {
-            Text(mark)
+            Text(showNumber ? "\(number ?? 0)" : mark)
                 .font(size: 11.5, weight: .semibold)
-                .foregroundStyle(live ? Palette.ink : Palette.muted)
+                .foregroundStyle(color ?? (live || showNumber ? Palette.ink : Palette.muted))
                 .frame(width: Metrics.pin, height: Metrics.pin)
-                .background(live ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                // The account's colour, the same as the line beside its mail.
-                .overlay(alignment: .bottom) {
-                    if let id, store.accounts.count > 1 {
-                        Capsule().fill(store.accountColor(id)).frame(width: 12, height: 3).padding(.bottom, 3)
-                    }
-                }
+                .background(live ? (color?.opacity(0.2) ?? Palette.hairline) : Palette.wash,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .animation(Motion.quick(false), value: showNumber)
         }
         .buttonStyle(.plain)
         .help(name)

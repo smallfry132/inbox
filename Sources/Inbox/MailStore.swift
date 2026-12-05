@@ -1155,6 +1155,9 @@ final class MailStore {
     /// Accounts the Focus hides stay out of the lists and counts.
     func focusShows(_ accountID: String) -> Bool { focus?.shows(account: accountID) ?? true }
 
+    /// The account squares in the sidebar, in order: ⌘2 is the first, ⌘3 the next (⌘1 is All).
+    var pinnedAccounts: [Account] { accounts.filter { focusShows($0.id) } }
+
     /// Everyone to suggest in To, Cc and Bcc, best first: from the mail kept on this Mac.
     func people() -> [Address] {
         let sentBoxes = Set(accounts.compactMap { folder(.sent, of: $0.id).map { "\($0.account)/\($0.name)" } })
