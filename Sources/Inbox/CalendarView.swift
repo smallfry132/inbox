@@ -204,12 +204,12 @@ struct EventRow: View {
             }
             Spacer()
             if let join {
-                Button("Join") { LinkOpener.open(join) }
+                Button { LinkOpener.open(join) } label: { Label("Join Meeting", systemImage: "video.fill") }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 12).frame(height: 26)
                     .background(Palette.wash, in: Capsule())
-                    .help(join.host ?? "")
+                    .help(MeetingLink.service(join))
             }
         }
         .padding(.vertical, 6)

@@ -44,11 +44,17 @@ struct CalendarMain: View {
             case .month: MonthGrid(model: model, month: anchor) { day in anchor = day; mode = .week }
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if let e = selected, mode == .week {
-                EventDetail(event: e) { selected = nil }
-                    .padding(.top, Metrics.strip + 40).padding(.trailing, 14)
-                    .transition(.opacity)
+        // Next to the event clicked: on its right when there's room, else its left.
+        .overlayPreferenceValue(SelectedEventFrame.self) { anchor in
+            GeometryReader { g in
+                if let anchor, let e = selected, mode == .week {
+                    let rect = g[anchor], width: CGFloat = 300, gap: CGFloat = 8
+                    let x = rect.maxX + gap + width <= g.size.width - 8 ? rect.maxX + gap : max(8, rect.minX - gap - width)
+                    let y = min(max(8, rect.minY), max(8, g.size.height - 380))
+                    EventDetail(event: e) { selected = nil }
+                        .offset(x: x, y: y)
+                        .transition(.opacity)
+                }
             }
         }
         .onChange(of: mode) { selected = nil }
@@ -206,7 +212,12 @@ struct WeekGrid: View {
         let on = selected?.occurrenceID == e.occurrenceID
         return Button { selected = on ? nil : e } label: {
             VStack(alignment: .leading, spacing: 1) {
-                Text(line).font(.system(size: 11, weight: .medium)).lineLimit(tall ? 2 : 1)
+                HStack(spacing: 3) {
+                    if MeetingLink.find(in: e.url?.absoluteString, e.location, e.notes) != nil {
+                        Image(systemName: "video.fill").font(.system(size: 8.5)).foregroundStyle(colour)
+                    }
+                    Text(line).font(.system(size: 11, weight: .medium)).lineLimit(tall ? 2 : 1)
+                }
                 if tall, let time { Text(time.formatted(date: .omitted, time: .shortened)).font(.system(size: 10)).foregroundStyle(Palette.muted) }
             }
             .padding(.horizontal, 5).padding(.vertical, 2)
@@ -217,6 +228,7 @@ struct WeekGrid: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
         .accessibilityLabel("\(line), \(e.startDate.formatted(date: .abbreviated, time: e.isAllDay ? .omitted : .shortened))")
     }
 
@@ -319,9 +331,19 @@ struct EventDetail: View {
                 Spacer()
                 Door(icon: "xmark", help: "Close (esc)", action: close)
             }
+            if let join {
+                Button { LinkOpener.open(join) } label: {
+                    Label("Join Meeting", systemImage: "video.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity).frame(height: 30)
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .help(MeetingLink.service(join))
+            }
             Label(when, systemImage: "clock").font(.system(size: 12.5))
             if event.hasRecurrenceRules { Label("Repeats", systemImage: "repeat").font(.system(size: 12.5)) }
-            if let place = event.location, !place.isEmpty {
+            if let place = event.location, !place.isEmpty, MeetingLink.find(in: place) == nil {
                 Label(place, systemImage: "mappin.and.ellipse").font(.system(size: 12.5)).lineLimit(3).textSelection(.enabled)
             }
             if let people = event.attendees, !people.isEmpty {
@@ -338,7 +360,6 @@ struct EventDetail: View {
                     .frame(maxHeight: 140)
             }
             HStack {
-                if let join { Button("Join") { LinkOpener.open(join) }.keyboardShortcut(.defaultAction) }
                 Spacer()
                 Button("Open in Calendar") {
                     let id = event.calendarItemIdentifier.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -367,4 +388,10 @@ struct EventDetail: View {
         }
         return s
     }
+}
+
+/// Where the selected event sits, for its detail panel.
+struct SelectedEventFrame: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }

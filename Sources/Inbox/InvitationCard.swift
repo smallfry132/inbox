@@ -37,11 +37,11 @@ struct InvitationCard: View {
                 }
                 Spacer()
                 if let join, invite.method != .cancel {
-                    Button("Join") { LinkOpener.open(join) }
+                    Button { LinkOpener.open(join) } label: { Label("Join Meeting", systemImage: "video.fill") }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 14).frame(height: 28)
                         .background(Palette.ground, in: Capsule())
-                        .help(join.host ?? "")
+                        .help(MeetingLink.service(join))
                 }
             }
             if invite.method == .cancel {
