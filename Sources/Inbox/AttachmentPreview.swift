@@ -10,9 +10,13 @@ final class AttachmentPreview: NSResponder {
     private var items: [URL] = []
     private weak var window: NSWindow?
 
-    func show(_ url: URL) {
-        items = [url]
-        guard let panel = QLPreviewPanel.shared() else { NSWorkspace.shared.open(url); return }
+    func show(_ url: URL) { show([url]) }
+
+    /// Several at once: the arrow keys go from one to the next.
+    func show(_ urls: [URL]) {
+        guard let first = urls.first else { return }
+        items = urls
+        guard let panel = QLPreviewPanel.shared() else { NSWorkspace.shared.open(first); return }
         attach(to: NSApp.keyWindow ?? NSApp.mainWindow)
         if panel.isVisible {
             panel.reloadData()

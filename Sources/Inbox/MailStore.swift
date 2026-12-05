@@ -332,6 +332,19 @@ final class MailStore {
         composing = ComposeRequest(account: draft.account, message: draft.message, sign: false)
     }
 
+    /// ⌘Y: the open mail's attachments. One PDF in Inbox's viewer; otherwise all of them in Quick Look.
+    func previewAttachments() {
+        guard let id = selectedMessage, let m = message(id), let names = bodies[id]?.attachments, !names.isEmpty else { return }
+        if names.count == 1 { openAttachment(names[0], of: m); return }
+        Task {
+            do {
+                var files: [URL] = []
+                for name in names { files.append(try await savedAttachment(name, of: m)) }
+                AttachmentPreview.shared.show(files)
+            } catch { notice = "Couldn't open the attachments: \(error.localizedDescription)" }
+        }
+    }
+
     /// A PDF to show in Inbox's own viewer window; ContentView opens it.
     var viewingPDF: PDFFile?
 
@@ -1691,3 +1704,4 @@ struct ComposeRequest: Identifiable {
     /// A forward: this mail's attachments are fetched and added once compose is open.
     var forwarding: MessageSummary? = nil
 }
+

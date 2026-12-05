@@ -752,3 +752,11 @@
 "Outbox · not sent: needs attention" = "Исходящие · не отправлено: требуется внимание";
 "Screener · %lld" = "Фильтр · %lld";
 "Sending to %@. Command-Z to undo." = "Отправка %@. Command-Z — отменить.";
+"%lld of %lld" = "%lld из %lld";
+"Couldn't open the attachments: %@" = "Не удалось открыть вложения: %@";
+"Find" = "Найти";
+"Find Next" = "Найти далее";
+"Find in PDF" = "Найти в PDF";
+"Preview Attachments" = "Просмотреть вложения";
+"Preview its attachments" = "Просмотреть его вложения";
+"Print" = "Печать";

@@ -752,3 +752,11 @@
 "Outbox · not sent: needs attention" = "Postausgang · nicht gesendet: bitte ansehen";
 "Screener · %lld" = "Screener · %lld";
 "Sending to %@. Command-Z to undo." = "Wird an %@ gesendet. Befehl-Z macht es rückgängig.";
+"%lld of %lld" = "%lld von %lld";
+"Couldn't open the attachments: %@" = "Die Anhänge konnten nicht geöffnet werden: %@";
+"Find" = "Suchen";
+"Find Next" = "Weitersuchen";
+"Find in PDF" = "Im PDF suchen";
+"Preview Attachments" = "Anhänge ansehen";
+"Preview its attachments" = "Ihre Anhänge ansehen";
+"Print" = "Drucken";

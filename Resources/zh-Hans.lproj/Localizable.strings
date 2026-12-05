@@ -752,3 +752,11 @@
 "Outbox · not sent: needs attention" = "发件箱 · 未发送：需要处理";
 "Screener · %lld" = "筛选 · %lld";
 "Sending to %@. Command-Z to undo." = "正在发送给 %@。按 Command-Z 撤销。";
+"%lld of %lld" = "第 %lld 个，共 %lld 个";
+"Couldn't open the attachments: %@" = "无法打开附件：%@";
+"Find" = "查找";
+"Find Next" = "查找下一个";
+"Find in PDF" = "在 PDF 中查找";
+"Preview Attachments" = "预览附件";
+"Preview its attachments" = "预览其附件";
+"Print" = "打印";

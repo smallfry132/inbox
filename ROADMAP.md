@@ -62,6 +62,19 @@ the parts that aren't UI.
 - [x] Focus: what each Focus shows, with its Settings pane [25]; switched in Inbox or by inbox://focus/… (macOS Focus filters need the App Intents metadata an Xcode build makes: with the release build)
 - [x] Keeps running in the menu bar, so notifications come with the window closed
 
+## 7½ · Mac polish — done (December 2026)
+
+- [x] Account colours: the name in its colour in All inboxes; tinted account squares; ⌘1–⌘9 switch accounts, numbers while ⌘ is held
+- [x] Settings search (⌘F), as in Search
+- [x] Attachments: PDFs in Inbox's own viewer (find, print, zoom, Open in Preview), everything else in Quick Look; ⌘Y previews the open mail's attachments; kept from the mail's fetch so they open at once
+- [x] Sign and Reply: draw your signature once (mouse, or the trackpad without pressing, as in Preview), place it, reply with the signed PDF; burnt in as lines, sharp in print
+- [x] Drafts: saved as you type, on the Mac and in the account's Drafts folder; quitting loses nothing
+- [x] Quit asks only when something would be lost (a PDF being signed), never silently refuses
+- [x] HTML mail prints with its layout, nothing fetched from the web
+- [x] Accessibility pass: VoiceOver actions on mail rows, selected states, announcements, Text size for every label, contrast
+- Sign in with Google, Microsoft and Yahoo (OAuth) instead of app passwords: needs each provider's app registration
+- Drafts made on another device: shown in their folder, not yet editable here
+
 ## 8 · iPhone, iPad, Watch, widgets
 
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
@@ -74,6 +87,6 @@ the parts that aren't UI.
 - App Store listing: "Inbox - Clean, Fast and Open Source" is 35 characters and the App Store allows 30 for a name, so: name "Inbox – Clean & Fast", subtitle "Open source mail" (30 max). The app itself stays "Inbox" in the Dock and menu bar.
 - Developer ID signing, notarisation, updates; for the Mac App Store also the sandbox entitlements, no "Check for Updates", and a privacy policy URL (PRIVACY.md)
 - [x] German, Russian, Vietnamese, Simplified Chinese
-- VoiceOver and Dynamic Type pass [i14]
+- [x] VoiceOver and Text size pass on the Mac; the iPhone one with the iPhone app [i14]
 - [x] Codes at the notch are opt-in (off by default): it draws over the menu bar, an App Review risk
 - Apple's mail-client entitlement for the default mail app on iPhone

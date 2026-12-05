@@ -19,11 +19,16 @@ struct PDFViewerView: View {
     @State private var page = 1
     @State private var zoom: (in: Int, out: Int, fit: Int) = (0, 0, 0)
     @State private var signing: SignRequest?
+    /// Find (⌘F): every match highlighted, ↩ or ⌘G to the next.
+    @State private var query = ""
+    @State private var hits: [PDFSelection] = []
+    @State private var hit = 0
+    @FocusState private var finding: Bool
 
     var body: some View {
         Group {
             if let document {
-                PDFReader(document: document, page: $page, zoom: zoom)
+                PDFReader(document: document, page: $page, zoom: zoom, hits: hits, hit: hit)
             } else {
                 Text("This PDF can't be shown. It may be damaged or locked.".ui)
                     .font(size: 13).foregroundStyle(Palette.muted)
@@ -40,6 +45,19 @@ struct PDFViewerView: View {
                 }
             }
             ToolbarItemGroup {
+                HStack(spacing: 6) {
+                    TextField("Find".ui, text: $query)
+                        .textFieldStyle(.roundedBorder).frame(width: 150)
+                        .focused($finding)
+                        .onSubmit { next() }
+                        .accessibilityLabel("Find in PDF".ui)
+                    if !query.isEmpty {
+                        Text(hits.isEmpty ? "None".ui : String(format: "%lld of %lld".ui, hit + 1, hits.count))
+                            .font(size: 11.5).foregroundStyle(Palette.muted).monospacedDigit()
+                    }
+                }
+                Button { print() } label: { Label("Print", systemImage: "printer") }
+                    .keyboardShortcut("p", modifiers: .command)
                 Button { zoom.out += 1 } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
                     .keyboardShortcut("-", modifiers: .command)
                 Button { zoom.fit += 1 } label: { Label("Fit to the window", systemImage: "arrow.up.left.and.down.right.magnifyingglass") }
@@ -60,6 +78,26 @@ struct PDFViewerView: View {
         .sheet(item: $signing) { SignPDFView(request: $0) }
         .frame(minWidth: 520, minHeight: 600)
         .onAppear { document = PDFDocument(url: file.url) }
+        .onChange(of: query) { _, text in
+            let words = text.trimmingCharacters(in: .whitespaces)
+            hits = words.count < 2 ? [] : (document?.findString(words, withOptions: [.caseInsensitive, .diacriticInsensitive]) ?? [])
+            hit = 0
+        }
+        .background {
+            Button("Find") { finding = true }.keyboardShortcut("f", modifiers: .command).hidden()
+            Button("Find Next") { next() }.keyboardShortcut("g", modifiers: .command).hidden()
+        }
+    }
+
+    private func next() {
+        guard !hits.isEmpty else { return }
+        hit = (hit + 1) % hits.count
+    }
+
+    /// The PDF as it is, to the printer (or, from the panel, to a PDF file).
+    private func print() {
+        guard let document, let op = document.printOperation(for: NSPrintInfo.shared, scalingMode: .pageScaleToFit, autoRotate: true) else { return }
+        if let window = NSApp.keyWindow { op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
     }
 
     private func openInPreview() {
@@ -88,10 +126,13 @@ private struct PDFReader: NSViewRepresentable {
     let document: PDFDocument
     @Binding var page: Int
     let zoom: (in: Int, out: Int, fit: Int)
+    let hits: [PDFSelection]
+    let hit: Int
 
     final class Coordinator {
         var zoom: (in: Int, out: Int, fit: Int) = (0, 0, 0)
         var observer: NSObjectProtocol?
+        var shown: (hits: [PDFSelection], hit: Int) = ([], -1)
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -117,6 +158,18 @@ private struct PDFReader: NSViewRepresentable {
         if zoom.out != last.out { view.zoomOut(nil) }
         if zoom.fit != last.fit { view.autoScales = true }
         context.coordinator.zoom = zoom
+        // Matches: all highlighted, the current one selected and scrolled to; only when they change.
+        let shown = context.coordinator.shown
+        if shown.hits.count != hits.count || !zip(shown.hits, hits).allSatisfy({ $0 === $1 }) || shown.hit != hit {
+            view.highlightedSelections = hits.isEmpty ? nil : hits
+            if hits.indices.contains(hit) {
+                view.setCurrentSelection(hits[hit], animate: true)
+                view.go(to: hits[hit])
+            } else {
+                view.clearSelection()
+            }
+            context.coordinator.shown = (hits, hit)
+        }
     }
 
     static func dismantleNSView(_ view: PDFView, coordinator: Coordinator) {

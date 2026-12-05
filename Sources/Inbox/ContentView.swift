@@ -99,6 +99,7 @@ struct ContentView: View {
             Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
             PDFOpener()
             DraftsPresenter()
+            Button("Preview Attachments") { store.previewAttachments() }.keyboardShortcut("y", modifiers: .command).hidden()
             // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
             ForEach(1...9, id: \.self) { n in
                 Button("Account \(n)") {
@@ -626,7 +627,8 @@ struct MessageList: View {
                     LazyVStack(spacing: 2) {
                         ForEach(store.visibleMessages) { m in
                             MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
-                                       mark: store.account(m.accountID)?.provider.mark ?? "?", selection: selection,
+                                       // Inside one account every mail is from it: no letter needed.
+                                       mark: store.selectedAccount == nil && store.accounts.count > 1 ? (store.account(m.accountID)?.provider.mark ?? "?") : "", selection: selection,
                                        account: store.selectedAccount == nil && store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
                                 .id(m.id)
                                 .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
@@ -688,7 +690,7 @@ struct MessageRow: View {
                 .padding(.top, 5)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Mark(text: mark)
+                    if !mark.isEmpty { Mark(text: mark) }
                     Text(message.from.display).lineLimit(1)
                         .font(size: 13, weight: message.seen ? .regular : .semibold)
                         .foregroundStyle(message.seen ? Palette.ink.opacity(0.85) : Palette.ink)

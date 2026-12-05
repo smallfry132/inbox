@@ -752,3 +752,11 @@
 "Outbox · not sent: needs attention" = "Hộp thư đi · chưa gửi: cần xem lại";
 "Screener · %lld" = "Sàng lọc · %lld";
 "Sending to %@. Command-Z to undo." = "Đang gửi tới %@. Command-Z để hoàn tác.";
+"%lld of %lld" = "%lld / %lld";
+"Couldn't open the attachments: %@" = "Không mở được tệp đính kèm: %@";
+"Find" = "Tìm";
+"Find Next" = "Tìm tiếp";
+"Find in PDF" = "Tìm trong PDF";
+"Preview Attachments" = "Xem trước tệp đính kèm";
+"Preview its attachments" = "Xem trước tệp đính kèm của thư";
+"Print" = "In";
