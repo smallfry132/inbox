@@ -596,7 +596,7 @@ struct MessageList: View {
                         ForEach(store.visibleMessages) { m in
                             MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
                                        mark: store.account(m.accountID)?.provider.mark ?? "?", selection: selection,
-                                       tint: store.accounts.count > 1 ? store.accountColor(m.accountID) : nil)
+                                       account: store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
                                 .id(m.id)
                                 .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
                                                         removal: .opacity.combined(with: .scale(scale: 0.97))))
@@ -633,8 +633,8 @@ struct MessageRow: View {
     let code: String?
     let mark: String
     let selection: Namespace.ID
-    /// The account's colour, as a line at the left: with several accounts, which one at a glance.
-    var tint: Color? = nil
+    /// With several accounts, which one: its name in its colour, at the end of the subject line.
+    var account: (name: String, color: Color)? = nil
     @State private var hovering = false
 
     var body: some View {
@@ -660,10 +660,21 @@ struct MessageRow: View {
                             .accessibilityLabel("Flagged")
                     }
                     Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                        .font(size: 12.5, weight: message.seen ? .regular : .medium)
+                        .foregroundStyle(message.seen ? Palette.muted : Palette.ink)
+                        .lineLimit(1)
+                    if let account {
+                        Spacer(minLength: 6)
+                        // Which account, in words: no colour to learn, readable without telling colours apart.
+                        Text(account.name)
+                            .font(size: 10.5, weight: .semibold)
+                            .foregroundStyle(account.color)
+                            .lineLimit(1)
+                            .padding(.horizontal, 7).padding(.vertical, 1)
+                            .background(account.color.opacity(0.14), in: Capsule())
+                            .fixedSize()
+                    }
                 }
-                    .font(size: 12.5, weight: message.seen ? .regular : .medium)
-                    .foregroundStyle(message.seen ? Palette.muted : Palette.ink)
-                    .lineLimit(1)
                 if let code {
                     CodeChip(code: code, messageID: message.id).padding(.top, 3)
                 }
@@ -672,9 +683,6 @@ struct MessageRow: View {
         .padding(.vertical, 10)
         .padding(.leading, 8)
         .padding(.trailing, 10)
-        .overlay(alignment: .leading) {
-            if let tint { Capsule().fill(tint).frame(width: 3).padding(.vertical, 9).accessibilityHidden(true) }
-        }
         .background {
             let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
             if live {
@@ -688,15 +696,16 @@ struct MessageRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(live ? [.isButton, .isSelected] : .isButton)
         // Everything the row shows, in words: unread and flagged are otherwise only a dot and an icon.
-        .accessibilityLabel(Self.spoken(message, code: code))
+        .accessibilityLabel(Self.spoken(message, code: code, account: account?.name))
     }
 
-    static func spoken(_ m: MessageSummary, code: String?) -> String {
+    static func spoken(_ m: MessageSummary, code: String?, account: String? = nil) -> String {
         var parts = [m.from.display]
         if !m.seen { parts.append("unread".ui) }
         if m.flagged { parts.append("flagged".ui) }
         parts.append(m.subject.isEmpty ? "(no subject)".ui : m.subject)
         parts.append(time(m.date))
+        if let account { parts.append(account) }
         if let code { parts.append(String(format: "code %@".ui, code)) }
         return parts.joined(separator: ", ")
     }

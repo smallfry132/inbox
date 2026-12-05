@@ -171,6 +171,15 @@ final class MailStore {
         return Color(hex: Self.accountPalette[i % Self.accountPalette.count])
     }
 
+    /// What the list calls an account: its provider ("iCloud"), or with two of the
+    /// same provider, also the start of its address ("Gmail · work").
+    func accountLabel(_ id: String) -> String {
+        guard let a = account(id) else { return "" }
+        let same = accounts.filter { $0.providerID == a.providerID }.count > 1
+        let local = a.email.split(separator: "@").first.map(String.init) ?? a.email
+        return same ? "\(a.provider.name) · \(local.prefix(12))" : a.provider.name
+    }
+
     func setAccountColor(_ id: String, _ color: Color) {
         accountColors[id] = color.hex
         UserDefaults.standard.set(accountColors, forKey: "accountColors")
