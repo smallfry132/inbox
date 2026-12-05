@@ -294,6 +294,20 @@ struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
             }
+            if store.waitingSenders > 0 || store.place == .screener {
+                Button { store.show(.screener) } label: {
+                    row("Screener", icon: "person.crop.circle.badge.questionmark", count: store.waitingSenders,
+                        live: store.place == .screener && !store.calendarOpen)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if store.hasFeed {
+                Button { store.show(.feed) } label: {
+                    row("Feed", icon: "newspaper", count: 0, live: store.place == .feed && !store.calendarOpen).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             Button { NotificationCenter.default.post(name: .showAddresses, object: nil) } label: {
                 row("Addresses", icon: "eye.slash", count: 0, live: false).contentShape(Rectangle())
             }
@@ -386,6 +400,12 @@ struct Sidebar: View {
             }
             if !store.snoozed.isEmpty {
                 Door(icon: "moon.zzz", help: "Snoozed · \(store.snoozed.count)") { store.show(.snoozed) }
+            }
+            if store.waitingSenders > 0 {
+                Door(icon: "person.crop.circle.badge.questionmark", help: "Screener · \(store.waitingSenders)") { store.show(.screener) }
+            }
+            if store.hasFeed {
+                Door(icon: "newspaper", help: "Feed") { store.show(.feed) }
             }
             if showCalendar {
                 Button { store.calendarOpen = true } label: {
@@ -702,6 +722,9 @@ struct MessageView: View {
                             .keyboardShortcut("l", modifiers: [.command, .shift])
                         Door(icon: m.seen ? "envelope.badge" : "envelope.open", help: m.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(m) }
                             .keyboardShortcut("u", modifiers: [.command, .shift])
+                        Door(icon: store.screener.isVIP(m.from.email) ? "star.fill" : "star",
+                             help: store.screener.isVIP(m.from.email) ? "Remove from VIPs" : "Add to VIPs") { store.toggleVIP(m.from.email) }
+                            .keyboardShortcut("v", modifiers: [.command, .shift])
                         Menu {
                             ForEach(store.moveTargets(for: m)) { f in Button(f.display) { store.move(m, to: f) } }
                         } label: {
@@ -754,6 +777,9 @@ struct MessageView: View {
                         }
                         .padding(.horizontal, 12).frame(height: 36)
                         .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    if store.folder(.inbox, of: m.accountID)?.name == m.mailbox, store.verdict(m) != .yes {
+                        ScreenerCard(message: m)
                     }
                     if let body = store.bodies[m.id] {
                         if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
@@ -870,6 +896,36 @@ struct MailHTMLBody: View {
 }
 
 
+/// A new sender's first mail: in or out, once. Or where an earlier answer put them.
+struct ScreenerCard: View {
+    @Environment(MailStore.self) private var store
+    let message: MessageSummary
+
+    var body: some View {
+        let email = message.from.email
+        let verdict = store.verdict(message)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verdict == nil ? "First mail from \(email). Do you want mail from them?"
+                 : verdict == .feed ? "\(email) is in your Feed: kept, never in the inbox."
+                 : "You screened out \(email). Their mail stays on the server, out of your inbox.")
+                .font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                if verdict != .yes {
+                    Button("Yes, to Inbox") { store.screen(email, .yes) }.buttonStyle(.borderedProminent)
+                }
+                if verdict != .feed { Button("Feed") { store.screen(email, .feed) } }
+                if verdict != .no { Button("No") { store.screen(email, .no) } }
+            }
+            .controlSize(.small)
+            Text("Screener and Feed are Inbox's own. Other mail apps still show these mails in the inbox.")
+                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
 /// Archive, Delete, Flag and Move, for a message's right-click menu.
 struct MessageActions: View {
     @Environment(MailStore.self) private var store
@@ -880,6 +936,12 @@ struct MessageActions: View {
         Button(store.deletesForGood(message) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(message) }
         Button(message.flagged ? "Unflag" : "Flag") { store.toggleFlag(message) }
         Button(message.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(message) }
+        Button(store.screener.isVIP(message.from.email) ? "Remove from VIPs" : "Add to VIPs") { store.toggleVIP(message.from.email) }
+        Menu("Mail from \(message.from.email)") {
+            Button("In the Inbox") { store.screen(message.from.email, .yes) }
+            Button("In the Feed") { store.screen(message.from.email, .feed) }
+            Button("Screened Out") { store.screen(message.from.email, .no) }
+        }
         Menu("Move to") {
             ForEach(store.moveTargets(for: message)) { f in Button(f.display) { store.move(message, to: f) } }
         }

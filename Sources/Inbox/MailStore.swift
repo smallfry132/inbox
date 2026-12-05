@@ -71,6 +71,10 @@ final class MailStore {
     private func reloadMessages() {
         let known = Set(accounts.map(\.id))
         let fresh = db.messages().filter { known.contains($0.accountID) }
+        firstSeen = db.senderFirstSeen()
+        let sentBoxes = Set(folders.filter { $0.role == .sent }.map(\.id))
+        knownPeople = Set(fresh.filter { sentBoxes.contains("\($0.accountID)/\($0.mailbox)") }.flatMap { $0.to.map { $0.email.lowercased() } })
+            .union(accounts.flatMap { sendAs($0).map { $0.lowercased() } })
         guard fresh != messages else { return }
         if messages.isEmpty || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             messages = fresh
@@ -223,6 +227,10 @@ final class MailStore {
         case folder(String)
         /// Mail snoozed until later, from every account.
         case snoozed
+        /// First mail from new senders, waiting for Yes, Feed or No.
+        case screener
+        /// Newsletters you keep, never in the inbox.
+        case feed
     }
 
     /// The account's folder for a role; INBOX even before folders are listed.
@@ -233,11 +241,17 @@ final class MailStore {
 
     private func isIn(_ m: MessageSummary, _ place: Place) -> Bool {
         switch place {
-        case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox
+        case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox && (role != .inbox || inInbox(m))
         case .folder(let id): return "\(m.accountID)/\(m.mailbox)" == id
         case .snoozed: return snoozed[m.id] != nil
+        case .screener, .feed:
+            guard folder(.inbox, of: m.accountID)?.name == m.mailbox else { return false }
+            return place == .screener ? verdict(m) == nil : verdict(m) == .feed
         }
     }
+
+    /// The inbox holds only mail from people you've said yes to.
+    private func inInbox(_ m: MessageSummary) -> Bool { verdict(m) == .yes }
 
     /// The folders a place stands for, one per account shown.
     private func mailboxes(of place: Place) -> [Folder] {
@@ -248,6 +262,8 @@ final class MailStore {
             return folders.filter { $0.id == id }
         case .snoozed:
             return []
+        case .screener, .feed:
+            return mailboxes(of: .role(.inbox))
         }
     }
 
@@ -290,6 +306,8 @@ final class MailStore {
             return role == .inbox && account == nil ? "All inboxes" : [account, role.title].compactMap { $0 }.joined(separator: " · ")
         case .folder(let id): return folders.first { $0.id == id }?.display ?? "Folder"
         case .snoozed: return "Snoozed"
+        case .screener: return "Screener"
+        case .feed: return "Feed"
         }
     }
 
@@ -426,7 +444,8 @@ final class MailStore {
             lastRefresh = Date()
             if mailbox == "INBOX" {
                 let news = Announce.news(known: known, now: messages.filter { $0.accountID == account.id && $0.mailbox == "INBOX" })
-                if !news.isEmpty { Task { await announce(news) } }
+                let unsorted = news.filter { !applyRules(to: $0) }
+                if !unsorted.isEmpty { Task { await announce(unsorted) } }
             }
         } catch {
             errors[account.id] = error.localizedDescription
@@ -452,10 +471,11 @@ final class MailStore {
                     Island.shared.present(.init(messageID: m.id, sender: m.from.display, account: name,
                                                 mark: account(m.accountID)?.provider.mark ?? "", code: code))
                 }
-                if setting("notifyCodes", true) {
+                if setting("notifyCodes", true), notifyLevel(m.accountID) != .off {
                     Notifier.code(code, in: m, account: name, showCode: setting("codeInNotification", true))
                 }
-            } else if setting("notifyMail", true) {
+            } else if setting("notifyMail", true), verdict(m) == .yes,
+                      notifyLevel(m.accountID) == .all || (notifyLevel(m.accountID) == .vips && screener.isVIP(m.from.email)) {
                 Notifier.mail(m, account: name)
             }
         }
@@ -870,6 +890,79 @@ final class MailStore {
                                                     to: message.to.first?.display ?? message.recipients.first ?? "")
             Self.save(followUps, "followUps")
         }
+    }
+
+    // MARK: Screener, VIPs, rules (Settings › Rules & VIPs; kept on this Mac)
+
+    private(set) var screener: Screener = MailStore.load("screener") ?? {
+        let fresh = Screener()
+        MailStore.save(fresh, "screener")   // `since` is when it was first switched on, kept
+        return fresh
+    }()
+    private(set) var rules: [MailRule] = MailStore.load("rules") ?? []
+    /// Lowercased sender → oldest mail kept; addresses you've written to and your own.
+    @ObservationIgnored private var firstSeen: [String: Date] = [:]
+    @ObservationIgnored private var knownPeople: Set<String> = []
+
+    /// nil while the sender waits in the Screener.
+    func verdict(_ m: MessageSummary) -> Screener.Verdict? {
+        let v = screener.verdict(for: m.from.email, firstSeen: firstSeen[m.from.email.lowercased()], known: knownPeople)
+        return v == nil && !setting("screener", true) ? .yes : v
+    }
+
+    /// Senders waiting, one each.
+    var waitingSenders: Int {
+        Set(messages.filter { isIn($0, .screener) && (selectedAccount == nil || $0.accountID == selectedAccount) }.map { $0.from.email.lowercased() }).count
+    }
+    var hasFeed: Bool { screener.verdicts.values.contains(.feed) }
+
+    /// Your answer for a sender; nil forgets it, so they're screened again.
+    func screen(_ email: String, _ verdict: Screener.Verdict?) {
+        screener.verdicts[email.lowercased()] = verdict
+        Self.save(screener, "screener")
+    }
+
+    func toggleVIP(_ email: String) {
+        let e = email.lowercased()
+        if screener.vips.contains(e) { screener.vips.remove(e) } else { screener.vips.insert(e) }
+        Self.save(screener, "screener")
+    }
+
+    /// Since now: new senders from here on are screened, everyone before is known.
+    func restartScreener() {
+        screener.since = Date()
+        Self.save(screener, "screener")
+    }
+
+    func saveRules(_ rules: [MailRule]) {
+        self.rules = rules
+        Self.save(rules, "rules")
+    }
+
+    /// The first matching rule's action; true when it took the mail out of the inbox's way.
+    private func applyRules(to m: MessageSummary) -> Bool {
+        guard let rule = rules.first(where: { $0.matches(m) }) else { return false }
+        switch rule.action {
+        case .archive: archive(m)
+        case .markRead: if !m.seen { toggleSeen(m) }
+        case .feed: screen(m.from.email, .feed)
+        case .move:
+            guard let target = folders.first(where: { $0.account == m.accountID && $0.display == rule.folder }) else { return false }
+            move(m, to: target)
+        }
+        return true
+    }
+
+    enum NotifyLevel: String, CaseIterable, Identifiable {
+        case all, vips, codes, off
+        var id: String { rawValue }
+        var title: String {
+            switch self { case .all: "Every new mail"; case .vips: "VIPs and codes"; case .codes: "Codes only"; case .off: "Nothing, the badge only" }
+        }
+    }
+
+    func notifyLevel(_ accountID: String) -> NotifyLevel {
+        NotifyLevel(rawValue: UserDefaults.standard.string(forKey: "notify.\(accountID)") ?? "") ?? .all
     }
 
     // MARK: Snooze and follow-ups

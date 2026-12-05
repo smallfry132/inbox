@@ -140,6 +140,15 @@ public final class MailDB {
         return out
     }
 
+    /// Lowercased sender → their oldest mail kept, for the Screener.
+    public func senderFirstSeen() -> [String: Date] {
+        var out: [String: Date] = [:]
+        query("SELECT lower(from_email), min(date) FROM message GROUP BY lower(from_email)", []) {
+            out[$0.text(0)] = Date(timeIntervalSince1970: $0.double(1))
+        }
+        return out
+    }
+
     /// Mailboxes with mail kept for an account.
     public func mailboxes(account: String) -> [String] {
         var out: [String] = []

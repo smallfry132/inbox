@@ -11,19 +11,19 @@ struct SettingsView: View {
     @AppStorage("settingsPane") private var pane = Pane.general
 
     enum Pane: String, CaseIterable, Identifiable {
-        case general, accounts, codes, calendar, links, look, privacy, data, keyboard, about
+        case general, accounts, rules, codes, calendar, links, look, privacy, data, keyboard, about
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .general: "General"; case .accounts: "Accounts"; case .codes: "Codes"; case .calendar: "Calendar"; case .links: "Links & apps"
+            case .general: "General"; case .accounts: "Accounts"; case .rules: "Rules & VIPs"; case .codes: "Codes"; case .calendar: "Calendar"; case .links: "Links & apps"
             case .look: "Look"; case .privacy: "Privacy"; case .data: "Your data"; case .keyboard: "Keyboard"; case .about: "About"
             }
         }
 
         var icon: String {
             switch self {
-            case .general: "gearshape"; case .accounts: "at"; case .codes: "number"; case .calendar: "calendar"; case .links: "link"
+            case .general: "gearshape"; case .accounts: "at"; case .rules: "line.3.horizontal.decrease.circle"; case .codes: "number"; case .calendar: "calendar"; case .links: "link"
             case .look: "paintbrush"; case .privacy: "hand.raised"; case .data: "folder"; case .keyboard: "keyboard"; case .about: "info.circle"
             }
         }
@@ -32,6 +32,7 @@ struct SettingsView: View {
             switch self {
             case .general: "Sending, notifications and the sidebar."
             case .accounts: "Your accounts and their servers. App passwords stay in your keychain."
+            case .rules: "People who always get through, new senders, mail that sorts itself, and what each account may notify you about."
             case .codes: "Sign-in codes: found on this Mac, shown at the notch, copied safely."
             case .calendar: "Dates in your mail, invitations, and your calendars through Apple Calendar."
             case .links: "Where links open, and which app handles mail and invitations on this Mac."
@@ -101,6 +102,7 @@ struct SettingsView: View {
         switch pane {
         case .general: GeneralPane()
         case .accounts: AccountsPane()
+        case .rules: RulesPane()
         case .codes: CodesPane()
         case .calendar: CalendarPane()
         case .links: LinksPane()
@@ -271,6 +273,129 @@ struct AccountsPane: View {
             Button("Remove", role: .destructive) { if let a = removing { store.removeAccount(a.id) }; removing = nil }
         } message: {
             Text("Its app password is deleted from the keychain. Your mail stays on the server.")
+        }
+    }
+}
+
+/// Screener, VIPs, rules and what each account may notify about.
+struct RulesPane: View {
+    @Environment(MailStore.self) private var store
+    @AppStorage("screener") private var screenerOn = true
+    @State private var newVIP = ""
+    @State private var draft = MailRule(field: .from, contains: "", action: .archive)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingGroup(title: "Screener",
+                         footer: "Inbox's own: other mail apps still show these mails in the inbox. Sign-in codes come through from anyone.") {
+                ToggleRow(icon: "person.crop.circle.badge.questionmark", title: "Screen new senders",
+                          detail: "A first mail waits in the Screener, without a notification, until you say Yes, Feed or No. People you've written to never wait.",
+                          isOn: $screenerOn, top: false)
+                let decided = store.screener.verdicts.filter { $0.value != .yes }.sorted { $0.key < $1.key }
+                ForEach(decided, id: \.key) { email, verdict in
+                    SettingRow(icon: verdict == .feed ? "newspaper" : "hand.raised", title: email,
+                               detail: verdict == .feed ? "In the Feed" : "Screened out", indent: true) {
+                        Button("Reset") { store.screen(email, nil) }
+                    }
+                }
+            }
+            SettingGroup(title: "VIPs", footer: "VIPs always get through, and can notify when an account is set to VIPs. Or press ⇧⌘V on any mail.") {
+                ForEach(Array(store.screener.vips.sorted().enumerated()), id: \.element) { i, email in
+                    SettingRow(icon: "star", title: email, top: i > 0) {
+                        Button("Remove") { store.toggleVIP(email) }
+                    }
+                }
+                SettingRow(icon: "plus", title: "Add a VIP", top: !store.screener.vips.isEmpty) {
+                    TextField("", text: $newVIP, prompt: Text("name@example.com"))
+                        .textFieldStyle(.roundedBorder).frame(width: 180)
+                        .onSubmit(addVIP)
+                    Button("Add", action: addVIP).disabled(!newVIP.contains("@"))
+                }
+            }
+            SettingGroup(title: "Rules", footer: "Run on new mail in the inbox, on this Mac, first match only. A moved mail moves on the server too.") {
+                ForEach(Array(store.rules.enumerated()), id: \.element.id) { i, rule in
+                    SettingRow(icon: "line.3.horizontal.decrease", title: Self.describe(rule), top: i > 0) {
+                        Toggle("On", isOn: Binding(get: { rule.on }, set: { on in
+                            var all = store.rules
+                            all[i].on = on
+                            store.saveRules(all)
+                        })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        Button { store.saveRules(store.rules.filter { $0.id != rule.id }) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless).accessibilityLabel("Delete rule")
+                    }
+                }
+                HStack(spacing: 6) {
+                    Picker("When", selection: $draft.field) {
+                        Text("Sender has").tag(MailRule.Field.from)
+                        Text("Subject has").tag(MailRule.Field.subject)
+                    }.labelsHidden().fixedSize()
+                    TextField("", text: $draft.contains, prompt: Text("github.com")).textFieldStyle(.roundedBorder)
+                    Picker("Then", selection: $draft.action) {
+                        Text("Archive").tag(MailRule.Action.archive)
+                        Text("Mark read").tag(MailRule.Action.markRead)
+                        Text("Move to…").tag(MailRule.Action.move)
+                        Text("Feed").tag(MailRule.Action.feed)
+                    }.labelsHidden().fixedSize()
+                    if draft.action == .move {
+                        Picker("Folder", selection: Binding(get: { draft.folder ?? "" }, set: { draft.folder = $0 })) {
+                            Text("Folder").tag("")
+                            ForEach(Array(Set(store.folders.filter { $0.role == nil }.map(\.display))).sorted(), id: \.self) { Text($0).tag($0) }
+                        }.labelsHidden().fixedSize()
+                    }
+                    Button("Add") {
+                        store.saveRules(store.rules + [draft])
+                        draft = MailRule(field: draft.field, contains: "", action: draft.action)
+                    }
+                    .disabled(draft.contains.trimmingCharacters(in: .whitespaces).isEmpty || (draft.action == .move && (draft.folder ?? "").isEmpty))
+                }
+                .font(.system(size: 12.5))
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .overlay(alignment: .top) { if !store.rules.isEmpty { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 12) } }
+            }
+            SettingGroup(title: "Notifications per account", footer: "Only from senders in your inbox: the Screener and Feed never notify.") {
+                ForEach(Array(store.accounts.enumerated()), id: \.element.id) { i, a in
+                    NotifyRow(account: a, top: i > 0)
+                }
+            }
+        }
+    }
+
+    private func addVIP() {
+        let email = newVIP.trimmingCharacters(in: .whitespaces)
+        guard email.contains("@"), !store.screener.isVIP(email) else { return }
+        store.toggleVIP(email)
+        newVIP = ""
+    }
+
+    static func describe(_ r: MailRule) -> String {
+        let when = r.field == .from ? "From \u{201C}\(r.contains)\u{201D}" : "Subject has \u{201C}\(r.contains)\u{201D}"
+        let then: String
+        switch r.action {
+        case .archive: then = "archive"
+        case .markRead: then = "mark read"
+        case .move: then = "move to \(r.folder ?? "")"
+        case .feed: then = "to the Feed"
+        }
+        return "\(when): \(then)"
+    }
+}
+
+struct NotifyRow: View {
+    let account: Account
+    let top: Bool
+    @AppStorage private var level: String
+
+    init(account: Account, top: Bool) {
+        self.account = account
+        self.top = top
+        _level = AppStorage(wrappedValue: MailStore.NotifyLevel.all.rawValue, "notify.\(account.id)")
+    }
+
+    var body: some View {
+        SettingRow(icon: "bell", title: account.email, detail: account.provider.name, top: top) {
+            Picker("Notify", selection: $level) {
+                ForEach(MailStore.NotifyLevel.allCases) { Text($0.title).tag($0.rawValue) }
+            }.labelsHidden().fixedSize()
         }
     }
 }
