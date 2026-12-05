@@ -798,3 +798,6 @@
 "Data leak check" = "Kiểm tra lộ dữ liệu";
 "Addresses › Data leaks: the one address you check goes to XposedOrNot" = "Địa chỉ › Lộ dữ liệu: chỉ địa chỉ bạn kiểm tra được gửi tới XposedOrNot";
 "When you ask" = "Khi bạn yêu cầu";
+"Blocked %@. %lld mails moved to the Trash." = "Đã chặn %@. Đã chuyển %lld thư vào Thùng rác.";
+"Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "Chuyển mọi thư của người gửi này vào Thùng rác và ẩn thư sau này. Huỷ đăng ký thư rác chỉ xác nhận địa chỉ của bạn đang được đọc.";
+"Blocked: its mail isn't shown" = "Đã chặn: thư của họ không được hiện";

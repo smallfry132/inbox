@@ -505,7 +505,7 @@ struct RulesPane: View {
                 let decided = store.screener.verdicts.filter { $0.value != .yes }.sorted { $0.key < $1.key }
                 ForEach(decided, id: \.key) { email, verdict in
                     SettingRow(icon: verdict == .feed ? "newspaper" : "hand.raised", title: email,
-                               detail: verdict == .feed ? "In the Feed" : "Screened out", indent: true) {
+                               detail: verdict == .feed ? "In the Feed" : "Blocked: its mail isn't shown", indent: true) {
                         Button("Reset") { store.screen(email, nil) }
                     }
                 }

@@ -868,17 +868,14 @@ struct MessageView: View {
                         Spacer(minLength: 8)
                         // In Junk, unsubscribing only tells a spammer the address is read: block instead.
                         if store.folder(.junk, of: m.accountID)?.name == m.mailbox {
-                            Button {
-                                store.screen(m.from.email, .no)
-                                store.notice = String(format: "Mail from %@ won't show any more.".ui, m.from.email)
-                            } label: {
+                            Button { store.block(m) } label: {
                                 Label("Block Sender", systemImage: "hand.raised")
                                     .font(size: 12, weight: .medium)
                                     .padding(.horizontal, 12).frame(height: 28)
                                     .background(Palette.wash, in: Capsule())
                             }
                             .buttonStyle(.plain)
-                            .help("Unsubscribing from spam only confirms your address is read. Blocking hides it quietly.".ui)
+                            .help("Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read.".ui)
                         } else if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty {
                             UnsubscribeButton(message: m, how: how)
                         }

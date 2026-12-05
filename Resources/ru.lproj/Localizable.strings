@@ -798,3 +798,6 @@
 "Data leak check" = "Проверка утечек";
 "Addresses › Data leaks: the one address you check goes to XposedOrNot" = "Адреса › Утечки данных: проверяемый адрес отправляется в XposedOrNot";
 "When you ask" = "По запросу";
+"Blocked %@. %lld mails moved to the Trash." = "%@ заблокирован. Писем перемещено в корзину: %lld.";
+"Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "Перемещает все письма этого отправителя в корзину и скрывает будущие. Отписка от спама лишь подтверждает, что адрес читают.";
+"Blocked: its mail isn't shown" = "Заблокирован: письма не показываются";

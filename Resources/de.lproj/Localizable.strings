@@ -798,3 +798,6 @@
 "Data leak check" = "Datenleck-Prüfung";
 "Addresses › Data leaks: the one address you check goes to XposedOrNot" = "Adressen › Datenlecks: Die eine Adresse, die du prüfst, geht an XposedOrNot";
 "When you ask" = "Wenn du fragst";
+"Blocked %@. %lld mails moved to the Trash." = "%@ blockiert. %lld E-Mails in den Papierkorb gelegt.";
+"Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "Legt alle E-Mails dieses Absenders in den Papierkorb und blendet künftige aus. Abmelden bei Spam bestätigt nur, dass deine Adresse gelesen wird.";
+"Blocked: its mail isn't shown" = "Blockiert: seine E-Mails werden nicht angezeigt";

@@ -470,7 +470,8 @@ final class MailStore {
     private func isIn(_ m: MessageSummary, _ place: Place) -> Bool {
         guard focusShows(m.accountID) else { return false }
         switch place {
-        case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox && (role != .inbox || inInbox(m))
+        // Blocked senders show in neither the inbox nor Junk; only the Trash keeps them.
+        case .role(let role): return folder(role, of: m.accountID)?.name == m.mailbox && (role != .inbox || inInbox(m)) && (role != .junk || verdict(m) != .no)
         case .folder(let id): return "\(m.accountID)/\(m.mailbox)" == id
         case .snoozed: return snoozed[m.id] != nil
         case .screener, .feed:
@@ -869,6 +870,33 @@ final class MailStore {
             takeOut(m) { try await $0.move(uid: m.uid, to: trash.name) }
         } else {
             takeOut(m) { try await $0.deletePermanently(uid: m.uid) }
+        }
+    }
+
+    /// Block Sender: nothing more from this address is shown, and what's there goes to the
+    /// Trash at once, one connection per folder rather than per mail.
+    func block(_ m: MessageSummary) {
+        let email = m.from.email.lowercased()
+        screen(email, .no)
+        let from = messages.filter { $0.from.email.lowercased() == email && !deletesForGood($0) }
+        if from.contains(where: { $0.id == selectedMessage }) { selectedMessage = nil }
+        for m in from { db.remove(m); takingOut.insert(m.id) }
+        reloadMessages()
+        notice = String(format: "Blocked %@. %lld mails moved to the Trash.".ui, email, from.count)
+        for (_, group) in Dictionary(grouping: from, by: { "\($0.accountID)\u{1}\($0.mailbox)" }) {
+            guard let first = group.first, let trash = folder(.trash, of: first.accountID) else { continue }
+            let uids = group.map(\.uid)
+            Task {
+                do {
+                    try await onServer(first) { client in for uid in uids { try await client.move(uid: uid, to: trash.name) } }
+                } catch {
+                    db.upsert(group)
+                    reloadMessages()
+                    notice = "Couldn't move them all to the Trash: \(error.localizedDescription)"
+                }
+                try? await Task.sleep(for: .seconds(10))
+                for m in group { takingOut.remove(m.id) }
+            }
         }
     }
 

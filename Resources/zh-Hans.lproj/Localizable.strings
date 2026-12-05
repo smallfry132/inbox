@@ -798,3 +798,6 @@
 "Data leak check" = "数据泄露检查";
 "Addresses › Data leaks: the one address you check goes to XposedOrNot" = "地址 › 数据泄露：你检查的那个地址会发送给 XposedOrNot";
 "When you ask" = "仅在你要求时";
+"Blocked %@. %lld mails moved to the Trash." = "已屏蔽 %@。%lld 封邮件已移到废纸篓。";
+"Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read." = "将此发件人的所有邮件移到废纸篓，并隐藏以后的邮件。退订垃圾邮件只会确认你的地址有人在看。";
+"Blocked: its mail isn't shown" = "已屏蔽：不显示其邮件";
