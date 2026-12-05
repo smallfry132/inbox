@@ -252,7 +252,8 @@ final class MailStore {
 
     /// The sign-in code in a message: from its body once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
-        CodeDetector.find(subject: m.subject, body: (bodies[m.id] ?? db.body(of: m))?.text ?? "")
+        let body = bodies[m.id] ?? db.body(of: m)
+        return CodeDetector.find(subject: m.subject, body: body?.text ?? "", bulk: body?.unsubscribe != nil)
     }
 
     // MARK: Accounts
@@ -354,12 +355,15 @@ final class MailStore {
             log.info("refresh \(account.providerID, privacy: .public): \(fetched.list.count) in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s")
             errors[account.id] = nil
             if let validity = fetched.uidValidity, db.resetIfChanged(account: account.id, mailbox: mailbox, uidValidity: validity) {
+                log.info("uidvalidity changed for a mailbox: cache reset")
                 bodies = bodies.filter { !$0.key.hasPrefix("\(account.id)/\(mailbox)/") }
             }
-            db.upsert(fetched.list)
+            let list = fetched.list.filter { !takingOut.contains($0.id) }
+            db.upsert(list)
             // The window fetched runs from its lowest UID to the newest; what's
             // missing inside it was deleted or moved on the server.
-            db.deleteMissing(account: account.id, mailbox: mailbox, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
+            let gone = db.deleteMissing(account: account.id, mailbox: mailbox, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
+            log.info("refresh merge: \(fetched.list.count) fetched, \(gone) gone, first \(first)")
             if let listed = fetched.folders {
                 db.saveFolders(listed, account: account.id)
                 folders = db.folders()
@@ -486,17 +490,28 @@ final class MailStore {
             if let next { Task { await open(next.id) } }
         }
         db.remove(m)
+        takingOut.insert(m.id)
         reloadMessages()
         Task {
             do {
                 try await onServer(m, change)
             } catch {
+                takingOut.remove(m.id)
                 db.upsert([m])
                 reloadMessages()
                 notice = "Couldn't do that: \(error.localizedDescription)"
+                return
             }
+            // A refresh that started before the server moved it may still
+            // bring it back; keep it out a little longer.
+            try? await Task.sleep(for: .seconds(10))
+            takingOut.remove(m.id)
         }
     }
+
+    /// Mail you archived, deleted or moved while the server is still doing
+    /// it: a refresh in between mustn't show it again.
+    @ObservationIgnored private var takingOut: Set<String> = []
 
     func archive(_ m: MessageSummary) {
         guard let target = folder(.archive, of: m.accountID), target.name != m.mailbox else {

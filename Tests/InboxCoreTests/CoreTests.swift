@@ -7,6 +7,19 @@ import Testing
         #expect(CodeDetector.find(subject: "Your sign-in code", body: "Use 482913 to sign in. It expires in 10 minutes.") == "482913")
     }
 
+    @Test func notEveryNumberNearAWord() {
+        // "pin" inside a word, a postcode, a job id in a link, a promo code.
+        #expect(CodeDetector.find(subject: "Shopping tips", body: "Your order ships to 91208 Erlangen.") == nil)
+        #expect(CodeDetector.find(subject: "New job", body: "Login to see it: https://jobs.example/job/91208 now") == nil)
+        #expect(CodeDetector.find(subject: "Sale", body: "Use promo code at checkout, ends 31.12. Order 482913") == nil)
+        #expect(CodeDetector.find(subject: "Your code", body: "Postcode 40219, code 552190") == "552190")
+        // A newsletter needs "code" in its subject.
+        #expect(CodeDetector.find(subject: "Du passt perfekt", body: "Anmelden mit Code 91208 hier", bulk: true) == nil)
+        #expect(CodeDetector.find(subject: "Dein Anmeldecode", body: "Code: 448812", bulk: true) == "448812")
+        // German compounds still count.
+        #expect(CodeDetector.find(subject: "Zugang", body: "Ihr Zugangscode lautet 774109") == "774109")
+    }
+
     @Test func keepsSpacedCodes() {
         #expect(CodeDetector.find(subject: "Verification", body: "Your code is 482 913") == "482 913")
     }

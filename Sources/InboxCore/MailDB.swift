@@ -105,12 +105,14 @@ public final class MailDB {
 
     /// Messages the server no longer has: among UIDs from `lowest` up, any
     /// not in `present` were deleted or moved elsewhere.
-    public func deleteMissing(account: String, mailbox: String = "INBOX", from lowest: UInt32, present: Set<UInt32>) {
+    @discardableResult
+    public func deleteMissing(account: String, mailbox: String = "INBOX", from lowest: UInt32, present: Set<UInt32>) -> Int {
         var gone: [Int64] = []
         query("SELECT uid FROM message WHERE account = ? AND mailbox = ? AND uid >= ?", [account, mailbox, Int64(lowest)]) { row in
             if !present.contains(UInt32(row.int(0))) { gone.append(row.int(0)) }
         }
         transaction { for uid in gone { delete(account: account, mailbox: mailbox, uid: uid) } }
+        return gone.count
     }
 
     public func setSeen(_ m: MessageSummary, _ seen: Bool) {

@@ -16,18 +16,33 @@ public enum CodeDetector {
     private static let candidate = try! NSRegularExpression(
         pattern: #"(?<!\d)(?<!\d[.,])(\d{3}[ -]\d{3}|\d{4,8})(?!\d)(?![.,]\d)"#)
 
-    /// The code, as written (spaces kept), or nil.
-    public static func find(subject: String, body: String) -> String? {
+    /// "code" may end a compound (Zugangscode, Einmalcode); the rest are whole words.
+    private static let keyword = try! NSRegularExpression(
+        pattern: "(code|kod|код)(?![\\p{L}])|(?<![\\p{L}\\p{N}])(" + keywords.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|") + ")(?![\\p{L}])")
+
+    /// Words that contain a keyword but aren't about signing in.
+    static let notCodes = ["postcode", "zipcode", "zip code", "barcode", "bar code", "qr code", "qr-code", "promo code", "promocode",
+                           "rabattcode", "gutscheincode", "discount code", "coupon code", "source code", "dress code", "postleitzahl",
+                           "aktionscode", "voucher code", "referral code", "empfehlungscode", "code of conduct"]
+
+    /// The code, as written (spaces kept), or nil. `bulk`: the mail came
+    /// from a mailing list (List-Unsubscribe); then the subject must say "code".
+    public static func find(subject: String, body: String, bulk: Bool = false) -> String? {
         let text = subject + "\n" + body.prefix(4000)
-        let lower = text.lowercased()
-        let hits = keywords.compactMap { lower.range(of: $0) }
+        var lower = text.lowercased()
+        for phrase in notCodes { lower = lower.replacingOccurrences(of: phrase, with: String(repeating: "_", count: phrase.count)) }
+        // Whole words only: "pin" isn't in "Shopping", "code" isn't in "Barcode".
+        let lowerNS = lower as NSString
+        let hits = keyword.matches(in: lower, range: NSRange(location: 0, length: lowerNS.length))
+            .compactMap { Range($0.range, in: lower) }
         guard !hits.isEmpty else { return nil }
+        if bulk, !hits.contains(where: { lower.distance(from: lower.startIndex, to: $0.lowerBound) < subject.count }) { return nil }
 
         let ns = text as NSString
         var best: (code: String, distance: Int)?
         for match in candidate.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             let code = ns.substring(with: match.range(at: 1))
-            if looksLikeYear(code) { continue }
+            if looksLikeYear(code) || looksLikePostcode(match.range(at: 1), in: ns) || insideLink(match.range(at: 1), in: ns) { continue }
             guard let range = Range(match.range(at: 1), in: text) else { continue }
             let at = text.distance(from: text.startIndex, to: range.lowerBound)
             let distance = hits.map { abs(lower.distance(from: lower.startIndex, to: $0.lowerBound) - at) }.min() ?? .max
@@ -35,6 +50,23 @@ public enum CodeDetector {
             if distance < 300, distance < (best?.distance ?? .max) { best = (code, distance) }
         }
         return best?.code
+    }
+
+    /// "91208 Erlangen", "D-40219": five digits before a place name.
+    static func looksLikePostcode(_ r: NSRange, in ns: NSString) -> Bool {
+        guard r.length == 5 else { return false }
+        let before = ns.substring(with: NSRange(location: max(0, r.location - 2), length: min(2, r.location)))
+        if before.hasSuffix("D-") || before.hasSuffix("A-") || before.hasSuffix("CH-") { return true }
+        let after = ns.substring(with: NSRange(location: r.upperBound, length: min(24, ns.length - r.upperBound)))
+        return after.range(of: #"^ \p{Lu}\p{Ll}{2,}"#, options: .regularExpression) != nil
+    }
+
+    /// Part of a web address or an id in one ("…/job/91208", "?id=91208").
+    static func insideLink(_ r: NSRange, in ns: NSString) -> Bool {
+        guard r.location > 0 else { return false }
+        let before = ns.substring(with: NSRange(location: r.location - 1, length: 1))
+        let after = r.upperBound < ns.length ? ns.substring(with: NSRange(location: r.upperBound, length: 1)) : ""
+        return "/=?&#_".contains(before) || "/&_".contains(after) && !after.isEmpty
     }
 
     private static func looksLikeYear(_ code: String) -> Bool {
