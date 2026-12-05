@@ -683,8 +683,12 @@ struct MessageView: View {
                             ReceivedAt(message: m)
                         }
                         Spacer(minLength: 8)
+                        if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty {
+                            UnsubscribeButton(message: m, how: how)
+                        }
                         if let auth = store.bodies[m.id]?.auth { TrustBadge(auth: auth) }
                     }
+                    if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m)) }
                     if let body = store.bodies[m.id] {
                         if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
                             InvitationCard(invite: invite, message: m)
@@ -1009,5 +1013,55 @@ struct ReceivedAt: View {
                 Button("Show All Mail to This Address") { store.filter = "to:\(at)" }
             }
         }
+    }
+}
+
+/// Leave a mailing list; asks first and says how it will happen.
+struct UnsubscribeButton: View {
+    @Environment(MailStore.self) private var store
+    let message: MessageSummary
+    let how: Unsubscribe
+    @State private var asking = false
+
+    var body: some View {
+        if let when = store.unsubscribed[message.from.email.lowercased()] {
+            Label("Unsubscribed", systemImage: "checkmark")
+                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                .padding(.horizontal, 10).frame(height: 24)
+                .help("You left this list on \(when.formatted(date: .abbreviated, time: .omitted)). Lists may take a few days.")
+        } else {
+            Button("Unsubscribe") { asking = true }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .medium))
+                .padding(.horizontal, 10).frame(height: 24)
+                .background(Palette.wash, in: Capsule())
+                .confirmationDialog("Unsubscribe from \(message.from.display)?", isPresented: $asking) {
+                    Button("Unsubscribe") { store.unsubscribe(message) }
+                } message: {
+                    Text(how.oneClick != nil ? "Inbox tells \(how.oneClick?.host ?? "the sender") you want no more mail: one request, no page opens."
+                         : how.mail != nil ? "Inbox sends a short unsubscribe mail, through the Outbox."
+                         : "Opens the sender's unsubscribe page in your browser.")
+                }
+        }
+    }
+}
+
+/// "This mail may not be from who it says": each sign in a sentence.
+struct PhishingCard: View {
+    let signs: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("This mail may not be from who it says", systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.unsafe)
+            ForEach(signs, id: \.self) { Text("• " + $0).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
+            Text("Don't enter passwords or payment details from its links. If in doubt, open the site yourself.")
+                .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.unsafe.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.unsafe.opacity(0.25)))
+        .accessibilityElement(children: .combine)
     }
 }

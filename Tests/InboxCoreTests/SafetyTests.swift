@@ -1,0 +1,53 @@
+import Testing
+import Foundation
+@testable import InboxCore
+
+@Suite struct UnsubscribeTests {
+    func raw(_ headers: String) -> Data { Data((headers + "\r\n\r\nbody").utf8) }
+
+    @Test func oneClickWebAndMail() throws {
+        let u = try #require(Unsubscribe.parse(raw("""
+        From: news@shop.example\r
+        List-Unsubscribe: <mailto:leave@shop.example?subject=unsubscribe>,\r
+         <https://shop.example/u/123>\r
+        List-Unsubscribe-Post: List-Unsubscribe=One-Click
+        """)))
+        #expect(u.oneClick?.absoluteString == "https://shop.example/u/123")
+        #expect(u.mail?.absoluteString == "mailto:leave@shop.example?subject=unsubscribe")
+        #expect(u.web == nil)
+    }
+
+    @Test func withoutPostIsAPageAndHTTPIsIgnored() throws {
+        let u = try #require(Unsubscribe.parse(raw("List-Unsubscribe: <https://shop.example/u>, <http://shop.example/plain>")))
+        #expect(u.oneClick == nil && u.web?.host == "shop.example" && u.mail == nil)
+        #expect(Unsubscribe.parse(raw("Subject: hi")) == nil)
+        #expect(Unsubscribe.parse(raw("List-Unsubscribe: <http://only.example/plain>")) == nil)
+    }
+}
+
+@Suite struct PhishingTests {
+    @Test func brandAndAddressInTheName() {
+        let fake = Phishing.check(from: Address(name: "PayPal Service", email: "noreply@secure-login.example"), html: nil, text: "")
+        #expect(fake.count == 1 && fake[0].contains("Paypal"))
+        let shown = Phishing.check(from: Address(name: "support@apple.com", email: "x@mailer.example"), html: nil, text: "")
+        #expect(shown.contains { $0.contains("support@apple.com") })
+        #expect(Phishing.check(from: Address(name: "PayPal", email: "service@mail.paypal.com"), html: nil, text: "").isEmpty)
+        #expect(Phishing.check(from: Address(name: "Tracking Team", email: "a@shop.example"), html: nil, text: "").isEmpty)   // "ing" is a word only
+    }
+
+    @Test func linksThatLie() {
+        let html = """
+        <p><a href="https://evil.example/login">https://www.paypal.com/signin</a>
+        <a href="https://shop.example/a">Read more</a>
+        <a href='https://news.shop.example/x?a=1&amp;b=2'>shop.example/deals</a>
+        <a href="https://xn--pple-43d.com/">Apple</a>
+        <a href="http://192.168.1.4/">Click</a></p>
+        """
+        let signs = Phishing.check(from: Address(name: "Shop", email: "news@shop.example"), html: html, text: "")
+        #expect(signs.contains { $0.contains("paypal.com/signin") && $0.contains("evil.example") })
+        #expect(signs.contains { $0.contains("xn--pple-43d.com") })
+        #expect(signs.contains { $0.contains("192.168.1.4") })
+        #expect(!signs.contains { $0.contains("deals") })        // same site behind a subdomain is fine
+        #expect(!signs.contains { $0.contains("Read more") })
+    }
+}

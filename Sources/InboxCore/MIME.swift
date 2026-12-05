@@ -66,9 +66,13 @@ public enum MIME {
         public var auth: MailAuth.Result?
         /// The first text/calendar part (an invitation), as text.
         public var calendar: String?
+        /// How to leave the mailing list it came from, when it says.
+        public var unsubscribe: Unsubscribe?
 
-        public init(text: String, html: String? = nil, attachments: [String], auth: MailAuth.Result? = nil, calendar: String? = nil) {
+        public init(text: String, html: String? = nil, attachments: [String], auth: MailAuth.Result? = nil, calendar: String? = nil,
+                    unsubscribe: Unsubscribe? = nil) {
             self.calendar = calendar
+            self.unsubscribe = unsubscribe
             self.text = text
             self.html = html
             self.attachments = attachments
@@ -94,7 +98,7 @@ public enum MIME {
         }
         let text = plain ?? html.map(stripHTML) ?? ""
         return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments,
-                    auth: MailAuth.check(raw), calendar: calendar)
+                    auth: MailAuth.check(raw), calendar: calendar, unsubscribe: Unsubscribe.parse(raw))
     }
 
     /// The bytes of the attachment called `name`, decoded.

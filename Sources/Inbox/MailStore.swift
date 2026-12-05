@@ -709,6 +709,60 @@ final class MailStore {
         do { try queue(mail, account: account) } catch { notice = error.localizedDescription }
     }
 
+    // MARK: Safety
+
+    @ObservationIgnored private var phishingSigns: [String: [String]] = [:]
+
+    /// Signs the mail pretends to be someone else; worked out once per mail.
+    func phishing(_ m: MessageSummary) -> [String] {
+        if let known = phishingSigns[m.id] { return known }
+        guard let body = bodies[m.id] else { return [] }
+        let signs = Phishing.check(from: m.from, html: body.html, text: body.text)
+        phishingSigns[m.id] = signs
+        return signs
+    }
+
+    /// Senders you left, and when: the button then says so.
+    private(set) var unsubscribed: [String: Date] = (UserDefaults.standard.dictionary(forKey: "unsubscribed") as? [String: Date]) ?? [:]
+
+    /// Leaves the list the way it asks: one POST (RFC 8058, no page, no
+    /// cookies), else a mail through the Outbox, else its page in the browser.
+    func unsubscribe(_ m: MessageSummary) {
+        guard let how = bodies[m.id]?.unsubscribe, let account = account(m.accountID) else { return }
+        let key = m.from.email.lowercased()
+        func done() {
+            unsubscribed[key] = Date()
+            UserDefaults.standard.set(unsubscribed, forKey: "unsubscribed")
+        }
+        if let url = how.oneClick {
+            Task {
+                var request = URLRequest(url: url, timeoutInterval: 15)
+                request.httpMethod = "POST"
+                request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+                request.setValue("Inbox", forHTTPHeaderField: "User-Agent")
+                request.httpBody = Data("List-Unsubscribe=One-Click".utf8)
+                let session = URLSession(configuration: .ephemeral)
+                defer { session.finishTasksAndInvalidate() }
+                if let (_, response) = try? await session.data(for: request), let code = (response as? HTTPURLResponse)?.statusCode, code < 400 {
+                    done()
+                    notice = "Unsubscribed from \(m.from.display)."
+                } else if let page = how.web {
+                    LinkOpener.open(page)
+                } else {
+                    notice = "\(Leaks.site(m.from.email)) didn't take the request. Try again later."
+                }
+            }
+        } else if let url = how.mail, let mailto = Mailto(url) {
+            let mail = OutgoingMessage(from: me(account), to: mailto.to, subject: mailto.subject.isEmpty ? "unsubscribe" : mailto.subject,
+                                       body: mailto.body.isEmpty ? "unsubscribe" : mailto.body)
+            do { try queue(mail, account: account); done(); notice = "Unsubscribe mail is in the Outbox." }
+            catch { notice = error.localizedDescription }
+        } else if let page = how.web {
+            LinkOpener.open(page)
+            done()
+        }
+    }
+
     static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
 
     /// Queues a mail; it goes once the undo delay has passed.
