@@ -49,20 +49,9 @@ struct PDFViewerView: View {
                 }
             }
             ToolbarItemGroup {
-                // First, so a narrow window never pushes it out of sight.
+                // Four in sight; find, print and zoom in the ⋯ menu (and on their keys, below).
                 Button { openInPreview() } label: { Label("Open in Preview", systemImage: "arrow.up.forward.app") }
                     .help("Open in Preview".ui)
-                    .keyboardShortcut("o", modifiers: [.command, .shift])
-                Button { openFind() } label: { Label("Find", systemImage: "magnifyingglass") }
-                    .help("Find in PDF (⌘F)".ui)
-                Button { print() } label: { Label("Print", systemImage: "printer") }
-                    .keyboardShortcut("p", modifiers: .command)
-                Button { zoom.out += 1 } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
-                    .keyboardShortcut("-", modifiers: .command)
-                Button { zoom.fit += 1 } label: { Label("Fit to the window", systemImage: "arrow.up.left.and.down.right.magnifyingglass") }
-                    .keyboardShortcut("0", modifiers: .command)
-                Button { zoom.in += 1 } label: { Label("Zoom In", systemImage: "plus.magnifyingglass") }
-                    .keyboardShortcut("+", modifiers: .command)
                 if let m = store.message(file.messageID) {
                     Button { signing = SignRequest(name: file.name, file: file.url, message: m) } label: {
                         Label("Sign and Reply", systemImage: "signature")
@@ -70,6 +59,16 @@ struct PDFViewerView: View {
                     .help(String(format: "Sign %@ and reply with the signed copy".ui, file.name))
                 }
                 ShareLink(item: file.url) { Label("Share", systemImage: "square.and.arrow.up") }
+                Menu {
+                    Button("Find…") { openFind() }.keyboardShortcut("f", modifiers: .command)
+                    Button("Print…") { print() }.keyboardShortcut("p", modifiers: .command)
+                    Divider()
+                    Button("Zoom In") { zoom.in += 1 }.keyboardShortcut("+", modifiers: .command)
+                    Button("Zoom Out") { zoom.out += 1 }.keyboardShortcut("-", modifiers: .command)
+                    Button("Fit to the window") { zoom.fit += 1 }.keyboardShortcut("0", modifiers: .command)
+                } label: { Label("More", systemImage: "ellipsis.circle") }
+                .menuIndicator(.hidden)
+                .help("Find, print and zoom".ui)
             }
         }
         .sheet(item: $signing) { SignPDFView(request: $0) }
@@ -82,7 +81,13 @@ struct PDFViewerView: View {
             hit = 0
         }
         .background {
+            // The menu's actions on their keys: shortcuts inside a toolbar menu don't fire on their own.
             Button("Find") { openFind() }.keyboardShortcut("f", modifiers: .command).hidden()
+            Button("Print") { print() }.keyboardShortcut("p", modifiers: .command).hidden()
+            Button("Zoom In") { zoom.in += 1 }.keyboardShortcut("+", modifiers: .command).hidden()
+            Button("Zoom Out") { zoom.out += 1 }.keyboardShortcut("-", modifiers: .command).hidden()
+            Button("Fit to the window") { zoom.fit += 1 }.keyboardShortcut("0", modifiers: .command).hidden()
+            Button("Open in Preview") { openInPreview() }.keyboardShortcut("o", modifiers: [.command, .shift]).hidden()
             Button("Find Next") { step(1) }.keyboardShortcut("g", modifiers: .command).hidden()
             Button("Find Previous") { step(-1) }.keyboardShortcut("g", modifiers: [.command, .shift]).hidden()
         }
