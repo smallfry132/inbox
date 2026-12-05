@@ -14,6 +14,9 @@ final class CalendarModel {
     private(set) var denied = [.denied, .restricted, .writeOnly].contains(EKEventStore.authorizationStatus(for: .event))
     private(set) var groups: [(title: String, calendars: [EKCalendar])] = []
     private(set) var upcoming: [EKEvent] = []
+    /// Goes up whenever calendars change, so the week and month ask again.
+    private(set) var revision = 0
+    private var shown: [EKCalendar] = []
     /// Calendar IDs you turned off here (only in Inbox, not in Calendar).
     var hidden: Set<String> = Set((UserDefaults.standard.string(forKey: "hiddenCalendars") ?? "").split(separator: ",").map(String.init)) {
         didSet { UserDefaults.standard.set(hidden.sorted().joined(separator: ","), forKey: "hiddenCalendars"); load() }
@@ -39,7 +42,8 @@ final class CalendarModel {
         groups = Dictionary(grouping: calendars) { $0.source.title }
             .map { (title: $0.key, calendars: $0.value.sorted { $0.title < $1.title }) }
             .sorted { $0.title < $1.title }
-        let shown = calendars.filter { !hidden.contains($0.calendarIdentifier) }
+        shown = calendars.filter { !hidden.contains($0.calendarIdentifier) }
+        revision += 1
         guard !shown.isEmpty else { upcoming = []; return }
         let start = Calendar.current.startOfDay(for: Date())
         let end = Calendar.current.date(byAdding: .day, value: Self.days, to: start)!
@@ -47,6 +51,19 @@ final class CalendarModel {
             .filter { $0.endDate > Date() || $0.isAllDay }
             .sorted { $0.startDate < $1.startDate }
     }
+
+    /// Events of the shown calendars touching [start, end), earliest first.
+    func events(from start: Date, to end: Date) -> [EKEvent] {
+        _ = revision
+        guard allowed, !shown.isEmpty else { return [] }
+        return events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: shown))
+            .sorted { $0.startDate < $1.startDate }
+    }
+}
+
+extension EKEvent {
+    /// One occurrence of a repeating event: they share their identifier.
+    var occurrenceID: String { "\(calendarItemIdentifier)@\(startDate.timeIntervalSince1970)" }
 }
 
 struct CalendarPage: View {
@@ -57,7 +74,7 @@ struct CalendarPage: View {
             if model.allowed {
                 HStack(spacing: Metrics.cardGap) {
                     CalendarList(model: model).frame(width: 240).card()
-                    Agenda(model: model).frame(maxWidth: .infinity).card()
+                    CalendarMain(model: model).frame(maxWidth: .infinity).card()
                 }
             } else {
                 ask.card()
@@ -143,16 +160,6 @@ struct Agenda: View {
     var body: some View {
         let days = Dictionary(grouping: model.upcoming) { Calendar.current.startOfDay(for: max($0.startDate, Calendar.current.startOfDay(for: Date()))) }
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Next \(CalendarModel.days) days").font(.system(size: 15, weight: .semibold))
-                Spacer()
-                Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) } label: {
-                    Label("Open Calendar", systemImage: "arrow.up.forward.app")
-                }
-                .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Palette.muted)
-            }
-            .padding(.horizontal, 20).frame(height: Metrics.strip)
-            Divider().overlay(Palette.hairline)
             if model.upcoming.isEmpty {
                 Text("Nothing in the next \(CalendarModel.days) days.").font(.system(size: 13)).foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,7 +169,7 @@ struct Agenda: View {
                         ForEach(days.keys.sorted(), id: \.self) { day in
                             Text(Self.dayTitle(day)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
                                 .padding(.top, 14).padding(.bottom, 2)
-                            ForEach(days[day] ?? [], id: \.calendarItemIdentifier) { EventRow(event: $0) }
+                            ForEach(days[day] ?? [], id: \.occurrenceID) { EventRow(event: $0) }
                         }
                     }
                     .padding(.horizontal, 20).padding(.bottom, 20)
