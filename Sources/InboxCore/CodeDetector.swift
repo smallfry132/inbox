@@ -1,62 +1,178 @@
 import Foundation
 
-/// Finds a sign-in code in a mail, on the device. A code is 4–8 digits (or
-/// two groups of three) near a word that says "code" in one of the languages
-/// Inbox ships in. Without such a word nothing is returned, so order numbers
-/// and prices don't light up the island.
+/// Finds a sign-in code in a mail, on the device. A code shown where there's
+/// none is the worst mistake (it goes to the notch and a notification), so a
+/// number counts only when everything around it says "this is your code":
+///
+/// - a strong word (code, PIN, OTP, код, 验证码…) right before it (60
+///   characters) or right after ("G-482913 is your … code", 40);
+/// - or a weak one (verification, sign-in, login) within 40 characters, when
+///   the subject also speaks of a code or signing in;
+/// - nothing closer to it naming it something else: an order, an invoice, a
+///   customer, an account, a flight, a phone, a reference, "#";
+/// - not part of a longer run of numbers (phone, IBAN), not a count followed
+///   by a word ("10000 numbers"), not a year, a postcode, a price, a link;
+/// - not in the small print at the end of a long mail;
+/// - in a mailing-list mail, only when the subject is about a code.
+///
+/// Tests: CodeCorpusTests holds the real shapes, both kinds.
 public enum CodeDetector {
-    static let keywords = [
-        "code", "passcode", "verification", "one-time", "otp", "pin", "sign-in", "login",
-        "kod", "bestätigungscode", "anmeldecode", "sicherheitscode",
-        "код", "пароль", "código", "codice", "验证码",
-    ]
+    /// "code" may end a compound (Bestätigungscode, Zugangscode, Einmalcode).
+    static let strong = ["code", "kod", "код", "passcode", "otp", "pin", "tan", "验证码", "驗證碼", "código", "codice", "mã"]
+    static let weak = ["verification", "verify", "one-time", "sign-in", "sign in", "login", "log in", "anmeldung", "bestätigung",
+                       "подтверждения", "вход", "xác minh", "đăng nhập"]
 
-    // 482913, 482 913, 482-913. Not part of a longer number, a word or an id
-    // ("e0812945d" in a hex tracking id), nor a decimal (12.50); a full stop
-    // after it ("is 778201.") is fine.
+    // 482913, 482 913, 482-913. Not inside a Latin word or a longer number
+    // ("e0812945d" in a hex id), not a decimal (12.50); "is 778201." is fine.
+    // A Chinese character right before is fine: 验证码是392817.
     private static let candidate = try! NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}])(?<!\d[.,])(\d{3}[ -]\d{3}|\d{4,8})(?![\p{L}\p{N}])(?![.,]\d)"#)
+        pattern: #"(?<![A-Za-z0-9])(?<!\d[.,])(\d{3}[ -]\d{3}|\d{4,8})(?![A-Za-z0-9])(?![.,]\d)"#)
 
     /// Web addresses, blanked before looking: ids in links are never the code.
     private static let link = try! NSRegularExpression(pattern: #"(https?://|www\.)\S+"#, options: .caseInsensitive)
 
-    /// "code" may end a compound (Zugangscode, Einmalcode); the rest are whole words.
-    private static let keyword = try! NSRegularExpression(
-        pattern: "(code|kod|код)(?![\\p{L}])|(?<![\\p{L}\\p{N}])(" + keywords.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|") + ")(?![\\p{L}])")
+    private static func words(_ list: [String], compoundSuffix: Bool) -> NSRegularExpression {
+        // Chinese has no spaces: 验证码是392817. Those words stand without word ends.
+        let cjk = list.filter { $0.unicodeScalars.contains { $0.properties.isIdeographic } }
+        let alternatives = list.filter { !cjk.contains($0) }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        let left = compoundSuffix ? "" : #"(?<![\p{L}])"#
+        let latin = left + "(" + alternatives + #")(?![\p{L}])"#
+        return try! NSRegularExpression(pattern: cjk.isEmpty ? latin : latin + "|(" + cjk.joined(separator: "|") + ")")
+    }
+    private static let strongWords = words(strong, compoundSuffix: true)
+    private static let weakWords = words(weak, compoundSuffix: false)
+
+    /// What a number is when it isn't a code. German compounds end in these
+    /// (Kundennummer, Bestellnummer), so they match at a word's end too.
+    private static let otherNumber = try! NSRegularExpression(pattern:
+        #"(nummer|number|nr\.?|no\.|#|order|bestellung|rechnung|invoice|kunden\w*|customer|konto|account no|tracking|sendung|paket|parcel|"#
+        + #"\bref\b|referenz|reference|membership|mitglied\w*|phone|\btel\b|fax|\bcall\b|iban|\bbic\b|flight|\bflug|\bplz\b|ticket|gate|seat|hrb|ust-?id|"#
+        + #"betrag|total|summe|preis|price|\bid\b|\bnif\b|\bcif\b|\bvat\b|steuer|\bkrs\b|\bnip\b|\bkvk\b|\buid\b)"#)
 
     /// Words that contain a keyword but aren't about signing in.
     static let notCodes = ["postcode", "zipcode", "zip code", "barcode", "bar code", "qr code", "qr-code", "promo code", "promocode",
                            "rabattcode", "gutscheincode", "discount code", "coupon code", "source code", "dress code", "postleitzahl",
-                           "aktionscode", "voucher code", "referral code", "empfehlungscode", "code of conduct",
+                           "aktionscode", "voucher code", "referral code", "empfehlungscode", "code of conduct", "creator code",
+                           "booking code", "buchungscode", "abholcode",
                            // Company registers and banks in legal footers.
                            "company code", "authorisation code", "authorization code", "bank code", "sort code", "tax code",
-                           "postal code", "swift code", "bic code", "registration code", "bankleitzahl"]
+                           "postal code", "swift code", "bic code", "registration code", "bankleitzahl", "pin-brief",
+                           // Parcel lockers and shops: a code to collect a parcel isn't for signing in.
+                           "collection code", "pickup code", "pick-up code", "locker code", "parcel code", "abholnummer"]
+
+    /// Words a kind of mail gives a different meaning: a meeting's passcode, a booking's PIN.
+    static let contextual: [(signs: [String], words: [String])] = [
+        (["meeting id", "meeting-id", "besprechungs-id", "zoom.us", "teams.microsoft", "meet.google", "webex"], ["passcode"]),
+        (["booking", "reservation", "buchung", "reservierung", "confirmation number", "check-in", "бронир", "đặt phòng", "预订"],
+         ["pin code", "pin-code", "pincode", "pin"]),
+    ]
+
+    /// After a number, these words still go with a code: "482913 is your code".
+    private static let goesOn = ["is", "ist", "es", "est", "это", "là", "是", "to", "for", "as", "um", "zum", "als", "для", "để",
+                                 "and", "und", "и", "và", "y", "et", "which", "that"]
 
     /// The code, as written (spaces kept), or nil. `bulk`: the mail came
-    /// from a mailing list (List-Unsubscribe); then the subject must say "code".
+    /// from a mailing list (List-Unsubscribe); then the subject must say so.
     public static func find(subject: String, body: String, bulk: Bool = false) -> String? {
-        let text = blankLinks(subject + "\n" + body.prefix(4000))
-        var lower = text.lowercased()
-        for phrase in notCodes { lower = lower.replacingOccurrences(of: phrase, with: String(repeating: "_", count: phrase.count)) }
-        // Whole words only: "pin" isn't in "Shopping", "code" isn't in "Barcode".
-        let lowerNS = lower as NSString
-        let hits = keyword.matches(in: lower, range: NSRange(location: 0, length: lowerNS.length))
-            .compactMap { Range($0.range, in: lower) }
-        guard !hits.isEmpty else { return nil }
-        if bulk, !hits.contains(where: { lower.distance(from: lower.startIndex, to: $0.lowerBound) < subject.count }) { return nil }
-
+        var text = blankLinks(subject + "\n" + body.prefix(4000)).lowercased()
+        for phrase in notCodes { text = text.replacingOccurrences(of: phrase, with: String(repeating: "_", count: phrase.count)) }
+        for (signs, words) in contextual where signs.contains(where: text.contains) {
+            for word in words { text = text.replacingOccurrences(of: word, with: String(repeating: "_", count: word.count)) }
+        }
         let ns = text as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        let subjectEnd = (subject.lowercased() as NSString).length
+        // "Code: SAVE20", "code BF2026": the word names that token, not some number further on.
+        let strongAt = strongWords.matches(in: text, range: all).map(\.range).filter { k in
+            let after = ns.substring(with: NSRange(location: k.upperBound, length: min(24, ns.length - k.upperBound)))
+            return after.range(of: #"^[:：\s]*(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]{3,}"#, options: .regularExpression) == nil
+        }
+        let weakAt = weakWords.matches(in: text, range: all).map(\.range)
+        guard !strongAt.isEmpty || !weakAt.isEmpty else { return nil }
+        let subjectSays = (strongAt + weakAt).contains { $0.location < subjectEnd }
+        if bulk, !subjectSays { return nil }
+        let others = otherNumber.matches(in: text, range: all).map(\.range)
+
         var best: (code: String, distance: Int)?
-        for match in candidate.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            let code = ns.substring(with: match.range(at: 1))
-            if looksLikeYear(code) || looksLikePostcode(match.range(at: 1), in: ns) || insideLink(match.range(at: 1), in: ns) { continue }
-            guard let range = Range(match.range(at: 1), in: text) else { continue }
-            let at = text.distance(from: text.startIndex, to: range.lowerBound)
-            let distance = hits.map { abs(lower.distance(from: lower.startIndex, to: $0.lowerBound) - at) }.min() ?? .max
-            // Further than a few sentences away, it isn't the code the word means.
-            if distance < 300, distance < (best?.distance ?? .max) { best = (code, distance) }
+        for match in candidate.matches(in: text, range: all) {
+            let r = match.range(at: 1)
+            let code = ns.substring(with: r)
+            if looksLikeYear(code) || looksLikePostcode(r, in: ns) || insideLink(r, in: ns) || inRun(r, in: ns) || isCount(r, in: ns)
+                || isIdentifier(r, in: ns) { continue }
+            // The small print at the end of a long mail: registers, addresses.
+            if ns.length > 1500, r.location > ns.length * 7 / 10 { continue }
+            guard let near = nearest(r, strong: strongAt, weak: subjectSays ? weakAt : [], in: ns) else { continue }
+            // Named something else just before, on its line, with no code word in between:
+            // "Kundennummer: 5512093", "Order 551209" (but "Order code: 1234" is a code).
+            if others.contains(where: { o in
+                o.upperBound <= r.location && r.location - o.upperBound < 30 && sameLine(o.location, r.location, in: ns)
+                    && !(strongAt + weakAt).contains { $0.location >= o.upperBound && $0.upperBound <= r.location }
+            }) { continue }
+            // The first that qualifies wins: codes come at the top, small print at the bottom.
+            if best == nil { best = (code, near.distance) }
         }
         return best?.code
+    }
+
+    /// The closest keyword in reach: strong ones 60 before or 40 after, weak ones 40 either way.
+    private static func nearest(_ r: NSRange, strong: [NSRange], weak: [NSRange], in ns: NSString) -> (location: Int, distance: Int)? {
+        func reach(_ k: NSRange, before: Int, after: Int) -> Int? {
+            if k.upperBound <= r.location {
+                let d = r.location - k.upperBound
+                // From an earlier line, only a number standing alone on its own: "Your code:\n\n664 102".
+                guard d <= before, sameLine(k.upperBound, r.location, in: ns) || aloneOnLine(r, in: ns) else { return nil }
+                return d
+            }
+            // After the number only on its own line: "G-482913 is your Google verification code".
+            if k.location >= r.upperBound {
+                let d = k.location - r.upperBound
+                // Same sentence: "5000. Use your code at checkout" is about another code.
+                let between = ns.substring(with: NSRange(location: r.upperBound, length: d))
+                // "40219, code 552190": that word introduces the next number, not this one.
+                let next = ns.substring(with: NSRange(location: k.upperBound, length: min(12, ns.length - k.upperBound)))
+                if next.range(of: #"^\W{0,4}\d{3,}"#, options: .regularExpression) != nil { return nil }
+                // A word before the number says more than one after it: counted a little further.
+                return d <= after && !between.contains(where: { ".!?\n。".contains($0) }) ? d + 15 : nil
+            }
+            return nil
+        }
+        let found = strong.compactMap { k in reach(k, before: 60, after: 40).map { (k.location, $0) } }
+            + weak.compactMap { k in reach(k, before: 40, after: 40).map { (k.location, $0 + 10) } }
+        return found.min { $0.1 < $1.1 }.map { (location: $0.0, distance: $0.1) }
+    }
+
+    /// Nothing but the number (and maybe a full stop, or Google's "G-") on its line.
+    static func aloneOnLine(_ r: NSRange, in ns: NSString) -> Bool {
+        let line = ns.substring(with: ns.lineRange(for: r)).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        let code = ns.substring(with: r)
+        return line == code || line == "g-" + code
+    }
+
+    /// A letter and a hyphen before it: an identifier (NIF A-48265169, Hoja M-55684), not a code.
+    /// Google's "G-482913" is the one exception.
+    static func isIdentifier(_ r: NSRange, in ns: NSString) -> Bool {
+        guard r.location >= 2 else { return false }
+        let before = ns.substring(with: NSRange(location: max(0, r.location - 3), length: min(3, r.location)))
+        guard before.range(of: #"(^|[^\p{L}])\p{L}-$"#, options: .regularExpression) != nil else { return false }
+        return !before.hasSuffix("g-")
+    }
+
+    private static func sameLine(_ a: Int, _ b: Int, in ns: NSString) -> Bool {
+        !ns.substring(with: NSRange(location: min(a, b), length: abs(b - a))).contains("\n")
+    }
+
+    /// Part of a longer run of numbers: +49 30 1234567, 0800 123456, an IBAN in groups.
+    static func inRun(_ r: NSRange, in ns: NSString) -> Bool {
+        let before = ns.substring(with: NSRange(location: max(0, r.location - 2), length: min(2, r.location)))
+        return before.range(of: #"\d[ /]$"#, options: .regularExpression) != nil
+    }
+
+    /// A number with a word after it is a count, not a code: "10000 numbers", "1500 left", "7000 bonus".
+    static func isCount(_ r: NSRange, in ns: NSString) -> Bool {
+        let after = ns.substring(with: NSRange(location: r.upperBound, length: min(16, ns.length - r.upperBound)))
+        guard let m = after.range(of: #"^ ?([\p{L}%€$]+)"#, options: .regularExpression) else { return false }
+        let word = after[m].trimmingCharacters(in: .whitespaces)
+        return !goesOn.contains(word)
     }
 
     /// Each link replaced by as many spaces (UTF-16 length kept).
@@ -68,14 +184,14 @@ public enum CodeDetector {
         return ns as String
     }
 
-    /// "91208 Erlangen", "D-40219": five digits before a place name.
+    /// "91208 Erlangen", "D-40219", "LT-08130", "CH-8001": a postcode. "G-482913" is Google's code, not one.
     static func looksLikePostcode(_ r: NSRange, in ns: NSString) -> Bool {
-        // A country prefix, any country: D-40219, CH-8001, LT-08130, LV-1010.
         let before = ns.substring(with: NSRange(location: max(0, r.location - 4), length: min(4, r.location)))
-        if (4...6).contains(r.length), before.range(of: #"(^|[^\p{L}])\p{Lu}{1,3}-$"#, options: .regularExpression) != nil { return true }
+        if (4...5).contains(r.length), before.range(of: #"(^|[^\p{L}])\p{L}{1,3}-$"#, options: .regularExpression) != nil,
+           !before.hasSuffix("g-") { return true }
         guard r.length == 5 else { return false }
         let after = ns.substring(with: NSRange(location: r.upperBound, length: min(24, ns.length - r.upperBound)))
-        return after.range(of: #"^ \p{Lu}\p{Ll}{2,}"#, options: .regularExpression) != nil
+        return after.range(of: #"^ \p{L}{3,}"#, options: .regularExpression) != nil
     }
 
     /// Part of a web address or an id in one ("…/job/91208", "?id=91208").
