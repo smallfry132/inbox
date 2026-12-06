@@ -1187,6 +1187,9 @@ struct AboutPane: View {
             SettingRow(icon: "ladybug", title: "Report a problem", detail: "Opens an issue; Inbox sends nothing by itself") {
                 Link("Issues", destination: URL(string: "https://github.com/smallfry132/inbox/issues")!)
             }
+            ToggleRow(icon: "arrow.down.circle", title: "Check for updates automatically",
+                      detail: "Once a day, from Inbox's website; it learns nothing about you but your IP address", isOn: Binding(
+                        get: { Updates.shared.automatic }, set: { Updates.shared.automatic = $0 }))
             SettingRow(icon: "doc.plaintext", title: "Licences and trademarks",
                        detail: "Inbox's MIT licence, Search's, and the names of other companies used here") {
                 Button("Show") { showingLicences = true }

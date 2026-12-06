@@ -15,6 +15,10 @@ APP="build/Inbox.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Inbox"
+# Sparkle (updates) sits next to the binary in SwiftPM's build folder; the app finds it in Frameworks.
+mkdir -p "$APP/Contents/Frameworks"
+cp -R "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/Inbox" 2>/dev/null || true
 
 # Languages: Resources/<lang>.lproj/Localizable.strings; English is the source.
 # An en.lproj tells macOS English is real too, so its own menus follow suit.
@@ -53,6 +57,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>© 2026 Inbox contributors. MIT licensed.</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>SUFeedURL</key><string>https://inbox-rosy-nine.vercel.app/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>+6HxFlkqiZGF3WNnqk82tlo+mLMf2A7YVgAvyNw9NG0=</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>
+  <key>SUEnableSystemProfiling</key><false/>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>Email address</string>
     <key>CFBundleURLSchemes</key><array><string>mailto</string><string>inbox</string></array>
@@ -75,6 +84,8 @@ PLIST
 # ad-hoc signature is a new app to macOS every time, and asks again.
 IDENTITY="${INBOX_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
   | awk -F'"' '/Apple Development|Developer ID Application/ { print $2; exit }')}"
+# Sparkle's helpers first (its XPC services and Autoupdate), then the app around them.
+codesign --force --deep --sign "${IDENTITY:--}" "$APP/Contents/Frameworks/Sparkle.framework" >/dev/null
 codesign --force --sign "${IDENTITY:--}" "$APP" >/dev/null
 if [ -n "$IDENTITY" ]; then HOW="with a stable identity"; else HOW="ad hoc"; fi
 echo "Built $APP ($VERSION), signed $HOW"

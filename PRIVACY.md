@@ -13,7 +13,10 @@ Settings › Your data shows where these are, exports all mail as .mbox, and era
 
 ## What leaves your Mac
 
-- **Your mail provider:** Inbox connects to your provider's IMAP and SMTP servers, encrypted, to fetch and send mail. That is all it does by default.
+- **Your mail provider:** Inbox connects to your provider's IMAP and SMTP servers, encrypted, to fetch and send mail.
+- **Updates (on by default; Settings › About):** once a day Inbox asks its website whether there's a newer version, using Sparkle. The request carries your IP address and Inbox's version number, nothing about you, your Mac or your mail (Sparkle's system profile is off). A new version is downloaded from GitHub only when you agree, and its signature is checked before it's installed.
+
+Those two are all it does by default.
 - **Only when you choose to:**
   - Images from the web in a mail (off by default; per mail or for all in Settings › Privacy).
   - Website icons for senders, fetched from the sender's own site (off by default; Settings › Look).

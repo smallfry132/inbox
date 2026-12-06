@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inbox for Mac: the versions Sparkle offers. scripts/release.sh adds each, signed. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Inbox</title>
+    <link>https://inbox-rosy-nine.vercel.app/appcast.xml</link>
+    <description>Inbox for Mac</description>
+    <language>en</language>
+    <!-- newest first -->
+  </channel>
+</rss>

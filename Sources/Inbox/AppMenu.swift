@@ -9,10 +9,7 @@ struct AppMenu: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Inbox") { AppMenu.about() }
-            Button("Check for Updates…") {
-                // No updater yet (that comes with notarised releases): the releases page.
-                NSWorkspace.shared.open(URL(string: "https://github.com/smallfry132/inbox/releases")!)
-            }
+            Button("Check for Updates…") { Updates.shared.check() }
             Button("What's New…") { openWindow(id: "whatsnew") }
         }
         CommandGroup(replacing: .printItem) {

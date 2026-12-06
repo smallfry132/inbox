@@ -29,7 +29,10 @@ swift test               # unit tests
 INBOX_NETWORK_TESTS=1 swift test   # plus one test against a real IMAP server
 INBOX_DEMO=1 build/Inbox.app/Contents/MacOS/Inbox   # made-up mail, never online
 ./iOS/build.sh           # the iPhone app in the simulator; add -demo for made-up mail
+scripts/release.sh 0.12.0 "What's new"   # DMG, GitHub release, signed update for Sparkle
 ```
+
+Releases: `scripts/release.sh` builds the DMG, publishes it as a GitHub release and then adds it to the appcast on the website, signed with the Sparkle key in the maker's keychain (`generate_keys`; back it up with `generate_keys -x`). With a Developer ID and `NOTARY_PROFILE` set to a `notarytool` keychain profile, the DMG is notarised too; without, macOS asks people to open it from Privacy & Security.
 
 ## Layout
 

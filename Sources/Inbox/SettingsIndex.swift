@@ -98,6 +98,7 @@ extension SettingsView.Pane {
         (.about, "Source code", "Open source on GitHub, MIT licensed"),
         (.about, "Design", "Built on the design of Search by Office Commun, MIT licensed"),
         (.about, "Report a problem", "Opens an issue; Inbox sends nothing by itself"),
+        (.about, "Check for updates automatically", "Once a day, from Inbox's website; it learns nothing about you but your IP address"),
         (.about, "Licences and trademarks", "Inbox's MIT licence, Search's, and the names of other companies used here"),
     ]
 }
