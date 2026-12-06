@@ -60,7 +60,11 @@
 .s-badge { grid-column: 2; justify-self: start; font-size: 12px; font-weight: 650; color: var(--safe); background: color-mix(in srgb, var(--safe) 12%, transparent); padding: 4px 10px; border-radius: 999px; }
 .s-warn { grid-column: 1 / 3; margin-top: 8px; font-size: 12.5px; color: var(--body); padding: 10px 12px; border-radius: 12px; background: rgba(220,38,38,.08); box-shadow: inset 0 0 0 1px rgba(220,38,38,.25); }
 .s-warn b { display: block; color: #dc2626; margin-bottom: 2px; }
-@media (prefers-color-scheme: dark) { .s-warn b { color: #f87171; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .s-warn b { color: #f87171; }
+}
+:root[data-theme="dark"] .s-warn b { color: #f87171; }
+
 .scams.in .s-card { animation: sIn 7s infinite; }
 .scams.in .s-card.bad { animation-delay: 1s; }
 .scams.in .s-warn { animation: shake 7s 1s infinite; }

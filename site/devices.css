@@ -7,9 +7,12 @@
   font: 13px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-user-select: none; user-select: none;
 }
 @media (prefers-color-scheme: dark) {
-  .dv { --d-bg: #000; --d-side: #111; --d-ink: #ededed; --d-on-ink: #171717; --d-body: #bdbdbd; --d-muted: #949494;
+  :root:not([data-theme="light"]) .dv { --d-bg: #000; --d-side: #111; --d-ink: #ededed; --d-on-ink: #171717; --d-body: #bdbdbd; --d-muted: #949494;
     --d-chip: #2d2d2d; --d-line: #1f1f1f; --d-red: #ff453a; --d-safe: #4ade80; }
 }
+:root[data-theme="dark"] .dv { --d-bg: #000; --d-side: #111; --d-ink: #ededed; --d-on-ink: #171717; --d-body: #bdbdbd; --d-muted: #949494;
+    --d-chip: #2d2d2d; --d-line: #1f1f1f; --d-red: #ff453a; --d-safe: #4ade80; }
+
 .dv button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .dv svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dv-caption { font-size: 14px; color: var(--muted); margin-top: 14px; min-height: 42px; text-align: center; }
@@ -32,7 +35,6 @@
 .pscr .pstat .bat { position: relative; width: 27px; height: 13px; border: 1.5px solid currentColor; border-radius: 4px; opacity: .9; }
 .pscr .pstat .bat::after { content: ""; position: absolute; right: -4px; top: 3.5px; width: 2px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
 .pscr .pstat .bat i { position: absolute; inset: 1.5px; border-radius: 1.5px; background: currentColor; }
-.pscr .glass { background: rgba(255,255,255,.78); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 .pscr .gbtn { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 
 .pscr .plist { position: relative; display: flex; flex-direction: column; border-right: 1px solid var(--d-line); padding-top: 34px; overflow: hidden; }
@@ -122,10 +124,12 @@
 .pscr .ptoast2 button[hidden] { display: none; }
 .pscr .touch { width: 60px; height: 60px; margin: -30px; }
 @media (prefers-color-scheme: dark) {
-  .ipad { box-shadow: inset 0 0 0 3px #3a3a3a, 0 40px 90px rgba(0,0,0,.3); }
-  .pscr .glass { background: rgba(44,44,46,.78); box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 4px 14px rgba(0,0,0,.3); }
-  .pscr .warn { background: rgba(248,113,113,.1); }
+  :root:not([data-theme="light"]) .ipad { box-shadow: inset 0 0 0 3px #3a3a3a, 0 40px 90px rgba(0,0,0,.3); }
+  :root:not([data-theme="light"]) .pscr .warn { background: rgba(248,113,113,.1); }
 }
+:root[data-theme="dark"] .ipad { box-shadow: inset 0 0 0 3px #3a3a3a, 0 40px 90px rgba(0,0,0,.3); }
+:root[data-theme="dark"] .pscr .warn { background: rgba(248,113,113,.1); }
+
 
 /* Apple Watch */
 /* Apple Watch, 46 mm: the case 39 × 46 mm, the screen 208 × 250 points, shown at 80%.
@@ -137,10 +141,14 @@
 .watch::after { content: ""; position: absolute; right: -8px; top: 70px; width: 9px; height: 44px; border-radius: 4px; background: linear-gradient(90deg, #c8c8cc, #e9e9eb); }
 .wscr { position: relative; width: 100%; height: 100%; border-radius: 54px; overflow: hidden; background: #000; color: #fff; font-size: 14.5px; box-shadow: 0 0 0 5px #000; }
 @media (prefers-color-scheme: dark) {
-  .ipad { box-shadow: inset 0 0 0 2px #3a3a3a, 0 30px 70px rgba(0,0,0,.3); }
-  .watch { background: #1c1c1e; box-shadow: inset 0 0 0 2px #3a3a3a, 0 26px 60px rgba(0,0,0,.3); }
-  .watch::after { background: #2c2c2e; }
+  :root:not([data-theme="light"]) .ipad { box-shadow: inset 0 0 0 2px #3a3a3a, 0 30px 70px rgba(0,0,0,.3); }
+  :root:not([data-theme="light"]) .watch { background: #1c1c1e; box-shadow: inset 0 0 0 2px #3a3a3a, 0 26px 60px rgba(0,0,0,.3); }
+  :root:not([data-theme="light"]) .watch::after { background: #2c2c2e; }
 }
+:root[data-theme="dark"] .ipad { box-shadow: inset 0 0 0 2px #3a3a3a, 0 30px 70px rgba(0,0,0,.3); }
+:root[data-theme="dark"] .watch { background: #1c1c1e; box-shadow: inset 0 0 0 2px #3a3a3a, 0 26px 60px rgba(0,0,0,.3); }
+:root[data-theme="dark"] .watch::after { background: #2c2c2e; }
+
 .wv { position: absolute; inset: 0; padding: 30px 12px 18px; overflow: hidden auto; scrollbar-width: none; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 .wv::-webkit-scrollbar { display: none; }
 .wv.mail { transform: translateX(100%); background: #000; }

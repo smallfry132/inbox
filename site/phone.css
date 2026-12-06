@@ -6,9 +6,12 @@
   display: flex; flex-direction: column; align-items: center;
 }
 @media (prefers-color-scheme: dark) {
-  .phone-demo { --p-bg: #000; --p-ink: #ededed; --p-on-ink: #171717; --p-body: #bdbdbd; --p-muted: #949494; --p-chip: #2d2d2d;
+  :root:not([data-theme="light"]) .phone-demo { --p-bg: #000; --p-ink: #ededed; --p-on-ink: #171717; --p-body: #bdbdbd; --p-muted: #949494; --p-chip: #2d2d2d;
     --p-card: #1c1c1c; --p-line: #1f1f1f; --p-red: #ff453a; --p-safe: #4ade80; --p-glass: rgba(40,40,40,.72); }
 }
+:root[data-theme="dark"] .phone-demo { --p-bg: #000; --p-ink: #ededed; --p-on-ink: #171717; --p-body: #bdbdbd; --p-muted: #949494; --p-chip: #2d2d2d;
+    --p-card: #1c1c1c; --p-line: #1f1f1f; --p-red: #ff453a; --p-safe: #4ade80; --p-glass: rgba(40,40,40,.72); }
+
 .phone-demo button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .phone-demo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* iPhone 17 Pro: a 402 × 874-point screen, drawn at that size and shown at 76%,
@@ -19,7 +22,11 @@
   transform: scale(.76); transform-origin: 0 0;
   box-shadow: inset 0 0 0 2px #c9c9ce, 0 40px 80px rgba(0,0,0,.2);
 }
-@media (prefers-color-scheme: dark) { .device { box-shadow: inset 0 0 0 2px #3a3a3a, 0 40px 80px rgba(0,0,0,.3); } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .device { box-shadow: inset 0 0 0 2px #3a3a3a, 0 40px 80px rgba(0,0,0,.3); }
+}
+:root[data-theme="dark"] .device { box-shadow: inset 0 0 0 2px #3a3a3a, 0 40px 80px rgba(0,0,0,.3); }
+
 .screen { position: relative; width: 100%; height: 100%; border-radius: 58px; overflow: hidden; background: var(--p-bg); color: var(--p-ink); }
 .status { position: absolute; top: 0; left: 0; right: 0; height: 58px; display: flex; justify-content: space-between; align-items: center; padding: 4px 40px 0 52px; font-weight: 650; font-size: 17px; z-index: 15; }
 .sicons { display: flex; align-items: center; gap: 6px; }
@@ -120,37 +127,72 @@
 
 @media (prefers-reduced-motion: reduce) { .phone-demo *, .phone-demo *::before, .phone-demo *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
 
-/* Liquid Glass: see-through, a little brighter and more colourful than what's behind,
-   light caught on the rim, and a soft give when pressed. */
+/* Liquid Glass, as close as CSS gets: clear in the middle (little blur, more colour), a rim
+   that catches the light top-left and bottom-right, a sheen across the top, a soft glow
+   inside and a shadow below. In Chromium the backdrop also bends a little (the lens filter
+   in index.html, switched on by the html class lg-lens). */
 .glass {
   position: relative; isolation: isolate;
-  background: linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,255,255,.28));
-  backdrop-filter: blur(10px) saturate(190%) brightness(1.06); -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+  background: rgba(255,255,255,.1);
+  -webkit-backdrop-filter: blur(3px) saturate(210%) brightness(1.08);
+  backdrop-filter: blur(3px) saturate(210%) brightness(1.08);
   box-shadow:
-    inset 0 1px 1.5px rgba(255,255,255,.95), inset 0 -1px 1.5px rgba(255,255,255,.45),
-    inset 1px 0 1px rgba(255,255,255,.35), inset -1px 0 1px rgba(255,255,255,.35),
-    0 0 0 .5px rgba(0,0,0,.08), 0 8px 22px rgba(0,0,0,.12);
+    inset 0 0 0 .5px rgba(255,255,255,.6),
+    inset 2px 2px 1px -1.5px rgba(255,255,255,.95),
+    inset -2px -2px 1px -1.5px rgba(255,255,255,.55),
+    inset 0 0 16px rgba(255,255,255,.3),
+    0 1px 1.5px rgba(0,0,0,.06), 0 10px 30px rgba(0,0,0,.12);
   transition: transform .35s cubic-bezier(.3,1.6,.5,1), box-shadow .2s;
 }
+.lg-lens .glass { backdrop-filter: url(#lg-lens) blur(2px) saturate(210%) brightness(1.08); }
+/* The rim: a thin gradient ring, bright where the light comes from. */
+.glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.18) 35%, rgba(255,255,255,.04) 60%, rgba(255,255,255,.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* The sheen: light across the upper half, a faint bounce at the bottom. */
 .glass::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-  background: radial-gradient(120% 80% at 25% 0%, rgba(255,255,255,.55), transparent 55%),
-              radial-gradient(80% 60% at 85% 110%, rgba(255,255,255,.25), transparent 60%);
-  mix-blend-mode: soft-light;
+  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.05) 48%, rgba(255,255,255,0) 52%),
+              radial-gradient(90% 55% at 50% 115%, rgba(255,255,255,.22), transparent 70%);
 }
 button.glass:active, .glass button:active { transform: scale(.92); }
 button.glass:active { transform: scale(1.08); }
 @media (prefers-color-scheme: dark) {
-  .glass {
-    background: linear-gradient(160deg, rgba(255,255,255,.17), rgba(255,255,255,.05));
-    backdrop-filter: blur(10px) saturate(180%) brightness(1.15); -webkit-backdrop-filter: blur(10px) saturate(180%) brightness(1.15);
+  :root:not([data-theme="light"]) .glass {
+    background: rgba(40,40,44,.28);
+    -webkit-backdrop-filter: blur(3px) saturate(180%) brightness(1.2);
+    backdrop-filter: blur(3px) saturate(180%) brightness(1.2);
     box-shadow:
-      inset 0 1px 1px rgba(255,255,255,.42), inset 0 -1px 1px rgba(255,255,255,.14),
-      inset 1px 0 1px rgba(255,255,255,.12), inset -1px 0 1px rgba(255,255,255,.12),
-      0 0 0 .5px rgba(255,255,255,.06), 0 8px 22px rgba(0,0,0,.5);
+      inset 0 0 0 .5px rgba(255,255,255,.22),
+      inset 2px 2px 1px -1.5px rgba(255,255,255,.55),
+      inset -2px -2px 1px -1.5px rgba(255,255,255,.25),
+      inset 0 0 16px rgba(255,255,255,.07),
+      0 1px 1.5px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.5);
   }
-  .glass::after { background: radial-gradient(120% 80% at 25% 0%, rgba(255,255,255,.22), transparent 55%); mix-blend-mode: screen; }
+  :root:not([data-theme="light"]) .lg-lens .glass { backdrop-filter: url(#lg-lens) blur(2px) saturate(180%) brightness(1.2); }
+  :root:not([data-theme="light"]) .glass::before { background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.08) 35%, rgba(255,255,255,.02) 60%, rgba(255,255,255,.3)); }
+  :root:not([data-theme="light"]) .glass::after { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 48%, rgba(255,255,255,0) 52%),
+                              radial-gradient(90% 55% at 50% 115%, rgba(255,255,255,.1), transparent 70%); }
 }
+:root[data-theme="dark"] .glass {
+    background: rgba(40,40,44,.28);
+    -webkit-backdrop-filter: blur(3px) saturate(180%) brightness(1.2);
+    backdrop-filter: blur(3px) saturate(180%) brightness(1.2);
+    box-shadow:
+      inset 0 0 0 .5px rgba(255,255,255,.22),
+      inset 2px 2px 1px -1.5px rgba(255,255,255,.55),
+      inset -2px -2px 1px -1.5px rgba(255,255,255,.25),
+      inset 0 0 16px rgba(255,255,255,.07),
+      0 1px 1.5px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.5);
+  }
+:root[data-theme="dark"] .lg-lens .glass { backdrop-filter: url(#lg-lens) blur(2px) saturate(180%) brightness(1.2); }
+:root[data-theme="dark"] .glass::before { background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.08) 35%, rgba(255,255,255,.02) 60%, rgba(255,255,255,.3)); }
+:root[data-theme="dark"] .glass::after { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 48%, rgba(255,255,255,0) 52%),
+                              radial-gradient(90% 55% at 50% 115%, rgba(255,255,255,.1), transparent 70%); }
+
 
 /* The Dynamic Island, and the notification that grows out of it. */
 .island {
@@ -248,10 +290,14 @@ button.glass:active { transform: scale(1.08); }
 .scard .quote { border: 0; padding: 0; font-size: 17px; color: var(--p-ink); line-height: 1.4; }
 .ptoast { bottom: 104px; left: 18px; right: 18px; height: 54px; font-size: 16px; }
 @media (prefers-color-scheme: dark) {
-  .sheet { background: #000; }
-  .scard { background: #1c1c1e; }
-  .mwarn { background: rgba(248,113,113,.1); }
+  :root:not([data-theme="light"]) .sheet { background: #000; }
+  :root:not([data-theme="light"]) .scard { background: #1c1c1e; }
+  :root:not([data-theme="light"]) .mwarn { background: rgba(248,113,113,.1); }
 }
+:root[data-theme="dark"] .sheet { background: #000; }
+:root[data-theme="dark"] .scard { background: #1c1c1e; }
+:root[data-theme="dark"] .mwarn { background: rgba(248,113,113,.1); }
+
 .phone-demo .send { background: var(--p-ink); color: var(--p-on-ink); }
 /* The red behind a row only while it's swiped, so no red edge shows at rest. */
 .prow-wrap .swipe-bg { visibility: hidden; }
