@@ -427,7 +427,7 @@ struct AccountsPane: View {
                 .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 52) } }
                 SendingSettings(accountID: a.id)
             }
-            SettingRow(icon: "plus", title: "Add an account", detail: "iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or your own domain",
+            SettingRow(icon: "plus", title: "Add an account", detail: "iCloud, Gmail, Yahoo, Yandex, Fastmail or your own domain",
                        top: !store.accounts.isEmpty) {
                 Button("Add…") { adding = true }
             }

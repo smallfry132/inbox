@@ -15,7 +15,7 @@ extension SettingsView.Pane {
         (.general, "Sidebar", ""),
         (.general, "Calendar", "The calendar page under your folders"),
         (.accounts, "Your accounts", "App passwords are in your Mac's keychain. Removing an account deletes its password and what Inbox keeps of it; nothing changes on the server."),
-        (.accounts, "Add an account", "iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or your own domain"),
+        (.accounts, "Add an account", "iCloud, Gmail, Yahoo, Yandex, Fastmail or your own domain"),
         (.focus, "Now", "Switch from the menu bar too. To follow your Mac's Focus, add a Shortcuts automation for it that opens inbox://focus/work (or personal, sleep, off)."),
         (.focus, "Focus in Inbox", ""),
         (.focus, "Accounts shown", ""),

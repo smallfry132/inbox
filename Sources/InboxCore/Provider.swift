@@ -24,7 +24,9 @@ public struct Provider: Sendable, Equatable {
         appPasswordHelp: "myaccount.google.com › Security › App passwords (needs 2-Step Verification)", appPasswordURL: URL(string: "https://myaccount.google.com/apppasswords"))
     public static let outlook = Provider(id: "outlook", name: "Outlook", mark: "O",
         imapHost: "outlook.office365.com", imapPort: 993, smtpHost: "smtp-mail.outlook.com", smtpPort: 587,
-        appPasswordHelp: "account.microsoft.com › Security › App passwords, where Microsoft still offers them", appPasswordURL: URL(string: "https://account.live.com/proofs/AppPassword"))
+        // Since September 2024 Microsoft lets no mail app sign in to Outlook.com with a password;
+        // only its own sign-in (OAuth), which Inbox doesn't have yet. Work accounts may differ.
+        appPasswordHelp: "Microsoft no longer lets mail apps sign in to Outlook.com, Hotmail or Live with a password, app passwords included. Inbox can add these once it supports Microsoft's own sign-in. A work or school account may still work if its administrator allows it.", appPasswordURL: nil)
     public static let yahoo = Provider(id: "yahoo", name: "Yahoo", mark: "Y!",
         imapHost: "imap.mail.yahoo.com", imapPort: 993, smtpHost: "smtp.mail.yahoo.com", smtpPort: 465,
         appPasswordHelp: "Yahoo account › Security › External connections › Create app password. Turn on two-step verification first; Yahoo doesn't offer app passwords on every account, newer ones especially.", appPasswordURL: URL(string: "https://login.yahoo.com/account/security"))

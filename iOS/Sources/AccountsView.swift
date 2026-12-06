@@ -126,7 +126,7 @@ struct AddAccountView: View {
                             }
                         }
                     } else if !email.isEmpty {
-                        Text("Your own domain or server: its settings come with the next version; use iCloud, Gmail, Outlook, Yahoo, Yandex or Fastmail for now.".ui)
+                        Text("Your own domain or server: its settings come with the next version; use iCloud, Gmail, Yahoo, Yandex or Fastmail for now.".ui)
                     }
                 }
                 if let error {

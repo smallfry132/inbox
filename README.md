@@ -5,7 +5,7 @@ Native SwiftUI, designed after [Search](https://github.com/driceroland/Search). 
 
 ![All inboxes, a sign-in code found in the mail, copied with one click](docs/screenshots/mac-code.png)
 
-- **Every provider by app password.** iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or any IMAP server. Your real password never touches Inbox.
+- **Your providers by app password.** iCloud, Gmail, Yahoo, Yandex, Fastmail or any IMAP server (on the iPhone the known providers for now). Your real password never touches Inbox. Outlook.com allows only Microsoft's own sign-in since September 2024, which Inbox doesn't support yet.
 - **No server of ours.** Mail goes straight between your device and your provider. Passwords live in your keychain.
 - **Sign-in codes, found on the device.** A Copy button next to the code, and the clipboard forgets it after 90 seconds.
 - **Mail can't watch you read.** Scripts off, web images and tracking pixels blocked until you say so, links cleaned of tracking.
@@ -49,7 +49,7 @@ Releases: `scripts/release.sh` builds the DMG, publishes it as a GitHub release 
 |---|---|
 | iCloud | account.apple.com › Sign-In and Security › App-Specific Passwords |
 | Gmail | myaccount.google.com › Security › App passwords (2-Step Verification on) |
-| Outlook | account.microsoft.com › Security, where Microsoft still offers them |
+| Outlook.com | Not yet: Microsoft allows only its own sign-in (OAuth) for mail apps since September 2024. Work or school accounts may still work if their administrator allows passwords. |
 | Yahoo | Account › Security › External connections › Create app password (turn on two-step verification first) |
 | Yandex | id.yandex.ru › Security › App passwords, and turn on IMAP in Yandex Mail |
 | Your own domain | Open Server settings: IMAP server, SSL/TLS (993) or STARTTLS (143), and the user name if it isn’t the address |

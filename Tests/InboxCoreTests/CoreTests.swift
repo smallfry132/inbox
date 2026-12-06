@@ -246,9 +246,11 @@ struct LiveIMAPTests {
 
 @Suite struct AppPasswordLinkTests {
     @Test func everyKnownProviderLinksOverHTTPS() {
-        for p in Provider.known {
+        // Outlook has no app-password page any more (Microsoft's own sign-in only): no link, not a wrong one.
+        for p in Provider.known where p.id != "outlook" {
             #expect(p.appPasswordURL?.scheme == "https", "\(p.name)")
         }
+        #expect(Provider.outlook.appPasswordURL == nil)
     }
 
     @Test func ownServersHaveNoLink() {
