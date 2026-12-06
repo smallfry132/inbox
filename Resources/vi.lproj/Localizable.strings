@@ -963,3 +963,17 @@
 "Nobody waiting" = "Không ai đang chờ";
 "Out of sight" = "Ẩn đi";
 "Yes" = "Có";
+"Action" = "Hành động";
+"Add a Rule" = "Thêm quy tắc";
+"contains…" = "có chứa…";
+"Do" = "Thực hiện";
+"Field" = "Trường";
+"From the top, the first rule that matches a new mail in the inbox decides. Rules here run on this iPhone; the Mac keeps its own." = "Từ trên xuống, quy tắc đầu tiên khớp với thư mới trong hộp thư đến sẽ quyết định. Các quy tắc này chạy trên iPhone này; máy Mac có quy tắc riêng.";
+"Mark as read" = "Đánh dấu đã đọc";
+"Move to %@" = "Chuyển vào %@";
+"Move to a folder" = "Chuyển vào thư mục";
+"Moved to %@" = "Đã chuyển vào %@";
+"Put in the Feed" = "Đưa vào Bảng tin";
+"Rule" = "Quy tắc";
+"Sender" = "Người gửi";
+"Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "Sắp xếp thư mới ngay khi đến: lưu trữ, đánh dấu đã đọc, chuyển thư mục hoặc đưa vào Bảng tin.";

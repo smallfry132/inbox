@@ -963,3 +963,17 @@
 "Nobody waiting" = "Никто не ждёт";
 "Out of sight" = "Скрыть";
 "Yes" = "Да";
+"Action" = "Действие";
+"Add a Rule" = "Добавить правило";
+"contains…" = "содержит…";
+"Do" = "Сделать";
+"Field" = "Поле";
+"From the top, the first rule that matches a new mail in the inbox decides. Rules here run on this iPhone; the Mac keeps its own." = "Сверху вниз: решает первое правило, подходящее к новому письму во входящих. Эти правила работают на этом iPhone, у Mac свои.";
+"Mark as read" = "Отметить как прочитанное";
+"Move to %@" = "Переместить в «%@»";
+"Move to a folder" = "Переместить в папку";
+"Moved to %@" = "Перемещено в «%@»";
+"Put in the Feed" = "В ленту";
+"Rule" = "Правило";
+"Sender" = "Отправитель";
+"Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "Сортируйте новые письма сразу: в архив, прочитанными, в папку или в ленту.";

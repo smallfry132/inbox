@@ -963,3 +963,17 @@
 "Nobody waiting" = "Niemand wartet";
 "Out of sight" = "Ausgeblendet";
 "Yes" = "Ja";
+"Action" = "Aktion";
+"Add a Rule" = "Regel hinzufügen";
+"contains…" = "enthält …";
+"Do" = "Dann";
+"Field" = "Feld";
+"From the top, the first rule that matches a new mail in the inbox decides. Rules here run on this iPhone; the Mac keeps its own." = "Von oben nach unten entscheidet die erste Regel, die auf eine neue E-Mail im Posteingang passt. Diese Regeln laufen auf diesem iPhone; der Mac hat eigene.";
+"Mark as read" = "Als gelesen markieren";
+"Move to %@" = "In %@ bewegen";
+"Move to a folder" = "In einen Ordner bewegen";
+"Moved to %@" = "In %@ bewegt";
+"Put in the Feed" = "In den Feed legen";
+"Rule" = "Regel";
+"Sender" = "Absender";
+"Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "Neue E-Mails gleich beim Eintreffen sortieren: archivieren, als gelesen markieren, verschieben oder in den Feed legen.";

@@ -107,6 +107,39 @@ final class PhoneStore {
         UserDefaults.standard.set(Array(knownPeople), forKey: "knownPeople")
     }
 
+    // MARK: Rules
+
+    /// "When the sender or subject contains …, do …": run on new inbox mail on this iPhone.
+    private(set) var rules: [MailRule] = PhoneStore.load("rules") ?? []
+
+    func saveRules(_ rules: [MailRule]) {
+        self.rules = rules
+        Self.save(rules, "rules")
+    }
+
+    /// Every folder name, once, for "Move to".
+    var folderNames: [String] {
+        var seen: Set<String> = []
+        return folders.filter { $0.role != .inbox }.map(\.display).filter { seen.insert($0).inserted }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// The first matching rule's action, straight to the server (nobody is there to undo it);
+    /// true when it took the mail out of the inbox's way.
+    private func applyRules(to m: MessageSummary) -> Bool {
+        guard let rule = rules.first(where: { $0.matches(m) }) else { return false }
+        switch rule.action {
+        case .archive: archive(m); commitRemovalNow(); removal = nil
+        case .markRead: if !m.seen { toggleSeen(m) }
+        case .feed: screen(m.from.email, .feed)
+        case .move:
+            guard let target = folders.first(where: { $0.account == m.accountID && $0.display == rule.folder })?.name else { return false }
+            takeOut(m, String(format: "Moved to %@".ui, rule.folder ?? "")) { try await $0.move(uid: m.uid, to: target) }
+            commitRemovalNow(); removal = nil
+        }
+        return true
+    }
+
     // MARK: Invitations
 
     static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
@@ -414,7 +447,9 @@ final class PhoneStore {
             reload()
             // New since the last look, unread, recent: a notification each (none on a first sync).
             let news = Announce.news(known: known, now: messages.filter { $0.accountID == account.id })
-            if !news.isEmpty { await announce(news, account: account, password: password) }
+            // Rules first, as on the Mac; only what they leave is announced.
+            let unsorted = news.filter { !applyRules(to: $0) }
+            if !unsorted.isEmpty { await announce(unsorted, account: account, password: password) }
         } catch {
             errors[account.id] = error.localizedDescription
         }

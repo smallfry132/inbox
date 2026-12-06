@@ -963,3 +963,17 @@
 "Nobody waiting" = "没有人在等待";
 "Out of sight" = "不再显示";
 "Yes" = "是";
+"Action" = "操作";
+"Add a Rule" = "添加规则";
+"contains…" = "包含…";
+"Do" = "执行";
+"Field" = "字段";
+"From the top, the first rule that matches a new mail in the inbox decides. Rules here run on this iPhone; the Mac keeps its own." = "从上到下，第一条匹配收件箱新邮件的规则生效。这些规则在这台 iPhone 上运行；Mac 有自己的规则。";
+"Mark as read" = "标记为已读";
+"Move to %@" = "移到“%@”";
+"Move to a folder" = "移到文件夹";
+"Moved to %@" = "已移到“%@”";
+"Put in the Feed" = "放入订阅";
+"Rule" = "规则";
+"Sender" = "发件人";
+"Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "新邮件一到就整理：归档、标为已读、移动或放入订阅。";

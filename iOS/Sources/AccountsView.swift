@@ -65,6 +65,15 @@ struct AccountsView: View {
                     Text("A sender's first mail waits until you say Yes, Feed or No, once. People who wrote before and people you write to never wait. Sign-in codes always come through. Other mail apps still show these mails.".ui)
                 }
                 Section {
+                    NavigationLink {
+                        RulesView()
+                    } label: {
+                        LabeledContent("Rules".ui, value: store.rules.isEmpty ? "None".ui : String(store.rules.filter(\.on).count))
+                    }
+                } footer: {
+                    Text("Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed.".ui)
+                }
+                Section {
                     swipePicker("Swipe left, long".ui, $left)
                     swipePicker("Swipe left, also shows".ui, $left2)
                     swipePicker("Swipe right, long".ui, $right)
