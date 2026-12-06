@@ -9,6 +9,12 @@
 <meta property="og:description" content="A quiet, private mail app for Mac and iPhone. No server of ours, no tracking, open source.">
 <meta property="og:image" content="/img/mac-code.png">
 <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/demo.css">
+<link rel="stylesheet" href="/features.css">
+<link rel="stylesheet" href="/phone.css">
+<script src="/demo.js" defer></script>
+<script src="/phone.js" defer></script>
+<script src="/features.js" defer></script>
 <style>
 :root {
   --ground: #ffffff; --frame: #f3f3f3; --card: #f6f6f6; --chip: #efefef; --hairline: #efefef;
@@ -49,8 +55,6 @@ nav .links a:hover { color: var(--ink); }
 .button.secondary { background: var(--chip); color: var(--ink); }
 .note { font-size: 14px; color: var(--muted); margin-top: 16px; }
 
-.shot { margin: 24px auto 0; max-width: 1040px; }
-.shot img { width: 100%; height: auto; display: block; filter: drop-shadow(0 30px 60px rgba(0,0,0,.18)); }
 
 section { padding: 96px 0 0; }
 .eyebrow { font-size: 14px; font-weight: 600; color: var(--safe); margin-bottom: 12px; }
@@ -64,13 +68,8 @@ h2 { font-size: clamp(32px, 4.5vw, 46px); font-weight: 720; max-width: 720px; }
 .code { display: inline-flex; align-items: center; gap: 10px; background: var(--chip); border-radius: 999px; padding: 4px 4px 4px 14px; margin-bottom: 18px; font: 600 17px ui-monospace, "SF Mono", Menlo, monospace; color: var(--safe); letter-spacing: .08em; }
 .code span { font: 600 13px -apple-system, system-ui, sans-serif; letter-spacing: 0; background: var(--ink); color: var(--on-ink); border-radius: 999px; padding: 5px 12px; }
 
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
-.pair img { width: 100%; height: auto; display: block; filter: drop-shadow(0 20px 40px rgba(0,0,0,.14)); }
-.pair figcaption { font-size: 14px; color: var(--muted); margin-top: 14px; text-align: center; }
-figure { margin: 0; }
 
 .phone { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
-.phone img { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto; border-radius: 48px; border: 10px solid var(--ink); }
 .list { list-style: none; padding: 0; margin: 28px 0 0; }
 .list li { padding: 14px 0; border-top: 1px solid var(--hairline); }
 .list li b { color: var(--ink); font-weight: 600; }
@@ -94,7 +93,7 @@ footer p { margin: 0 0 8px; max-width: 760px; }
 @media (max-width: 600px) {
   .wrap { padding: 0 16px; }
   nav .links a:not(.gh) { display: none; }
-  .grid, .privacy .cols, .pair { grid-template-columns: 1fr; }
+  .grid, .privacy .cols { grid-template-columns: 1fr; }
   .privacy { padding: 32px 24px; border-radius: 24px; }
   section { padding-top: 72px; }
 }
@@ -123,49 +122,84 @@ footer p { margin: 0 0 8px; max-width: 760px; }
     <p class="note">Free and open source · macOS 14 or later · iPhone app in progress</p>
   </header>
 
-  <div class="shot">
-    <img src="/img/mac-code.png" width="1600" height="1005" alt="Inbox on the Mac: all inboxes in one list, with a GitHub sign-in code found in the mail and a Copy button next to it">
+  <div class="demo" id="demo">
+    <noscript><p class="note">Turn on JavaScript to try the live demo.</p></noscript>
   </div>
 
   <section id="features">
-    <div class="eyebrow">What it does</div>
-    <h2>Everything a mail app needs. Nothing it doesn't.</h2>
-    <div class="grid">
-      <div class="card">
-        <div class="code" aria-hidden="true">482 913<span>Copy</span></div>
-        <h3>Sign-in codes, ready to copy</h3>
-        <p>Codes are found on your device and shown next to the mail. The clipboard forgets them after 90 seconds.</p>
+    <div class="eyebrow">The best parts</div>
+    <h2>Small things that save you every day.</h2>
+
+    <div class="spot">
+      <div class="spot-text">
+        <h3>Sign-in codes, ready before you look.</h3>
+        <p>When a code arrives, Inbox finds it on your device and puts a Copy button next to it: in the list, in the mail and on your iPhone's Lock Screen. It breaks through Focus, and the clipboard forgets it after 90 seconds.</p>
       </div>
-      <div class="card">
-        <h3>Mail can't watch you read</h3>
-        <p>Scripts are off. Web images and tracking pixels stay blocked until you load them, and links lose their tracking.</p>
-      </div>
-      <div class="card">
-        <h3>Scams called out</h3>
-        <p>"Verified" names the domain that was checked. A sender posing as a bank or shop gets a warning instead.</p>
-      </div>
-      <div class="card">
-        <h3>Every provider</h3>
-        <p>iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or any IMAP server, through an app password. Your real password never touches Inbox.</p>
-      </div>
-      <div class="card">
-        <h3>Sign PDFs, send them back</h3>
-        <p>A fast PDF viewer of its own. Sign on the trackpad and reply with the signed copy attached.</p>
-      </div>
-      <div class="card">
-        <h3>The rest, kept quiet</h3>
-        <p>Drafts, undo send, snooze, rules, a screener for new senders, a calendar and ⌘K for everything. In five languages.</p>
+      <div class="stage lock" aria-hidden="true">
+        <div class="lock-time">9:41</div><div class="lock-date">Sunday 6 December</div>
+        <div class="note">
+          <div class="note-head"><img src="/img/icon.svg" alt=""><span>INBOX</span><em>now</em></div>
+          <b>GitHub</b><small>Sign-in code · Gmail</small>
+          <div class="note-code">482 913</div>
+          <div class="note-actions"><span class="copy-btn">Copy Code</span><span>Delete</span></div>
+        </div>
+        <div class="copied-pill">Copied · gone in 90 s</div>
       </div>
     </div>
-    <div class="pair">
-      <figure>
-        <img src="/img/mac-mail.png" width="1600" height="1005" loading="lazy" alt="A mail with a date found in it, ready to add to the calendar, and a PDF to sign">
-        <figcaption>Dates and bookings found in the mail, one click from your calendar.</figcaption>
-      </figure>
-      <figure>
-        <img src="/img/mac-newsletter.png" width="1600" height="1005" loading="lazy" alt="A newsletter shown as it was designed, with its sender verified">
-        <figcaption>Newsletters as they were designed, minus the trackers.</figcaption>
-      </figure>
+
+    <div class="spot flip">
+      <div class="spot-text">
+        <h3>Mail can't watch you read.</h3>
+        <p>Newsletters hide tracking pixels that tell the sender when and where you opened them. Inbox blocks everything from the web until you say so, turns scripts off and strips tracking from links.</p>
+      </div>
+      <div class="stage trackers" aria-hidden="true">
+        <div class="t-mail"><b>Five small habits for a calmer inbox</b><small>Field Notes</small></div>
+        <ul>
+          <li><span class="t-x">✕</span>Tracking pixel from open.mailstats.example<em>blocked</em></li>
+          <li><span class="t-x">✕</span>Image from cdn.fieldnotes.example<em>waits for you</em></li>
+          <li><span class="t-x">✕</span>?utm_source=newsletter&amp;uid=8812 on 4 links<em>removed</em></li>
+          <li><span class="t-x">✕</span>Scripts<em>off</em></li>
+        </ul>
+        <div class="t-total"><span>The sender learns</span><b>nothing</b></div>
+      </div>
+    </div>
+
+    <div class="spot">
+      <div class="spot-text">
+        <h3>Scams called out, by name.</h3>
+        <p>"Verified" says which domain was actually checked, so a real sender is easy to trust. A mail that only pretends to be your bank or a shop gets a warning that says where it really comes from.</p>
+      </div>
+      <div class="stage scams" aria-hidden="true">
+        <div class="s-card ok"><div class="s-av">N</div><div><b>Nordbahn</b><small>Your ticket: Hamburg → Berlin</small></div><span class="s-badge">✓ Verified · nordbahn.example</span></div>
+        <div class="s-card bad"><div class="s-av">L</div><div><b>Lumen Bank</b><small>Unusual sign-in: confirm your account</small></div>
+          <div class="s-warn"><b>⚠ This mail may not be from who it says</b>It's signed “Lumen Bank”, but comes from lumen-bank-verify.example.</div></div>
+      </div>
+    </div>
+
+    <div class="spot flip">
+      <div class="spot-text">
+        <h3>Sign a PDF and send it back in one go.</h3>
+        <p>Inbox opens PDFs in its own fast viewer. Sign with your finger on the trackpad, then Sign and Reply sends the signed copy straight back. No printing, no scanning, no other app.</p>
+      </div>
+      <div class="stage sign" aria-hidden="true">
+        <div class="paper">
+          <i></i><i></i><i class="short"></i><i></i><i class="short"></i>
+          <div class="sig-line">
+            <svg viewBox="0 0 220 70"><path d="M8 48c12-30 22-38 26-30s-10 34-4 36 18-40 26-38-6 30 0 32 14-22 20-22-2 18 4 18 10-14 16-14 4 12 10 12 12-10 20-12 20 4 30 2 20-8 32-10"/></svg>
+          </div>
+          <small>Signature</small>
+        </div>
+        <div class="sign-btn"><span class="b1">Sign and Reply</span><span class="b2">✓ Sent with floor-plan-signed.pdf</span></div>
+      </div>
+    </div>
+
+    <div class="grid more">
+      <div class="card"><h3>Undo send</h3><p>A few seconds to take it back, on the Mac and on the iPhone.</p></div>
+      <div class="card"><h3>⌘K for everything</h3><p>Every mail, person, folder and setting, a few keystrokes away.</p></div>
+      <div class="card"><h3>A screener for new senders</h3><p>First-time senders wait in line until you let them in or block them for good.</p></div>
+      <div class="card"><h3>Your own AI, on your terms</h3><p>Let Claude or another MCP assistant read your mail and leave drafts. It can't send or delete, and every call is logged.</p></div>
+      <div class="card"><h3>Dates to your calendar</h3><p>Meetings, flights and train tickets found in the mail, one click from the calendar.</p></div>
+      <div class="card"><h3>Every provider</h3><p>iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or any IMAP server, by app password.</p></div>
     </div>
   </section>
 
@@ -181,7 +215,7 @@ footer p { margin: 0 0 8px; max-width: 760px; }
         <li><b>Conversations.</b> Earlier replies collapse under the latest one.</li>
       </ul>
     </div>
-    <img src="/img/iphone-list.jpg" width="900" height="1957" loading="lazy" alt="Inbox on iPhone: an inbox with a GitHub sign-in code and a Copy button in the list">
+    <div class="phone-demo" id="phone-demo"><noscript><p>Turn on JavaScript to try the iPhone demo.</p></noscript></div>
   </section>
 
   <div class="privacy" id="privacy">
@@ -210,7 +244,7 @@ open build/Inbox.app</code></pre>
     <div class="row">
       <div>
         <p>Inbox · MIT licence · <a href="https://github.com/smallfry132/inbox">GitHub</a> · <a href="https://github.com/smallfry132/inbox/blob/main/PRIVACY.md">Privacy</a></p>
-        <p>The screenshots show made-up mail. This page uses no cookies, fonts or scripts from anyone else.</p>
+        <p>The demos use made-up mail. This page uses no cookies, and no fonts or scripts from anyone else. The demo runs only in your browser.</p>
         <p>Gmail, iCloud, Outlook, Yahoo, Yandex, Fastmail and Apple's product names are trademarks of their owners. Inbox names them only to say which accounts it works with and isn't affiliated with any of them.</p>
       </div>
     </div>

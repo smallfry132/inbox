@@ -1,0 +1,275 @@
+// The live demo: a working copy of Inbox's Mac window with made-up mail (the app's own
+// INBOX_DEMO data). Plays a short tour until someone clicks; then it's theirs to use.
+(() => {
+  const root = document.getElementById("demo");
+  if (!root) return;
+
+  const icon = {
+    inbox: '<path d="M3 13h5l1.5 2.5h5L16 13h5M3 13l2.5-7h13L21 13v6H3z"/>',
+    sent: '<path d="M21 3 3 10.5l7 2.5 2.5 7z"/><path d="m10 13 4-4"/>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10h14V9M10 13h4"/>',
+    junk: '<path d="M4 6h16l-2 14H6zM9 6V4h6v2M9 11l6 5M15 11l-6 5"/>',
+    trash: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
+    reply: '<path d="M10 6 4 12l6 6M4 12h10a6 6 0 0 1 6 6"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    shield: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    warn: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17v.5"/>',
+    eye: '<path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 8.5 4 9.5 6a12 12 0 0 1-2.6 3.4M6.4 7.6C4.5 8.9 3.2 10.6 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1"/>',
+    clip: '<path d="m20 11-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 16.7a1.7 1.7 0 0 1-2.4-2.4L15 6.6"/>',
+    back: '<path d="m15 5-7 7 7 7"/>',
+    cursor: '<path d="M4 2v17l4.5-4.2 3 6.7 3-1.4-3-6.6H18z"/>',
+  };
+  const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[name]}</svg>`;
+
+  const now = Date.now();
+  const nextThursday = (() => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7 || 7)); return d; })();
+  const fmtDay = (d) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+  const seed = () => [
+    { id: "gh", acct: "G", name: "GitHub", email: "noreply@github.com", subject: "[GitHub] Your sign-in code", min: 0, unread: true,
+      code: "482913", verified: "github.com", late: true,
+      body: ["Here is your GitHub sign-in code:", "482913", "It expires in 10 minutes. If you didn't try to sign in, you can ignore this mail."] },
+    { id: "mara", acct: "i", name: "Mara Lindqvist", email: "mara@lindqvist-studio.example", subject: "Studio visit on Thursday", min: 14, unread: true,
+      date: fmtDay(nextThursday), files: ["floor-plan.pdf"],
+      body: ["Hi Alex,", "Thursday at 10 works for us. I'll bring the floor plan, and Jo can show you the workshop.", "Shall we meet at the entrance on Harbour Street?", "Mara"] },
+    { id: "scam", acct: "G", name: "Lumen Bank", email: "security@lumen-bank-verify.example", subject: "Unusual sign-in: confirm your account", min: 38, unread: true,
+      scam: ["It's signed “Lumen Bank”, but comes from lumen-bank-verify.example, not from Lumen Bank.",
+             "A link reads “lumenbank.example” but goes to lumen-bank-verify.example."],
+      body: ["Dear customer,", "We noticed an unusual sign-in to your account. Please confirm your details within 24 hours to avoid suspension.", "Confirm at lumenbank.example"] },
+    { id: "nord", acct: "G", name: "Nordbahn", email: "tickets@nordbahn.example", subject: "Your ticket: Hamburg → Berlin, 17 Dec", min: 52, verified: "nordbahn.example",
+      files: ["ticket-ICE1009.pdf"], body: ["Have a good trip!", "ICE 1009 · Wed 17 Dec · Hamburg Hbf 08:24 → Berlin Hbf 10:05 · Coach 7, seat 64", "Your ticket is attached."] },
+    { id: "jo", acct: "i", name: "Jo Okafor", email: "jo.okafor@example.org", subject: "Re: Photos from the weekend", min: 95, unread: true,
+      files: ["lake.jpg", "dinner.jpg"], body: ["These came out so well! The one at the lake is my favourite. Sending the rest tonight."] },
+    { id: "fn", acct: "G", name: "Field Notes", email: "letters@fieldnotes.example", subject: "Five small habits for a calmer inbox", min: 180, verified: "fieldnotes.example", letter: true },
+    { id: "priya", acct: "i", name: "Priya Natarajan", email: "priya.n@example.net", subject: "Dinner on Saturday?", min: 300, flag: true,
+      body: ["We're having a small dinner on Saturday around 7. Would love for you to come. Bring nothing but yourself!"] },
+    { id: "kenji", acct: "i", name: "Kenji Watanabe", email: "kenji@watanabe-design.example", subject: "Design review · Wed 17 Dec, 15:00 Tokyo", min: 1560,
+      body: ["Hi Alex, can we do the review on Wednesday 17 December at 15:00 Tokyo time? I'll send an invite."] },
+    { id: "ember", acct: "G", name: "Ember Coffee", email: "hello@embercoffee.example", subject: "Your order has shipped", min: 1800,
+      body: ["Your order #4471 is on its way and should arrive on Friday."] },
+    { id: "gym", acct: "i", name: "Harbour Gym", email: "info@harbourgym.example", subject: "New winter class schedule", min: 3000,
+      body: ["The winter schedule starts on 5 January. Yoga moves to Tuesdays and Thursdays at 7."] },
+    { id: "tomas", acct: "i", name: "Tomas Berg", email: "tomas@example.org", subject: "Book recommendation", min: 4500,
+      body: ["You have to read The Overstory. I'll lend you my copy."] },
+  ];
+
+  let mails, state;
+  function reset() {
+    mails = seed();
+    state = { sel: null, acct: "all", copied: false, images: false, added: false, arrived: false };
+  }
+
+  const when = (min) => {
+    const d = new Date(now - min * 60000);
+    if (min < 60 * 12) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    if (min < 60 * 36) return "Yesterday";
+    return d.toLocaleDateString("en-US", { weekday: "short" });
+  };
+  const initials = (n) => n.split(" ").map((w) => w[0]).slice(0, 2).join("");
+  const label = { G: "Gmail", i: "iCloud" };
+  const find = (id) => mails.find((m) => m.id === id);
+  const shown = () => mails.filter((m) => !m.gone && (!m.late || state.arrived) && (state.acct === "all" || m.acct === state.acct));
+
+  root.innerHTML = `
+    <div class="win" role="group" aria-label="A working demo of Inbox with made-up mail">
+      <aside class="side">
+        <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="chips">
+          <button data-acct="all" aria-pressed="true">All</button>
+          <button data-acct="i" aria-pressed="false" aria-label="iCloud">i</button>
+          <button data-acct="G" aria-pressed="false" aria-label="Gmail">G</button>
+        </div>
+        <div class="folders">
+          <div class="on">${svg("inbox")}Inbox<b data-count></b></div>
+          <div>${svg("sent")}Sent</div><div>${svg("archive")}Archive</div>
+          <div>${svg("junk")}Junk</div><div>${svg("trash")}Trash</div><hr>
+          <div>${svg("cal")}Calendar</div>
+        </div>
+        <div class="foot">2 accounts · made-up mail</div>
+      </aside>
+      <section class="list">
+        <header><div><b>All inboxes</b><small data-unread></small></div><div class="search">${svg("search")}Search</div></header>
+        <div class="rows" role="list"></div>
+      </section>
+      <section class="reader" aria-live="polite"></section>
+    </div>
+    <div class="toast" role="status"><span></span><button hidden>Undo</button><i></i></div>
+    <div class="cursor" aria-hidden="true">${svg("cursor")}</div>
+    <div class="under"><div class="steps" aria-hidden="true"></div><div class="caption"></div><button class="replay" hidden>Play the tour</button></div>`;
+
+  const $ = (s) => root.querySelector(s);
+  const rows = $(".rows"), reader = $(".reader"), toast = $(".toast"), cursor = $(".cursor");
+
+  function renderList(enterId) {
+    const list = shown();
+    rows.innerHTML = list.map((m) => `
+      <div class="row${m.unread ? " unread" : ""}${state.sel === m.id ? " sel" : ""}${m.id === enterId ? " new" : ""}" role="button" tabindex="0" data-id="${m.id}">
+        <i class="dot"></i>
+        <div class="who"><span class="acct" aria-hidden="true">${m.acct}</span><span>${m.name}</span></div>
+        <time>${when(m.min)}</time>
+        <div class="subj">${m.flag ? '<span class="flag">⚑</span>' : ""}${m.subject}</div>
+        <span class="badge ${m.acct}">${label[m.acct]}</span>
+        ${m.code ? `<span class="codechip${state.copied ? " copied" : ""}">${m.code}<button data-copy>${state.copied ? "Copied" : "Copy"}</button></span>` : ""}
+      </div>`).join("");
+    const unread = list.filter((m) => m.unread).length;
+    $("[data-unread]").textContent = unread ? `${unread} unread` : "All read";
+    $("[data-count]").textContent = unread || "";
+    root.querySelectorAll(".chips button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.acct === state.acct));
+  }
+
+  function renderReader() {
+    const m = state.sel && find(state.sel);
+    if (!m || m.gone) { reader.innerHTML = `<div class="empty">No mail selected</div>`; root.classList.remove("reading"); return; }
+    let extra = "";
+    if (m.code) extra += `<div class="card codecard"><small>Found in this message</small><div class="big">${m.code}</div>
+      <span class="codechip${state.copied ? " copied" : ""}">${m.code}<button data-copy>${state.copied ? "Copied" : "Copy"}</button></span></div>`;
+    if (m.scam) extra += `<div class="card warn"><b>${svg("warn")}This mail may not be from who it says</b><ul>${m.scam.map((s) => `<li>${s}</li>`).join("")}</ul>
+      <small>Don't enter passwords or payment details from its links. If in doubt, open the site yourself.</small></div>`;
+    if (m.date) extra += `<div class="card datecard${state.added ? " added" : ""}">${svg("cal")}A date in this mail<button data-date>${state.added ? "✓ In your calendar" : m.date}</button></div>`;
+    let body = (m.body || []).map((p) => `<p>${p}</p>`).join("");
+    if (m.letter) {
+      if (!state.images) extra += `<div class="card imgbar">${svg("eye")}<span>Images from the web are off, so the sender can't see that you opened this.</span><button data-images>Load images</button></div>`;
+      body = `<div class="letter"><div class="hero-img${state.images ? " loaded" : ""}">${state.images ? "" : "Blocked: image from fieldnotes.example"}</div>
+        <h4>Five small habits for a calmer inbox</h4><p>Archive what's done, snooze what isn't due, and let the rest wait for the time you set aside for it.</p>
+        <ol><li>Check mail at set times.</li><li>Archive, don't delete.</li><li>Leave one list a week.</li><li>Keep replies short.</li><li>Notifications for people only.</li></ol></div>`;
+    }
+    const files = m.files ? `<div class="files">${m.files.map((f) => `<span>${svg("clip")}${f}</span>`).join("")}</div>` : "";
+    reader.innerHTML = `
+      <div class="tools">
+        <button class="back" data-back aria-label="Back">${svg("back")}</button>
+        <button data-archive aria-label="Archive" title="Archive">${svg("archive")}</button>
+        <button data-archive="trash" aria-label="Delete" title="Delete">${svg("trash")}</button>
+        <button aria-label="Flag" title="Flag">${svg("flag")}</button><span class="sep"></span>
+        <button aria-label="Reply" title="Reply">${svg("reply")}</button>
+      </div>
+      <div class="page enter">
+        <h3>${m.subject}</h3>
+        <div class="from"><div class="avatar">${initials(m.name)}</div>
+          <div><b>${m.name}</b><small>${m.email} · ${when(m.min)}</small><small>To alex.rivera@${m.acct === "G" ? "gmail.com" : "icloud.com"}</small></div>
+          ${m.verified ? `<span class="verified">${svg("shield")}Verified · ${m.verified}</span>` : ""}
+        </div>${extra}${body}${files}
+      </div>`;
+    root.classList.add("reading");
+  }
+
+  const render = (enterId) => { renderList(enterId); renderReader(); };
+
+  let toastTimer;
+  function say(text, ms = 2600, undo) {
+    toast.querySelector("span").textContent = text;
+    const u = toast.querySelector("button");
+    u.hidden = !undo; u.onclick = () => { undo(); toast.classList.remove("show"); };
+    const bar = toast.querySelector("i");
+    bar.classList.remove("run"); void bar.offsetWidth; bar.style.setProperty("--t", ms + "ms"); bar.classList.add("run");
+    toast.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
+  }
+
+  // Actions, shared by people and the tour.
+  const act = {
+    open(id) { const m = find(id); if (!m) return; state.sel = id; m.unread = false; render(); },
+    copy() {
+      state.copied = true; render();
+      navigator.clipboard?.writeText("482913").catch(() => {});
+      say("Copied. The clipboard forgets it in 90 seconds.", 3000);
+    },
+    images() { state.images = true; renderReader(); },
+    date() { state.added = true; renderReader(); say("Added to your calendar: Studio visit, 10:00", 2600); },
+    archive(trash) {
+      const m = find(state.sel); if (!m) return;
+      const row = rows.querySelector(`[data-id="${m.id}"]`);
+      row?.classList.add("leaving");
+      setTimeout(() => {
+        m.gone = true; const id = m.id; state.sel = null; render();
+        say(trash ? "Moved to the Trash" : "Archived", 3200, () => { m.gone = false; state.sel = id; render(); });
+      }, row ? 330 : 0);
+    },
+    account(a) { state.acct = a; if (state.sel && !shown().some((m) => m.id === state.sel)) state.sel = null; render(); },
+    arrive() { state.arrived = true; renderList("gh"); },
+  };
+
+  root.addEventListener("click", (e) => {
+    const t = e.target.closest("button, .row");
+    if (!t) return;
+    if (t.dataset.copy !== undefined) { e.stopPropagation(); act.copy(); }
+    else if (t.dataset.images !== undefined) act.images();
+    else if (t.dataset.date !== undefined) act.date();
+    else if (t.dataset.archive !== undefined) act.archive(t.dataset.archive === "trash");
+    else if (t.dataset.back !== undefined) { state.sel = null; render(); }
+    else if (t.dataset.acct) act.account(t.dataset.acct);
+    else if (t.classList.contains("replay")) { play(); }
+    else if (t.dataset.id) act.open(t.dataset.id);
+  });
+  root.addEventListener("keydown", (e) => {
+    const row = e.target.closest(".row");
+    if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act.open(row.dataset.id); }
+  });
+
+  // The tour: a pointer that does what a person would.
+  const steps = [
+    ["New mail arrives.", "<b>A code arrives.</b> Inbox finds it on your Mac, nothing is sent anywhere.", async () => { act.arrive(); await wait(1400); await click('[data-id="gh"] [data-copy]', act.copy); }],
+    ["Scams", "<b>Scams are called out.</b> It names who the mail really comes from.", async () => { await click('[data-id="scam"]', () => act.open("scam")); }],
+    ["Trackers", "<b>Trackers stay blocked</b> until you say so.", async () => { await click('[data-id="fn"]', () => act.open("fn")); await wait(1700); await click("[data-images]", act.images); }],
+    ["Dates", "<b>Dates go to your calendar</b> in one click.", async () => { await click('[data-id="mara"]', () => act.open("mara")); await wait(1300); await click("[data-date]", act.date); }],
+    ["Archive", "<b>Done with it?</b> Archive, and undo if you change your mind.", async () => { await click("[data-archive]", () => act.archive(false)); }],
+  ];
+  const dots = $(".steps"); dots.innerHTML = steps.map(() => "<i></i>").join("");
+  const caption = $(".caption"), replay = $(".replay");
+  const wait = (ms) => new Promise((r, x) => { const t = setTimeout(r, ms); tour.cancel.push(() => { clearTimeout(t); x("stop"); }); });
+  const tour = { running: false, cancel: [] };
+  const narrow = () => matchMedia("(max-width: 760px)").matches;
+
+  async function click(selector, fn) {
+    const el = root.querySelector(selector);
+    if (el && !narrow()) {
+      const a = el.getBoundingClientRect(), b = root.getBoundingClientRect();
+      cursor.classList.add("on");
+      cursor.style.transform = `translate(${a.left - b.left + Math.min(a.width / 2, 40)}px, ${a.top - b.top + a.height / 2}px)`;
+      await wait(850);
+      cursor.classList.remove("click"); void cursor.offsetWidth; cursor.classList.add("click");
+      await wait(120);
+    }
+    fn();
+    await wait(300);
+  }
+
+  async function play() {
+    stop(); reset(); render();
+    tour.running = true; replay.hidden = true;
+    cursor.style.transform = `translate(${root.clientWidth * 0.6}px, 420px)`;
+    try {
+      for (;;) {
+        for (let i = 0; i < steps.length; i++) {
+          [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i));
+          caption.innerHTML = steps[i][1];
+          await wait(700);
+          await steps[i][2]();
+          await wait(2600);
+        }
+        await wait(1200); reset(); render();
+      }
+    } catch { /* stopped */ }
+  }
+
+  function stop(byPerson) {
+    tour.cancel.forEach((c) => c()); tour.cancel = [];
+    if (!tour.running) return;
+    tour.running = false; cursor.classList.remove("on");
+    [...dots.children].forEach((d) => d.classList.remove("on"));
+    if (byPerson) { caption.innerHTML = "<b>It's yours now.</b> Click around, everything here is made up."; replay.hidden = false; }
+  }
+  // A person's click ends the tour; theirs from here.
+  root.querySelector(".win").addEventListener("pointerdown", () => stop(true), true);
+
+  reset(); state.arrived = true; render();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) { caption.innerHTML = "Click around: everything here is made up."; replay.hidden = false; }
+  else {
+    // Start when it's on screen, not while someone reads the top of the page elsewhere.
+    state.arrived = false; render();
+    const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.4 });
+    io.observe(root);
+  }
+})();

@@ -1,0 +1,101 @@
+/* Feature spotlights: each plays its little scene once it scrolls into view (.in), then loops. */
+.spot { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; margin-top: 72px; }
+.spot.flip .spot-text { order: 2; }
+.spot-text h3 { font-size: clamp(24px, 3vw, 30px); font-weight: 700; margin-bottom: 14px; }
+.spot-text p { margin: 0; font-size: 17px; max-width: 460px; }
+.stage {
+  position: relative; height: 340px; border-radius: 28px; background: var(--card); overflow: hidden;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--ink);
+}
+.stage small { color: var(--muted); display: block; }
+
+/* 1 · Lock Screen code */
+.lock { background: linear-gradient(160deg, #2b3a33 0%, #18221d 55%, #0d1310 100%); color: #fff; text-align: center; padding-top: 34px; }
+.lock-time { font-size: 64px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+.lock-date { font-size: 15px; opacity: .8; margin-top: 6px; }
+.note {
+  position: absolute; left: 22px; right: 22px; top: 150px; text-align: left; padding: 12px 14px; border-radius: 22px;
+  background: rgba(255,255,255,.16); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); opacity: 0; transform: translateY(-30px) scale(.96);
+}
+.note-head { display: flex; align-items: center; gap: 7px; font-size: 11px; opacity: .75; letter-spacing: .03em; margin-bottom: 4px; }
+.note-head img { width: 18px; height: 18px; border-radius: 5px; }
+.note-head em { margin-left: auto; font-style: normal; }
+.note b { font-size: 15px; } .note small { color: rgba(255,255,255,.7); font-size: 13px; }
+.note-code { font: 700 24px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .1em; margin: 4px 0 10px; }
+.note-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.note-actions span { text-align: center; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.14); font-weight: 600; font-size: 13px; }
+.copied-pill { position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 16px); opacity: 0; background: #4ade80; color: #052e16; font-weight: 650; padding: 8px 16px; border-radius: 999px; white-space: nowrap; }
+.lock.in .note { animation: noteIn 6s cubic-bezier(.2,.8,.2,1) infinite; }
+.lock.in .copy-btn { animation: press 6s infinite; }
+.lock.in .copied-pill { animation: pill 6s infinite; }
+@keyframes noteIn { 0%, 6% { opacity: 0; transform: translateY(-30px) scale(.96); } 14%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes press { 0%, 42% { background: rgba(255,255,255,.14); transform: none; } 45% { transform: scale(.94); background: rgba(255,255,255,.35); } 50%, 100% { background: rgba(74,222,128,.35); transform: none; } }
+@keyframes pill { 0%, 46% { opacity: 0; transform: translate(-50%, 16px); } 52%, 86% { opacity: 1; transform: translate(-50%, 0); } 94%, 100% { opacity: 0; } }
+
+/* 2 · Trackers */
+.trackers { padding: 26px; }
+.t-mail { padding: 14px 16px; border-radius: 16px; background: var(--ground); margin-bottom: 14px; }
+.trackers ul { list-style: none; margin: 0; padding: 0; }
+.trackers li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--hairline); font-size: 13px; color: var(--body); opacity: .35; }
+.trackers li em { margin-left: auto; font-style: normal; font-weight: 650; color: var(--safe); opacity: 0; }
+.t-x { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: var(--chip); color: var(--muted); flex: none; }
+.t-total { display: flex; justify-content: space-between; margin-top: 16px; font-size: 15px; opacity: 0; }
+.t-total b { color: var(--safe); }
+.trackers.in li { animation: tOn 7s infinite; }
+.trackers.in li em { animation: tEm 7s infinite; }
+.trackers.in li .t-x { animation: tX 7s infinite; }
+.trackers.in li:nth-child(2), .trackers.in li:nth-child(2) * { animation-delay: .5s; }
+.trackers.in li:nth-child(3), .trackers.in li:nth-child(3) * { animation-delay: 1s; }
+.trackers.in li:nth-child(4), .trackers.in li:nth-child(4) * { animation-delay: 1.5s; }
+.trackers.in .t-total { animation: tEm 7s 2.1s infinite; }
+@keyframes tOn { 0%, 8% { opacity: .35; } 14%, 90% { opacity: 1; } 100% { opacity: .35; } }
+@keyframes tEm { 0%, 10% { opacity: 0; transform: translateX(-6px); } 16%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes tX { 0%, 10% { background: var(--chip); color: var(--muted); } 16%, 90% { background: var(--safe); color: var(--ground); } 100% { background: var(--chip); } }
+
+/* 3 · Scams */
+.scams { padding: 30px 26px; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+.s-card { display: grid; grid-template-columns: 38px 1fr; gap: 4px 12px; align-items: center; padding: 14px; border-radius: 18px; background: var(--ground); opacity: 0; transform: translateY(12px); }
+.s-av { width: 38px; height: 38px; border-radius: 50%; background: var(--chip); display: grid; place-items: center; font-weight: 700; color: var(--muted); }
+.s-badge { grid-column: 2; justify-self: start; font-size: 12px; font-weight: 650; color: var(--safe); background: color-mix(in srgb, var(--safe) 12%, transparent); padding: 4px 10px; border-radius: 999px; }
+.s-warn { grid-column: 1 / 3; margin-top: 8px; font-size: 12.5px; color: var(--body); padding: 10px 12px; border-radius: 12px; background: rgba(220,38,38,.08); box-shadow: inset 0 0 0 1px rgba(220,38,38,.25); }
+.s-warn b { display: block; color: #dc2626; margin-bottom: 2px; }
+@media (prefers-color-scheme: dark) { .s-warn b { color: #f87171; } }
+.scams.in .s-card { animation: sIn 7s infinite; }
+.scams.in .s-card.bad { animation-delay: 1s; }
+.scams.in .s-warn { animation: shake 7s 1s infinite; }
+@keyframes sIn { 0%, 4% { opacity: 0; transform: translateY(12px); } 12%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes shake { 0%, 16% { transform: none; } 18% { transform: translateX(-4px); } 20% { transform: translateX(4px); } 22% { transform: translateX(-2px); } 24%, 100% { transform: none; } }
+
+/* 4 · Sign a PDF */
+.sign { padding: 26px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.paper { width: 230px; height: 220px; background: #fff; border-radius: 6px; padding: 22px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.12); position: relative; }
+.paper i { display: block; height: 6px; border-radius: 3px; background: #e8e8e8; margin-bottom: 10px; }
+.paper i.short { width: 60%; }
+.sig-line { position: absolute; left: 18px; right: 18px; bottom: 34px; height: 56px; border-bottom: 1px solid #ccc; }
+.sig-line svg { width: 100%; height: 100%; fill: none; stroke: #1b2a6b; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sig-line path { stroke-dasharray: 600; stroke-dashoffset: 600; }
+.paper small { position: absolute; left: 20px; bottom: 14px; font-size: 10px; color: #999; }
+.sign-btn { position: relative; height: 40px; min-width: 250px; border-radius: 999px; background: var(--ink); color: var(--ground); font-weight: 650; display: grid; place-items: center; overflow: hidden; }
+.sign-btn span { grid-area: 1 / 1; transition: none; }
+.sign-btn .b2 { opacity: 0; }
+.sign.in .sig-line path { animation: draw 7s ease-in-out infinite; }
+.sign.in .sign-btn { animation: btn 7s infinite; }
+.sign.in .b1 { animation: b1 7s infinite; }
+.sign.in .b2 { animation: b2 7s infinite; }
+@keyframes draw { 0%, 6% { stroke-dashoffset: 600; } 45%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes btn { 0%, 52% { transform: none; background: var(--ink); } 55% { transform: scale(.95); } 58%, 92% { transform: none; background: var(--safe); } 100% { background: var(--ink); } }
+@keyframes b1 { 0%, 55% { opacity: 1; } 58%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes b2 { 0%, 55% { opacity: 0; transform: translateY(8px); } 60%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.grid.more { margin-top: 80px; }
+
+@media (max-width: 860px) {
+  .spot, .spot.flip { grid-template-columns: 1fr; gap: 24px; margin-top: 56px; }
+  .spot.flip .spot-text { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage *, .stage { animation: none !important; }
+  .note, .s-card, .t-total, .trackers li, .trackers li em { opacity: 1 !important; transform: none !important; }
+  .sig-line path { stroke-dashoffset: 0 !important; }
+}
