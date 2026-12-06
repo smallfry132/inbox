@@ -67,7 +67,7 @@
     const scr = pad.querySelector(".pscr"), box = pad.querySelector(".pad-box"), fit = pad.querySelector(".pad-fit");
     const touch = document.createElement("div"); touch.className = "touch"; scr.appendChild(touch);
     const toast = pad.querySelector(".ptoast2");
-    const scale = () => { const k = Math.min(1, fit.clientWidth / 640); box.style.transform = `scale(${k})`; fit.style.height = 450 * k + "px"; };
+    const scale = () => { const k = fit.clientWidth / 924; box.style.transform = `scale(${k})`; fit.style.height = 700 * k + "px"; };
     new ResizeObserver(scale).observe(fit);
     const find = (id) => mails.find((m) => m.id === id);
     const shown = () => mails.filter((m) => !m.gone && (st.place === "all" || st.place === m.a));
@@ -167,11 +167,11 @@
     let mails, st;
     w.classList.add("watch-wrap");
     w.innerHTML = `
-      <div class="watch" role="group" aria-label="A working demo of Inbox on Apple Watch with made-up mail"><div class="wscr">
+      <div class="watch-box"><div class="watch" role="group" aria-label="A working demo of Inbox on Apple Watch with made-up mail"><div class="wscr">
         <div class="wtime">9:41</div>
         <div class="wv home"></div><div class="wv mail" aria-live="polite"></div>
         <div class="wtoast" role="status"></div><div class="touch"></div>
-      </div></div>
+      </div></div></div>
       <div class="dv-caption"></div>`;
     const scr = w.querySelector(".wscr"), home = w.querySelector(".wv.home"), mail = w.querySelector(".wv.mail"), toast = w.querySelector(".wtoast");
     const find = (id) => mails.find((m) => m.id === id);
