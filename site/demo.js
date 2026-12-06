@@ -246,7 +246,8 @@
         <div class="hours">${[...Array(H1 - H0)].map((_, i) => `<span>${H0 + i}:00</span>`).join("")}</div>
         ${days.map((_, i) => `<div class="col">${events.filter((e) => e.day === i).map((e) => {
           const ghost = e.from_mail && !state.added.has(e.from_mail);
-          return `<div class="ev${ghost ? " ghost" : ""}${e.from_mail && !ghost ? " new" : ""}" style="--from:${e.from - H0};--len:${e.len}">
+          // An hour or less: one line, title then time, so nothing is cut in half.
+          return `<div class="ev${ghost ? " ghost" : ""}${e.from_mail && !ghost ? " new" : ""}${e.len <= 1 ? " short" : ""}" style="--from:${e.from - H0};--len:${e.len}">
             <b>${e.title}</b><small>${fmt(e.from)}${ghost ? ` · in ${e.who}` : e.where ? ` · ${e.where}` : ""}</small>
             ${ghost ? `<button data-add="${e.from_mail}">Add</button>` : ""}</div>`;
         }).join("")}</div>`).join("")}
