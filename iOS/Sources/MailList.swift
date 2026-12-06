@@ -7,6 +7,10 @@ struct MailList: View {
     @Environment(PhoneStore.self) private var store
     /// iPad: the mail chosen here opens beside the list; on iPhone a tap pushes it.
     var selection: Binding<String?>? = nil
+    @AppStorage("swipeLeft") private var left = SwipeAction.archive
+    @AppStorage("swipeLeft2") private var left2 = SwipeAction.delete
+    @AppStorage("swipeRight") private var right = SwipeAction.read
+    @AppStorage("swipeRight2") private var right2 = SwipeAction.none
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
@@ -41,15 +45,14 @@ struct MailList: View {
                     }
                 }
                 .listRowSeparatorTint(Ink.hairline)
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.ink)
-                    Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }.tint(.red)
+                // i12 · Settings › Swipe actions: a long swipe does the first at once, a short one shows both.
+                .swipeActions(edge: .trailing, allowsFullSwipe: left != .none) {
+                    swipe(left, m)
+                    if left2 != left { swipe(left2, m) }
                 }
-                .swipeActions(edge: .leading) {
-                    Button { store.toggleSeen(m) } label: {
-                        Label(m.seen ? "Unread".ui : "Read".ui, systemImage: m.seen ? "envelope.badge" : "envelope.open")
-                    }
-                    .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
+                .swipeActions(edge: .leading, allowsFullSwipe: right != .none) {
+                    swipe(right, m)
+                    if right2 != right { swipe(right2, m) }
                 }
             }
             if store.visible.isEmpty {
@@ -77,6 +80,23 @@ struct MailList: View {
             }
         }
         .sheet(isPresented: $showingSettings) { AccountsView() }
+    }
+
+    /// One swipe button. Delete is red, always.
+    @ViewBuilder private func swipe(_ action: SwipeAction, _ m: MessageSummary) -> some View {
+        switch action {
+        case .archive:
+            Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.ink)
+        case .delete:
+            Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }.tint(.red)
+        case .read:
+            Button { store.toggleSeen(m) } label: {
+                Label(m.seen ? "Unread".ui : "Read".ui, systemImage: m.seen ? "envelope.badge" : "envelope.open")
+            }
+            .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
+        case .none:
+            EmptyView()
+        }
     }
 
     private var title: String {
@@ -177,5 +197,41 @@ struct MailRow: View {
     static func spaced(_ code: String) -> String {
         guard code.count == 6, code.allSatisfy(\.isNumber) else { return code }
         return String(code.prefix(3)) + " " + String(code.suffix(3))
+    }
+}
+
+/// What a swipe on a mail does (Settings › Swipe actions).
+enum SwipeAction: String, CaseIterable, Identifiable {
+    case archive, delete, read, none
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .archive: "Archive".ui
+        case .delete: "Delete".ui
+        case .read: "Read / Unread".ui
+        case .none: "Nothing".ui
+        }
+    }
+}
+
+/// "Archived · Undo": the few seconds before an archived or deleted mail leaves the server's inbox.
+struct RemovalToast: View {
+    @Environment(PhoneStore.self) private var store
+
+    var body: some View {
+        if let r = store.removal {
+            HStack(spacing: 12) {
+                Text(r.what).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 8)
+                Button("Undo".ui) { withAnimation(.snappy) { store.undoRemoval() } }
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .padding(.horizontal, 18).frame(height: 50)
+            .glassEffect(.regular, in: Capsule())
+            .padding(.horizontal, 16).padding(.bottom, 70)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(r.id)
+            .accessibilityElement(children: .combine)
+        }
     }
 }

@@ -97,7 +97,7 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
             guard let store = PhoneStore.live else { return }
             switch action {
             case "copy": if let code { store.copy(code) }
-            case "delete": if let id, let m = store.messages.first(where: { $0.id == id }) { store.delete(m) }
+            case "delete": if let id, let m = store.messages.first(where: { $0.id == id }) { store.delete(m); store.commitRemovalNow() }
             case UNNotificationDefaultActionIdentifier: store.opening = id
             default: break
             }

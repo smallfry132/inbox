@@ -909,3 +909,13 @@
 "via Hide My Email" = "über „E-Mail-Adresse verbergen“";
 "iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden." = "iCloud hat diese E-Mail von %@ an deine verborgene Adresse weitergeleitet. Antworten gehen denselben Weg zurück, deine Adresse bleibt verborgen.";
 "No mail selected" = "Keine E-Mail ausgewählt";
+"Archived" = "Archiviert";
+"Moved to the Trash" = "In den Papierkorb gelegt";
+"Deleted" = "Gelöscht";
+"Read / Unread" = "Gelesen / Ungelesen";
+"Swipe left, long" = "Nach links, lang";
+"Swipe left, also shows" = "Nach links, zeigt auch";
+"Swipe right, long" = "Nach rechts, lang";
+"Swipe right, also shows" = "Nach rechts, zeigt auch";
+"Swipe actions" = "Wischgesten";
+"A long swipe does it at once; a short one shows the buttons. Archive and Delete can be undone for a few seconds." = "Ein langes Wischen erledigt es sofort, ein kurzes zeigt die Tasten. Archivieren und Löschen lassen sich ein paar Sekunden lang widerrufen.";

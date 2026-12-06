@@ -194,16 +194,16 @@ final class PhoneStore {
     func canArchive(_ m: MessageSummary) -> Bool { demo || folder(.archive, of: m.accountID) != nil }
 
     func archive(_ m: MessageSummary) {
-        guard let target = folder(.archive, of: m.accountID)?.name else { takeOut(m) { _ in }; return }
-        takeOut(m) { try await $0.move(uid: m.uid, to: target) }
+        guard let target = folder(.archive, of: m.accountID)?.name else { takeOut(m, "Archived".ui) { _ in }; return }
+        takeOut(m, "Archived".ui) { try await $0.move(uid: m.uid, to: target) }
     }
 
     /// To the Trash; from the Trash, or without one, gone for good.
     func delete(_ m: MessageSummary) {
         if let trash = folder(.trash, of: m.accountID)?.name, trash != m.mailbox {
-            takeOut(m) { try await $0.move(uid: m.uid, to: trash) }
+            takeOut(m, "Moved to the Trash".ui) { try await $0.move(uid: m.uid, to: trash) }
         } else {
-            takeOut(m) { try await $0.deletePermanently(uid: m.uid) }
+            takeOut(m, "Deleted".ui) { try await $0.deletePermanently(uid: m.uid) }
         }
     }
 
@@ -215,13 +215,47 @@ final class PhoneStore {
         Task { try? await onServer(m) { try await $0.markSeen(uid: m.uid, seen) } }
     }
 
-    /// Out of the list at once; back if the server says no.
-    private func takeOut(_ m: MessageSummary, _ work: @escaping @Sendable (IMAPClient) async throws -> Void) {
+    /// A mail just archived or deleted, still on the server for a few seconds: Undo brings it back.
+    struct Removal: Identifiable {
+        let id = UUID()
+        let message: MessageSummary
+        let what: String
+        let work: @Sendable (IMAPClient) async throws -> Void
+    }
+    private(set) var removal: Removal?
+    static let removalSeconds: Double = 4
+
+    /// Out of the list at once; to the server after the undo seconds (if Inbox closes before, the
+    /// mail simply stays where it was); back if the server says no.
+    private func takeOut(_ m: MessageSummary, _ what: String, _ work: @escaping @Sendable (IMAPClient) async throws -> Void) {
+        if let earlier = removal { commit(earlier) }
         messages.removeAll { $0.id == m.id }
-        guard !demo else { return }
-        db.remove(m)
+        let r = Removal(message: m, what: what, work: work)
+        removal = r
+        if !demo { db.remove(m) }
         Task {
-            do { try await onServer(m, work) } catch {
+            try? await Task.sleep(for: .seconds(Self.removalSeconds))
+            if removal?.id == r.id { commit(r) }
+        }
+    }
+
+    /// Straight to the server: a notification's Delete, where iOS may not wait the undo seconds.
+    func commitRemovalNow() { if let r = removal { commit(r) } }
+
+    func undoRemoval() {
+        guard let r = removal else { return }
+        removal = nil
+        if !demo { db.upsert([r.message]) }
+        messages.append(r.message)
+        messages.sort { $0.date > $1.date }
+    }
+
+    private func commit(_ r: Removal) {
+        if removal?.id == r.id { removal = nil }
+        guard !demo else { return }
+        let m = r.message
+        Task {
+            do { try await onServer(m, r.work) } catch {
                 db.upsert([m])
                 reload()
                 errors[m.accountID] = error.localizedDescription

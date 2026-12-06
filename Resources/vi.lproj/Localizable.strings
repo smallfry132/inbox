@@ -909,3 +909,13 @@
 "via Hide My Email" = "qua Ẩn địa chỉ email";
 "iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden." = "iCloud đã chuyển thư này từ %@ đến địa chỉ ẩn của bạn. Thư trả lời đi lại đúng đường đó, nên địa chỉ của bạn vẫn được ẩn.";
 "No mail selected" = "Chưa chọn thư";
+"Archived" = "Đã lưu trữ";
+"Moved to the Trash" = "Đã chuyển vào Thùng rác";
+"Deleted" = "Đã xóa";
+"Read / Unread" = "Đã đọc / Chưa đọc";
+"Swipe left, long" = "Vuốt trái, dài";
+"Swipe left, also shows" = "Vuốt trái, hiện thêm";
+"Swipe right, long" = "Vuốt phải, dài";
+"Swipe right, also shows" = "Vuốt phải, hiện thêm";
+"Swipe actions" = "Thao tác vuốt";
+"A long swipe does it at once; a short one shows the buttons. Archive and Delete can be undone for a few seconds." = "Vuốt dài làm ngay, vuốt ngắn hiện các nút. Lưu trữ và Xóa có thể hoàn tác trong vài giây.";

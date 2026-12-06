@@ -89,7 +89,12 @@ struct RootView: View {
                 if UIApplication.shared.applicationState == .active { await store.refresh() }
             }
         }
-        .overlay(alignment: .bottom) { UndoToast() }
+        .overlay(alignment: .bottom) {
+            ZStack(alignment: .bottom) { UndoToast(); RemovalToast() }
+                .animation(.snappy, value: store.removal?.id)
+        }
+        // A long swipe that archives or deletes: a light tap.
+        .sensoryFeedback(.impact(weight: .light), trigger: store.removal?.id) { _, now in now != nil }
     }
 }
 

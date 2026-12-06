@@ -9,6 +9,10 @@ struct AccountsView: View {
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
+    @AppStorage("swipeLeft") private var left = SwipeAction.archive
+    @AppStorage("swipeLeft2") private var left2 = SwipeAction.delete
+    @AppStorage("swipeRight") private var right = SwipeAction.read
+    @AppStorage("swipeRight2") private var right2 = SwipeAction.none
 
     var body: some View {
         NavigationStack {
@@ -54,6 +58,16 @@ struct AccountsView: View {
                     Text("Off: senders can't see when or where you open their mail. Each mail still has Load images.".ui)
                 }
                 Section {
+                    swipePicker("Swipe left, long".ui, $left)
+                    swipePicker("Swipe left, also shows".ui, $left2)
+                    swipePicker("Swipe right, long".ui, $right)
+                    swipePicker("Swipe right, also shows".ui, $right2)
+                } header: {
+                    Text("Swipe actions".ui)
+                } footer: {
+                    Text("A long swipe does it at once; a short one shows the buttons. Archive and Delete can be undone for a few seconds.".ui)
+                }
+                Section {
                     IconPicker()
                 } header: {
                     Text("App icon".ui)
@@ -74,6 +88,13 @@ struct AccountsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
             .sheet(isPresented: $adding) { AddAccountView() }
         }
+    }
+
+    private func swipePicker(_ title: String, _ value: Binding<SwipeAction>) -> some View {
+        Picker(title, selection: value) {
+            ForEach(SwipeAction.allCases) { Text($0.title).tag($0) }
+        }
+        .tint(Ink.muted)
     }
 }
 
