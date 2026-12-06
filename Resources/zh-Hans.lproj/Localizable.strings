@@ -932,3 +932,4 @@
 "Check for updates automatically" = "自动检查更新";
 "Once a day, from Inbox's website; it learns nothing about you but your IP address" = "每天一次，从 Inbox 的网站检查；它只知道你的 IP 地址";
 "Your own domain or server: its settings come with the next version; use iCloud, Gmail, Yahoo, Yandex or Fastmail for now." = "自己的域名或服务器：设置将在下一版提供；目前请使用 iCloud、Gmail、Yahoo、Yandex 或 Fastmail。";
+"Sender not verified" = "发件人未验证";

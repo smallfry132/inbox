@@ -17,6 +17,8 @@ struct MessageView: View {
     /// i8 · A date found in the mail, being added to the calendar.
     @State private var adding: AddEventSheet.Proposal?
     @State private var snoozing: MessageSummary?
+    @State private var notVerified = false
+    @State private var trusting = false
 
     private var thread: [MessageSummary] { store.conversation(of: message) }
 
@@ -41,12 +43,28 @@ struct MessageView: View {
                             .font(.system(size: 13)).foregroundStyle(Ink.muted).lineLimit(2)
                     }
                 }
-                if store.bodies[message.id]?.auth?.verdict == .verified {
-                    Label("Verified sender".ui, systemImage: "checkmark.shield")
-                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.safe)
-                        .padding(.horizontal, 12).frame(height: 28)
-                        .background(Ink.chip, in: Capsule())
+                // A pass only says which domain sent it: with signs of a fake, no green badge at all.
+                let signs = store.phishing(message)
+                if let auth = store.bodies[message.id]?.auth {
+                    if auth.verdict == .verified, signs.isEmpty {
+                        Label(String(format: "Verified · %@".ui, Leaks.site(auth.relayedFrom ?? message.from.email)), systemImage: "checkmark.shield")
+                            .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.safe)
+                            .padding(.horizontal, 12).frame(height: 28)
+                            .background(Ink.chip, in: Capsule())
+                    } else if auth.verdict == .suspicious {
+                        Button { notVerified.toggle() } label: {
+                            Label("Sender not verified".ui, systemImage: "exclamationmark.shield")
+                                .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
+                                .padding(.horizontal, 12).frame(height: 28)
+                                .background(Ink.chip, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        if notVerified {
+                            Text(auth.reasons.joined(separator: " ")).font(.system(size: 13)).foregroundStyle(Ink.muted)
+                        }
+                    }
                 }
+                if !signs.isEmpty { phishingCard(signs) }
                 if let code = store.code(for: message) { codeCard(code) }
                 if let body = store.bodies[message.id], let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil).first {
                     dateCard(found)
@@ -157,6 +175,30 @@ struct MessageView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(open ? "" : "Shows the whole mail".ui)
             }
+        }
+    }
+
+    /// i2 · Signs the mail pretends to be someone else: the same words as on the Mac.
+    private func phishingCard(_ signs: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("This mail may not be from who it says".ui, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.red)
+            ForEach(signs, id: \.self) { Text("• " + $0).font(.system(size: 14)).foregroundStyle(Ink.body) }
+            Text("Don't enter passwords or payment details from its links. If in doubt, open the site yourself.".ui)
+                .font(.system(size: 13)).foregroundStyle(Ink.muted)
+            Button("It's Genuine…".ui) { trusting = true }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.red.opacity(0.25)))
+        .accessibilityElement(children: .combine)
+        .confirmationDialog(String(format: "Trust mail from %@?".ui, message.from.email), isPresented: $trusting, titleVisibility: .visible) {
+            Button("Trust This Sender".ui) { store.trust(message.from.email) }
+            Button("Cancel".ui, role: .cancel) {}
+        } message: {
+            Text("Inbox won't warn about this address again. Only do this if you know the sender really writes from it.".ui)
         }
     }
 

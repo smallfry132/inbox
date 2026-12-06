@@ -56,6 +56,30 @@ final class PhoneStore {
         .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
     }
 
+    // MARK: Safety
+
+    /// Senders you said are genuine: no warning for them again (the same list as the Mac keeps).
+    private(set) var genuine: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "genuineSenders") ?? [])
+    private var phishingSigns: [String: [String]] = [:]
+
+    func trust(_ email: String) {
+        genuine.insert(email.lowercased())
+        UserDefaults.standard.set(Array(genuine), forKey: "genuineSenders")
+        phishingSigns = [:]
+    }
+
+    /// Signs the mail pretends to be someone else, as on the Mac; worked out once per mail.
+    /// A Hide My Email relay address isn't the sender: the one Apple checked is judged.
+    func phishing(_ m: MessageSummary) -> [String] {
+        if genuine.contains(m.from.email.lowercased()) { return [] }
+        if let known = phishingSigns[m.id] { return known }
+        guard let body = bodies[m.id] else { return [] }
+        let from = body.auth?.relayedFrom.map { Address(name: m.from.name, email: $0) } ?? m.from
+        let signs = Phishing.check(from: from, html: body.html, text: body.text)
+        phishingSigns[m.id] = signs
+        return signs
+    }
+
     // MARK: Snooze
 
     /// Message id → when it comes back. On this iPhone, as on the Mac.
@@ -522,6 +546,12 @@ final class PhoneStore {
              "Wow, the light on the water! Can you send the one with the boat in full size?", id: "<t2@demo>", replyTo: "<t1@demo>")
         mail(4, 0, "Jo Okafor", "jo@example.org", "Re: Photos from the weekend", minutes: 190, seen: true,
              "These came out so well. Sending the rest tonight.", id: "<t3@demo>", replyTo: "<t2@demo>")
+        // A made-up scam: its link says one site and goes to another.
+        mail(7, 1, "Lumen Bank", "security@lumen-bank-verify.example", "Unusual sign-in: confirm your account", minutes: 95, seen: false,
+             "We noticed an unusual sign-in. Confirm your details within 24 hours.", html: """
+             <p>Dear customer,</p><p>We noticed an unusual sign-in to your account. Please confirm your details within 24 hours.</p>
+             <p><a href="https://lumen-bank-verify.example/login">lumenbank.example</a></p>
+             """)
         mail(5, 0, "Apple", "no_reply@email.apple.com", "Your receipt from Apple", minutes: 60 * 26, seen: true,
              "Thank you for your purchase.", html: """
              <div style="font:15px -apple-system;max-width:560px;margin:auto">
