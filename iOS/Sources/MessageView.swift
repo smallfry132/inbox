@@ -24,6 +24,8 @@ struct MessageView: View {
     @State private var leaving: PhoneStore.Left?
     @State private var unsubscribing = false
     @State private var previewing: URL?
+    @State private var signing: SignBox?
+    @State private var signedCopy: (Data, String)?
     @State private var loadingAttachment: String?
     @State private var attachmentError: String?
     @State private var trusting = false
@@ -109,18 +111,30 @@ struct MessageView: View {
                     }
                     // Tap: the file in Quick Look (share, save to Files, mark up a PDF).
                     ForEach(body.attachments, id: \.self) { name in
-                        Button { Task { await openAttachment(name) } } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "paperclip").foregroundStyle(Ink.muted)
-                                Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
-                                Spacer(minLength: 4)
-                                if loadingAttachment == name { ProgressView().controlSize(.small) }
+                        HStack(spacing: 8) {
+                            Button { Task { await openAttachment(name) } } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "paperclip").foregroundStyle(Ink.muted)
+                                    Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
+                                    Spacer(minLength: 4)
+                                    if loadingAttachment == name { ProgressView().controlSize(.small) }
+                                }
+                                .padding(.horizontal, 14).frame(minHeight: 44)
+                                .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
-                            .padding(.horizontal, 14).frame(minHeight: 44)
-                            .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens the attachment".ui)
+                            // A form to sign: signed and answered without leaving Inbox.
+                            if name.lowercased().hasSuffix(".pdf") {
+                                Button { Task { await startSigning(name) } } label: {
+                                    Image(systemName: "signature").font(.system(size: 17)).foregroundStyle(Ink.ink)
+                                        .frame(width: 44, height: 44)
+                                        .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(String(format: "Sign %@ and reply".ui, name))
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens the attachment".ui)
                     }
                     if let attachmentError { Text(attachmentError).font(.footnote).foregroundStyle(.red) }
                 } else {
@@ -137,6 +151,18 @@ struct MessageView: View {
         // Add to Calendar, from a date in the mail or an invitation.
         .sheet(item: Binding(get: { adding.map(ProposalBox.init) }, set: { adding = $0?.proposal })) { AddEventSheet(proposal: $0.proposal) }
         .quickLookPreview($previewing)
+        // The reply with the signed copy opens once the signing screen is gone (one screen at a time).
+        // `-demo -open 1 -sign`: straight to signing its PDF, for screenshots.
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("-sign"), let pdf = store.bodies[message.id]?.attachments.first(where: { $0.hasSuffix(".pdf") }) {
+                await startSigning(pdf)
+            }
+        }
+        .fullScreenCover(item: $signing, onDismiss: {
+            guard let (data, name) = signedCopy else { return }
+            signedCopy = nil
+            do { try store.reply(to: message, with: data, named: name) } catch { attachmentError = error.localizedDescription }
+        }) { box in SignPDFView(name: box.name, file: box.file, message: message) { signedCopy = ($0, box.name) } }
         // Snoozed from here: back to the list, where it's gone until then.
         .onChange(of: store.snoozed[message.id]) { _, until in if until != nil { dismiss() } }
         .task { await store.open(message) }
@@ -240,6 +266,17 @@ struct MessageView: View {
         case .page: return String(format: "Finish on %@'s page; Inbox can't tell from here whether it worked.".ui, Leaks.site(message.from.email))
         case .failed(let why) where !why.isEmpty: return why
         default: return left ? "You left this list.".ui : "A mailing list.".ui
+        }
+    }
+
+    struct SignBox: Identifiable { let name: String; let file: URL; var id: URL { file } }
+
+    private func startSigning(_ name: String) async {
+        loadingAttachment = name
+        attachmentError = nil
+        defer { loadingAttachment = nil }
+        do { signing = SignBox(name: name, file: try await store.attachment(name, of: message)) } catch {
+            attachmentError = String(format: "Couldn't open %@: %@".ui, name, error.localizedDescription)
         }
     }
 

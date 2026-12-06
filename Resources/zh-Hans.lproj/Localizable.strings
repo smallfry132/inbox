@@ -981,3 +981,12 @@
 "Checking…" = "正在检查…";
 "The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "该地址会发送到 XposedOrNot（一个免费、开放的数据泄露数据库）。不会发送其他内容，Inbox 只在此页面打开时保留结果。";
 "Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "附在此帐户的每封新邮件、回复和转发下方，放在“-- ”之后，以便邮件 App 识别为签名。";
+"Draw Signature" = "绘制签名";
+"Draw your signature first." = "请先绘制你的签名。";
+"Redraw" = "重新绘制";
+"Sign %@ and reply" = "签署 %@ 并回复";
+"Sign with your finger or Apple Pencil." = "用手指或 Apple Pencil 签名。";
+"Tap again to sign in another place too." = "再轻点一次，可在其他位置也签名。";
+"Tap where the signature goes." = "轻点签名要放的位置。";
+"Use" = "使用";
+"Your Signature" = "你的签名";

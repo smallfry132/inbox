@@ -981,3 +981,12 @@
 "Checking…" = "Проверка…";
 "The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "Адрес отправляется в XposedOrNot, бесплатную открытую базу утечек данных. Больше ничего не отправляется, и Inbox хранит ответ, только пока открыта эта страница.";
 "Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "Под каждым новым письмом, ответом и пересылкой с этой учётной записи, после «-- », чтобы почтовые приложения узнавали подпись.";
+"Draw Signature" = "Нарисовать подпись";
+"Draw your signature first." = "Сначала нарисуйте подпись.";
+"Redraw" = "Перерисовать";
+"Sign %@ and reply" = "Подписать %@ и ответить";
+"Sign with your finger or Apple Pencil." = "Распишитесь пальцем или Apple Pencil.";
+"Tap again to sign in another place too." = "Нажмите ещё раз, чтобы подписать и в другом месте.";
+"Tap where the signature goes." = "Нажмите там, где должна быть подпись.";
+"Use" = "Использовать";
+"Your Signature" = "Ваша подпись";

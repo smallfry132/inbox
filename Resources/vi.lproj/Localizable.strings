@@ -981,3 +981,12 @@
 "Checking…" = "Đang kiểm tra…";
 "The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "Địa chỉ được gửi tới XposedOrNot, một cơ sở dữ liệu mở, miễn phí về các vụ rò rỉ. Không gì khác được gửi, và Inbox chỉ giữ kết quả khi trang này còn mở.";
 "Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "Dưới mọi thư mới, thư trả lời và chuyển tiếp từ tài khoản này, sau “-- ” để ứng dụng thư nhận ra đó là chữ ký.";
+"Draw Signature" = "Vẽ chữ ký";
+"Draw your signature first." = "Hãy vẽ chữ ký trước.";
+"Redraw" = "Vẽ lại";
+"Sign %@ and reply" = "Ký %@ và trả lời";
+"Sign with your finger or Apple Pencil." = "Ký bằng ngón tay hoặc Apple Pencil.";
+"Tap again to sign in another place too." = "Chạm lần nữa để ký thêm ở chỗ khác.";
+"Tap where the signature goes." = "Chạm vào chỗ cần đặt chữ ký.";
+"Use" = "Dùng";
+"Your Signature" = "Chữ ký của bạn";

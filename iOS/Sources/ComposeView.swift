@@ -37,6 +37,11 @@ struct ComposeView: View {
                     if showCc || !cc.isEmpty { row("Cc".ui, $cc, .cc) }
                     TextField("Subject".ui, text: $subject).focused($field, equals: .subject)
                 }
+                if let files = start.message.attachments, !files.isEmpty {
+                    Section {
+                        ForEach(files, id: \.self) { Label($0.lastPathComponent, systemImage: "paperclip").foregroundStyle(Ink.ink) }
+                    }
+                }
                 Section {
                     TextEditor(text: $text, selection: $selection)
                         .focused($field, equals: .body)

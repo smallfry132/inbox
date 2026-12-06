@@ -256,6 +256,19 @@ final class PhoneStore {
         let file = folder.appendingPathComponent(MIME.safeFileName(name))
         if FileManager.default.fileExists(atPath: file.path) { return file }
         let raw: Data
+        if demo, name.lowercased().hasSuffix(".pdf") {
+            // A made-up one-page form, to sign in the demo.
+            let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { ctx in
+                ctx.beginPage()
+                ("Studio floor plan · agreement" as NSString).draw(at: CGPoint(x: 60, y: 70), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 20)])
+                ("Please sign below and send it back before Thursday." as NSString).draw(at: CGPoint(x: 60, y: 110), withAttributes: [.font: UIFont.systemFont(ofSize: 13)])
+                UIColor.lightGray.setFill(); UIRectFill(CGRect(x: 60, y: 700, width: 220, height: 1))
+                ("Signature" as NSString).draw(at: CGPoint(x: 60, y: 706), withAttributes: [.font: UIFont.systemFont(ofSize: 10), .foregroundColor: UIColor.gray])
+            }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try pdf.write(to: file, options: .atomic)
+            return file
+        }
         if demo {
             raw = Data("Content-Type: text/plain\r\nContent-Disposition: attachment; filename=\"\(name)\"\r\n\r\nA made-up attachment.\r\n".utf8)
         } else {
@@ -272,6 +285,18 @@ final class PhoneStore {
     /// The same name for the same mail on every launch (Swift's hashValue changes per launch).
     private static func stableName(_ id: String) -> String {
         String(id.utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }, radix: 16)
+    }
+
+    /// Opens a reply to the mail the PDF came in, the signed copy attached (kept until sent).
+    func reply(to m: MessageSummary, with signed: Data, named name: String) throws {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Inbox/Outgoing/\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base = (name as NSString).deletingPathExtension
+        let file = folder.appendingPathComponent(MIME.safeFileName("\(base) (signed).pdf"))
+        try signed.write(to: file, options: [.atomic, .completeFileProtection])
+        reply(m, all: false)
+        composing?.message.attachments = [file]
     }
 
     // MARK: Safety
@@ -791,7 +816,7 @@ final class PhoneStore {
                                    subject: subject, date: now.addingTimeInterval(-minutes * 60), seen: seen, messageID: id)
             m.inReplyTo = replyTo
             messages.append(m)
-            bodies[m.id] = MIME.Body(text: text, html: html, attachments: [],
+            bodies[m.id] = MIME.Body(text: text, html: html, attachments: name == "Mara Lindqvist" ? ["floor-plan.pdf"] : [],
                                      auth: MailAuth.Result(verdict: email.hasSuffix("github.com") ? .verified : nil, reasons: []),
                                      calendar: calendar)
         }
