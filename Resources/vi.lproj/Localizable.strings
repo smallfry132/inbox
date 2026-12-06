@@ -939,3 +939,9 @@
 "They show after the next check for mail." = "Chúng sẽ hiện sau lần kiểm tra thư tiếp theo.";
 "Your address" = "Địa chỉ của bạn";
 "Your own server: check the settings below. Use an app password if your server offers them." = "Máy chủ riêng: hãy kiểm tra cài đặt bên dưới. Dùng mật khẩu ứng dụng nếu máy chủ của bạn có.";
+"A mailing list." = "Một danh sách thư.";
+"The language wasn't downloaded. Tap Translate again, or add it in Settings › General › Language & Region." = "Ngôn ngữ chưa được tải. Chạm Dịch lần nữa hoặc thêm trong Cài đặt › Cài đặt chung › Ngôn ngữ & Vùng.";
+"The unsubscribe mail is in the Outbox." = "Thư hủy đăng ký đang trong Hộp thư đi.";
+"This iPhone's language" = "Ngôn ngữ của iPhone này";
+"Translated from %@ on this iPhone." = "Đã dịch từ %@ trên iPhone này.";
+"You left this list." = "Bạn đã rời danh sách này.";

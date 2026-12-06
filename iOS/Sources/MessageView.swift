@@ -19,6 +19,10 @@ struct MessageView: View {
     @State private var adding: AddEventSheet.Proposal?
     @State private var snoozing: MessageSummary?
     @State private var notVerified = false
+    @State private var translated: String?
+    @State private var showingTranslation = false
+    @State private var leaving: PhoneStore.Left?
+    @State private var unsubscribing = false
     @State private var previewing: URL?
     @State private var loadingAttachment: String?
     @State private var attachmentError: String?
@@ -74,7 +78,10 @@ struct MessageView: View {
                     dateCard(found)
                 }
                 if let body = store.bodies[message.id] {
-                    if let html = body.html {
+                    // Mailing lists: leave in one tap, the way the mail itself says how.
+                    if let how = body.unsubscribe, !how.isEmpty { unsubscribeRow }
+                    TranslateBar(text: body.text, html: body.html, translated: $translated, showing: $showingTranslation)
+                    if let html = (showingTranslation ? translated : nil).flatMap({ body.html != nil ? $0 : nil }) ?? body.html {
                         if !remoteAlways, !remoteHere, MailHTML.hasRemoteContent(html) {
                             HStack(spacing: 10) {
                                 Image(systemName: "eye.slash").foregroundStyle(Ink.muted)
@@ -91,7 +98,8 @@ struct MessageView: View {
                             .frame(height: webHeight)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     } else {
-                        Text(body.text).font(.system(size: 16)).lineSpacing(5).foregroundStyle(Ink.body).textSelection(.enabled)
+                        Text(showingTranslation ? translated ?? body.text : body.text)
+                            .font(.system(size: 16)).lineSpacing(5).foregroundStyle(Ink.body).textSelection(.enabled)
                     }
                     // Tap: the file in Quick Look (share, save to Files, mark up a PDF).
                     ForEach(body.attachments, id: \.self) { name in
@@ -195,6 +203,35 @@ struct MessageView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(open ? "" : "Shows the whole mail".ui)
             }
+        }
+    }
+
+    /// "Unsubscribe", then what happened: left, a mail in the Outbox, or their page to finish on.
+    private var unsubscribeRow: some View {
+        let left = store.unsubscribed[message.from.email.lowercased()] != nil
+        return HStack(spacing: 10) {
+            Image(systemName: "envelope.badge.minus").foregroundStyle(Ink.muted)
+            Text(status(left)).font(.system(size: 13)).foregroundStyle(Ink.muted)
+            Spacer(minLength: 6)
+            if unsubscribing { ProgressView().controlSize(.small) }
+            else if !left {
+                Button("Unsubscribe".ui) {
+                    unsubscribing = true
+                    Task { leaving = await store.unsubscribe(message); unsubscribing = false }
+                }
+                .font(.system(size: 13, weight: .semibold))
+            }
+        }
+        .padding(12)
+        .background(Ink.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func status(_ left: Bool) -> String {
+        switch leaving {
+        case .outbox: return "The unsubscribe mail is in the Outbox.".ui
+        case .page: return String(format: "Finish on %@'s page; Inbox can't tell from here whether it worked.".ui, Leaks.site(message.from.email))
+        case .failed(let why) where !why.isEmpty: return why
+        default: return left ? "You left this list.".ui : "A mailing list.".ui
         }
     }
 

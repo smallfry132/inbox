@@ -939,3 +939,9 @@
 "They show after the next check for mail." = "Sie erscheinen nach dem nächsten Abruf.";
 "Your address" = "Deine Adresse";
 "Your own server: check the settings below. Use an app password if your server offers them." = "Eigener Server: prüfe die Einstellungen unten. Nutze ein App-Passwort, wenn dein Server welche anbietet.";
+"A mailing list." = "Ein Newsletter oder Verteiler.";
+"The language wasn't downloaded. Tap Translate again, or add it in Settings › General › Language & Region." = "Die Sprache wurde nicht geladen. Tippe nochmal auf Übersetzen oder füge sie unter Einstellungen › Allgemein › Sprache & Region hinzu.";
+"The unsubscribe mail is in the Outbox." = "Die Abmelde-E-Mail liegt im Postausgang.";
+"This iPhone's language" = "Sprache dieses iPhones";
+"Translated from %@ on this iPhone." = "Auf diesem iPhone aus dem %@ übersetzt.";
+"You left this list." = "Du hast dich abgemeldet.";

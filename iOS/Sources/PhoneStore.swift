@@ -56,6 +56,43 @@ final class PhoneStore {
         .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
     }
 
+    // MARK: Unsubscribe
+
+    /// Senders left, and when: the button then says so (the Mac keeps the same list on its own).
+    private(set) var unsubscribed: [String: Date] = (UserDefaults.standard.dictionary(forKey: "unsubscribed") as? [String: Date]) ?? [:]
+
+    enum Left: Equatable { case done, outbox, page, failed(String) }
+
+    /// Leaves the list the way the mail asks: one POST (RFC 8058, no page, no cookies), else a mail
+    /// through the Outbox, else its page in Safari (only that page knows whether it worked).
+    func unsubscribe(_ m: MessageSummary) async -> Left {
+        guard let how = bodies[m.id]?.unsubscribe, let account = account(m.accountID) else { return .failed("") }
+        let key = m.from.email.lowercased()
+        func done() { unsubscribed[key] = Date(); UserDefaults.standard.set(unsubscribed, forKey: "unsubscribed") }
+        if demo { done(); return .done }
+        if let url = how.oneClick {
+            var request = URLRequest(url: url, timeoutInterval: 15)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.setValue("Inbox", forHTTPHeaderField: "User-Agent")
+            request.httpBody = Data("List-Unsubscribe=One-Click".utf8)
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.finishTasksAndInvalidate() }
+            if let (_, response) = try? await session.data(for: request), let code = (response as? HTTPURLResponse)?.statusCode, code < 400 {
+                done(); return .done
+            }
+            if let page = how.web { await UIApplication.shared.open(page); return .page }
+            return .failed(String(format: "%@ didn't take the request. Try again later.".ui, Leaks.site(m.from.email)))
+        }
+        if let url = how.mail, let mailto = Mailto(url) {
+            let mail = OutgoingMessage(from: me(account), to: mailto.to, subject: mailto.subject.isEmpty ? "unsubscribe" : mailto.subject,
+                                       body: mailto.body.isEmpty ? "unsubscribe" : mailto.body)
+            do { try queue(mail, account: account.id); done(); return .outbox } catch { return .failed(error.localizedDescription) }
+        }
+        if let page = how.web { await UIApplication.shared.open(page); return .page }
+        return .failed("")
+    }
+
     // MARK: Attachments
 
     /// An attachment as a file for Quick Look: the whole mail fetched once (not marked read), the

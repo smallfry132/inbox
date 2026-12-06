@@ -939,3 +939,9 @@
 "They show after the next check for mail." = "下次收取邮件后会显示。";
 "Your address" = "你的地址";
 "Your own server: check the settings below. Use an app password if your server offers them." = "自己的服务器：请检查下面的设置。如果服务器提供 App 专用密码，请使用它。";
+"A mailing list." = "一个邮件列表。";
+"The language wasn't downloaded. Tap Translate again, or add it in Settings › General › Language & Region." = "语言尚未下载。请再次轻点“翻译”，或在“设置 › 通用 › 语言与地区”中添加。";
+"The unsubscribe mail is in the Outbox." = "退订邮件已在发件箱中。";
+"This iPhone's language" = "这台 iPhone 的语言";
+"Translated from %@ on this iPhone." = "已在这台 iPhone 上从%@翻译。";
+"You left this list." = "你已退订此列表。";

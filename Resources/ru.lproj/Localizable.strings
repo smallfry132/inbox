@@ -939,3 +939,9 @@
 "They show after the next check for mail." = "Они появятся после следующей проверки почты.";
 "Your address" = "Ваш адрес";
 "Your own server: check the settings below. Use an app password if your server offers them." = "Свой сервер: проверьте настройки ниже. Используйте пароль приложения, если сервер их поддерживает.";
+"A mailing list." = "Рассылка.";
+"The language wasn't downloaded. Tap Translate again, or add it in Settings › General › Language & Region." = "Язык не загружен. Нажмите «Перевести» ещё раз или добавьте его в Настройках › Основные › Язык и регион.";
+"The unsubscribe mail is in the Outbox." = "Письмо об отписке в «Исходящих».";
+"This iPhone's language" = "Язык этого iPhone";
+"Translated from %@ on this iPhone." = "Переведено с языка «%@» на этом iPhone.";
+"You left this list." = "Вы отписались от рассылки.";
