@@ -56,6 +56,34 @@ final class PhoneStore {
         .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
     }
 
+    // MARK: Attachments
+
+    /// An attachment as a file for Quick Look: the whole mail fetched once (not marked read), the
+    /// part decoded, written to a folder of its own in Caches that iOS may clear.
+    func attachment(_ name: String, of m: MessageSummary) async throws -> URL {
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Attachments/" + Self.stableName(m.id), isDirectory: true)
+        let file = folder.appendingPathComponent(MIME.safeFileName(name))
+        if FileManager.default.fileExists(atPath: file.path) { return file }
+        let raw: Data
+        if demo {
+            raw = Data("Content-Type: text/plain\r\nContent-Disposition: attachment; filename=\"\(name)\"\r\n\r\nA made-up attachment.\r\n".utf8)
+        } else {
+            raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+        }
+        guard let data = MIME.attachment(named: name, in: raw) ?? (demo ? Data("A made-up attachment.".utf8) : nil) else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+        return file
+    }
+
+    /// The same name for the same mail on every launch (Swift's hashValue changes per launch).
+    private static func stableName(_ id: String) -> String {
+        String(id.utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }, radix: 16)
+    }
+
     // MARK: Safety
 
     /// Senders you said are genuine: no warning for them again (the same list as the Mac keeps).

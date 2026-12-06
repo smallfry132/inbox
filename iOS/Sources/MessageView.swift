@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickLook
 import WebKit
 import InboxCore
 
@@ -18,6 +19,9 @@ struct MessageView: View {
     @State private var adding: AddEventSheet.Proposal?
     @State private var snoozing: MessageSummary?
     @State private var notVerified = false
+    @State private var previewing: URL?
+    @State private var loadingAttachment: String?
+    @State private var attachmentError: String?
     @State private var trusting = false
 
     private var thread: [MessageSummary] { store.conversation(of: message) }
@@ -89,7 +93,22 @@ struct MessageView: View {
                     } else {
                         Text(body.text).font(.system(size: 16)).lineSpacing(5).foregroundStyle(Ink.body).textSelection(.enabled)
                     }
-                    ForEach(body.attachments, id: \.self) { Label($0, systemImage: "paperclip").font(.footnote) }
+                    // Tap: the file in Quick Look (share, save to Files, mark up a PDF).
+                    ForEach(body.attachments, id: \.self) { name in
+                        Button { Task { await openAttachment(name) } } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "paperclip").foregroundStyle(Ink.muted)
+                                Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
+                                Spacer(minLength: 4)
+                                if loadingAttachment == name { ProgressView().controlSize(.small) }
+                            }
+                            .padding(.horizontal, 14).frame(minHeight: 44)
+                            .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the attachment".ui)
+                    }
+                    if let attachmentError { Text(attachmentError).font(.footnote).foregroundStyle(.red) }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
                 }
@@ -101,6 +120,7 @@ struct MessageView: View {
         // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
         .toolbar(.hidden, for: .tabBar)
         .snoozeChooser($snoozing)
+        .quickLookPreview($previewing)
         // Snoozed from here: back to the list, where it's gone until then.
         .onChange(of: store.snoozed[message.id]) { _, until in if until != nil { dismiss() } }
         .task { await store.open(message) }
@@ -175,6 +195,15 @@ struct MessageView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(open ? "" : "Shows the whole mail".ui)
             }
+        }
+    }
+
+    private func openAttachment(_ name: String) async {
+        loadingAttachment = name
+        attachmentError = nil
+        defer { loadingAttachment = nil }
+        do { previewing = try await store.attachment(name, of: message) } catch {
+            attachmentError = String(format: "Couldn't open %@: %@".ui, name, error.localizedDescription)
         }
     }
 
