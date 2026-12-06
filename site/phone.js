@@ -4,7 +4,6 @@
   const root = document.getElementById("phone-demo");
   if (!root) return;
   const ic = {
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
     compose: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
     back: '<path d="m15 5-7 7 7 7"/>',
@@ -43,7 +42,7 @@
         <div class="isl-mini"><span class="isl-check">✓</span><span>Copied</span></div>
       </div>
       <div class="view list">
-        <div class="topbar"><span></span><span class="circle glass" aria-label="Settings">${s("gear")}</span></div>
+        <div class="topbar"></div>
         <h4>Inbox</h4><div class="sub"></div>
         <div class="pchips"><span class="on">All</span><span>i</span><span>G</span></div>
         <div class="prows"></div>
