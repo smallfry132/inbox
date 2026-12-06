@@ -36,15 +36,18 @@
 
   root.innerHTML = `
     <div class="device" role="group" aria-label="A working demo of Inbox on iPhone with made-up mail"><div class="screen">
-      <div class="island"></div><div class="status"><span>9:41</span><i></i></div>
-      <div class="banner" aria-hidden="true"><div class="bh"><img src="/img/icon.svg" alt=""><span>INBOX</span><em>now</em></div>
-        <b>GitHub · Sign-in code · Gmail</b><div class="bc">482913</div><div class="ba"><button data-bcopy>Copy Code</button><button data-bclose>Delete</button></div></div>
+      <div class="status"><span>9:41</span><i></i></div>
+      <div class="island" aria-hidden="true">
+        <div class="isl-full"><div class="bh"><img src="/img/icon.svg" alt=""><span>GitHub · Sign-in code</span><em>now</em></div>
+          <div class="bc">482913</div><div class="ba"><button data-bcopy>Copy Code</button><button data-bclose>Delete</button></div></div>
+        <div class="isl-mini"><span class="isl-check">✓</span><span>Copied</span></div>
+      </div>
       <div class="view list">
-        <div class="topbar"><span></span><span class="circle" aria-label="Settings">${s("gear")}</span></div>
+        <div class="topbar"><span></span><span class="circle glass" aria-label="Settings">${s("gear")}</span></div>
         <h4>Inbox</h4><div class="sub"></div>
         <div class="pchips"><span class="on">All</span><span>i</span><span>G</span></div>
         <div class="prows"></div>
-        <div class="bottombar"><div class="psearch">${s("search")}Search</div><button class="circle" data-compose aria-label="New message">${s("compose")}</button></div>
+        <div class="bottombar"><div class="psearch glass">${s("search")}Search</div><button class="circle glass" data-compose aria-label="New message">${s("compose")}</button></div>
       </div>
       <div class="view msg" aria-live="polite"></div>
       <div class="sheet">
@@ -52,12 +55,12 @@
         <div class="field"><span>To</span>Mara Lindqvist</div><div class="typed"></div>
         <div class="quote">Hi! Thursday at 10 works for us…</div>
       </div>
-      <div class="ptoast" role="status"><span></span><button hidden>Undo</button><i></i></div>
+      <div class="ptoast glass" role="status"><span></span><button hidden>Undo</button><i></i></div>
       <div class="touch" aria-hidden="true"></div>
     </div></div>
     <div class="pcaption"></div>`;
   const $ = (q) => root.querySelector(q);
-  const rows = $(".prows"), msg = $(".view.msg"), toast = $(".ptoast"), touch = $(".touch"), banner = $(".banner"), typed = $(".typed");
+  const rows = $(".prows"), msg = $(".view.msg"), toast = $(".ptoast"), touch = $(".touch"), island = $(".island"), typed = $(".typed");
   const find = (id) => mails.find((m) => m.id === id);
 
   function list(enter) {
@@ -77,14 +80,14 @@
     const m = find(id); if (!m) return;
     st.sel = id; m.unread = false;
     msg.innerHTML = `
-      <div class="topbar"><button class="circle" data-back aria-label="Back">${s("back")}</button><span></span></div>
+      <div class="topbar"><button class="circle glass" data-back aria-label="Back">${s("back")}</button><span></span></div>
       <div class="page2"><h5>${m.subj}</h5>
         <div class="mfrom"><div class="pav">${m.ini}</div><div><b>${m.name}</b><small>${m.acct === "G" ? "Gmail" : "iCloud"} · ${m.t}</small></div></div>
         ${m.verified ? `<div class="vchip">✓ Verified · ${m.verified}</div>` : ""}
         ${m.code ? `<div class="mcode${st.copied ? " copied" : ""}"><small>Sign-in code</small><div>${m.code}</div><button data-copy>${st.copied ? "Copied" : "Copy code"}</button></div>` : ""}
         ${m.body.map((p) => `<p>${p}</p>`).join("")}</div>
-      <div class="mtools"><div class="capsule"><button data-archive aria-label="Archive">${s("archive")}</button><button data-archive="trash" aria-label="Delete">${s("trash")}</button></div>
-        <button class="circle" data-reply aria-label="Reply">${s("reply")}</button></div>`;
+      <div class="mtools"><div class="capsule glass"><button data-archive aria-label="Archive">${s("archive")}</button><button data-archive="trash" aria-label="Delete">${s("trash")}</button></div>
+        <button class="circle glass" data-reply aria-label="Reply">${s("reply")}</button></div>`;
     root.classList.add("open"); list();
   }
   const back = () => { root.classList.remove("open"); st.sel = null; };
@@ -95,6 +98,11 @@
     const u = toast.querySelector("button"); u.hidden = !undo; u.onclick = () => { undo(); toast.classList.remove("show"); };
     const bar = toast.querySelector("i"); bar.classList.remove("run"); void bar.offsetWidth; bar.style.setProperty("--t", ms + "ms"); bar.classList.add("run");
     toast.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("show"), ms);
+  }
+  // Expanded → a small "Copied" pill → back to the plain island.
+  function copiedIsland() {
+    island.classList.remove("expanded"); island.classList.add("compact");
+    setTimeout(() => island.classList.remove("compact"), 1800);
   }
   const act = {
     copy() { st.copied = true; list(); if (st.sel) open(st.sel); navigator.clipboard?.writeText("482913").catch(() => {}); say("Copied · the clipboard forgets it in 90 s", 2600); },
@@ -118,8 +126,9 @@
   root.addEventListener("click", (e) => {
     const t = e.target.closest("button, .prow"); if (!t) return;
     const d = t.dataset;
-    if (d.copy !== undefined || d.bcopy !== undefined) { e.stopPropagation(); act.copy(); banner.classList.remove("show"); }
-    else if (d.bclose !== undefined) banner.classList.remove("show");
+    if (d.bcopy !== undefined) { e.stopPropagation(); act.copy(); copiedIsland(); st.arrived = true; list("gh"); }
+    else if (d.copy !== undefined) { e.stopPropagation(); act.copy(); }
+    else if (d.bclose !== undefined) { island.classList.remove("expanded"); st.arrived = true; list("gh"); }
     else if (d.back !== undefined) back();
     else if (d.archive !== undefined) act.remove(null, d.archive === "trash");
     else if (d.reply !== undefined) act.compose("Thursday at 10 is perfect. See you at the entrance!");
@@ -184,10 +193,10 @@
     swipeAway(r); await wait(400);
   }
   const steps = [
-    ["<b>A code arrives</b> on the Lock Screen, with Copy Code right there.", async () => {
-      banner.classList.add("show"); await wait(1500);
-      await tapAt("[data-bcopy]", () => { $("[data-bcopy]").classList.add("done"); $("[data-bcopy]").textContent = "Copied"; });
-      await wait(900); banner.classList.remove("show"); st.arrived = true; st.copied = true; list("gh"); await wait(1800);
+    ["<b>A code arrives</b> in the Dynamic Island, with Copy Code right there.", async () => {
+      await wait(400); island.classList.add("expanded"); await wait(1700);
+      await tapAt("[data-bcopy]", () => { st.copied = true; copiedIsland(); navigator.clipboard?.writeText("482913").catch(() => {}); });
+      touch.classList.remove("on"); await wait(700); st.arrived = true; list("gh"); await wait(2200);
     }],
     ["<b>Open a mail</b>, and reply with a tap.", async () => {
       await tapAt('[data-id="mara"]', () => open("mara")); await wait(1400);
@@ -197,17 +206,15 @@
     ["<b>Undo send</b> gives you a few seconds to take it back.", async () => {
       await tapAt("[data-send]", act.send); await wait(2400); back(); await wait(1600);
     }],
-    ["<b>Swipe to delete.</b> Undo is right there if you didn't mean it.", async () => { await swipeRow("apple"); await wait(2600); }],
+    ["<b>Swipe to delete.</b> Undo is right there if you didn't mean it.", async () => { await swipeRow("db"); await wait(2600); }],
   ];
   async function play() {
     stop(); reset(); list(); tour.on = true;
-    $("[data-bcopy]").classList.remove("done"); $("[data-bcopy]").textContent = "Copy Code";
     try {
       for (;;) {
         for (const [c, f] of steps) { cap.innerHTML = c; await wait(500); await f(); }
         await wait(1000); stop(); tour.on = true; reset(); list();
-        $("[data-bcopy]").classList.remove("done"); $("[data-bcopy]").textContent = "Copy Code";
-      }
+          }
     } catch { /* stopped */ }
   }
   function stop(person) {
@@ -215,7 +222,7 @@
     if (!tour.on) return;
     tour.on = false; touch.classList.remove("on", "follow");
     if (person) {
-      banner.classList.remove("show"); st.arrived = true; list();
+      island.classList.remove("expanded", "compact"); st.arrived = true; list();
       cap.innerHTML = "<b>Your turn.</b> Tap a mail, swipe one left, or write a reply. <button class=\"replay\" data-play>Play again</button>";
     }
   }

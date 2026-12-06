@@ -16,7 +16,6 @@
   box-shadow: inset 0 0 0 2px #333, 0 40px 80px rgba(0,0,0,.25);
 }
 .screen { position: relative; width: 100%; height: 100%; border-radius: 44px; overflow: hidden; background: var(--p-bg); color: var(--p-ink); }
-.island { position: absolute; top: 10px; left: 50%; width: 92px; height: 27px; margin-left: -46px; border-radius: 20px; background: #000; z-index: 20; }
 .status { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; justify-content: space-between; align-items: center; padding: 4px 30px 0 36px; font-weight: 650; font-size: 15px; z-index: 15; }
 .status i { width: 24px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; opacity: .9; position: relative; }
 .status i::after { content: ""; position: absolute; inset: 1.5px; background: currentColor; border-radius: 1px; }
@@ -26,7 +25,7 @@
 .phone-demo.open .view.msg { transform: none; }
 .phone-demo.open .view.list { transform: translateX(-28%); }
 .topbar { display: flex; justify-content: space-between; padding: 4px 16px; height: 44px; }
-.circle { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--p-glass); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.circle { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
 .list h4 { margin: 6px 18px 0; font-size: 32px; font-weight: 750; letter-spacing: -.02em; color: var(--p-ink); }
 .list .sub { margin: 0 18px 10px; font-size: 12.5px; color: var(--p-muted); }
 .pchips { display: flex; gap: 8px; padding: 0 18px 8px; }
@@ -57,7 +56,7 @@
 .pcode button { font: 650 12.5px -apple-system, system-ui; letter-spacing: 0; background: var(--p-ink); color: var(--p-on-ink); padding: 5px 12px; border-radius: 999px; }
 .pcode.copied button { background: var(--p-safe); color: var(--p-bg); }
 .bottombar { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; z-index: 4; }
-.psearch { flex: 1; height: 46px; border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 16px; color: var(--p-muted); background: var(--p-glass); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 6px 16px rgba(0,0,0,.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.psearch { flex: 1; height: 46px; border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 16px; color: var(--p-muted); }
 .bottombar .circle { width: 46px; height: 46px; }
 
 .msg .page2 { flex: 1; overflow: hidden; padding: 4px 20px 90px; }
@@ -74,7 +73,7 @@
 .mcode.copied button { background: var(--p-safe); color: var(--p-bg); }
 .msg p { margin: 0 0 10px; color: var(--p-body); font-size: 15px; }
 .mtools { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; justify-content: space-between; }
-.capsule { display: flex; gap: 2px; height: 46px; border-radius: 999px; padding: 0 6px; align-items: center; background: var(--p-glass); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 6px 16px rgba(0,0,0,.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.capsule { display: flex; gap: 2px; height: 46px; border-radius: 999px; padding: 0 6px; align-items: center; }
 .capsule button { width: 44px; height: 40px; display: grid; place-items: center; }
 .mtools .circle { width: 46px; height: 46px; }
 
@@ -93,7 +92,7 @@
 .quote { color: var(--p-muted); font-size: 13px; border-left: 2px solid var(--p-line); padding-left: 10px; }
 
 .ptoast { position: absolute; left: 14px; right: 14px; bottom: 84px; z-index: 9; height: 50px; border-radius: 999px; display: flex; align-items: center; gap: 10px; padding: 0 18px; overflow: hidden;
-  background: var(--p-glass); box-shadow: 0 0 0 .5px rgba(0,0,0,.14), 0 10px 24px rgba(0,0,0,.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+ 
   transform: translateY(30px); opacity: 0; pointer-events: none; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s; font-weight: 550; font-size: 14.5px; }
 .ptoast.show { transform: none; opacity: 1; pointer-events: auto; }
 .ptoast span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -101,18 +100,6 @@
 .ptoast i { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--p-safe); transform-origin: left; }
 .ptoast i.run { animation: drain var(--t, 5s) linear forwards; }
 
-.banner { position: absolute; left: 10px; right: 10px; top: 8px; z-index: 30; padding: 12px 14px; border-radius: 24px; color: #fff;
-  background: rgba(30,30,30,.78); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 10px 30px rgba(0,0,0,.3);
-  transform: translateY(-140%); transition: transform .5s cubic-bezier(.2,.9,.3,1.1); }
-.banner.show { transform: none; }
-.banner .bh { display: flex; align-items: center; gap: 7px; font-size: 11px; opacity: .7; letter-spacing: .03em; }
-.banner .bh img { width: 16px; height: 16px; border-radius: 4px; }
-.banner .bh em { margin-left: auto; font-style: normal; }
-.banner b { display: block; font-size: 14px; margin-top: 3px; }
-.banner .bc { font: 700 20px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .1em; margin: 2px 0 8px; }
-.banner .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.banner .ba button { padding: 7px; border-radius: 12px; background: rgba(255,255,255,.15); font-size: 13px; font-weight: 600; color: #fff; transition: background .2s; }
-.banner .ba button.done { background: rgba(74,222,128,.4); }
 
 .touch { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgba(120,120,120,.35); box-shadow: 0 0 0 2px rgba(255,255,255,.6); z-index: 40; pointer-events: none; opacity: 0; transition: transform .6s cubic-bezier(.45,.05,.25,1), opacity .25s; }
 .touch.on { opacity: 1; }
@@ -123,3 +110,62 @@
 .pcaption b { color: var(--ink); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { .phone-demo *, .phone-demo *::before, .phone-demo *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
+
+/* Liquid Glass: see-through, a little brighter and more colourful than what's behind,
+   light caught on the rim, and a soft give when pressed. */
+.glass {
+  position: relative; isolation: isolate;
+  background: linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,255,255,.28));
+  backdrop-filter: blur(10px) saturate(190%) brightness(1.06); -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.06);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255,255,255,.95), inset 0 -1px 1.5px rgba(255,255,255,.45),
+    inset 1px 0 1px rgba(255,255,255,.35), inset -1px 0 1px rgba(255,255,255,.35),
+    0 0 0 .5px rgba(0,0,0,.08), 0 8px 22px rgba(0,0,0,.12);
+  transition: transform .35s cubic-bezier(.3,1.6,.5,1), box-shadow .2s;
+}
+.glass::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(120% 80% at 25% 0%, rgba(255,255,255,.55), transparent 55%),
+              radial-gradient(80% 60% at 85% 110%, rgba(255,255,255,.25), transparent 60%);
+  mix-blend-mode: soft-light;
+}
+button.glass:active, .glass button:active { transform: scale(.92); }
+button.glass:active { transform: scale(1.08); }
+@media (prefers-color-scheme: dark) {
+  .glass {
+    background: linear-gradient(160deg, rgba(255,255,255,.17), rgba(255,255,255,.05));
+    backdrop-filter: blur(10px) saturate(180%) brightness(1.15); -webkit-backdrop-filter: blur(10px) saturate(180%) brightness(1.15);
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.42), inset 0 -1px 1px rgba(255,255,255,.14),
+      inset 1px 0 1px rgba(255,255,255,.12), inset -1px 0 1px rgba(255,255,255,.12),
+      0 0 0 .5px rgba(255,255,255,.06), 0 8px 22px rgba(0,0,0,.5);
+  }
+  .glass::after { background: radial-gradient(120% 80% at 25% 0%, rgba(255,255,255,.22), transparent 55%); mix-blend-mode: screen; }
+}
+
+/* The Dynamic Island, and the notification that grows out of it. */
+.island {
+  position: absolute; top: 11px; left: 50%; width: 96px; height: 28px; transform: translateX(-50%); z-index: 30;
+  border-radius: 20px; background: #000; color: #fff; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.07);
+  transition: width .55s cubic-bezier(.3,1.35,.45,1), height .55s cubic-bezier(.3,1.35,.45,1), border-radius .55s, top .55s;
+}
+.island.expanded { width: calc(100% - 18px); height: 152px; border-radius: 42px; top: 8px; box-shadow: 0 14px 30px rgba(0,0,0,.35); }
+.island.compact { width: 132px; height: 34px; top: 8px; }
+.status { transition: opacity .25s; }
+.screen:has(.island.expanded) .status, .screen:has(.island.compact) .status { opacity: 0; }
+.isl-full, .isl-mini { position: absolute; inset: 0; opacity: 0; transition: opacity .2s, transform .35s; pointer-events: none; }
+.isl-full { padding: 16px 18px; transform: scale(.85); transform-origin: top center; }
+.island.expanded .isl-full { opacity: 1; transform: none; transition-delay: .18s; pointer-events: auto; }
+.isl-mini { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.isl-mini em { margin-left: auto; font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; font-style: normal; color: #4ade80; letter-spacing: .06em; }
+.isl-check { width: 20px; height: 20px; border-radius: 50%; background: #4ade80; color: #052e16; display: grid; place-items: center; font-size: 12px; }
+.island.compact .isl-mini { opacity: 1; transition-delay: .2s; }
+.isl-full .bh { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; }
+.isl-full .bh img { width: 22px; height: 22px; border-radius: 6px; }
+.isl-full .bh em { margin-left: auto; font-style: normal; opacity: .55; font-weight: 500; }
+.isl-full .bc { font: 700 30px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .12em; margin: 8px 0 12px; color: #4ade80; }
+.isl-full .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.isl-full .ba button { height: 36px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 13.5px; font-weight: 600; transition: transform .2s, background .2s; }
+.isl-full .ba button:first-child { background: #fff; color: #000; }
+.isl-full .ba button:active { transform: scale(.94); }
