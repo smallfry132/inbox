@@ -138,11 +138,12 @@
   .wrap > nav { order: 0; }
   .wrap > .hero { order: 1; padding: 40px 0 8px; }
   .wrap > #iphone { order: 2; padding-top: 24px; }
-  .wrap > #features { order: 3; }
-  .wrap > #light { order: 4; }
-  .wrap > .privacy { order: 5; margin-top: 64px; }
-  .wrap > #build { order: 6; }
-  .wrap > footer { order: 7; margin-top: 72px; }
+  .wrap > #devices { order: 3; }
+  .wrap > #features { order: 4; }
+  .wrap > #light { order: 5; }
+  .wrap > .privacy { order: 6; margin-top: 64px; }
+  .wrap > #build { order: 7; }
+  .wrap > footer { order: 8; margin-top: 72px; }
   .wrap > .demo { display: none; }
   #iphone .phone-demo { order: -1; margin-bottom: 8px; }
   #iphone h2 { font-size: 28px; }
