@@ -74,7 +74,7 @@
   let mails, state;
   function reset() {
     mails = seed();
-    state = { sel: null, acct: "all", copied: false, images: false, added: new Set(), arrived: false, translated: {}, view: "mail" };
+    state = { sel: null, acct: "all", copied: false, images: false, added: new Set(), arrived: false, translated: {}, view: "mail", calMode: "week" };
   }
 
   const when = (min) => {
@@ -181,20 +181,66 @@
   const events = [
     { day: 0, from: 9.5, len: 0.5, title: "Standup" },
     { day: 1, from: 12.5, len: 1, title: "Lunch with Alma" },
-    { day: 2, from: 15, len: 1, title: "Design review" },
+    { day: 2, from: 15, len: 1, title: "Team sync" },
     { day: 3, from: 10, len: 1.5, title: "Studio visit", where: "Harbour Street", from_mail: "mara", who: "Mara's mail" },
     { day: 4, from: 20, len: 2, title: "Dinner at Lucía's", from_mail: "lucia", who: "Lucía's mail" },
     { day: 5, from: 19, len: 2, title: "Dinner at Priya's" },
   ];
+  const monthOnly = [
+    { day: -5, from: 16, len: 1, title: "Dentist" },
+    { day: 9, from: 15, len: 1, title: "Design review · Kenji" },
+    { day: 10, from: 7, len: 1, title: "Yoga" },
+    { day: 12, from: 19, len: 2, title: "Book club" },
+    { day: 17, from: 18, len: 3, title: "Christmas Eve" },
+  ];
+  const dateOf = (i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; };
   const H0 = 8, H1 = 23;
+  const fmtH = (h) => `${Math.floor(h)}:${h % 1 ? "30" : "00"}`;
+  const evLine = (e) => {
+    const ghost = e.from_mail && !state.added.has(e.from_mail);
+    return `<div class="agenda-ev${ghost ? " ghost" : ""}${e.from_mail && !ghost ? " new" : ""}"><time>${fmtH(e.from)}</time>
+      <div><b>${e.title}</b><small>${ghost ? `Suggested from ${e.who}` : e.where || `${fmtH(e.from + e.len)}`}</small></div>
+      ${ghost ? `<button data-add="${e.from_mail}">Add</button>` : ""}</div>`;
+  };
   function renderCal() {
     const cal = $(".cal");
+    const seg = `<div class="seg">${["next", "week", "month"].map((m) => `<button data-calmode="${m}" class="${state.calMode === m ? "on" : ""}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("")}</div>`;
+    if (state.calMode === "next") {
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const offset = Math.round((today - weekStart) / 864e5);
+      const list = [...events, ...monthOnly].filter((e) => e.day >= offset && e.day < offset + 14).sort((a, b) => a.day - b.day || a.from - b.from);
+      const byDay = {};
+      list.forEach((e) => (byDay[e.day] = byDay[e.day] || []).push(e));
+      cal.innerHTML = `<header><b>Next 14 days</b>${seg}</header>
+        <div class="agenda">${Object.keys(byDay).map(Number).sort((a, b) => a - b).map((d) => {
+          const date = dateOf(d), rel = d - offset;
+          const name = rel === 0 ? "Today" : rel === 1 ? "Tomorrow" : date.toLocaleDateString("en-US", { weekday: "long" });
+          return `<section><h6>${name} <span>${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></h6>${byDay[d].map(evLine).join("")}</section>`;
+        }).join("")}</div>`;
+      return;
+    }
+    if (state.calMode === "month") {
+      const mid = dateOf(3), first = new Date(mid.getFullYear(), mid.getMonth(), 1);
+      const gridStart = new Date(first); gridStart.setDate(1 - ((first.getDay() + 6) % 7));
+      const all = [...events, ...monthOnly];
+      const todayS = new Date().toDateString();
+      const cells = [...Array(42)].map((_, i) => {
+        const d = new Date(gridStart); d.setDate(gridStart.getDate() + i);
+        const idx = Math.round((d - weekStart) / 864e5);
+        const evs = all.filter((e) => e.day === idx && !(e.from_mail && !state.added.has(e.from_mail)));
+        return `<button class="mcell${d.getMonth() !== mid.getMonth() ? " out" : ""}${d.toDateString() === todayS ? " today" : ""}" data-week="${idx}">
+          <span>${d.getDate()}</span>${evs.map((e) => `<i class="${e.from_mail ? "new" : ""}">${e.title}</i>`).join("")}</button>`;
+      }).join("");
+      cal.innerHTML = `<header><b>${mid.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>${seg}</header>
+        <div class="mhead">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((n) => `<span>${n}</span>`).join("")}</div>
+        <div class="month">${cells}</div>`;
+      return;
+    }
     const days = [...Array(7)].map((_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
     const today = new Date().toDateString();
     const fmt = (h) => `${Math.floor(h)}:${h % 1 ? "30" : "00"}`;
     cal.innerHTML = `
-      <header><b>${weekStart.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>
-        <div class="seg"><span>Next</span><span class="on">Week</span><span>Month</span></div></header>
+      <header><b>${weekStart.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>${seg}</header>
       <div class="cal-days"><span></span>${days.map((d) => `<span class="${d.toDateString() === today ? "today" : ""}">${d.toLocaleDateString("en-US", { weekday: "short" })} <b>${d.getDate()}</b></span>`).join("")}</div>
       <div class="cal-grid" style="--rows:${H1 - H0}">
         <div class="hours">${[...Array(H1 - H0)].map((_, i) => `<span>${H0 + i}:00</span>`).join("")}</div>
@@ -260,6 +306,8 @@
     else if (t.dataset.images !== undefined) act.images();
     else if (t.dataset.date !== undefined) act.date();
     else if (t.dataset.folder) act.folder(t.dataset.folder);
+    else if (t.dataset.calmode) { state.calMode = t.dataset.calmode; renderCal(); }
+    else if (t.dataset.week !== undefined) { state.calMode = "week"; renderCal(); }
     else if (t.dataset.add) act.add(t.dataset.add);
     else if (t.dataset.translate !== undefined) act.translate();
     else if (t.dataset.signhint !== undefined) say("In the app, this opens the PDF to sign with your trackpad", 2600);
@@ -279,7 +327,7 @@
     ["New mail arrives.", "<b>A code arrives.</b> Inbox finds it on your Mac, nothing is sent anywhere.", async () => { act.arrive(); await wait(1400); await click('[data-id="gh"] [data-copy]', act.copy); }],
     ["Scams", "<b>Scams are called out.</b> It names who the mail really comes from.", async () => { await click('[data-id="scam"]', () => act.open("scam")); }],
     ["Trackers", "<b>Trackers stay blocked</b> until you say so.", async () => { await click('[data-id="fn"]', () => act.open("fn")); await wait(1700); await click("[data-images]", act.images); }],
-    ["Dates", "<b>Dates go to your calendar</b> in one click.", async () => { await click('[data-id="mara"]', () => act.open("mara")); await wait(1300); await click("[data-date]", act.date); await wait(1500); await click('[data-folder="cal"]', () => act.folder("cal")); await wait(800); }],
+    ["Dates", "<b>Dates go to your calendar</b> in one click.", async () => { await click('[data-id="mara"]', () => act.open("mara")); await wait(1300); await click("[data-date]", act.date); await wait(1500); await click('[data-folder="cal"]', () => { state.calMode = "week"; act.folder("cal"); }); await wait(800); }],
     ["Translate", "<b>Mail in another language?</b> Translated on your Mac, nothing sent anywhere.", async () => { await click('[data-folder="mail"]', () => act.folder("mail")); await wait(600); await click('[data-id="lucia"]', () => act.open("lucia")); await wait(1500); await click("[data-translate]", act.translate); }],
     ["Archive", "<b>Done with it?</b> Archive, and undo if you change your mind.", async () => { await click("[data-archive]", () => act.archive(false)); }],
   ];
