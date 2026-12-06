@@ -865,3 +865,13 @@
 "Scheduled mail is waiting" = "Eine geplante E-Mail wartet";
 "Open Inbox to send “%@”." = "Öffne Inbox, um „%@“ zu senden.";
 "There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "Es gibt keinen Inbox-Server, also sendet dieses iPhone die E-Mail: pünktlich, wenn iOS Inbox laufen lässt, sonst erinnert dich eine Mitteilung, Inbox zu öffnen.";
+"Week view" = "Wochenansicht";
+"Events outside these hours still show, as “↑ earlier” and “↓ later” at the top and bottom of their day." = "Termine außerhalb dieser Stunden bleiben sichtbar, als „↑ früher“ und „↓ später“ oben und unten an ihrem Tag.";
+"Day starts at" = "Tag beginnt um";
+"The first hour the week shows" = "Die erste Stunde, die die Woche zeigt";
+"Day ends at" = "Tag endet um";
+"The last hour it shows" = "Die letzte Stunde, die sie zeigt";
+"Show weekends" = "Wochenenden zeigen";
+"Saturday and Sunday in the week and month" = "Samstag und Sonntag in Woche und Monat";
+"%lld earlier" = "%lld früher";
+"%lld later" = "%lld später";

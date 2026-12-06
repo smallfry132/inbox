@@ -865,3 +865,13 @@
 "Scheduled mail is waiting" = "Thư hẹn giờ đang chờ";
 "Open Inbox to send “%@”." = "Mở Inbox để gửi “%@”.";
 "There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "Inbox không có máy chủ, nên iPhone này sẽ gửi thư: đúng giờ nếu iOS cho Inbox chạy, nếu không bạn sẽ nhận lời nhắc mở Inbox.";
+"Week view" = "Chế độ tuần";
+"Events outside these hours still show, as “↑ earlier” and “↓ later” at the top and bottom of their day." = "Sự kiện ngoài các giờ này vẫn hiện, dưới dạng “↑ sớm hơn” và “↓ muộn hơn” ở đầu và cuối ngày.";
+"Day starts at" = "Ngày bắt đầu lúc";
+"The first hour the week shows" = "Giờ đầu tiên tuần hiển thị";
+"Day ends at" = "Ngày kết thúc lúc";
+"The last hour it shows" = "Giờ cuối cùng hiển thị";
+"Show weekends" = "Hiện cuối tuần";
+"Saturday and Sunday in the week and month" = "Thứ Bảy và Chủ Nhật trong tuần và tháng";
+"%lld earlier" = "%lld sớm hơn";
+"%lld later" = "%lld muộn hơn";

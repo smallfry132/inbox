@@ -865,3 +865,13 @@
 "Scheduled mail is waiting" = "定时邮件正在等待";
 "Open Inbox to send “%@”." = "打开 Inbox 以发送“%@”。";
 "There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "Inbox 没有服务器，所以由这台 iPhone 发送：iOS 允许 Inbox 运行时准时发送，否则会提醒你打开 Inbox。";
+"Week view" = "周视图";
+"Events outside these hours still show, as “↑ earlier” and “↓ later” at the top and bottom of their day." = "这些时段以外的日程仍会显示，在当天顶部和底部标为“↑ 更早”和“↓ 更晚”。";
+"Day starts at" = "一天开始于";
+"The first hour the week shows" = "周视图显示的第一个小时";
+"Day ends at" = "一天结束于";
+"The last hour it shows" = "显示的最后一个小时";
+"Show weekends" = "显示周末";
+"Saturday and Sunday in the week and month" = "在周和月视图中显示周六和周日";
+"%lld earlier" = "更早 %lld 项";
+"%lld later" = "更晚 %lld 项";

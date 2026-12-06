@@ -865,3 +865,13 @@
 "Scheduled mail is waiting" = "Запланированное письмо ждёт отправки";
 "Open Inbox to send “%@”." = "Откройте Inbox, чтобы отправить «%@».";
 "There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "У Inbox нет сервера, поэтому письмо отправляет этот iPhone: вовремя, если iOS позволит Inbox работать, иначе придёт напоминание открыть Inbox.";
+"Week view" = "Вид недели";
+"Events outside these hours still show, as “↑ earlier” and “↓ later” at the top and bottom of their day." = "События вне этих часов не пропадают: они видны как «↑ раньше» и «↓ позже» вверху и внизу своего дня.";
+"Day starts at" = "День начинается в";
+"The first hour the week shows" = "Первый час, который показывает неделя";
+"Day ends at" = "День заканчивается в";
+"The last hour it shows" = "Последний показанный час";
+"Show weekends" = "Показывать выходные";
+"Saturday and Sunday in the week and month" = "Суббота и воскресенье в неделе и месяце";
+"%lld earlier" = "раньше: %lld";
+"%lld later" = "позже: %lld";

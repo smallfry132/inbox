@@ -148,12 +148,16 @@ struct WeekGrid: View {
     @Binding var selected: EKEvent?
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var hovered: String?
-    private let hour: CGFloat = 44
+    /// Settings › Calendar: the hours shown, and whether Saturday and Sunday are.
+    @AppStorage("calendarDayStart") private var dayStart = 0
+    @AppStorage("calendarDayEnd") private var dayEnd = 24
+    @AppStorage("calendarWeekends") private var weekends = true
     private let gutter: CGFloat = 54
     private var cal: Calendar { Calendar.current }
+    private var hours: WorkHours { WorkHours(start: dayStart, end: dayEnd) }
 
     var body: some View {
-        let days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+        let days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }.filter { weekends || !cal.isDateInWeekend($0) }
         let end = cal.date(byAdding: .day, value: 7, to: start)!
         let all = model.events(from: start, to: end)
         let allDay = all.filter { $0.isAllDay }
@@ -198,12 +202,15 @@ struct WeekGrid: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Divider().overlay(Palette.hairline)
+            // A short day fills the space; the whole day keeps 44 points an hour and scrolls.
+            GeometryReader { g in
+            let hour = max(44, (g.size.height - 2) / CGFloat(hours.count))
             ScrollViewReader { proxy in
                 ScrollView {
                     HStack(alignment: .top, spacing: 0) {
                         VStack(spacing: 0) {
-                            ForEach(0..<24, id: \.self) { h in
-                                Text(h == 0 ? "" : cal.date(bySettingHour: h, minute: 0, second: 0, of: start)!.formatted(.dateTime.hour()))
+                            ForEach(hours.start..<hours.end, id: \.self) { h in
+                                Text(h == hours.start ? "" : cal.date(bySettingHour: h, minute: 0, second: 0, of: start)!.formatted(.dateTime.hour()))
                                     .font(size: 9.5).foregroundStyle(Palette.muted).lineLimit(1).fixedSize()
                                     .frame(width: gutter - 6, height: hour, alignment: .topTrailing)
                                     .offset(y: -6)
@@ -212,23 +219,29 @@ struct WeekGrid: View {
                         }
                         .padding(.trailing, 6)
                         ForEach(days, id: \.self) { day in
-                            dayColumn(day, events: timed.filter { Self.touches($0, day) })
+                            dayColumn(day, events: timed.filter { Self.touches($0, day) }, hour: hour)
                         }
                     }
                 }
-                .onAppear { proxy.scrollTo(7, anchor: .top) }
+                .onAppear { proxy.scrollTo(hours.start == 0 ? 7 : hours.start, anchor: .top) }
+            }
             }
         }
     }
 
-    private func dayColumn(_ day: Date, events: [EKEvent]) -> some View {
-        let dayStart = cal.startOfDay(for: day), dayEnd = cal.date(byAdding: .day, value: 1, to: dayStart)!
-        let places = DayLayout.columns(events.map { (start: $0.startDate, end: $0.endDate) })
+    private func dayColumn(_ day: Date, events all: [EKEvent], hour: CGFloat) -> some View {
+        let midnight = cal.startOfDay(for: day)
+        let dayStart = cal.date(byAdding: .hour, value: hours.start, to: midnight)!, dayEnd = cal.date(byAdding: .hour, value: hours.end, to: midnight)!
+        // Outside the hours shown: counted at the edge, a click away, never hidden.
+        let sides = all.map { hours.side(of: (start: $0.startDate, end: $0.endDate), day: midnight, calendar: cal) }
+        let earlier = zip(all, sides).filter { $1 == .before }.map(\.0), later = zip(all, sides).filter { $1 == .after }.map(\.0)
+        let events = zip(all, sides).filter { $1 == .inside }.map(\.0)
+        let places = DayLayout.columns(events.map { (start: max($0.startDate, dayStart), end: min($0.endDate, dayEnd)) })
         let placed = zip(events, places).map { (event: $0, column: $1.column, of: $1.of) }
         return GeometryReader { g in
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
-                    ForEach(0..<24, id: \.self) { _ in
+                    ForEach(0..<hours.count, id: \.self) { _ in
                         Rectangle().fill(Palette.hairline).frame(height: 1).frame(maxHeight: .infinity, alignment: .top)
                     }
                 }
@@ -242,7 +255,14 @@ struct WeekGrid: View {
                         .frame(width: w - 2, height: h - 2, alignment: .topLeading)
                         .offset(x: 2 + CGFloat(p.column) * w, y: y + 1)
                 }
-                if cal.isDateInToday(day) {
+                if let first = earlier.first {
+                    edge("↑ " + String(format: "%lld earlier".ui, earlier.count), first).frame(maxWidth: .infinity, alignment: .top)
+                }
+                if let first = later.first {
+                    edge("↓ " + String(format: "%lld later".ui, later.count), first)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+                if cal.isDateInToday(day), Date() >= dayStart, Date() < dayEnd {
                     let y = Date().timeIntervalSince(dayStart) / 3600 * hour
                     HStack(spacing: 0) {
                         Circle().fill(Palette.unsafe).frame(width: 8, height: 8)
@@ -254,8 +274,18 @@ struct WeekGrid: View {
                 }
             }
         }
-        .frame(height: hour * 24)
+        .frame(height: hour * CGFloat(hours.count))
         .frame(maxWidth: .infinity)
+    }
+
+    /// "↑ 2 earlier": the first of them opens in the panel.
+    private func edge(_ text: String, _ first: EKEvent) -> some View {
+        Button { withAnimation(Motion.quick(reduce)) { selected = first } } label: {
+            Text(text).font(size: 10, weight: .medium).foregroundStyle(Palette.muted)
+                .padding(.horizontal, 6).frame(height: 16).background(Palette.hover, in: Capsule())
+        }
+        .buttonStyle(.plain).padding(2)
+        .help((first.title ?? "") + ", " + first.startDate.formatted(date: .omitted, time: .shortened))
     }
 
     /// An event as a coloured block; click for its details.
@@ -302,16 +332,18 @@ struct MonthGrid: View {
     @State private var hoveredDay: Date?
     /// Double-click on a day: its week.
     var open: (Date) -> Void
+    @AppStorage("calendarWeekends") private var weekends = true
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
         let first = cal.dateInterval(of: .month, for: month)!.start
         let gridStart = cal.dateInterval(of: .weekOfYear, for: first)!.start
-        let days = (0..<42).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }
+        let days = (0..<42).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }.filter { weekends || !cal.isDateInWeekend($0) }
+        let perWeek = days.count / 6
         let all = model.events(from: gridStart, to: cal.date(byAdding: .day, value: 42, to: gridStart)!)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                ForEach(days.prefix(7), id: \.self) { d in
+                ForEach(days.prefix(perWeek), id: \.self) { d in
                     Text(d.formatted(.dateTime.weekday(.abbreviated))).font(size: 11.5).foregroundStyle(Palette.muted)
                         .frame(maxWidth: .infinity)
                 }
@@ -320,7 +352,7 @@ struct MonthGrid: View {
             VStack(spacing: 0) {
                 ForEach(0..<6, id: \.self) { week in
                     HStack(spacing: 0) {
-                        ForEach(days[(week * 7)..<(week * 7 + 7)], id: \.self) { day in
+                        ForEach(days[(week * perWeek)..<(week * perWeek + perWeek)], id: \.self) { day in
                             cell(day, inMonth: cal.isDate(day, equalTo: month, toGranularity: .month),
                                  events: all.filter { WeekGrid.touches($0, day) })
                         }

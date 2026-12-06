@@ -771,6 +771,9 @@ struct CalendarPane: View {
     @AppStorage("answerInvites") private var answerInvites = true
     @AppStorage("eventAlert") private var eventAlert = true
     @AppStorage("showCalendar") private var showCalendar = true
+    @AppStorage("calendarDayStart") private var dayStart = 0
+    @AppStorage("calendarDayEnd") private var dayEnd = 24
+    @AppStorage("calendarWeekends") private var weekends = true
     private let access = EKEventStore.authorizationStatus(for: .event)
 
     var body: some View {
@@ -783,6 +786,23 @@ struct CalendarPane: View {
                           detail: "Accept, Maybe, Decline without opening Calendar", isOn: $answerInvites)
                 ToggleRow(icon: "alarm", title: "Alert 15 minutes before", detail: "The starting choice for events you add from mail", isOn: $eventAlert)
             }
+            SettingGroup(title: "Week view",
+                         footer: "Events outside these hours still show, as “↑ earlier” and “↓ later” at the top and bottom of their day.") {
+                SettingRow(icon: "sunrise", title: "Day starts at", detail: "The first hour the week shows", top: false) {
+                    Picker("", selection: $dayStart) {
+                        ForEach(0..<23, id: \.self) { Text(Self.hour($0)).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                    .onChange(of: dayStart) { _, new in if dayEnd <= new { dayEnd = new + 1 } }
+                }
+                SettingRow(icon: "sunset", title: "Day ends at", detail: "The last hour it shows") {
+                    Picker("", selection: $dayEnd) {
+                        ForEach((dayStart + 1)...24, id: \.self) { Text(Self.hour($0)).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                ToggleRow(icon: "calendar.day.timeline.left", title: "Show weekends", detail: "Saturday and Sunday in the week and month", isOn: $weekends)
+            }
             SettingGroup(title: "Your calendars",
                          footer: "Calendars come from Apple Calendar: add an iCloud, Google or Exchange account there and it shows here. Adding a date from a mail only needs permission to add, never to read.") {
                 ToggleRow(icon: "sidebar.left", title: "Calendar page", detail: "Your calendars and the next 30 days, in the sidebar", isOn: $showCalendar, top: false)
@@ -793,6 +813,11 @@ struct CalendarPane: View {
                 }
             }
         }
+    }
+
+    /// "08:00", "24:00": as the system writes hours, with midnight at the end of the day.
+    static func hour(_ h: Int) -> String {
+        h == 24 ? "24:00" : Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date())!.formatted(date: .omitted, time: .shortened)
     }
 
     static func describe(_ s: EKAuthorizationStatus) -> String {
