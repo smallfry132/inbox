@@ -1,6 +1,6 @@
 # Inbox
 
-A quiet, private mail app for the Mac, and later the iPhone, iPad and Apple Watch.
+A minimal, fast mail app for the Mac and iPhone, and later the iPad and Apple Watch.
 Native SwiftUI, designed after [Search](https://github.com/driceroland/Search). Product page: [inbox-rosy-nine.vercel.app](https://inbox-rosy-nine.vercel.app)
 
 ![All inboxes, a sign-in code found in the mail, copied with one click](docs/screenshots/mac-code.png)
@@ -10,7 +10,7 @@ Native SwiftUI, designed after [Search](https://github.com/driceroland/Search). 
 - **Sign-in codes, found on the device.** A Copy button next to the code, and the clipboard forgets it after 90 seconds.
 - **Mail can't watch you read.** Scripts off, web images and tracking pixels blocked until you say so, links cleaned of tracking.
 - **Scams called out.** "Verified" names the domain that was checked; a sender posing as a bank or a shop gets a warning instead.
-- **Everything else you'd expect, kept quiet.** Drafts, undo send, snooze, rules, a screener for new senders, a calendar, PDFs you can sign and send back, ⌘K for everything, in English, German, Russian, Vietnamese and Chinese.
+- **Everything else you'd expect, kept minimal.** Drafts, undo send, snooze, rules, a screener for new senders, a calendar, PDFs you can sign and send back, ⌘K for everything, in English, German, Russian, Vietnamese and Chinese.
 
 | | |
 |---|---|
