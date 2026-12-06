@@ -5,13 +5,16 @@ import InboxCore
 /// archive or mark read, codes copied right from the list.
 struct MailList: View {
     @Environment(PhoneStore.self) private var store
+    /// iPad: the mail chosen here opens beside the list; on iPhone a tap pushes it.
+    var selection: Binding<String?>? = nil
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
     var body: some View {
         @Bindable var store = store
         List {
-            if store.accounts.count > 1 {
+            // On iPad the sidebar picks the account.
+            if selection == nil, store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             }
             if !store.scheduled.isEmpty {
@@ -22,11 +25,21 @@ struct MailList: View {
                     .font(.footnote).foregroundStyle(.red)
             }
             ForEach(store.visible) { m in
-                NavigationLink(value: m.id) {
-                    MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
-                            code: store.code(for: m)) { store.copy($0) }
+                let row = MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
+                                  code: store.code(for: m)) { store.copy($0) }
+                Group {
+                    if let selection {
+                        // The chosen mail on a light grey with its text as it is, as on the Mac
+                        // (the list's own selection turns the text white on the tint).
+                        Button { selection.wrappedValue = m.id } label: { row.contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selection.wrappedValue == m.id ? .isSelected : [])
+                            .listRowBackground(selection.wrappedValue == m.id
+                                ? RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.chip).padding(.horizontal, 6) : nil)
+                    } else {
+                        NavigationLink(value: m.id) { row }.navigationLinkIndicatorVisibility(.hidden)
+                    }
                 }
-                .navigationLinkIndicatorVisibility(.hidden)
                 .listRowSeparatorTint(Ink.hairline)
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.ink)

@@ -85,7 +85,8 @@ the parts that aren't UI.
 - [x] Send Later: quick choices or a date and time, a list of scheduled mail, background send with a reminder if iOS doesn't wake Inbox
 - [x] App icon on the Home Screen (the Mac's Icon Composer file) and a picker: Default, Ink, Green [i5]
 - [x] Step 5: Mail, Calendar and Codes tabs; the week with your other time zones [i7], dates from mail into the calendar [i8], events with Join and Apple's editor [i9], calendars shown and their colours [i10]
-- Next: iPad [p1], new mail through the Mac (CloudKit push) [i4], swipe actions settings [i12]
+- [x] iPad: the Mac's layout, a sidebar with all inboxes, each account, Calendar and Codes; list and open mail side by side [p1]
+- Next: swipe actions settings [i12], new mail through the Mac (CloudKit push) [i4]
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
 - iCloud sync of settings (CloudKit, end to end encrypted)
 - New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]

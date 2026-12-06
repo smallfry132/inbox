@@ -40,6 +40,7 @@ extension String {
 
 struct RootView: View {
     @Environment(PhoneStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var adding = false
     @State private var path: [String] = []
     /// i7 · Mail, Calendar, Codes. `-calendar` starts on the calendar, for screenshots.
@@ -50,6 +51,8 @@ struct RootView: View {
         Group {
             if store.accounts.isEmpty {
                 Welcome { adding = true }
+            } else if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular {
+                IPadRoot()
             } else {
                 TabView(selection: $tab) {
                     SwiftUI.Tab("Mail".ui, systemImage: "tray", value: Tab.mail) {

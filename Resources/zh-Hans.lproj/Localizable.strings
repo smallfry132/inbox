@@ -908,3 +908,4 @@
 "Time zones" = "时区";
 "via Hide My Email" = "经由“隐藏邮件地址”";
 "iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden." = "iCloud 将这封来自 %@ 的邮件转发到了你的隐藏地址。回复会按原路返回，你的地址保持隐藏。";
+"No mail selected" = "未选择邮件";

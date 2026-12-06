@@ -908,3 +908,4 @@
 "Time zones" = "Часовые пояса";
 "via Hide My Email" = "через «Скрыть e-mail»";
 "iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden." = "iCloud переслал это письмо от %@ на ваш скрытый адрес. Ответы идут тем же путём, ваш адрес остаётся скрытым.";
+"No mail selected" = "Письмо не выбрано";
