@@ -11,12 +11,12 @@
 }
 .phone-demo button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .phone-demo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* iPhone 17 Pro: a 402 × 874-point screen, drawn at that size and shown at 70%,
+/* iPhone 17 Pro: a 402 × 874-point screen, drawn at that size and shown at 82%,
    so the app takes the room on it that it does on the real one. */
-.device-box { width: 297px; height: 627px; }
+.device-box { width: 348px; height: 735px; }
 .device {
   position: relative; width: 424px; height: 896px; border-radius: 68px; padding: 11px; background: #0c0c0c;
-  transform: scale(.7); transform-origin: 0 0;
+  transform: scale(.82); transform-origin: 0 0;
   box-shadow: inset 0 0 0 2px #c9c9ce, 0 40px 80px rgba(0,0,0,.2);
 }
 @media (prefers-color-scheme: dark) { .device { box-shadow: inset 0 0 0 2px #3a3a3a, 0 40px 80px rgba(0,0,0,.3); } }
