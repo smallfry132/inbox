@@ -801,6 +801,8 @@ struct CodeChip: View {
 // MARK: Message
 
 struct MessageView: View {
+    /// The reader's visible height: a long HTML mail is at most this tall and scrolls inside.
+    @State private var readerHeight: CGFloat = 0
     @Environment(MailStore.self) private var store
     @AppStorage("findDates") private var findDates = true
     @AppStorage("answerInvites") private var answerInvites = true
@@ -987,6 +989,8 @@ struct MessageView: View {
                 .padding(.vertical, 36)
                 .frame(maxWidth: .infinity)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { readerHeight = $0 }
+            .environment(\.readerHeight, readerHeight)
         } else {
             Text("No message selected")
                 .font(size: 13).foregroundStyle(Palette.muted)
@@ -1023,6 +1027,7 @@ struct MailHTMLBody: View {
     let id: String
     let html: String
     @State private var height: CGFloat = 40
+    @Environment(\.readerHeight) private var readerHeight
 
     var body: some View {
         let allowed = alwaysLoad || store.remoteAllowed.contains(id)
@@ -1043,8 +1048,9 @@ struct MailHTMLBody: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
+            // At most as tall as the reader: a longer mail scrolls inside (see HTMLView).
             HTMLView(html: html, allowRemote: allowed, height: $height)
-                .frame(height: height)
+                .frame(height: readerHeight > 0 ? min(height, max(200, readerHeight - 40)) : height)
                 .padding(16)
                 .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }

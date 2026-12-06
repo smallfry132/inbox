@@ -2,8 +2,11 @@ import SwiftUI
 import WebKit
 import InboxCore
 
-/// A mail's HTML in WebKit, sized to its content so the whole message
-/// scrolls as one. JavaScript off; what may load is set by MailHTML's policy.
+/// A mail's HTML in WebKit. A mail shorter than the reader is sized to its content; a longer one
+/// is as tall as the reader and scrolls inside, handing the scroll to the reader at either end
+/// (PassThroughWebView), so header and mail still scroll as one. Sized to the full height, WebKit
+/// painted the whole mail: a long newsletter took 700 MB instead of 60.
+/// JavaScript off; what may load is set by MailHTML's policy.
 /// Clicked links open in the default browser, never inside Inbox.
 struct HTMLView: NSViewRepresentable {
     let html: String
@@ -17,10 +20,16 @@ struct HTMLView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
+        // Where the mail is scrolled, from Inbox's own script in its own world (the mail's scripts stay off),
+        // and no bounce at its edges, so the reader can take over there.
+        config.userContentController.addUserScript(WKUserScript(source: Self.scrollReport, injectionTime: .atDocumentEnd,
+                                                                forMainFrameOnly: true, in: .defaultClient))
+        config.userContentController.add(context.coordinator, contentWorld: .defaultClient, name: "inboxScroll")
         // No cookies or caches shared between mails or kept after quitting.
         config.websiteDataStore = .nonPersistent()
         let view = PassThroughWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
+        context.coordinator.view = view
         view.onWidthChange = { [weak coordinator = context.coordinator, weak view] in
             if let view { coordinator?.measure(view) }
         }
@@ -42,9 +51,28 @@ struct HTMLView: NSViewRepresentable {
         view.loadHTMLString(document, baseURL: nil)
     }
 
-    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
+    static let scrollReport = """
+    (function () {
+      document.documentElement.style.overscrollBehavior = 'none';
+      function post() {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        window.webkit.messageHandlers.inboxScroll.postMessage([window.scrollY, Math.max(0, max)]);
+      }
+      window.addEventListener('scroll', post, { passive: true });
+      window.addEventListener('resize', post);
+      post();
+    })()
+    """
+
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         @Binding var height: CGFloat
         var loaded: String?
+        weak var view: PassThroughWebView?
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let pair = message.body as? [NSNumber], pair.count == 2 else { return }
+            view?.inner = (CGFloat(truncating: pair[0]), CGFloat(truncating: pair[1]))
+        }
 
         init(height: Binding<CGFloat>) { _height = height }
 
@@ -94,11 +122,14 @@ struct HTMLView: NSViewRepresentable {
     }
 }
 
-/// Lets the scroll wheel reach the SwiftUI ScrollView around the message,
-/// since the web view is sized to fit and has nothing of its own to scroll.
+/// Shares the scroll wheel with the reader's ScrollView: the reader moves until the mail's top
+/// reaches the top, then the mail scrolls inside to its end, then the reader again (attachments,
+/// the conversation); upwards the same in reverse. A mail that fits has nothing of its own to scroll.
 final class PassThroughWebView: WKWebView {
     /// Text reflows when the window is resized, and the height with it.
     var onWidthChange: (() -> Void)?
+    /// The mail's own scroll position and how far it can go, as its page reports them.
+    var inner: (y: CGFloat, max: CGFloat) = (0, 0)
 
     override func setFrameSize(_ newSize: NSSize) {
         let widthChanged = newSize.width != frame.width
@@ -107,6 +138,21 @@ final class PassThroughWebView: WKWebView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        nextResponder?.scrollWheel(with: event)
+        if mailTakes(event) { super.scrollWheel(with: event) } else { nextResponder?.scrollWheel(with: event) }
     }
+
+    /// Whether this step of the scroll belongs to the mail rather than the reader (ScrollHandoff).
+    private func mailTakes(_ event: NSEvent) -> Bool {
+        guard let clip = enclosingScrollView?.contentView else { return false }
+        let r = convert(bounds, to: clip), seen = clip.bounds, flipped = clip.isFlipped
+        return ScrollHandoff.mailTakes(deltaY: event.scrollingDeltaY,
+                                       topBelow: flipped ? r.minY - seen.minY : seen.maxY - r.maxY,
+                                       bottomAbove: flipped ? seen.maxY - r.maxY : r.minY - seen.minY,
+                                       innerY: inner.y, innerMax: inner.max)
+    }
+}
+
+extension EnvironmentValues {
+    /// The reader's visible height, for MailHTMLBody (0 until known).
+    @Entry var readerHeight: CGFloat = 0
 }

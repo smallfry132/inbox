@@ -28,6 +28,11 @@ extension MailStore {
                                    messageID: "<demo\(uid)@example.com>")
             db.upsert([m])
             db.saveBody(MIME.Body(text: text, html: html, attachments: files, auth: auth), for: m)
+            // INBOX_DEMO_SELECT=<part of a subject>: opens that mail at launch, for screenshots and checks.
+            if let pick = ProcessInfo.processInfo.environment["INBOX_DEMO_SELECT"], subject.localizedCaseInsensitiveContains(pick) {
+                let pick = m.id
+                Task { @MainActor in try? await Task.sleep(for: .milliseconds(400)); await self.open(pick) }
+            }
         }
         mail(gmail, "GitHub", "noreply@github.com", "[GitHub] Your sign-in code", minutes: 2, seen: false,
              "Here is your GitHub sign-in code:\n\n482913\n\nIt expires in 10 minutes. If you didn't try to sign in, you can ignore this mail.",
@@ -49,6 +54,13 @@ extension MailStore {
              <ol style="font-size:16px;line-height:1.8"><li>Check mail at set times.</li><li>Archive, don't delete.</li>
              <li>Leave one list a week.</li><li>Keep replies short.</li><li>Notifications for people only.</li></ol></div>
              """, auth: verified)
+        // A long newsletter: for how a mail much taller than the window scrolls and what it costs.
+        let sections = (1...40).map { i in
+            "<h2 style=\"font-size:20px\">\(i). A slower inbox, week \(i)</h2><div style=\"height:180px;border-radius:12px;background:linear-gradient(135deg,hsl(\((i * 37) % 360),45%,78%),hsl(\((i * 37 + 80) % 360),45%,62%))\"></div><p style=\"font-size:16px;line-height:1.6\">Notes on reading less and answering better: batch the small replies, leave the long ones for the morning, and let newsletters wait for the weekend.</p>"
+        }.joined()
+        mail(gmail, "The Long Read", "weekly@longread.example", "The Long Read: forty weeks of a calmer inbox", minutes: 200,
+             "Forty weeks of a calmer inbox.",
+             html: "<div style=\"font-family:-apple-system,Helvetica;max-width:600px;margin:24px auto;color:#222\">\(sections)</div>")
         mail(icloud, "Priya Natarajan", "priya.n@example.net", "Dinner on Saturday?", minutes: 60 * 5, flagged: true,
              "We're having a small dinner on Saturday around 7. Would love for you to come. Bring nothing but yourself!")
         mail(gmail, "Lumen Bank", "service@lumenbank.example", "Your December statement is ready", minutes: 60 * 20,
