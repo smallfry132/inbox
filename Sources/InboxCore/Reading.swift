@@ -53,6 +53,11 @@ public enum MailAuth {
            dmarcFrom == real.split(separator: "@").last.map(String.init) {
             return Result(verdict: .verified, reasons: [], relayedFrom: real)
         }
+        // Sign in with Apple's Hide My Email: really from Apple's relay (DMARC for its domain), which
+        // only passes on mail from senders the app registered with Apple; the sender is in the address.
+        if dmarc == "pass", dmarcFrom == appleRelay, let real = appleRelaySender(raw) {
+            return Result(verdict: .verified, reasons: [], relayedFrom: real)
+        }
         var reasons: [String] = []
         if let dmarc, dmarc != "pass" { reasons.append("The sender's domain policy (DMARC) says \(dmarc).") }
         if let dkim, dkim != "pass" { reasons.append("The signature (DKIM) is \(dkim).") }
@@ -79,6 +84,28 @@ public enum MailAuth {
         let spelled = real.replacingOccurrences(of: "@", with: "_at_").replacingOccurrences(of: ".", with: "_")
         guard address.hasSuffix("@icloud.com"), address.hasPrefix(spelled + "_") else { return nil }
         return real
+    }
+
+    static let appleRelay = "privaterelay.appleid.com"
+
+    /// The sender a Sign in with Apple relay address spells:
+    /// info_at_jobagent_stepstone_de_<your relay id>_<tag>@privaterelay.appleid.com → info@jobagent.stepstone.de.
+    /// Only when the id in it is the one in To (your relay address), so the cut is never a guess.
+    static func appleRelaySender(_ raw: Data) -> String? {
+        func address(_ header: String) -> String {
+            (header.range(of: #"<([^>]+)>"#, options: .regularExpression).map { String(header[$0].dropFirst().dropLast()) } ?? header)
+                .trimmingCharacters(in: .whitespaces).lowercased()
+        }
+        guard let from = headers(raw, named: "from").first.map(address), from.hasSuffix("@" + appleRelay),
+              let to = headers(raw, named: "to").first.map(address), to.hasSuffix("@" + appleRelay) else { return nil }
+        let local = String(from.dropLast(appleRelay.count + 1)), id = String(to.dropLast(appleRelay.count + 1))
+        guard !id.isEmpty, let cut = local.range(of: "_" + id + "_", options: .backwards),
+              local[cut.upperBound...].range(of: #"^[a-z0-9]{4,}$"#, options: .regularExpression) != nil else { return nil }
+        let spelled = String(local[..<cut.lowerBound])
+        guard let at = spelled.range(of: "_at_", options: .backwards) else { return nil }
+        let user = spelled[..<at.lowerBound], domain = spelled[at.upperBound...].replacingOccurrences(of: "_", with: ".")
+        guard !user.isEmpty, domain.range(of: #"^[a-z0-9-]+(\.[a-z0-9-]+)+$"#, options: .regularExpression) != nil else { return nil }
+        return "\(user)@\(domain)"
     }
 
     /// "dkim-verifier.icloud.com; dkim=…" → "dkim-verifier.icloud.com".

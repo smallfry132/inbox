@@ -62,4 +62,33 @@ struct HideMyEmailTests {
         let gmail = "Authentication-Results: mx.google.com; dkim=pass header.i=@github.com; spf=pass; dmarc=pass header.from=github.com"
         #expect(MailAuth.check(mail(gmail, from: "<noreply@github.com>", hme: nil)).verdict == .verified)
     }
+
+    // Sign in with Apple: the sender spelled in the relay address, Apple's relay vouching for its own domain.
+    static let relay = """
+    Authentication-Results: bimi.icloud.com; bimi=none
+    Authentication-Results: arc.icloud.com; arc=none
+    Authentication-Results: dmarc.icloud.com; dmarc=pass header.from=privaterelay.appleid.com
+    Authentication-Results: dkim-verifier.icloud.com; dkim=pass header.d=privaterelay.appleid.com
+    Authentication-Results: spf.icloud.com; spf=pass smtp.mailfrom=privaterelay.bounce.c8pfdnb7d5@privaterelay.appleid.com
+    To: c8pfdnb7d5@privaterelay.appleid.com
+    """
+
+    @Test func signInWithAppleShowsTheRealSender() {
+        let r = MailAuth.check(mail(Self.relay, from: "\"Lisa Stein von Stepstone\" <info_at_jobagent_stepstone_de_c8pfdnb7d5_c6f02cc8@privaterelay.appleid.com>", hme: nil))
+        #expect(r.verdict == .verified)
+        #expect(r.relayedFrom == "info@jobagent.stepstone.de")
+    }
+
+    @Test func signInWithAppleNeedsYourRelayID() {
+        // The id in the sender's address isn't yours: no guessing where the sender ends.
+        let r = MailAuth.check(mail(Self.relay, from: "<info_at_stepstone_de_zz99yy_c6f02cc8@privaterelay.appleid.com>", hme: nil))
+        #expect(r.relayedFrom == nil)
+    }
+
+    @Test func signInWithAppleNeedsApplesCheck() {
+        let forged = Self.relay.replacingOccurrences(of: "dmarc=pass header.from=privaterelay.appleid.com", with: "dmarc=fail header.from=privaterelay.appleid.com")
+        let r = MailAuth.check(mail(forged, from: "<service_at_bank_example_c8pfdnb7d5_c6f02cc8@privaterelay.appleid.com>", hme: nil))
+        // Without Apple's DMARC pass, nothing is read out of the address.
+        #expect(r.relayedFrom == nil)
+    }
 }

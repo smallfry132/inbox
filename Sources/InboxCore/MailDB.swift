@@ -300,6 +300,16 @@ public final class MailDB {
         run("DELETE FROM body WHERE account = ? AND (auth IS NULL OR auth NOT LIKE '%verdict%')", account)
     }
 
+    /// Kept bodies of mail from Sign in with Apple's relay: fetched again when next opened, so the
+    /// real sender is read from the headers.
+    public func forgetAppleRelayBodies() {
+        run("""
+            DELETE FROM body WHERE EXISTS (SELECT 1 FROM message WHERE message.account = body.account
+              AND message.mailbox = body.mailbox AND message.uid = body.uid
+              AND message.from_email LIKE '%@privaterelay.appleid.com')
+            """)
+    }
+
     public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
         query("SELECT text, html, attachments, auth, calendar, unsubscribe FROM body WHERE account = ? AND mailbox = ? AND uid = ?",

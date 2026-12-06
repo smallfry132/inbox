@@ -71,6 +71,11 @@ final class MailStore {
             for a in accounts where a.provider == .icloud { db.forgetUncheckedBodies(account: a.id) }
             UserDefaults.standard.set(true, forKey: "recheckedICloudAuth")
         }
+        // Once: mail from Sign in with Apple's relay, checked again to show who really sent it.
+        if !Self.demo, !UserDefaults.standard.bool(forKey: "recheckedAppleRelay") {
+            db.forgetAppleRelayBodies()
+            UserDefaults.standard.set(true, forKey: "recheckedAppleRelay")
+        }
         // What was there last time, before any network: the list shows at once.
         reloadMessages()
         outbox = db.outbox()
