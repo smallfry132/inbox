@@ -14,6 +14,8 @@ struct MessageView: View {
     /// Settings › Opening mail; or "Load images" for this one mail.
     @AppStorage("loadRemoteImages") private var remoteAlways = false
     @State private var remoteHere = false
+    /// i8 · A date found in the mail, being added to the calendar.
+    @State private var adding: AddEventSheet.Proposal?
 
     private var thread: [MessageSummary] { store.conversation(of: message) }
 
@@ -42,6 +44,9 @@ struct MessageView: View {
                         .background(Ink.chip, in: Capsule())
                 }
                 if let code = store.code(for: message) { codeCard(code) }
+                if let body = store.bodies[message.id], let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil).first {
+                    dateCard(found)
+                }
                 if let body = store.bodies[message.id] {
                     if let html = body.html {
                         if !remoteAlways, !remoteHere, MailHTML.hasRemoteContent(html) {
@@ -71,6 +76,8 @@ struct MessageView: View {
             .padding(.horizontal, 20).padding(.bottom, 24)
         }
         .navigationBarTitleDisplayMode(.inline)
+        // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
+        .toolbar(.hidden, for: .tabBar)
         .task { await store.open(message) }
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
@@ -144,6 +151,33 @@ struct MessageView: View {
             }
         }
     }
+
+    /// "A date in this mail · Wed 17 Dec, 15:00" → Add to Calendar.
+    private func dateCard(_ found: FoundDate) -> some View {
+        Button {
+            let first = message.from.name.split(separator: " ").first.map(String.init) ?? message.from.email
+            adding = AddEventSheet.Proposal(title: message.subject, start: found.start, allDay: found.allDay, zone: found.zone,
+                                            sender: String(format: "%@'s mail".ui, first))
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
+                Text("A date in this mail".ui).font(.system(size: 14)).foregroundStyle(Ink.muted).lineLimit(1)
+                Spacer(minLength: 6)
+                Text(found.allDay ? found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                     : found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 12).frame(height: 30).background(Ink.ground, in: Capsule())
+            }
+            .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
+            .background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(format: "Add to Calendar: %@".ui, found.text))
+        .sheet(item: Binding(get: { adding.map(ProposalBox.init) }, set: { adding = $0?.proposal })) { AddEventSheet(proposal: $0.proposal) }
+    }
+
+    private struct ProposalBox: Identifiable { let proposal: AddEventSheet.Proposal; var id: Date { proposal.start } }
 
     private func codeCard(_ code: String) -> some View {
         VStack(spacing: 12) {

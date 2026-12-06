@@ -1,0 +1,187 @@
+import Foundation
+import EventKit
+import UIKit
+import InboxCore
+
+/// The iPhone's calendar: Apple Calendar's events through EventKit, read and written on this
+/// iPhone only. In `-demo`, made-up events instead, so screenshots never show a real calendar.
+@Observable @MainActor
+final class PhoneCalendar {
+    /// One event as the screens need it; an EKEvent behind it unless it's demo.
+    struct Event: Identifiable, Hashable {
+        let id: String
+        var title: String
+        var start: Date
+        var end: Date
+        var allDay: Bool
+        var calendar: String
+        var calendarID: String
+        var color: UIColor
+        var location: String?
+        var url: URL?
+        var notes: String?
+        var repeats: String?
+        var alarmMinutes: Int?
+
+        /// "From Mara's mail": written into the notes when added from a mail.
+        var fromMail: String? {
+            notes?.split(separator: "\n").first { $0.hasPrefix(PhoneCalendar.fromPrefix) }
+                .map { String($0.dropFirst(PhoneCalendar.fromPrefix.count)) }
+        }
+        var join: URL? { MeetingLink.find(in: url?.absoluteString, location, notes) }
+    }
+
+    struct Group: Identifiable { let id: String; let title: String; var calendars: [Cal] }
+    struct Cal: Identifiable, Hashable { let id: String; let title: String; let detail: String; var color: UIColor; let editable: Bool }
+
+    nonisolated static let fromPrefix = "From Inbox: "
+    let store = EKEventStore()
+    let demo = ProcessInfo.processInfo.arguments.contains("-demo")
+    private(set) var allowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
+    private(set) var asked = EKEventStore.authorizationStatus(for: .event) != .notDetermined
+    private(set) var groups: [Group] = []
+    private(set) var revision = 0
+    private var demoEvents: [Event] = []
+
+    /// Calendars turned off here, only in Inbox.
+    var hidden: Set<String> = Set((UserDefaults.standard.string(forKey: "hiddenCalendars") ?? "").split(separator: ",").map(String.init)) {
+        didSet { UserDefaults.standard.set(hidden.sorted().joined(separator: ","), forKey: "hiddenCalendars"); revision += 1 }
+    }
+
+    /// Other time zones shown next to yours (i7's chips), as identifiers.
+    var zones: [String] = (UserDefaults.standard.string(forKey: "calendarZones") ?? "Asia/Tokyo,America/New_York").split(separator: ",").map(String.init) {
+        didSet { UserDefaults.standard.set(zones.joined(separator: ","), forKey: "calendarZones") }
+    }
+
+    init() {
+        if demo { loadDemo(); allowed = true; asked = true; return }
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reload() }
+        }
+        reload()
+    }
+
+    func ask() async {
+        guard !demo else { return }
+        allowed = (try? await store.requestFullAccessToEvents()) ?? false
+        asked = true
+        reload()
+    }
+
+    func reload() {
+        revision += 1
+        guard allowed, !demo else { return }
+        groups = Dictionary(grouping: store.calendars(for: .event)) { $0.source.title }
+            .map { source, cals in
+                Group(id: source, title: source, calendars: cals.sorted { $0.title < $1.title }.map {
+                    Cal(id: $0.calendarIdentifier, title: $0.title, detail: $0.source.title, color: UIColor(cgColor: $0.cgColor), editable: $0.allowsContentModifications)
+                })
+            }
+            .sorted { $0.title < $1.title }
+    }
+
+    func events(from: Date, to: Date) -> [Event] {
+        _ = revision
+        if demo { return demoEvents.filter { $0.start < to && $0.end > from && !hidden.contains($0.calendarID) }.sorted { $0.start < $1.start } }
+        guard allowed else { return [] }
+        let cals = store.calendars(for: .event).filter { !hidden.contains($0.calendarIdentifier) }
+        guard !cals.isEmpty else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: cals)).map(Self.make)
+    }
+
+    func days(with events: [Event]) -> Set<Date> {
+        Set(events.map { Calendar.current.startOfDay(for: $0.start) })
+    }
+
+    func setColor(_ color: UIColor, of id: String) {
+        if demo {
+            for g in groups.indices { for c in groups[g].calendars.indices where groups[g].calendars[c].id == id { groups[g].calendars[c].color = color } }
+            for e in demoEvents.indices where demoEvents[e].calendarID == id { demoEvents[e].color = color }
+            revision += 1
+            return
+        }
+        guard let cal = store.calendar(withIdentifier: id), cal.allowsContentModifications else { return }
+        cal.cgColor = color.cgColor
+        try? store.saveCalendar(cal, commit: true)
+        reload()
+    }
+
+    /// Writable calendars, for "Add to Calendar".
+    var writable: [Cal] { groups.flatMap(\.calendars).filter(\.editable) }
+    var defaultCalendar: String? {
+        demo ? writable.first?.id : store.defaultCalendarForNewEvents?.calendarIdentifier
+    }
+
+    /// i8 · Saved with where it came from in the notes, so the event can say "From Mara's mail".
+    func add(title: String, start: Date, end: Date, allDay: Bool, zone: TimeZone?, calendar id: String?, alert: Bool, from sender: String?) throws {
+        let notes = sender.map { Self.fromPrefix + $0 }
+        if demo {
+            let cal = writable.first { $0.id == id } ?? writable[0]
+            demoEvents.append(Event(id: UUID().uuidString, title: title, start: start, end: end, allDay: allDay, calendar: cal.title, calendarID: cal.id,
+                                    color: cal.color, notes: notes, alarmMinutes: alert ? 15 : nil))
+            revision += 1
+            return
+        }
+        let e = EKEvent(eventStore: store)
+        e.title = title
+        e.startDate = start
+        e.endDate = end
+        e.isAllDay = allDay
+        if let zone { e.timeZone = zone }
+        e.calendar = id.flatMap { store.calendar(withIdentifier: $0) } ?? store.defaultCalendarForNewEvents
+        e.notes = notes
+        if alert { e.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
+        try store.save(e, span: .thisEvent, commit: true)
+    }
+
+    func ekEvent(_ id: String) -> EKEvent? { demo ? nil : store.event(withIdentifier: id) }
+
+    private static func make(_ e: EKEvent) -> Event {
+        Event(id: e.calendarItemIdentifier + "|" + String(e.startDate.timeIntervalSince1970), title: e.title ?? "",
+              start: e.startDate, end: e.endDate, allDay: e.isAllDay, calendar: e.calendar.title, calendarID: e.calendar.calendarIdentifier,
+              color: UIColor(cgColor: e.calendar.cgColor), location: e.location, url: e.url, notes: e.notes,
+              repeats: e.recurrenceRules?.first.map(describe), alarmMinutes: e.alarms?.first.map { Int(-$0.relativeOffset / 60) })
+    }
+
+    /// "Every other week", "Every day": whole phrases, so each language can word them its way.
+    static func describe(_ r: EKRecurrenceRule) -> String {
+        let n = r.interval
+        switch r.frequency {
+        case .daily: return n == 1 ? "Every day".ui : String(format: "Every %lld days".ui, n)
+        case .weekly: return n == 1 ? "Every week".ui : n == 2 ? "Every other week".ui : String(format: "Every %lld weeks".ui, n)
+        case .monthly: return n == 1 ? "Every month".ui : String(format: "Every %lld months".ui, n)
+        case .yearly: return n == 1 ? "Every year".ui : String(format: "Every %lld years".ui, n)
+        @unknown default: return ""
+        }
+    }
+
+    // MARK: Demo
+
+    private func loadDemo() {
+        let work = Cal(id: "work", title: "Work", detail: "iCloud", color: UIColor(red: 0.357, green: 0.490, blue: 0.694, alpha: 1), editable: true)
+        let team = Cal(id: "team", title: "Team", detail: "Gmail", color: UIColor(red: 0.690, green: 0.478, blue: 0.357, alpha: 1), editable: true)
+        let personal = Cal(id: "personal", title: "Personal", detail: "iCloud", color: UIColor(red: 0.541, green: 0.604, blue: 0.357, alpha: 1), editable: true)
+        let family = Cal(id: "family", title: "Family", detail: "Shared by Priya", color: UIColor(red: 0.780, green: 0.635, blue: 0.231, alpha: 1), editable: false)
+        let birthdays = Cal(id: "birthdays", title: "Birthdays", detail: "From Contacts", color: UIColor(red: 0.710, green: 0.329, blue: 0.420, alpha: 1), editable: false)
+        groups = [Group(id: "Work", title: "Work", calendars: [work, team]),
+                  Group(id: "Personal", title: "Personal", calendars: [personal, family]),
+                  Group(id: "Birthdays and holidays", title: "Birthdays and holidays", calendars: [birthdays])]
+        let cal = Calendar.current, today = cal.startOfDay(for: Date())
+        func at(_ day: Int, _ h: Double, _ len: Double, _ title: String, _ c: Cal, location: String? = nil, url: String? = nil, notes: String? = nil, repeats: String? = nil, allDay: Bool = false) -> Event {
+            let start = cal.date(byAdding: .minute, value: Int(h * 60), to: cal.date(byAdding: .day, value: day, to: today)!)!
+            return Event(id: UUID().uuidString, title: title, start: start, end: start.addingTimeInterval(len * 3600), allDay: allDay, calendar: c.title, calendarID: c.id,
+                         color: c.color, location: location, url: url.flatMap(URL.init(string:)), notes: notes, repeats: repeats, alarmMinutes: 5)
+        }
+        demoEvents = [
+            at(0, 9.5, 0.5, "Standup", team, url: "https://zoom.us/j/8812045", repeats: "Every weekday"),
+            at(0, 15, 1, "Design review · Haruto, Kenji", work, url: "https://zoom.us/j/8812046", notes: Self.fromPrefix + "Haruto's mail"),
+            at(0, 19, 2, "Dinner at Priya's", family, location: "Harbour Street 4"),
+            at(1, 8, 0.5, "Team sync", work, url: "https://meet.google.com/abc-defg-hij", repeats: "Every other week"),
+            at(1, 12.5, 1, "Lunch with Alma", personal),
+            at(2, 10, 1.5, "Studio visit", work, location: "Harbour Street 12", notes: Self.fromPrefix + "Mara's mail"),
+            at(3, 7, 1, "Yoga", personal, repeats: "Every week"),
+            at(4, 0, 24, "Jo's birthday", birthdays, allDay: true),
+            at(5, 20, 2, "Dinner at Lucía's", personal, notes: Self.fromPrefix + "Lucía's mail"),
+        ]
+    }
+}

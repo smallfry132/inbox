@@ -4,6 +4,7 @@ import InboxCore
 
 @main
 struct InboxPhoneApp: App {
+    @State private var calendar = PhoneCalendar()
     @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var delegate
     @State private var store = PhoneStore()
     @Environment(\.scenePhase) private var phase
@@ -12,7 +13,7 @@ struct InboxPhoneApp: App {
     var body: some Scene {
         WindowGroup {
             // Greyscale with green for meaning (i1–i14): no system blue on buttons and links.
-            RootView().environment(store).tint(Ink.ink)
+            RootView().environment(store).environment(calendar).tint(Ink.ink)
         }
         .onChange(of: phase) { _, now in if now == .background { Self.scheduleRefresh(next: store.nextScheduled) } }
         // i4 · "When iPhone allows": iOS wakes Inbox now and then, it checks and notifies.
@@ -41,13 +42,22 @@ struct RootView: View {
     @Environment(PhoneStore.self) private var store
     @State private var adding = false
     @State private var path: [String] = []
+    /// i7 · Mail, Calendar, Codes. `-calendar` starts on the calendar, for screenshots.
+    @State private var tab = ProcessInfo.processInfo.arguments.contains("-calendar") ? Tab.calendar : .mail
+    enum Tab: Hashable { case mail, calendar, codes }
 
     var body: some View {
         Group {
             if store.accounts.isEmpty {
                 Welcome { adding = true }
             } else {
-                NavigationStack(path: $path) { MailList() }
+                TabView(selection: $tab) {
+                    SwiftUI.Tab("Mail".ui, systemImage: "tray", value: Tab.mail) {
+                        NavigationStack(path: $path) { MailList() }
+                    }
+                    SwiftUI.Tab("Calendar".ui, systemImage: "calendar", value: Tab.calendar) { CalendarTab() }
+                    SwiftUI.Tab("Codes".ui, systemImage: "number", value: Tab.codes) { CodesTab() }
+                }
                     // `-demo -open`: straight to the first mail, for screenshots.
                     // `-open 3`: the fourth mail; `-open` alone the first.
                     .onAppear {
@@ -65,6 +75,7 @@ struct RootView: View {
         // A notification tapped: its mail.
         .onChange(of: store.opening) { _, id in
             guard let id else { return }
+            tab = .mail
             path = [id]
             store.opening = nil
         }
