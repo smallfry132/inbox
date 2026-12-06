@@ -934,3 +934,8 @@
 "Your own domain or server: its settings come with the next version; use iCloud, Gmail, Yahoo, Yandex or Fastmail for now." = "Свой домен или сервер: настройки для них появятся в следующей версии; пока используйте iCloud, Gmail, Yahoo, Yandex или Fastmail.";
 "Sender not verified" = "Отправитель не подтверждён";
 "Opens the attachment" = "Открывает вложение";
+"No folders yet" = "Папок пока нет";
+"Nothing here" = "Здесь пусто";
+"They show after the next check for mail." = "Они появятся после следующей проверки почты.";
+"Your address" = "Ваш адрес";
+"Your own server: check the settings below. Use an app password if your server offers them." = "Свой сервер: проверьте настройки ниже. Используйте пароль приложения, если сервер их поддерживает.";

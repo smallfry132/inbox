@@ -12,6 +12,7 @@ struct MailList: View {
     @AppStorage("swipeRight") private var right = SwipeAction.snooze
     @AppStorage("swipeRight2") private var right2 = SwipeAction.read
     @State private var snoozing: MessageSummary?
+    @State private var showingFolders = false
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
@@ -78,6 +79,9 @@ struct MailList: View {
                 Button { showingSettings = true } label: { Label("Settings".ui, systemImage: "gearshape") }
             }
             // The tab bar owns the bottom now; writing sits next to Settings.
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showingFolders = true } label: { Label("Folders".ui, systemImage: "folder") }
+            }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.newMail() } label: { Label("New Message".ui, systemImage: "square.and.pencil") }
@@ -85,6 +89,7 @@ struct MailList: View {
         }
         .sheet(isPresented: $showingSettings) { AccountsView() }
         .snoozeChooser($snoozing)
+        .sheet(isPresented: $showingFolders) { FoldersView() }
     }
 
     /// One swipe button. Delete is red, always.

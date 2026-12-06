@@ -934,3 +934,8 @@
 "Your own domain or server: its settings come with the next version; use iCloud, Gmail, Yahoo, Yandex or Fastmail for now." = "Eigene Domain oder eigener Server: die Einstellungen dafür kommen mit der nächsten Version; nutze vorerst iCloud, Gmail, Yahoo, Yandex oder Fastmail.";
 "Sender not verified" = "Absender nicht bestätigt";
 "Opens the attachment" = "Öffnet den Anhang";
+"No folders yet" = "Noch keine Ordner";
+"Nothing here" = "Hier ist nichts";
+"They show after the next check for mail." = "Sie erscheinen nach dem nächsten Abruf.";
+"Your address" = "Deine Adresse";
+"Your own server: check the settings below. Use an app password if your server offers them." = "Eigener Server: prüfe die Einstellungen unten. Nutze ein App-Passwort, wenn dein Server welche anbietet.";

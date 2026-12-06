@@ -934,3 +934,8 @@
 "Your own domain or server: its settings come with the next version; use iCloud, Gmail, Yahoo, Yandex or Fastmail for now." = "Tên miền hoặc máy chủ riêng: phần cài đặt sẽ có ở phiên bản tới; hiện hãy dùng iCloud, Gmail, Yahoo, Yandex hoặc Fastmail.";
 "Sender not verified" = "Người gửi chưa được xác minh";
 "Opens the attachment" = "Mở tệp đính kèm";
+"No folders yet" = "Chưa có thư mục";
+"Nothing here" = "Không có gì ở đây";
+"They show after the next check for mail." = "Chúng sẽ hiện sau lần kiểm tra thư tiếp theo.";
+"Your address" = "Địa chỉ của bạn";
+"Your own server: check the settings below. Use an app password if your server offers them." = "Máy chủ riêng: hãy kiểm tra cài đặt bên dưới. Dùng mật khẩu ứng dụng nếu máy chủ của bạn có.";

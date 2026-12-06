@@ -5,7 +5,7 @@ Native SwiftUI, designed after [Search](https://github.com/driceroland/Search). 
 
 ![All inboxes, a sign-in code found in the mail, copied with one click](docs/screenshots/mac-code.png)
 
-- **Your providers by app password.** iCloud, Gmail, Yahoo, Yandex, Fastmail or any IMAP server (on the iPhone the known providers for now). Your real password never touches Inbox. Outlook.com allows only Microsoft's own sign-in since September 2024, which Inbox doesn't support yet.
+- **Your providers by app password.** iCloud, Gmail, Yahoo, Yandex, Fastmail or any IMAP server. Your real password never touches Inbox. Outlook.com allows only Microsoft's own sign-in since September 2024, which Inbox doesn't support yet.
 - **No server of ours.** Mail goes straight between your device and your provider. Passwords live in your keychain.
 - **Sign-in codes, found on the device.** A Copy button next to the code, and the clipboard forgets it after 90 seconds.
 - **Mail can't watch you read.** Scripts off, web images and tracking pixels blocked until you say so, links cleaned of tracking.

@@ -295,6 +295,33 @@ final class PhoneStore {
         return (list, validity, folders)
     }
 
+    // MARK: Folders
+
+    /// An account's folders: the known kinds first, in the Mac's order, then the rest by name.
+    func folderList(of account: String) -> [Folder] {
+        let order: [Folder.Role] = [.inbox, .sent, .archive, .drafts, .junk, .trash]
+        return folders.filter { $0.account == account }.sorted { a, b in
+            let x = a.role.flatMap { order.firstIndex(of: $0) } ?? order.count
+            let y = b.role.flatMap { order.firstIndex(of: $0) } ?? order.count
+            return x != y ? x < y : a.display.localizedStandardCompare(b.display) == .orderedAscending
+        }
+    }
+
+    /// A folder's newest 100, fetched now. In the demo, the made-up mail of that kind.
+    func folderMail(_ folder: Folder) async throws -> [MessageSummary] {
+        if demo { return folder.role == .inbox ? messages.filter { $0.accountID == folder.account } : [] }
+        guard let account = account(folder.account), let password = Keychain.password(for: account.id) else {
+            throw IMAPError.badInput("The account or its password is gone.")
+        }
+        let client = account.client()
+        try await client.connect()
+        try await client.login(user: account.username, password: password)
+        let total = try await client.select(folder.name)
+        let list = try await client.fetchRecent(count: 100, total: total, accountID: account.id)
+        await client.logout()
+        return list.sorted { $0.date > $1.date }
+    }
+
     // MARK: Archive, delete, read
 
     private func folder(_ role: Folder.Role, of account: String) -> Folder? {

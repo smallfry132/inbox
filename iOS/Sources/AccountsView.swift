@@ -107,7 +107,19 @@ struct AddAccountView: View {
     @State private var working = false
     @State private var error: String?
 
+    /// Own domains and servers: the settings, prefilled with a guess from the address, as on the Mac.
+    @State private var showServer = false
+    @State private var host = ""
+    @State private var port = "993"
+    @State private var security = ConnectionSecurity.tls
+    @State private var username = ""
+    @State private var smtpHost = ""
+    @State private var smtpPort = "465"
+    /// Once a server is typed, a new guess from the address no longer overwrites it.
+    @State private var hostEdited = false
+
     private var provider: Provider? { Provider.detect(email) }
+    private var isCustom: Bool { provider?.id == "custom" }
 
     var body: some View {
         NavigationStack {
@@ -116,17 +128,40 @@ struct AddAccountView: View {
                     TextField("you@example.com", text: $email)
                         .textContentType(.emailAddress).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("App password".ui, text: $password).textContentType(.password)
+                        .onChange(of: email) { _, _ in guess() }
+                    SecureField(isCustom ? "Password or app password".ui : "App password".ui, text: $password).textContentType(.password)
                 } footer: {
                     if let provider {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(provider.appPasswordHelp)
+                            Text(isCustom ? "Your own server: check the settings below. Use an app password if your server offers them.".ui : provider.appPasswordHelp)
                             if let url = provider.appPasswordURL {
                                 Link(String(format: "Make an app password at %@".ui, provider.name), destination: url)
                             }
                         }
-                    } else if !email.isEmpty {
-                        Text("Your own domain or server: its settings come with the next version; use iCloud, Gmail, Yahoo, Yandex or Fastmail for now.".ui)
+                    }
+                }
+                if provider != nil {
+                    Section {
+                        DisclosureGroup("Server settings".ui, isExpanded: $showServer) {
+                            LabeledContent("IMAP server".ui) {
+                                TextField("imap.example.com", text: Binding(get: { host }, set: { host = $0; hostEdited = true }))
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            Picker("Security".ui, selection: $security) {
+                                Text("SSL/TLS").tag(ConnectionSecurity.tls)
+                                Text("STARTTLS").tag(ConnectionSecurity.starttls)
+                            }
+                            .onChange(of: security) { _, s in port = String(s.defaultPort) }
+                            LabeledContent("Port".ui) { TextField("993", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
+                            LabeledContent("User name".ui) {
+                                TextField("Your address".ui, text: $username).multilineTextAlignment(.trailing)
+                            }
+                            LabeledContent("SMTP server".ui) {
+                                TextField("smtp.example.com", text: $smtpHost).multilineTextAlignment(.trailing)
+                            }
+                            LabeledContent("SMTP port".ui) { TextField("465", text: $smtpPort).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
+                        }
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                 }
                 if let error {
@@ -139,23 +174,43 @@ struct AddAccountView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if working { ProgressView() } else {
-                        Button("Add".ui) { add() }.disabled(provider == nil || password.isEmpty)
+                        Button("Add".ui) { add() }.disabled(provider == nil || password.isEmpty || host.isEmpty)
                     }
                 }
             }
         }
     }
 
-    private func add() {
+    private func guess() {
         guard let provider else { return }
+        if !hostEdited {
+            host = provider.imapHost
+            port = String(provider.imapPort)
+            smtpHost = provider.smtpHost
+            smtpPort = String(provider.smtpPort)
+        }
+        if isCustom { showServer = true }
+    }
+
+    private func add() {
+        guard let provider, let imap = Int(port), (1...65535).contains(imap), let smtp = Int(smtpPort), (1...65535).contains(smtp) else {
+            error = "The port is a number between 1 and 65535.".ui
+            return
+        }
         working = true
         error = nil
+        let account = Account(email: email, provider: provider, username: username.trimmingCharacters(in: .whitespaces).isEmpty ? nil : username,
+                              imapHost: host.trimmingCharacters(in: .whitespaces), imapPort: imap, security: security,
+                              smtpHost: smtpHost.trimmingCharacters(in: .whitespaces), smtpPort: smtp)
+        // App passwords are often shown in groups of four ("abcd efgh …").
+        let pass = isCustom ? password : password.replacingOccurrences(of: " ", with: "")
         Task {
             do {
-                try await store.add(Account(email: email, provider: provider), password: password)
+                try await store.add(account, password: pass)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
+                showServer = true
             }
             working = false
         }
