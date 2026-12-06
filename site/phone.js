@@ -53,8 +53,6 @@
         <div class="isl-mini"><span class="isl-check">✓</span><span>Copied</span></div>
       </div>
       <div class="view list">
-        <div class="topbar"><button class="circle glass" aria-label="Folders">${s("folder")}</button>
-          <span class="tr"><button class="circle glass" aria-label="Settings">${s("gear")}</button><button class="circle glass" data-compose aria-label="New message">${s("compose")}</button></span></div>
         <h4>Inbox</h4><div class="sub"></div>
         <div class="pchips"><span class="on">All</span><span>i</span><span>G</span></div>
         <div class="prows"></div>

@@ -256,3 +256,5 @@ button.glass:active { transform: scale(1.08); }
 /* The red behind a row only while it's swiped, so no red edge shows at rest. */
 .prow-wrap .swipe-bg { visibility: hidden; }
 .prow-wrap.swiping .swipe-bg { visibility: visible; }
+/* No buttons above the title: it sits right under the status bar. */
+.list h4 { margin-top: 14px; }
