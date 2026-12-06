@@ -15,7 +15,12 @@ import Foundation
 /// - not in the small print at the end of a long mail;
 /// - in a mailing-list mail, only when the subject is about a code.
 ///
-/// Tests: CodeCorpusTests holds the real shapes, both kinds.
+/// Codes of letters and digits (7BF7C5) count on stricter terms, since words, flight numbers and
+/// promo codes look alike: capitals mixed with digits, 5–10 long, right after "code:", "PIN" or
+/// "OTP" (or alone on the next line), in a mail about signing in or verifying, nothing about
+/// shopping nearby. A number in the same mail still wins.
+///
+/// Tests: CodeCorpusTests holds the real shapes, both kinds; CodeLettersTests the lettered ones.
 public enum CodeDetector {
     /// "code" may end a compound (Bestätigungscode, Zugangscode, Einmalcode).
     static let strong = ["code", "kod", "код", "passcode", "otp", "pin", "tan", "验证码", "驗證碼", "código", "codice", "mã"]
@@ -27,6 +32,15 @@ public enum CodeDetector {
     // A Chinese character right before is fine: 验证码是392817.
     private static let candidate = try! NSRegularExpression(
         pattern: #"(?<![A-Za-z0-9])(?<!\d[.,])(\d{3}[ -]\d{3}|\d{4,8})(?![A-Za-z0-9])(?![.,]\d)"#)
+
+    // 7BF7C5, K7P2Q9: capitals and digits mixed, 5–10 long, on their own (not inside a word or an id).
+    private static let lettered = try! NSRegularExpression(
+        pattern: #"(?<![A-Za-z0-9_/=.-])(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{5,10}(?![A-Za-z0-9_/-])"#)
+    /// Between the code word and a lettered code: a colon, "is", "lautet", nothing else.
+    private static let introduces = try! NSRegularExpression(pattern: #"^[\s:：\-–]*((is|ist|lautet|est|es|là|是)[\s:：]*)?$"#)
+    /// Shopping near a lettered token: a discount, not a sign-in code.
+    private static let shopping = try! NSRegularExpression(pattern:
+        #"(%|\boff\b|rabatt|discount|checkout|kasse|gutschein|coupon|voucher|\bsave\b|spare|angebot|\bsale\b|shop)"#)
 
     /// Web addresses, blanked before looking: ids in links are never the code.
     private static let link = try! NSRegularExpression(pattern: #"(https?://|www\.)\S+"#, options: .caseInsensitive)
@@ -111,7 +125,42 @@ public enum CodeDetector {
             // The first that qualifies wins: codes come at the top, small print at the bottom.
             if best == nil { best = (code, near.distance) }
         }
-        return best?.code
+        if let best { return best.code }
+        return letteredCode(subject: subject, body: body, text: text, bulk: bulk, subjectSays: subjectSays, weak: weakAt, others: others)
+    }
+
+    /// A code of letters and digits, on the stricter terms above, or nil.
+    private static func letteredCode(subject: String, body: String, text: String, bulk: Bool, subjectSays: Bool,
+                                     weak: [NSRange], others: [NSRange]) -> String? {
+        // The capitals are only in the text as written; the lowercased copy must line up with it.
+        let original = blankLinks(subject + "\n" + body.prefix(4000))
+        let ns = text as NSString, os = original as NSString
+        guard os.length == ns.length else { return nil }
+        // About signing in or verifying: a weak word anywhere, or the subject naming a code.
+        guard !weak.isEmpty || subjectSays, !(bulk && !subjectSays) else { return nil }
+        let all = NSRange(location: 0, length: ns.length)
+        let codeWords = strongWords.matches(in: text, range: all).map(\.range)
+        for match in lettered.matches(in: original, range: NSRange(location: 0, length: os.length)) {
+            let r = match.range
+            if ns.length > 1500, r.location > ns.length * 7 / 10 { continue }
+            if insideLink(r, in: ns) || isIdentifier(r, in: ns) { continue }
+            // Right after a code word: "code: 7BF7C5", "OTP is K7P2Q9", or "code:" then the code alone on its line.
+            guard codeWords.contains(where: { k in
+                guard k.upperBound <= r.location, r.location - k.upperBound <= 30 else { return false }
+                let between = ns.substring(with: NSRange(location: k.upperBound, length: r.location - k.upperBound))
+                if introduces.firstMatch(in: between, range: NSRange(location: 0, length: (between as NSString).length)) != nil {
+                    return sameLine(k.upperBound, r.location, in: ns) || aloneOnLine(r, in: ns)
+                }
+                return false
+            }) || announcedAbove(r, codeWords: codeWords, in: ns) else { continue }
+            // Named something else just before on its line (order, booking, flight…).
+            if others.contains(where: { o in o.upperBound <= r.location && r.location - o.upperBound < 30 && sameLine(o.location, r.location, in: ns) }) { continue }
+            // Shopping within a line or two around it: a discount code.
+            let around = NSRange(location: max(0, r.location - 80), length: min(ns.length, r.upperBound + 80) - max(0, r.location - 80))
+            if shopping.firstMatch(in: text, range: around) != nil { continue }
+            return os.substring(with: r)
+        }
+        return nil
     }
 
     /// The closest keyword in reach: strong ones 60 before or 40 after, weak ones 40 either way.
@@ -139,6 +188,19 @@ public enum CodeDetector {
         let found = strong.compactMap { k in reach(k, before: 60, after: 40).map { (k.location, $0) } }
             + weak.compactMap { k in reach(k, before: 40, after: 40).map { (k.location, $0 + 10) } }
         return found.min { $0.1 < $1.1 }.map { (location: $0.0, distance: $0.1) }
+    }
+
+    /// "Enter this verification code to continue:" and the code alone on the next line with text.
+    private static func announcedAbove(_ r: NSRange, codeWords: [NSRange], in ns: NSString) -> Bool {
+        guard aloneOnLine(r, in: ns) else { return false }
+        var start = ns.lineRange(for: r).location
+        while start > 0 {
+            let line = ns.lineRange(for: NSRange(location: start - 1, length: 0))
+            let words = ns.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
+            if words.isEmpty { start = line.location; continue }
+            return (words.hasSuffix(":") || words.hasSuffix("：")) && codeWords.contains { NSLocationInRange($0.location, line) }
+        }
+        return false
     }
 
     /// Nothing but the number (and maybe a full stop, or Google's "G-") on its line.
