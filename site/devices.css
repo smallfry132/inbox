@@ -1,5 +1,5 @@
 /* The iPad and Apple Watch demos: Inbox's screens drawn in HTML, made-up mail. */
-.devices { display: grid; grid-template-columns: minmax(0, 470px) auto; justify-content: center; gap: 80px; align-items: center; margin-top: 56px; }
+.devices { display: grid; grid-template-columns: minmax(0, 640px) auto; justify-content: center; gap: 80px; align-items: center; margin-top: 56px; }
 .devices > * { min-width: 0; }
 .dv {
   --d-bg: #ffffff; --d-side: #f6f6f6; --d-ink: #171717; --d-on-ink: #fff; --d-body: #4a4a4a; --d-muted: #6b6b6b;
@@ -16,13 +16,13 @@
 .dv-caption b { color: var(--ink); font-weight: 600; }
 .dv-caption .replay { margin-left: 6px; font: inherit; font-weight: 600; color: var(--ink); background: var(--chip); border: 0; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 
-/* iPad: the 13-inch iPad Pro in portrait as the simulator shows Inbox (1032 × 1376 points):
-   the sidebar folded away, list and open mail side by side. Drawn at full size, shown
-   at most 470 px wide (devices.js). */
-.pad-fit { position: relative; width: 100%; max-width: 470px; margin: 0 auto; }
-.pad-box { position: absolute; left: 0; top: 0; width: 1072px; height: 1416px; transform-origin: 0 0; }
-.ipad { position: relative; width: 1072px; height: 1416px; border-radius: 60px; padding: 20px; background: #0c0c0c; box-shadow: inset 0 0 0 3px #c9c9ce, 0 40px 90px rgba(0,0,0,.18); }
-.pscr { position: relative; display: grid; grid-template-columns: 341px 1fr; height: 100%; border-radius: 40px; overflow: hidden; background: var(--d-bg); color: var(--d-ink); font-size: 17px; line-height: 1.3; }
+/* iPad: the 13-inch iPad Pro in landscape as Inbox shows on it (1376 × 1032 points): the
+   sidebar, the list and the open mail side by side. Drawn at full size, shown at most
+   640 px wide (devices.js). */
+.pad-fit { position: relative; width: 100%; max-width: 640px; margin: 0 auto; }
+.pad-box { position: absolute; left: 0; top: 0; width: 1416px; height: 1072px; transform-origin: 0 0; }
+.ipad { position: relative; width: 1416px; height: 1072px; border-radius: 60px; padding: 20px; background: #0c0c0c; box-shadow: inset 0 0 0 3px #c9c9ce, 0 40px 90px rgba(0,0,0,.18); }
+.pscr { position: relative; display: grid; grid-template-columns: 300px 340px 1fr; grid-template-rows: 100%; transition: grid-template-columns .4s cubic-bezier(.2,.8,.2,1); height: 100%; border-radius: 40px; overflow: hidden; background: var(--d-bg); color: var(--d-ink); font-size: 17px; line-height: 1.3; }
 .pscr svg { width: 22px; height: 22px; stroke-width: 1.7; }
 .pscr .pstat { position: absolute; left: 0; right: 0; top: 0; height: 32px; display: flex; align-items: center; gap: 8px; padding: 6px 26px 0; font-size: 15px; font-weight: 600; z-index: 6; }
 .pscr .pstat em { font-style: normal; }
@@ -98,15 +98,17 @@
 .pscr .empty { display: grid; place-items: center; height: 100%; color: var(--d-muted); }
 
 /* The sidebar, slid over in portrait as on the iPad. */
-.pscr .pside { position: absolute; left: 0; top: 0; bottom: 0; width: 320px; z-index: 5; background: var(--d-side); padding: 44px 12px 12px; transform: translateX(-104%); transition: transform .4s cubic-bezier(.2,.8,.2,1); box-shadow: 10px 0 40px rgba(0,0,0,.12); }
-.pscr.side-open .pside { transform: none; }
+.pscr .pside { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; background: var(--d-side); padding: 44px 12px 12px; border-right: 1px solid var(--d-line); }
+.pscr.side-hidden { grid-template-columns: 0 340px 1fr; }
+.pscr .plist { grid-column: 2; grid-row: 1; }
+.pscr .pread { grid-column: 3; grid-row: 1; }
 .pscr .pside h6 { margin: 8px 12px 14px; font-size: 30px; font-weight: 750; color: var(--d-ink); letter-spacing: -.02em; }
 .pscr .pside button { display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; text-align: left; font-size: 17px; }
 .pscr .pside button.on { background: var(--d-chip); }
 .pscr .pside button em { margin-left: auto; font-style: normal; color: var(--d-muted); font-size: 15px; }
 .pscr .pside .mk { width: 26px; height: 26px; border-radius: 7px; background: var(--d-chip); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--d-muted); }
 .pscr .pside hr { border: 0; height: 14px; margin: 0; }
-.pscr .pfull { grid-column: 1 / 3; padding: 34px 0 0; }
+.pscr .pfull { grid-column: 2 / 4; grid-row: 1; padding: 34px 0 0; }
 .pscr .pfull .ptool { padding: 6px 14px; }
 .pscr .pfull h5 { margin: 14px 28px 18px; font-size: 32px; font-weight: 750; color: var(--d-ink); letter-spacing: -.02em; }
 .pscr .pev { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 16px 28px; border-top: 1px solid var(--d-line); }
@@ -180,7 +182,7 @@
 @keyframes dvTap { 50% { scale: .75; } }
 
 @media (max-width: 860px) {
-  .devices { grid-template-columns: minmax(0, 470px); justify-content: center; gap: 40px; }
+  .devices { grid-template-columns: minmax(0, 640px); justify-content: center; gap: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wv, .pr, .wrow, .wrow-wrap, .ptoast2, .wtoast { transition: none; }

@@ -178,3 +178,81 @@ button.glass:active { transform: scale(1.08); }
 .isl-full .ba button { height: 36px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 13.5px; font-weight: 600; transition: transform .2s, background .2s; }
 .isl-full .ba button:first-child { background: #fff; color: #000; }
 .isl-full .ba button:active { transform: scale(.94); }
+
+/* As the app is in the iPhone simulator: glass buttons on top, the floating tab bar,
+   the code card, the date card, the attachment row, and the reply sheet. */
+.phone-demo svg { width: 22px; height: 22px; }
+.topbar { padding: 6px 16px; height: 58px; align-items: center; }
+.topbar .tr { display: flex; gap: 10px; }
+.circle { width: 46px; height: 46px; }
+.list h4 { margin: 4px 20px 0; font-size: 34px; }
+.list .sub { margin: 0 20px 14px; font-size: 14px; }
+.pchips { padding: 0 20px 6px; gap: 10px; }
+.pchips span { height: 34px; min-width: 50px; font-size: 15px; }
+.pinfo { display: grid; grid-template-columns: 26px 1fr 18px; gap: 2px 14px; align-items: center; padding: 14px 20px; margin-left: 0; border-bottom: 1px solid var(--p-line); }
+.pinfo > svg:first-child { grid-row: span 2; color: var(--p-ink); width: 22px; height: 22px; }
+.pinfo b { font-weight: 600; font-size: 16.5px; }
+.pinfo small { grid-column: 2; font-size: 14px; color: var(--p-muted); }
+.pinfo > svg:last-child { grid-column: 3; grid-row: 1 / 3; color: var(--p-muted); width: 18px; height: 18px; }
+.prows { padding-bottom: 110px; }
+.prow { grid-template-columns: 14px 44px 1fr auto; padding: 14px 18px 14px 8px; column-gap: 12px; }
+.prow b { font-size: 17px; }
+.prow time { font-size: 14.5px; }
+.prow .ps { font-size: 15.5px; }
+.pcode { font-size: 17px; margin-top: 8px; padding: 4px 4px 4px 14px; }
+.pcode button { font-size: 14.5px; padding: 6px 14px; }
+.tabbar { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 4; display: flex; gap: 2px; padding: 5px; border-radius: 999px; }
+.tabbar span { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 92px; padding: 6px 0 5px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--p-ink); }
+.tabbar span.on { background: rgba(127,127,127,.16); }
+.tabbar svg { width: 24px; height: 24px; }
+
+.msg .page2 { padding: 4px 22px 100px; }
+.msg h5 { font-size: 26px; margin: 8px 0 18px; }
+.mfrom .pav { width: 44px; height: 44px; }
+.mfrom b { font-size: 17px; }
+.mfrom small { font-size: 14px; }
+.vchip { font-size: 14.5px; font-weight: 500; padding: 6px 12px; gap: 6px; margin-bottom: 16px; }
+.vchip svg { width: 17px; height: 17px; }
+.mcode { padding: 18px 20px 14px; border-radius: 22px; margin-bottom: 18px; }
+.mcode small { display: block; font-size: 14px; }
+.mcode div { font: 500 44px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; color: var(--p-ink); margin: 6px 0 14px; }
+.mcode button { height: 52px; font-size: 18px; margin-bottom: 10px; }
+.mwarn { border-radius: 18px; padding: 14px 16px; margin-bottom: 16px; background: rgba(192,38,45,.07); color: var(--p-body); font-size: 14.5px; }
+.mwarn b { display: block; color: var(--p-red); margin-bottom: 4px; }
+.mdate { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 14px; border-radius: 23px; background: var(--p-card); margin-bottom: 18px; color: var(--p-muted); font-size: 15.5px; white-space: nowrap; }
+.mdate span { overflow: hidden; text-overflow: ellipsis; }
+.mdate b { margin-left: auto; background: var(--p-bg); color: var(--p-ink); border-radius: 999px; padding: 8px 12px; font-weight: 600; font-size: 15px; }
+.msg p { font-size: 17px; line-height: 1.5; color: var(--p-body); margin-bottom: 14px; }
+.matt { display: flex; gap: 10px; margin-top: 4px; }
+.matt div { flex: 1; display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 18px; border-radius: 18px; background: var(--p-card); font-size: 17px; color: var(--p-ink); }
+.matt span { width: 50px; height: 50px; border-radius: 18px; background: var(--p-card); display: grid; place-items: center; color: var(--p-ink); }
+.mtools { left: 22px; right: 22px; bottom: 26px; }
+.capsule { height: 52px; padding: 0 10px; gap: 8px; }
+.mtools .circle { width: 52px; height: 52px; }
+
+.sheet { top: 64px; background: #f2f2f7; padding: 16px 18px; border-radius: 34px 34px 0 0; }
+.sheet-top { margin-bottom: 20px; gap: 10px; }
+.sheet-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; text-align: center; color: var(--p-ink); }
+.sheet-top .cancel { height: 46px; padding: 0 18px; border-radius: 999px; color: var(--p-ink); font-size: 17px; }
+.send { width: 46px; height: 46px; }
+.send svg { width: 22px; height: 22px; }
+.scard { background: var(--p-bg); border-radius: 24px; padding: 4px 18px; margin-bottom: 18px; }
+.scard .field { padding: 15px 0; font-size: 17px; color: var(--p-ink); align-items: center; }
+.scard .field:last-child { border-bottom: 0; }
+.scard .field span { color: var(--p-muted); width: 46px; flex: none; }
+.scard .field em { margin-left: auto; font-style: normal; display: flex; align-items: center; gap: 4px; }
+.scard .field em svg { width: 14px; height: 14px; }
+.scard .field small { margin-left: auto; color: var(--p-muted); font-size: 14px; }
+.scard.body { padding: 18px; min-height: 300px; }
+.scard .typed { padding: 0 0 18px; min-height: 30px; font-size: 17px; }
+.scard .quote { border: 0; padding: 0; font-size: 17px; color: var(--p-ink); line-height: 1.4; }
+.ptoast { bottom: 104px; left: 18px; right: 18px; height: 54px; font-size: 16px; }
+@media (prefers-color-scheme: dark) {
+  .sheet { background: #000; }
+  .scard { background: #1c1c1e; }
+  .mwarn { background: rgba(248,113,113,.1); }
+}
+.phone-demo .send { background: var(--p-ink); color: var(--p-on-ink); }
+/* The red behind a row only while it's swiped, so no red edge shows at rest. */
+.prow-wrap .swipe-bg { visibility: hidden; }
+.prow-wrap.swiping .swipe-bg { visibility: visible; }

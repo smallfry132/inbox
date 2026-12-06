@@ -45,8 +45,8 @@
   }
 
   // ───────── iPad ─────────
-  // As the simulator shows Inbox on a 13-inch iPad in portrait: status bar, the list with its
-  // glass buttons and search, the open mail beside it; the sidebar slides over.
+  // Inbox on a 13-inch iPad in landscape, as the app lays it out: the sidebar, the list with
+  // its glass buttons and search, the open mail; the sidebar button folds the sidebar away.
   const pad = document.getElementById("ipad-demo");
   if (pad) {
     const pi = {
@@ -84,10 +84,10 @@
       <div class="dv-caption"></div>`;
     const scr = pad.querySelector(".pscr"), box = pad.querySelector(".pad-box"), fit = pad.querySelector(".pad-fit");
     const touch = document.createElement("div"); touch.className = "touch";
-    new ResizeObserver(() => { const k = fit.clientWidth / 1072; box.style.transform = `scale(${k})`; fit.style.height = 1416 * k + "px"; }).observe(fit);
+    new ResizeObserver(() => { const k = fit.clientWidth / 1416; box.style.transform = `scale(${k})`; fit.style.height = 1072 * k + "px"; }).observe(fit);
     const find = (id) => mails.find((m) => m.id === id);
     const shown = () => mails.filter((m) => !m.gone && (st.place === "all" || st.place === m.a));
-    const reset = () => { mails = seed(); st = { place: "all", sel: "mara", copied: false, side: false }; draw(); };
+    const reset = () => { mails = seed(); st = { place: "all", sel: "mara", copied: false, side: true }; draw(); };
 
     const status = `<div class="pstat"><span>9:41 AM</span><em>Sun Dec 6</em><span class="icons">${wifi}<span class="bat"><i></i></span></span></div>`;
     function sidebar() {
@@ -142,7 +142,7 @@
           </div></div>${reader(find(st.sel))}`;
       }
       scr.innerHTML = status + main + sidebar() + '<div class="ptoast2 glass" role="status"><span></span><button hidden>Undo</button></div>';
-      scr.classList.toggle("side-open", st.side);
+      scr.classList.toggle("side-hidden", !st.side);
       scr.appendChild(touch);
     }
     let tt;
@@ -154,8 +154,8 @@
     }
     const act = {
       open(id) { st.sel = id; const m = find(id); if (m) m.unread = false; draw(); },
-      place(pl) { st.place = pl; st.side = false; draw(); },
-      side() { st.side = !st.side; scr.classList.toggle("side-open", st.side); },
+      place(pl) { st.place = pl; draw(); },
+      side() { st.side = !st.side; scr.classList.toggle("side-hidden", !st.side); },
       copy() { st.copied = true; draw(); navigator.clipboard?.writeText("7BF7C5").catch(() => {}); say("Copied · the clipboard forgets it in 90 s"); },
       remove(id, trash) {
         const m = find(id || st.sel); if (!m) return;
@@ -185,7 +185,7 @@
 
     const cap = pad.querySelector(".dv-caption");
     reset();
-    Tour(pad, cap, "<b>Your turn.</b> Open a mail, swipe one left, or open the sidebar.", (t) => [
+    Tour(pad, cap, "<b>Your turn.</b> Open a mail, swipe one left, or pick a place in the sidebar.", (t) => [
       ["<b>The list and the open mail</b> side by side, as on your iPad.", async () => {
         await t.wait(600); await tapAt(t, pad, scr, '[data-id="gh"]', () => act.open("gh")); await t.wait(1000);
         await tapAt(t, pad, scr, ".pread [data-copy]", act.copy); await t.wait(2000);
@@ -200,9 +200,8 @@
         touch.classList.remove("follow", "on"); pull(r, -r.offsetWidth, true); act.remove("db", true); await t.wait(2600);
       }],
       ["<b>Calendar and Codes</b> are in the sidebar.", async () => {
-        await tapAt(t, pad, scr, "[data-side]", act.side); await t.wait(900);
         await tapAt(t, pad, scr, '[data-place="cal"]', () => act.place("cal")); await t.wait(2200);
-        await tapAt(t, pad, scr, "[data-side]", act.side); await t.wait(800);
+        await tapAt(t, pad, scr, '[data-place="codes"]', () => act.place("codes")); await t.wait(1800);
         await tapAt(t, pad, scr, '[data-place="all"]', () => act.place("all")); await t.wait(900);
       }],
     ], reset);

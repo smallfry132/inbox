@@ -11,24 +11,35 @@
     trash: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',
     reply: '<path d="M10 6 4 12l6 6M4 12h10a6 6 0 0 1 6 6"/>',
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+    tray: '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    hash: '<path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/>',
+    snooze: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    chev: '<path d="m9 5 7 7-7 7"/>',
+    shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+    dcal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7L9.2 17.2a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>',
+    sign: '<path d="M3 17c3-6 5-9 6-7s-2 7 0 7 3-5 5-5 1 4 3 4 2-2 4-2"/><path d="M3 21h18"/>',
+    updown: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
   };
   const s = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ic[n]}</svg>`;
   const seed = () => [
-    { id: "gh", acct: "G", name: "GitHub", ini: "G", subj: "Your GitHub sign-in code", t: "now", unread: true, code: "482913", late: true, verified: "github.com",
+    { id: "gh", acct: "G", name: "GitHub", ini: "G", subj: "Your GitHub sign-in code", t: "10:26 PM", unread: true, code: "482913", late: true, verified: "github.com", addr: "noreply@github.com",
       body: ["Here is your GitHub sign-in code: 482913", "It expires in 10 minutes. If you didn't try to sign in, you can ignore this mail."] },
-    { id: "mara", acct: "i", name: "Mara Lindqvist", ini: "ML", subj: "Studio visit on Thursday", t: "9:23", unread: true,
-      body: ["Hi! Thursday at 10 works for us. I'll send the floor plan before then.", "Shall we meet at the entrance?"] },
-    { id: "db", acct: "G", name: "Deutsche Bahn", ini: "DB", subj: "Ihre Fahrkarte: Hamburg → Berlin", t: "8:37", body: ["Gute Reise! Ihre Fahrkarte für den 17. Dezember liegt im Anhang."] },
-    { id: "jo", acct: "i", name: "Jo Okafor", ini: "JO", subj: "Re: Photos from the weekend", t: "Yesterday", body: ["These came out so well. Sending the rest tonight."] },
-    { id: "lucia", acct: "i", name: "Lucía Fernández", ini: "LF", subj: "¿Cena el viernes?", t: "Yesterday", unread: true,
-      body: ["¡Hola! ¿Te apetece cenar el viernes en casa? Hago paella. A las ocho, ¿te va bien?"] },
-    { id: "air", acct: "G", name: "Northwind Air", ini: "NA", subj: "Your flight to Lisbon · NW 482", t: "Yesterday", verified: "northwind-air.example",
-      body: ["NW 482 · Monday 12 January · Hamburg 07:15 → Lisbon 10:05 · Seat 14A"] },
-    { id: "apple", acct: "i", name: "Apple", ini: "A", subj: "Your receipt from Apple", t: "Fri", body: ["Thank you for your purchase."] },
-    { id: "fn", acct: "G", name: "Field Notes", ini: "FN", subj: "Five small habits for a calmer inbox", t: "Thu", verified: "fieldnotes.example",
-      body: ["Archive what's done, snooze what isn't due, and let the rest wait for the time you set aside for it."] },
-    { id: "alma", acct: "G", name: "Alma Reyes", ini: "AR", subj: "Notes from today's call", t: "Wed", body: ["Thanks for the call! Next step: a first draft by Friday."] },
-    { id: "ember", acct: "G", name: "Ember Coffee", ini: "EC", subj: "Your order has shipped", t: "Thu", body: ["Your order #4471 is on its way and should arrive on Friday."] },
+    { id: "mara", acct: "i", name: "Mara Lindqvist", ini: "ML", subj: "Studio visit on Thursday", t: "10:09 PM", unread: true, addr: "mara@studio.example",
+      date: "Thu, Dec 10 at 10:00 AM", att: "floor-plan.pdf", body: ["Hi! Thursday at 10 works for us. I'll send the floor plan before then. Shall we meet at the entrance?"] },
+    { id: "kenji", acct: "i", name: "Kenji Watanabe", ini: "KW", subj: "Invitation: Design review", t: "9:57 PM", unread: true, addr: "kenji@atelier.example",
+      date: "Fri, Dec 11 at 2:00 PM", body: ["Kenji invited you to Design review, Friday 2–3 PM in the studio."] },
+    { id: "db", acct: "G", name: "Deutsche Bahn", ini: "DB", subj: "Ihre Fahrkarte: Hamburg → Berlin", t: "9:23 PM", addr: "buchung@bahn.example",
+      body: ["Gute Reise! Ihre Fahrkarte für den 17. Dezember liegt im Anhang."] },
+    { id: "lumen", acct: "G", name: "Lumen Bank", ini: "LB", subj: "Unusual sign-in: confirm your account", t: "8:52 PM", unread: true, addr: "security@lumen-bank-verify.example", scam: true,
+      body: ["Dear customer, we noticed an unusual sign-in. Please confirm your details within 24 hours to avoid suspension."] },
+    { id: "jo", acct: "i", name: "Jo Okafor", ini: "JO", subj: "Re: Photos from the weekend", t: "7:17 PM", addr: "jo@okafor.example", body: ["These came out so well. Sending the rest tonight."] },
+    { id: "lucia", acct: "i", name: "Lucía Fernández", ini: "LF", subj: "¿Cena el viernes?", t: "Yesterday", addr: "lucia@casa.example", body: ["¡Hola! ¿Te apetece cenar el viernes en casa? Hago paella. A las ocho, ¿te va bien?"] },
+    { id: "ember", acct: "G", name: "Ember Coffee", ini: "EC", subj: "Your order has shipped", t: "Yesterday", addr: "orders@ember.example", body: ["Your order #4471 is on its way and should arrive on Friday."] },
   ];
   let mails, st;
   const reset = () => { mails = seed(); st = { sel: null, copied: false, arrived: false }; root.classList.remove("open", "composing"); };
@@ -42,17 +53,21 @@
         <div class="isl-mini"><span class="isl-check">✓</span><span>Copied</span></div>
       </div>
       <div class="view list">
-        <div class="topbar"></div>
+        <div class="topbar"><button class="circle glass" aria-label="Folders">${s("folder")}</button>
+          <span class="tr"><button class="circle glass" aria-label="Settings">${s("gear")}</button><button class="circle glass" data-compose aria-label="New message">${s("compose")}</button></span></div>
         <h4>Inbox</h4><div class="sub"></div>
         <div class="pchips"><span class="on">All</span><span>i</span><span>G</span></div>
         <div class="prows"></div>
-        <div class="bottombar"><div class="psearch glass">${s("search")}Search</div><button class="circle glass" data-compose aria-label="New message">${s("compose")}</button></div>
+        <div class="tabbar glass" aria-hidden="true"><span class="on">${s("tray")}Mail</span><span>${s("cal")}Calendar</span><span>${s("hash")}Codes</span></div>
       </div>
       <div class="view msg" aria-live="polite"></div>
       <div class="sheet">
-        <div class="sheet-top"><button class="cancel" data-cancel>Cancel</button><b>Reply</b><button class="send" data-send aria-label="Send">${s("up")}</button></div>
-        <div class="field"><span>To</span>Mara Lindqvist</div><div class="typed"></div>
-        <div class="quote">Hi! Thursday at 10 works for us…</div>
+        <div class="sheet-top"><button class="cancel glass" data-cancel>Cancel</button><b>Re: Studio visit on Thursday</b><button class="send" data-send aria-label="Send">${s("up")}</button></div>
+        <div class="scard"><div class="field"><span>From</span><em>you@icloud.com ${s("updown")}</em></div>
+          <div class="field"><span>To</span>Mara Lindqvist &lt;mara@studio.example&gt;<small>Cc</small></div>
+          <div class="field">Re: Studio visit on Thursday</div></div>
+        <div class="scard body"><div class="typed"></div>
+          <div class="quote">On Dec 6, 2026 at 10:09 PM, Mara Lindqvist wrote:<br>&gt; Hi! Thursday at 10 works for us. I'll send the floor plan before then. Shall we meet at the entrance?</div></div>
       </div>
       <div class="ptoast glass" role="status"><span></span><button hidden>Undo</button><i></i></div>
       <div class="touch" aria-hidden="true"></div>
@@ -66,7 +81,9 @@
 
   function list(enter) {
     const shown = mails.filter((m) => !m.gone && (!m.late || st.arrived));
-    rows.innerHTML = shown.map((m) => `
+    // As in the app: what's snoozed and what's scheduled, above the mail.
+    rows.innerHTML = `<div class="pinfo">${s("snooze")}<b>1 snoozed mail</b><small>Next back: Mon, Dec 7 at 8:00 AM</small>${s("chev")}</div>
+      <div class="pinfo">${s("clock")}<b>1 scheduled mail</b><small>Next: Mon, Dec 7 at 8:00 AM</small>${s("chev")}</div>` + shown.map((m) => `
       <div class="prow-wrap${m.id === enter ? " new" : ""}" data-wrap="${m.id}">
         <div class="swipe-bg"><span>${s("trash")}Trash</span></div>
         <div class="prow${m.unread ? " unread" : ""}" data-id="${m.id}" role="button" tabindex="0">
@@ -83,10 +100,13 @@
     msg.innerHTML = `
       <div class="topbar"><button class="circle glass" data-back aria-label="Back">${s("back")}</button><span></span></div>
       <div class="page2"><h5>${m.subj}</h5>
-        <div class="mfrom"><div class="pav">${m.ini}</div><div><b>${m.name}</b><small>${m.acct === "G" ? "Gmail" : "iCloud"} · ${m.t}</small></div></div>
-        ${m.verified ? `<div class="vchip">✓ Verified · ${m.verified}</div>` : ""}
-        ${m.code ? `<div class="mcode${st.copied ? " copied" : ""}"><small>Sign-in code</small><div>${m.code}</div><button data-copy>${st.copied ? "Copied" : "Copy code"}</button></div>` : ""}
-        ${m.body.map((p) => `<p>${p}</p>`).join("")}</div>
+        <div class="mfrom"><div class="pav">${m.ini}</div><div><b>${m.name}</b><small>${m.addr} · ${m.acct === "G" ? "Gmail" : "iCloud"} · ${m.t}</small></div></div>
+        ${m.verified ? `<div class="vchip">${s("shield")}Verified · ${m.verified}</div>` : ""}
+        ${m.scam ? `<div class="mwarn"><b>⚠ This mail may not be from who it says</b>It's signed “Lumen Bank”, but comes from lumen-bank-verify.example.</div>` : ""}
+        ${m.code ? `<div class="mcode${st.copied ? " copied" : ""}"><small>Found in this message</small><div>${m.code.slice(0, 3)} ${m.code.slice(3)}</div><button data-copy>${st.copied ? "Copied" : "Copy code"}</button><small>Leaves the clipboard after 90 seconds.</small></div>` : ""}
+        ${m.date ? `<div class="mdate">${s("dcal")}<span>A date in this…</span><b>${m.date}</b></div>` : ""}
+        ${m.body.map((p) => `<p>${p}</p>`).join("")}
+        ${m.att ? `<div class="matt"><div>${s("clip")}${m.att}</div><span>${s("sign")}</span></div>` : ""}</div>
       <div class="mtools"><div class="capsule glass"><button data-archive aria-label="Archive">${s("archive")}</button><button data-archive="trash" aria-label="Delete">${s("trash")}</button></div>
         <button class="circle glass" data-reply aria-label="Reply">${s("reply")}</button></div>`;
     root.classList.add("open"); list();
@@ -142,7 +162,7 @@
   // Swipe a row left to delete it, as on the phone: the red grows with the swipe.
   function pull(r, dx, animate) {
     const w = r.parentNode;
-    r.classList.toggle("drag", !animate); w.classList.toggle("dragging", !animate);
+    r.classList.toggle("drag", !animate); w.classList.toggle("dragging", !animate); w.classList.toggle("swiping", !!dx);
     r.style.transform = dx ? `translateX(${dx}px)` : "";
     w.style.setProperty("--rev", -dx + "px");
   }
