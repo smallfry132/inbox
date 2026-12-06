@@ -147,7 +147,6 @@ final class PassThroughWebView: WKWebView {
         let r = convert(bounds, to: clip), seen = clip.bounds, flipped = clip.isFlipped
         return ScrollHandoff.mailTakes(deltaY: event.scrollingDeltaY,
                                        topBelow: flipped ? r.minY - seen.minY : seen.maxY - r.maxY,
-                                       bottomAbove: flipped ? seen.maxY - r.maxY : r.minY - seen.minY,
                                        innerY: inner.y, innerMax: inner.max)
     }
 }
