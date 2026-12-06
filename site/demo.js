@@ -90,8 +90,21 @@
 
   root.innerHTML = `
     <div class="mac-fit"><div class="mac-box"><div class="mac"><div class="mac-scr">
-    <div class="menubar" aria-hidden="true"><b>Inbox</b><span>File</span><span>Edit</span><span>View</span><span>Mailbox</span><span>Message</span><span>Window</span><span>Help</span><em>Sun 6 Dec 9:41</em></div>
+    <div class="menubar" aria-hidden="true"><b>Inbox</b><span>File</span><span>Edit</span><span>View</span><span>Mailbox</span><span>Message</span><span>Window</span><span>Help</span><span class="mb-right"><svg class="wifi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.2a14 14 0 0 1 19 0"/><path d="M5.6 12.4a9.5 9.5 0 0 1 12.8 0"/><path d="M8.7 15.6a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.4"/></svg><span class="batt"><i></i></span><button class="cc-btn" data-cc aria-label="Control Center"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="6.5" rx="3.25"/><circle cx="17.5" cy="7.75" r="1.7"/><rect x="2.5" y="13" width="19" height="6.5" rx="3.25"/><circle cx="6.5" cy="16.25" r="1.7"/></svg></button><em>Sun 6 Dec 9:41</em></span></div>
     <div class="notch" aria-hidden="true"></div>
+    <div class="cc" aria-label="Control Center">
+      <div class="cc-tile cc-net">
+        <div class="cc-row"><span class="cc-dot on"><svg class="wifi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.2a14 14 0 0 1 19 0"/><path d="M5.6 12.4a9.5 9.5 0 0 1 12.8 0"/><path d="M8.7 15.6a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.4"/></svg></span><div><b>Wi-Fi</b><small>Home</small></div></div>
+        <div class="cc-row"><span class="cc-dot on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg></span><div><b>Bluetooth</b><small>On</small></div></div>
+        <div class="cc-row"><span class="cc-dot on"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8 16a6 6 0 1 1 8 0"/><path d="M5.2 18.8a10 10 0 1 1 13.6 0"/></svg></span><div><b>AirDrop</b><small>Contacts Only</small></div></div>
+      </div>
+      <div class="cc-side">
+        <div class="cc-tile cc-row"><span class="cc-dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><div><b>Focus</b></div></div>
+        <div class="cc-tile cc-row"><span class="cc-dot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><rect x="9" y="11" width="12" height="9" rx="2"/></svg></span><div><b>Screen Mirroring</b></div></div>
+      </div>
+      <div class="cc-tile cc-slide"><b>Display</b><div class="cc-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><i style="--v:72%"></i></div></div>
+      <div class="cc-tile cc-slide"><b>Sound</b><div class="cc-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><i style="--v:45%"></i></div></div>
+    </div>
     <div class="win" role="group" aria-label="A working demo of Inbox with made-up mail">
       <aside class="side">
         <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -309,9 +322,15 @@
     arrive() { state.arrived = true; renderList("gh"); },
   };
 
+  // The menu bar's Control Center: opens and closes like the Mac's, a click anywhere else closes it.
+  const cc = $(".cc");
+  root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cc]")) { cc.classList.toggle("open"); return; }
+    if (!e.target.closest(".cc")) cc.classList.remove("open");
+  }, true);
   root.addEventListener("click", (e) => {
     const t = e.target.closest("button, .row");
-    if (!t) return;
+    if (!t || t.dataset.cc !== undefined) return;
     if (t.dataset.copy !== undefined) { e.stopPropagation(); act.copy(); }
     else if (t.dataset.images !== undefined) act.images();
     else if (t.dataset.date !== undefined) act.date();

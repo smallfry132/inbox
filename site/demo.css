@@ -41,7 +41,46 @@
 .menubar { position: absolute; left: 0; right: 0; top: 0; height: 34px; display: flex; align-items: center; gap: 22px; padding: 0 20px;
   font: 500 14px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #1d1d1f; background: rgba(255,255,255,.4); }
 .menubar b { font-weight: 700; }
-.menubar em { margin-left: auto; font-style: normal; }
+.menubar em { font-style: normal; }
+.mb-right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+.menubar svg { width: 19px; height: 19px; stroke-width: 2.1; }
+.menubar .wifi circle, .cc .wifi circle { fill: currentColor; stroke: none; }
+.batt { position: relative; width: 27px; height: 13px; border: 1.5px solid currentColor; border-radius: 4px; opacity: .9; }
+.batt::after { content: ""; position: absolute; right: -4px; top: 3.5px; width: 2px; height: 4px; border-radius: 0 1px 1px 0; background: currentColor; }
+.batt i { position: absolute; left: 1.5px; top: 1.5px; bottom: 1.5px; width: 72%; border-radius: 1.5px; background: currentColor; }
+.cc-btn { display: grid; place-items: center; width: 30px; height: 24px; border-radius: 6px; color: inherit; }
+.cc-btn:hover { background: rgba(127,127,127,.2); }
+
+/* Control Center, as on macOS: connections, Focus, Display, Sound. Looks only. */
+.cc { position: absolute; right: 10px; top: 40px; z-index: 20; width: 330px; padding: 10px; border-radius: 18px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; color: #1d1d1f; font: 500 13px -apple-system, system-ui, sans-serif;
+  background: rgba(236,236,238,.86); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 18px 50px rgba(0,0,0,.25);
+  opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top right; pointer-events: none; transition: opacity .18s, transform .18s; }
+.cc.open { opacity: 1; transform: none; pointer-events: auto; }
+.cc-tile { background: rgba(255,255,255,.6); border-radius: 12px; padding: 10px; }
+.cc-net { display: flex; flex-direction: column; gap: 10px; }
+.cc-side { display: flex; flex-direction: column; gap: 10px; }
+.cc-side .cc-tile { flex: 1; }
+.cc-row { display: flex; align-items: center; gap: 9px; }
+.cc-row b { display: block; font-weight: 600; font-size: 13px; }
+.cc-row small { display: block; color: #6e6e73; font-size: 11.5px; }
+.cc-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.1); }
+.cc-dot.on { background: #0a84ff; color: #fff; }
+.cc-dot svg { width: 16px; height: 16px; stroke-width: 2; }
+.cc-slide { grid-column: 1 / 3; }
+.cc-slide b { display: block; font-weight: 600; margin-bottom: 7px; }
+.cc-bar { position: relative; height: 24px; border-radius: 12px; background: rgba(0,0,0,.1); overflow: hidden; }
+.cc-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: #fff; border-radius: 12px; }
+.cc-bar svg { position: absolute; left: 6px; top: 4px; width: 16px; height: 16px; z-index: 1; color: #6e6e73; stroke-width: 2; }
+@media (prefers-color-scheme: dark) {
+  .cc { color: #f2f2f2; background: rgba(40,40,44,.86); box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 18px 50px rgba(0,0,0,.5); }
+  .cc-tile { background: rgba(255,255,255,.08); }
+  .cc-row small { color: #a1a1a6; }
+  .cc-dot { background: rgba(255,255,255,.14); }
+  .cc-bar { background: rgba(255,255,255,.12); }
+  .cc-bar i { background: #e8e8ea; }
+}
 .notch { position: absolute; left: 50%; top: 0; width: 200px; height: 34px; transform: translateX(-50%); background: #0c0c0c; border-radius: 0 0 12px 12px; }
 @media (prefers-color-scheme: dark) {
   .mac { box-shadow: inset 0 0 0 2px #3a3a3a, 0 30px 70px rgba(0,0,0,.4); }
