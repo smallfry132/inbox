@@ -130,3 +130,34 @@
 .ram-note { font-size: 13px; color: var(--muted); margin-top: 18px; max-width: 760px; }
 @media (max-width: 600px) { .ram-row { grid-template-columns: 1fr 70px; } .ram-row .ram-bar { grid-column: 1 / 3; grid-row: 2; } }
 @media (prefers-reduced-motion: reduce) { .ram-bar i { transition: none; } }
+
+/* Phones: the iPhone demo right under the headline (the Mac window is for wider screens),
+   the smaller features as a row to swipe, the scenes shorter. */
+@media (max-width: 600px) {
+  .wrap { display: flex; flex-direction: column; }
+  .wrap > nav { order: 0; }
+  .wrap > .hero { order: 1; padding: 40px 0 8px; }
+  .wrap > #iphone { order: 2; padding-top: 24px; }
+  .wrap > #features { order: 3; }
+  .wrap > #light { order: 4; }
+  .wrap > .privacy { order: 5; margin-top: 64px; }
+  .wrap > #build { order: 6; }
+  .wrap > footer { order: 7; margin-top: 72px; }
+  .wrap > .demo { display: none; }
+  #iphone .phone-demo { order: -1; margin-bottom: 8px; }
+  #iphone h2 { font-size: 28px; }
+
+  .spot, .spot.flip { margin-top: 44px; gap: 18px; }
+  .stage { height: 270px; border-radius: 22px; }
+  .lock { padding-top: 22px; } .lock-time { font-size: 52px; } .note { top: 110px; left: 14px; right: 14px; }
+  .trackers { padding: 16px; } .trackers li { font-size: 12px; padding: 7px 2px; } .t-mail { padding: 10px 12px; margin-bottom: 8px; }
+  .trackers li { overflow: hidden; } .trackers li em { white-space: nowrap; }
+  .scams { padding: 16px; } .translate { padding: 16px; } .tr-mail { padding: 14px; }
+  .sign { padding: 16px; gap: 12px; } .paper { width: 200px; height: 170px; padding: 16px; } .sign-btn { min-width: 210px; }
+
+  .grid.more { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px;
+    margin: 48px -16px 0; padding: 0 16px 8px; scroll-padding-left: 16px; scrollbar-width: none; }
+  .grid.more::-webkit-scrollbar { display: none; }
+  .grid.more .card { flex: 0 0 78%; scroll-snap-align: start; }
+}
+@media (max-width: 600px) { .stage.trackers { height: auto; padding-bottom: 18px; } }
