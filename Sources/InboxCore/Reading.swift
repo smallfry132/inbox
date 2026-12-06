@@ -14,25 +14,45 @@ public enum MailAuth {
         public var verdict: Verdict?
         /// For the amber badge: what didn't pass, in words.
         public var reasons: [String]
+        /// iCloud's Hide My Email relayed it: the real sender (noreply@name.com) behind the relay
+        /// address in From, when iCloud vouched for it. Replies still go to the relay address.
+        public var relayedFrom: String?
 
-        public init(verdict: Verdict?, reasons: [String]) {
+        public init(verdict: Verdict?, reasons: [String], relayedFrom: String? = nil) {
             self.verdict = verdict
             self.reasons = reasons
+            self.relayedFrom = relayedFrom
         }
     }
 
-    /// Only the topmost header counts: the receiving provider adds its own
-    /// on top, and anything below it could have been written by the sender.
+    /// The receiving provider's own results count, nothing below them: it adds its headers on top,
+    /// anything further down could have been written by the sender. Some write one header per
+    /// check (iCloud: bimi, arc, dmarc, dkim, spf), so the run of headers at the top from the same
+    /// provider is read together, the first result of each kind winning.
     public static func check(_ raw: Data) -> Result {
-        guard let header = headers(raw, named: "authentication-results").first else { return Result(verdict: nil, reasons: []) }
+        let all = headers(raw, named: "authentication-results")
+        guard let top = all.first else { return Result(verdict: nil, reasons: []) }
+        let provider = site(authserv(top))
         var found: [String: String] = [:]
-        for clause in header.split(separator: ";").dropFirst() {
-            let words = clause.split(whereSeparator: { $0 == " " || $0 == "\t" })
-            guard let first = words.first, let eq = first.firstIndex(of: "=") else { continue }
-            let method = first[..<eq].lowercased(), result = first[first.index(after: eq)...].lowercased()
-            if ["dkim", "spf", "dmarc"].contains(method), found[method] == nil || result == "pass" { found[method] = result }
+        var dmarcFrom: String?
+        for header in all.prefix(while: { site(authserv($0)) == provider }) {
+            for clause in header.split(separator: ";").dropFirst() {
+                let words = clause.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                guard let first = words.first, let eq = first.firstIndex(of: "=") else { continue }
+                let method = first[..<eq].lowercased(), result = first[first.index(after: eq)...].lowercased()
+                guard ["dkim", "spf", "dmarc"].contains(method), found[method] == nil else { continue }
+                found[method] = result
+                if method == "dmarc" {
+                    dmarcFrom = words.first { $0.lowercased().hasPrefix("header.from=") }.map { String($0.dropFirst(12)).lowercased() }
+                }
+            }
         }
         let dkim = found["dkim"], spf = found["spf"], dmarc = found["dmarc"]
+        // Hide My Email: iCloud checked the real sender before putting its relay address in From.
+        if provider == "icloud.com", let real = hideMyEmailSender(raw), dmarc == "pass",
+           dmarcFrom == real.split(separator: "@").last.map(String.init) {
+            return Result(verdict: .verified, reasons: [], relayedFrom: real)
+        }
         var reasons: [String] = []
         if let dmarc, dmarc != "pass" { reasons.append("The sender's domain policy (DMARC) says \(dmarc).") }
         if let dkim, dkim != "pass" { reasons.append("The signature (DKIM) is \(dkim).") }
@@ -43,6 +63,32 @@ public enum MailAuth {
             return Result(verdict: .suspicious, reasons: reasons)
         }
         return Result(verdict: nil, reasons: reasons)
+    }
+
+    /// The real sender of a mail iCloud relayed for Hide My Email, when it all fits: the relay
+    /// address in From (noreply_at_name_com_…@icloud.com) spells the address in iCloud's
+    /// X-Icloud-Hme header (s=noreply@name.com). Either alone could be written by anyone.
+    static func hideMyEmailSender(_ raw: Data) -> String? {
+        guard let hme = headers(raw, named: "x-icloud-hme").first,
+              let s = hme.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }).first(where: { $0.hasPrefix("s=") }),
+              let from = headers(raw, named: "from").first else { return nil }
+        let real = String(s.dropFirst(2)).lowercased()
+        guard real.contains("@"), real.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#, options: .regularExpression) != nil else { return nil }
+        let address = (from.range(of: #"<([^>]+)>"#, options: .regularExpression).map { String(from[$0].dropFirst().dropLast()) } ?? from)
+            .trimmingCharacters(in: .whitespaces).lowercased()
+        let spelled = real.replacingOccurrences(of: "@", with: "_at_").replacingOccurrences(of: ".", with: "_")
+        guard address.hasSuffix("@icloud.com"), address.hasPrefix(spelled + "_") else { return nil }
+        return real
+    }
+
+    /// "dkim-verifier.icloud.com; dkim=…" → "dkim-verifier.icloud.com".
+    static func authserv(_ header: String) -> String {
+        header.split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+    }
+
+    /// The last two labels: "dkim-verifier.icloud.com" → "icloud.com", "mx.google.com" → "google.com".
+    static func site(_ host: String) -> String {
+        host.split(separator: " ").first.map { $0.split(separator: ".").suffix(2).joined(separator: ".") } ?? ""
     }
 
     /// Every header of that name, top to bottom, unfolded.

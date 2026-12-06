@@ -906,3 +906,5 @@
 "The alert has a Join button" = "Die Erinnerung hat eine Beitreten-Taste";
 "this iPhone" = "dieses iPhone";
 "Time zones" = "Zeitzonen";
+"via Hide My Email" = "über „E-Mail-Adresse verbergen“";
+"iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden." = "iCloud hat diese E-Mail von %@ an deine verborgene Adresse weitergeleitet. Antworten gehen denselben Weg zurück, deine Adresse bleibt verborgen.";

@@ -869,8 +869,11 @@ struct MessageView: View {
                         Avatar(person: m.from, size: 34)
                         VStack(alignment: .leading, spacing: 1) {
                             SenderName(message: m)
-                            Text("\(m.from.email) · \(m.date.formatted(date: .abbreviated, time: .shortened))")
+                            // Hide My Email: the real sender, which iCloud vouched for; replies still go through the relay.
+                            Text([store.realSender(m), store.relayed(m) != nil ? "via Hide My Email".ui : "",
+                                  m.date.formatted(date: .abbreviated, time: .shortened)].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(size: 12).foregroundStyle(Palette.muted)
+                                .help(store.relayed(m) != nil ? String(format: "iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden.".ui, store.realSender(m)) : "")
                             ReceivedAt(message: m)
                         }
                         Spacer(minLength: 8)
@@ -890,7 +893,7 @@ struct MessageView: View {
                         // A pass only says which domain sent it. With phishing signs, or in Junk, no green badge at all.
                         if let auth = store.bodies[m.id]?.auth,
                            auth.verdict != .verified || (store.phishing(m).isEmpty && store.folder(.junk, of: m.accountID)?.name != m.mailbox) {
-                            TrustBadge(auth: auth, domain: Leaks.site(m.from.email))
+                            TrustBadge(auth: auth, domain: Leaks.site(store.realSender(m)))
                         }
                     }
                     if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m), sender: m.from.email) }

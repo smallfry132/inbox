@@ -65,6 +65,12 @@ final class MailStore {
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved
         }
+        // Once: iCloud mail kept before its split sender checks (and Hide My Email) were read is
+        // checked again when next opened.
+        if !Self.demo, !UserDefaults.standard.bool(forKey: "recheckedICloudAuth") {
+            for a in accounts where a.provider == .icloud { db.forgetUncheckedBodies(account: a.id) }
+            UserDefaults.standard.set(true, forKey: "recheckedICloudAuth")
+        }
         // What was there last time, before any network: the list shows at once.
         reloadMessages()
         outbox = db.outbox()
@@ -1133,12 +1139,20 @@ final class MailStore {
 
     @ObservationIgnored private var phishingSigns: [String: [String]] = [:]
 
+    /// The sender iCloud's Hide My Email relayed this for, when it vouched for them.
+    func relayed(_ m: MessageSummary) -> String? { bodies[m.id]?.auth?.relayedFrom }
+
+    /// Who really sent it: the relayed sender, else From.
+    func realSender(_ m: MessageSummary) -> String { relayed(m) ?? m.from.email }
+
     /// Signs the mail pretends to be someone else; worked out once per mail.
     func phishing(_ m: MessageSummary) -> [String] {
         if genuine.contains(m.from.email.lowercased()) { return [] }
         if let known = phishingSigns[m.id] { return known }
         guard let body = bodies[m.id] else { return [] }
-        let signs = Phishing.check(from: m.from, html: body.html, text: body.text)
+        // A Hide My Email relay address isn't the sender: judge the one iCloud checked.
+        let from = relayed(m).map { Address(name: m.from.name, email: $0) } ?? m.from
+        let signs = Phishing.check(from: from, html: body.html, text: body.text)
         phishingSigns[m.id] = signs
         return signs
     }

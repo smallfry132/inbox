@@ -906,3 +906,5 @@
 "The alert has a Join button" = "Lời nhắc có nút Tham gia";
 "this iPhone" = "iPhone này";
 "Time zones" = "Múi giờ";
+"via Hide My Email" = "qua Ẩn địa chỉ email";
+"iCloud passed this on from %@ to your Hide My Email address. Replies go back the same way, so your address stays hidden." = "iCloud đã chuyển thư này từ %@ đến địa chỉ ẩn của bạn. Thư trả lời đi lại đúng đường đó, nên địa chỉ của bạn vẫn được ẩn.";

@@ -294,6 +294,12 @@ public final class MailDB {
         }
     }
 
+    /// Kept bodies of this account whose sender check said nothing: fetched again when next opened,
+    /// so a better check (iCloud's split results, Hide My Email) can run on the headers.
+    public func forgetUncheckedBodies(account: String) {
+        run("DELETE FROM body WHERE account = ? AND (auth IS NULL OR auth NOT LIKE '%verdict%')", account)
+    }
+
     public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
         query("SELECT text, html, attachments, auth, calendar, unsubscribe FROM body WHERE account = ? AND mailbox = ? AND uid = ?",

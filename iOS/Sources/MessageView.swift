@@ -32,7 +32,10 @@ struct MessageView: View {
                     Avatar(initials: message.from.initials)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(message.from.display).font(.system(size: 15, weight: .semibold))
-                        Text([message.from.email, store.account(message.accountID)?.provider.name ?? "",
+                        // Hide My Email: the real sender iCloud vouched for; replies still go through the relay.
+                        let relayed = store.bodies[message.id]?.auth?.relayedFrom
+                        Text([relayed ?? message.from.email, relayed != nil ? "via Hide My Email".ui : "",
+                              store.account(message.accountID)?.provider.name ?? "",
                               MailRow.time(message.date)].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.system(size: 13)).foregroundStyle(Ink.muted).lineLimit(2)
                     }
