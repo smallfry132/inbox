@@ -23,6 +23,12 @@ struct MailList: View {
             if selection == nil, store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             }
+            if !store.waiting.isEmpty {
+                ScreenerRow().listRowSeparatorTint(Ink.hairline)
+            }
+            if !store.feed.isEmpty {
+                FeedRow().listRowSeparatorTint(Ink.hairline)
+            }
             if !store.snoozedMail.isEmpty {
                 SnoozedRow().listRowSeparatorTint(Ink.hairline)
             }

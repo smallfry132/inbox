@@ -49,11 +49,62 @@ final class PhoneStore {
         let found = words.isEmpty || demo ? nil : Set(db.search(words))
         return messages.filter { m in
             m.mailbox == "INBOX" && (selectedAccount == nil || m.accountID == selectedAccount) && snoozed[m.id] == nil
+                && verdict(m) == .yes
                 && (words.isEmpty || found?.contains(m.id) == true
                     || m.subject.localizedCaseInsensitiveContains(words) || m.from.display.localizedCaseInsensitiveContains(words))
         }
         // Back from snooze: on top, as if it had just come.
         .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
+    }
+
+    // MARK: Screener
+
+    /// Settings › Screen new senders: off until turned on, as on the Mac.
+    var screenOn = UserDefaults.standard.bool(forKey: "screenOn") {
+        didSet {
+            UserDefaults.standard.set(screenOn, forKey: "screenOn")
+            // From now: everyone who wrote before is known; only new senders wait.
+            if screenOn { screener.since = Date(); saveScreener() }
+        }
+    }
+    private(set) var screener: Screener = PhoneStore.load("screener") ?? Screener()
+    /// Lowercased sender → their oldest mail kept (the server's time, which a sender can't fake).
+    private var firstSeen: [String: Date] = [:]
+    /// Your own addresses and the people you write to from this iPhone: they never wait.
+    private var knownPeople: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "knownPeople") ?? [])
+
+    /// nil while the sender waits in the Screener.
+    func verdict(_ m: MessageSummary) -> Screener.Verdict? {
+        guard screenOn else { return .yes }
+        let known = knownPeople.union(accounts.map { $0.email.lowercased() })
+        return screener.verdict(for: m.from.email, firstSeen: firstSeen[m.from.email.lowercased()], known: known)
+    }
+
+    /// Senders waiting, newest mail first, one row each.
+    var waiting: [MessageSummary] {
+        var seen: Set<String> = []
+        return messages.filter { $0.mailbox == "INBOX" && verdict($0) == nil }
+            .filter { seen.insert($0.from.email.lowercased()).inserted }
+    }
+
+    var feed: [MessageSummary] { messages.filter { $0.mailbox == "INBOX" && verdict($0) == .feed } }
+
+    /// Your answer for a sender: in, the Feed, or out (out of sight in Inbox; still on the server).
+    func screen(_ email: String, _ v: Screener.Verdict?) {
+        screener.verdicts[email.lowercased()] = v
+        saveScreener()
+    }
+
+    private func saveScreener() { Self.save(screener, "screener") }
+
+    private func learnFirstSeen() { if !demo { firstSeen = db.senderFirstSeen() } }
+
+    /// Someone you write to is someone you know.
+    private func know(_ message: OutgoingMessage) {
+        let fresh = message.recipients.map { $0.lowercased() }.filter { !knownPeople.contains($0) }
+        guard !fresh.isEmpty else { return }
+        knownPeople.formUnion(fresh)
+        UserDefaults.standard.set(Array(knownPeople), forKey: "knownPeople")
     }
 
     // MARK: Invitations
@@ -296,6 +347,7 @@ final class PhoneStore {
         let known = Set(accounts.map(\.id))
         messages = db.messages().filter { known.contains($0.accountID) && $0.mailbox == "INBOX" }
             .sorted { $0.date > $1.date }
+        learnFirstSeen()
     }
 
     private func save() {
@@ -377,7 +429,7 @@ final class PhoneStore {
             codes[m.id] = nil
             if let code = code(for: m) {
                 PhoneNotifier.code(code, in: m, account: account.provider.name)
-            } else {
+            } else if verdict(m) == .yes {
                 PhoneNotifier.mail(m, account: account.provider.name)
             }
         }
@@ -577,6 +629,7 @@ final class PhoneStore {
     /// server: the iPhone sends it then if iOS lets Inbox run, else a notification asks to open it.
     func queue(_ message: OutgoingMessage, account: String, at: Date? = nil) throws {
         try message.validate()
+        know(message)
         let item = OutboxItem(account: account, message: message, sendAfter: at ?? Date().addingTimeInterval(Self.undoSeconds))
         if demo { outbox.append(item) } else { db.enqueue(item); outbox = db.outbox() }
         if at != nil { PhoneNotifier.scheduled(item) }

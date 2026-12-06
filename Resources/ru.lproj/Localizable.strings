@@ -954,3 +954,12 @@
 "%@ %@, the organizer's time" = "%@ %@, время организатора";
 "Cancelled" = "Отменено";
 "The organizer cancelled this. If it's in your calendar, delete it there." = "Организатор отменил встречу. Если она есть в вашем календаре, удалите её там.";
+"%lld new senders" = "Новых отправителей: %lld";
+"1 new sender" = "1 новый отправитель";
+"A sender's first mail waits until you say Yes, Feed or No, once. People who wrote before and people you write to never wait. Sign-in codes always come through. Other mail apps still show these mails." = "Первое письмо отправителя ждёт, пока вы один раз не ответите «Да», «Лента» или «Нет». Те, кто уже писал вам, и те, кому пишете вы, не ждут. Коды входа приходят всегда. Другие почтовые приложения по-прежнему показывают эти письма.";
+"In the inbox" = "Во входящие";
+"New senders" = "Новые отправители";
+"Newsletters" = "Рассылки";
+"Nobody waiting" = "Никто не ждёт";
+"Out of sight" = "Скрыть";
+"Yes" = "Да";

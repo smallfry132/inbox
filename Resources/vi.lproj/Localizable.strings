@@ -954,3 +954,12 @@
 "%@ %@, the organizer's time" = "%@ %@, giờ của người tổ chức";
 "Cancelled" = "Đã hủy";
 "The organizer cancelled this. If it's in your calendar, delete it there." = "Người tổ chức đã hủy. Nếu sự kiện có trong lịch của bạn, hãy xóa ở đó.";
+"%lld new senders" = "%lld người gửi mới";
+"1 new sender" = "1 người gửi mới";
+"A sender's first mail waits until you say Yes, Feed or No, once. People who wrote before and people you write to never wait. Sign-in codes always come through. Other mail apps still show these mails." = "Thư đầu tiên của người gửi sẽ chờ đến khi bạn chọn Có, Bảng tin hoặc Không, một lần. Người từng viết cho bạn và người bạn viết cho không phải chờ. Mã đăng nhập luôn được hiện. Ứng dụng thư khác vẫn hiện các thư này.";
+"In the inbox" = "Vào hộp thư đến";
+"New senders" = "Người gửi mới";
+"Newsletters" = "Bản tin";
+"Nobody waiting" = "Không ai đang chờ";
+"Out of sight" = "Ẩn đi";
+"Yes" = "Có";

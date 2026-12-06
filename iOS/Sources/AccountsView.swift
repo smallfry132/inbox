@@ -58,6 +58,13 @@ struct AccountsView: View {
                     Text("Off: senders can't see when or where you open their mail. Each mail still has Load images.".ui)
                 }
                 Section {
+                    Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 }))
+                } header: {
+                    Text("Screener".ui)
+                } footer: {
+                    Text("A sender's first mail waits until you say Yes, Feed or No, once. People who wrote before and people you write to never wait. Sign-in codes always come through. Other mail apps still show these mails.".ui)
+                }
+                Section {
                     swipePicker("Swipe left, long".ui, $left)
                     swipePicker("Swipe left, also shows".ui, $left2)
                     swipePicker("Swipe right, long".ui, $right)

@@ -954,3 +954,12 @@
 "%@ %@, the organizer's time" = "%@ %@（组织者的时间）";
 "Cancelled" = "已取消";
 "The organizer cancelled this. If it's in your calendar, delete it there." = "组织者已取消。如果它在你的日历中，请在那里删除。";
+"%lld new senders" = "%lld 个新发件人";
+"1 new sender" = "1 个新发件人";
+"A sender's first mail waits until you say Yes, Feed or No, once. People who wrote before and people you write to never wait. Sign-in codes always come through. Other mail apps still show these mails." = "新发件人的第一封邮件会等待，直到你选择一次“是”“订阅”或“否”。以前给你写过信的人和你写信的人不必等待。登录验证码总会显示。其他邮件 App 仍会显示这些邮件。";
+"In the inbox" = "进入收件箱";
+"New senders" = "新发件人";
+"Newsletters" = "简报";
+"Nobody waiting" = "没有人在等待";
+"Out of sight" = "不再显示";
+"Yes" = "是";
