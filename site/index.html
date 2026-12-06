@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox: a quiet, private mail app for Mac and iPhone</title>
+<meta name="description" content="A native mail app for Mac and iPhone with no server of its own. Sign-in codes found on your device, trackers blocked, scams called out. Free and open source.">
+<meta property="og:title" content="Inbox">
+<meta property="og:description" content="A quiet, private mail app for Mac and iPhone. No server of ours, no tracking, open source.">
+<meta property="og:image" content="/img/mac-code.png">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<style>
+:root {
+  --ground: #ffffff; --frame: #f3f3f3; --card: #f6f6f6; --chip: #efefef; --hairline: #efefef;
+  --ink: #171717; --on-ink: #ffffff; --body: #4a4a4a; --muted: #6b6b6b; --safe: #14803d;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #000000; --frame: #0d0d0d; --card: #1c1c1c; --chip: #2d2d2d; --hairline: #1f1f1f;
+    --ink: #ededed; --on-ink: #171717; --body: #bdbdbd; --muted: #949494; --safe: #4ade80;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--body);
+  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+h1, h2, h3 { color: var(--ink); margin: 0; letter-spacing: -0.02em; line-height: 1.1; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+nav { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 650; text-decoration: none; font-size: 18px; }
+.brand img { width: 30px; height: 30px; }
+nav .links { display: flex; gap: 24px; font-size: 15px; }
+nav .links a { text-decoration: none; color: var(--muted); }
+nav .links a:hover { color: var(--ink); }
+
+.hero { text-align: center; padding: 72px 0 48px; }
+.hero .icon { width: 96px; height: 96px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.12)); }
+.hero h1 { font-size: clamp(44px, 7vw, 76px); font-weight: 750; margin-top: 28px; }
+.hero p { font-size: clamp(18px, 2.2vw, 21px); max-width: 620px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
+.button { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; }
+.button.primary { background: var(--ink); color: var(--on-ink); }
+.button.secondary { background: var(--chip); color: var(--ink); }
+.note { font-size: 14px; color: var(--muted); margin-top: 16px; }
+
+.shot { margin: 24px auto 0; max-width: 1040px; }
+.shot img { width: 100%; height: auto; display: block; filter: drop-shadow(0 30px 60px rgba(0,0,0,.18)); }
+
+section { padding: 96px 0 0; }
+.eyebrow { font-size: 14px; font-weight: 600; color: var(--safe); margin-bottom: 12px; }
+h2 { font-size: clamp(32px, 4.5vw, 46px); font-weight: 720; max-width: 720px; }
+.lead { font-size: 19px; max-width: 640px; margin-top: 16px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+.card { background: var(--card); border-radius: 24px; padding: 28px; }
+.card h3 { font-size: 19px; font-weight: 650; margin-bottom: 8px; letter-spacing: -0.01em; }
+.card p { margin: 0; font-size: 16px; }
+.code { display: inline-flex; align-items: center; gap: 10px; background: var(--chip); border-radius: 999px; padding: 4px 4px 4px 14px; margin-bottom: 18px; font: 600 17px ui-monospace, "SF Mono", Menlo, monospace; color: var(--safe); letter-spacing: .08em; }
+.code span { font: 600 13px -apple-system, system-ui, sans-serif; letter-spacing: 0; background: var(--ink); color: var(--on-ink); border-radius: 999px; padding: 5px 12px; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
+.pair img { width: 100%; height: auto; display: block; filter: drop-shadow(0 20px 40px rgba(0,0,0,.14)); }
+.pair figcaption { font-size: 14px; color: var(--muted); margin-top: 14px; text-align: center; }
+figure { margin: 0; }
+
+.phone { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+.phone img { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto; border-radius: 48px; border: 10px solid var(--ink); }
+.list { list-style: none; padding: 0; margin: 28px 0 0; }
+.list li { padding: 14px 0; border-top: 1px solid var(--hairline); }
+.list li b { color: var(--ink); font-weight: 600; }
+
+.privacy { background: var(--card); border-radius: 32px; padding: 56px; margin-top: 96px; }
+.privacy .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 36px; }
+.privacy h3 { font-size: 17px; font-weight: 650; margin-bottom: 6px; }
+.privacy p { margin: 0; font-size: 16px; }
+
+pre { background: var(--card); color: var(--ink); border-radius: 20px; padding: 24px; overflow-x: auto; font: 14px/1.7 ui-monospace, "SF Mono", Menlo, monospace; margin: 32px 0 0; }
+pre .c { color: var(--muted); }
+
+footer { margin-top: 120px; padding: 32px 0 48px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--muted); }
+footer .row { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+footer p { margin: 0 0 8px; max-width: 760px; }
+
+@media (max-width: 860px) {
+  .grid, .privacy .cols { grid-template-columns: 1fr 1fr; }
+  .phone { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .wrap { padding: 0 16px; }
+  nav .links a:not(.gh) { display: none; }
+  .grid, .privacy .cols, .pair { grid-template-columns: 1fr; }
+  .privacy { padding: 32px 24px; border-radius: 24px; }
+  section { padding-top: 72px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/"><img src="/img/icon.svg" alt="">Inbox</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#iphone">iPhone</a>
+      <a href="#privacy">Privacy</a>
+      <a class="gh" href="https://github.com/smallfry132/inbox">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <img class="icon" src="/img/icon.svg" alt="The Inbox app icon: an envelope">
+    <h1>Mail, without the noise.</h1>
+    <p>A quiet, private mail app for Mac and iPhone. It works with the accounts you already have, and nothing passes through a server of ours, because there isn't one.</p>
+    <div class="cta">
+      <a class="button primary" href="https://github.com/smallfry132/inbox#build">Build it for your Mac</a>
+      <a class="button secondary" href="https://github.com/smallfry132/inbox">Source code</a>
+    </div>
+    <p class="note">Free and open source · macOS 14 or later · iPhone app in progress</p>
+  </header>
+
+  <div class="shot">
+    <img src="/img/mac-code.png" width="1600" height="1005" alt="Inbox on the Mac: all inboxes in one list, with a GitHub sign-in code found in the mail and a Copy button next to it">
+  </div>
+
+  <section id="features">
+    <div class="eyebrow">What it does</div>
+    <h2>Everything a mail app needs. Nothing it doesn't.</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="code" aria-hidden="true">482 913<span>Copy</span></div>
+        <h3>Sign-in codes, ready to copy</h3>
+        <p>Codes are found on your device and shown next to the mail. The clipboard forgets them after 90 seconds.</p>
+      </div>
+      <div class="card">
+        <h3>Mail can't watch you read</h3>
+        <p>Scripts are off. Web images and tracking pixels stay blocked until you load them, and links lose their tracking.</p>
+      </div>
+      <div class="card">
+        <h3>Scams called out</h3>
+        <p>"Verified" names the domain that was checked. A sender posing as a bank or shop gets a warning instead.</p>
+      </div>
+      <div class="card">
+        <h3>Every provider</h3>
+        <p>iCloud, Gmail, Outlook, Yahoo, Yandex, Fastmail or any IMAP server, through an app password. Your real password never touches Inbox.</p>
+      </div>
+      <div class="card">
+        <h3>Sign PDFs, send them back</h3>
+        <p>A fast PDF viewer of its own. Sign on the trackpad and reply with the signed copy attached.</p>
+      </div>
+      <div class="card">
+        <h3>The rest, kept quiet</h3>
+        <p>Drafts, undo send, snooze, rules, a screener for new senders, a calendar and ⌘K for everything. In five languages.</p>
+      </div>
+    </div>
+    <div class="pair">
+      <figure>
+        <img src="/img/mac-mail.png" width="1600" height="1005" loading="lazy" alt="A mail with a date found in it, ready to add to the calendar, and a PDF to sign">
+        <figcaption>Dates and bookings found in the mail, one click from your calendar.</figcaption>
+      </figure>
+      <figure>
+        <img src="/img/mac-newsletter.png" width="1600" height="1005" loading="lazy" alt="A newsletter shown as it was designed, with its sender verified">
+        <figcaption>Newsletters as they were designed, minus the trackers.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="iphone" class="phone">
+    <div>
+      <div class="eyebrow">Coming to iPhone</div>
+      <h2>The same quiet inbox, in your pocket.</h2>
+      <p class="lead">The iPhone app shares its core with the Mac: the same mail engine, code finder and scam checks.</p>
+      <ul class="list">
+        <li><b>Codes on the Lock Screen.</b> A sign-in code arrives as a Time Sensitive notification with a Copy Code button.</li>
+        <li><b>Undo send.</b> A few seconds to take a mail back.</li>
+        <li><b>Images off by default.</b> Load them for one mail, or for all, in Settings.</li>
+        <li><b>Conversations.</b> Earlier replies collapse under the latest one.</li>
+      </ul>
+    </div>
+    <img src="/img/iphone-list.jpg" width="900" height="1957" loading="lazy" alt="Inbox on iPhone: an inbox with a GitHub sign-in code and a Copy button in the list">
+  </section>
+
+  <div class="privacy" id="privacy">
+    <div class="eyebrow">Privacy</div>
+    <h2>There's no Inbox server.</h2>
+    <p class="lead">Your mail goes straight between your device and your provider. The people who make Inbox never see your mail, your passwords or how you use the app.</p>
+    <div class="cols">
+      <div><h3>No account to make</h3><p>Add your mail accounts and start. There's no sign-up and nothing to log in to.</p></div>
+      <div><h3>No analytics</h3><p>No tracking, no crash reports, no usage data. Passwords stay in your keychain.</p></div>
+      <div><h3>Read the code</h3><p>Inbox is open source under the MIT licence, so anyone can check what it does.</p></div>
+    </div>
+    <p class="note" style="text-align:left;margin-top:32px"><a href="https://github.com/smallfry132/inbox/blob/main/PRIVACY.md">Read the full privacy notice</a></p>
+  </div>
+
+  <section id="build">
+    <div class="eyebrow">Get it</div>
+    <h2>Build it from source.</h2>
+    <p class="lead">There's no signed download yet. With Xcode 16 or later on macOS 14 or later, you can build Inbox in a minute:</p>
+<pre><code>git clone https://github.com/smallfry132/inbox
+cd inbox
+./build.sh                <span class="c"># build/Inbox.app</span>
+open build/Inbox.app</code></pre>
+  </section>
+
+  <footer>
+    <div class="row">
+      <div>
+        <p>Inbox · MIT licence · <a href="https://github.com/smallfry132/inbox">GitHub</a> · <a href="https://github.com/smallfry132/inbox/blob/main/PRIVACY.md">Privacy</a></p>
+        <p>The screenshots show made-up mail. This page uses no cookies, fonts or scripts from anyone else.</p>
+        <p>Gmail, iCloud, Outlook, Yahoo, Yandex, Fastmail and Apple's product names are trademarks of their owners. Inbox names them only to say which accounts it works with and isn't affiliated with any of them.</p>
+      </div>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
