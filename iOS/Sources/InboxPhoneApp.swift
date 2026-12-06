@@ -86,6 +86,7 @@ struct RootView: View {
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
+                store.wakeSnoozed()
                 if UIApplication.shared.applicationState == .active { await store.refresh() }
             }
         }

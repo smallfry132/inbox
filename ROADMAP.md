@@ -87,7 +87,8 @@ the parts that aren't UI.
 - [x] Step 5: Mail, Calendar and Codes tabs; the week with your other time zones [i7], dates from mail into the calendar [i8], events with Join and Apple's editor [i9], calendars shown and their colours [i10]
 - [x] iPad: the Mac's layout, a sidebar with all inboxes, each account, Calendar and Codes; list and open mail side by side [p1]
 - [x] Swipe actions to choose for each side (long swipe at once, short shows the buttons), Delete always red; Archive and Delete undone from a toast for a few seconds [i12]
-- Next: new mail through the Mac (CloudKit push) [i4], Snooze on the iPhone
+- [x] Snooze on the iPhone: quick choices or a time, back on top with a notification at the time even with Inbox closed, a Snoozed list, undo; a long swipe right by default [i12]
+- Next: new mail through the Mac (CloudKit push) [i4]
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
 - iCloud sync of settings (CloudKit, end to end encrypted)
 - New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]

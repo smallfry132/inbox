@@ -48,10 +48,68 @@ final class PhoneStore {
         let words = query.trimmingCharacters(in: .whitespaces)
         let found = words.isEmpty || demo ? nil : Set(db.search(words))
         return messages.filter { m in
-            m.mailbox == "INBOX" && (selectedAccount == nil || m.accountID == selectedAccount)
+            m.mailbox == "INBOX" && (selectedAccount == nil || m.accountID == selectedAccount) && snoozed[m.id] == nil
                 && (words.isEmpty || found?.contains(m.id) == true
                     || m.subject.localizedCaseInsensitiveContains(words) || m.from.display.localizedCaseInsensitiveContains(words))
         }
+        // Back from snooze: on top, as if it had just come.
+        .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
+    }
+
+    // MARK: Snooze
+
+    /// Message id → when it comes back. On this iPhone, as on the Mac.
+    private(set) var snoozed: [String: Date] = PhoneStore.load("snoozed") ?? [:]
+    /// Message id → when it came back, to put it on top (a week).
+    private(set) var resurfaced: [String: Date] = PhoneStore.load("resurfaced") ?? [:]
+
+    var snoozedMail: [MessageSummary] {
+        messages.filter { snoozed[$0.id] != nil }.sorted { snoozed[$0.id]! < snoozed[$1.id]! }
+    }
+
+    func snooze(_ m: MessageSummary, until: Date) {
+        if let earlier = removal { commit(earlier) }
+        snoozed[m.id] = until
+        resurfaced[m.id] = nil
+        saveSnooze()
+        PhoneNotifier.snoozed(m, until: until, account: account(m.accountID)?.provider.name ?? "")
+        removal = Removal(message: m, what: String(format: "Snoozed until %@".ui,
+                                                   until.formatted(.dateTime.weekday(.abbreviated).hour().minute())), work: nil)
+        let r = removal!
+        Task {
+            try? await Task.sleep(for: .seconds(Self.removalSeconds))
+            if removal?.id == r.id { removal = nil }
+        }
+    }
+
+    func unsnooze(_ m: MessageSummary) {
+        snoozed[m.id] = nil
+        resurfaced[m.id] = Date()
+        saveSnooze()
+        PhoneNotifier.unschedule(snooze: m.id)
+    }
+
+    /// Snoozed mail that's due comes back (its notification was set when it was snoozed).
+    func wakeSnoozed() {
+        let now = Date()
+        var changed = false
+        for (id, until) in snoozed where until <= now { snoozed[id] = nil; resurfaced[id] = until; changed = true }
+        let fresh = resurfaced.filter { $0.value > now.addingTimeInterval(-7 * 86_400) }
+        if fresh.count != resurfaced.count { resurfaced = fresh; changed = true }
+        if changed { saveSnooze() }
+    }
+
+    private func saveSnooze() {
+        Self.save(snoozed, "snoozed")
+        Self.save(resurfaced, "resurfaced")
+    }
+
+    private static func load<T: Decodable>(_ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+
+    private static func save<T: Encodable>(_ value: T, _ key: String) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
     }
 
     var unread: Int { visible.filter { !$0.seen }.count }
@@ -220,7 +278,8 @@ final class PhoneStore {
         let id = UUID()
         let message: MessageSummary
         let what: String
-        let work: @Sendable (IMAPClient) async throws -> Void
+        /// What happens on the server once the undo seconds are over; nil for snooze (on this iPhone only).
+        let work: (@Sendable (IMAPClient) async throws -> Void)?
     }
     private(set) var removal: Removal?
     static let removalSeconds: Double = 4
@@ -245,6 +304,7 @@ final class PhoneStore {
     func undoRemoval() {
         guard let r = removal else { return }
         removal = nil
+        if r.work == nil { snoozed[r.message.id] = nil; saveSnooze(); PhoneNotifier.unschedule(snooze: r.message.id); return }
         if !demo { db.upsert([r.message]) }
         messages.append(r.message)
         messages.sort { $0.date > $1.date }
@@ -252,10 +312,10 @@ final class PhoneStore {
 
     private func commit(_ r: Removal) {
         if removal?.id == r.id { removal = nil }
-        guard !demo else { return }
+        guard !demo, let work = r.work else { return }
         let m = r.message
         Task {
-            do { try await onServer(m, r.work) } catch {
+            do { try await onServer(m, work) } catch {
                 db.upsert([m])
                 reload()
                 errors[m.accountID] = error.localizedDescription
@@ -471,6 +531,10 @@ final class PhoneStore {
              <tr><td><b>Total</b></td><td align="right"><b>0,99 €</b></td></tr></table></div>
              """)
         messages.sort { $0.date > $1.date }
+        // One mail snoozed until tomorrow morning, so the Snoozed row shows (not saved).
+        if let receipt = messages.first(where: { $0.subject == "Your receipt from Apple" }) {
+            snoozed[receipt.id] = SendLater.choices(now: now).first { $0.title == "Tomorrow morning, 8:00" }?.date
+        }
         // One mail held with Send Later, so the Scheduled row shows.
         let monday = SendLater.choices(now: now).last!.date
         outbox.append(OutboxItem(account: accounts[0].id, message: OutgoingMessage(

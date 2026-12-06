@@ -16,6 +16,7 @@ struct MessageView: View {
     @State private var remoteHere = false
     /// i8 · A date found in the mail, being added to the calendar.
     @State private var adding: AddEventSheet.Proposal?
+    @State private var snoozing: MessageSummary?
 
     private var thread: [MessageSummary] { store.conversation(of: message) }
 
@@ -81,6 +82,9 @@ struct MessageView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
         .toolbar(.hidden, for: .tabBar)
+        .snoozeChooser($snoozing)
+        // Snoozed from here: back to the list, where it's gone until then.
+        .onChange(of: store.snoozed[message.id]) { _, until in if until != nil { dismiss() } }
         .task { await store.open(message) }
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
@@ -95,6 +99,7 @@ struct MessageView: View {
                     Button { store.forward(message) } label: { Label("Forward".ui, systemImage: "arrowshape.turn.up.right") }
                     Divider()
                     Button { store.toggleSeen(message); dismiss() } label: { Label("Mark as Unread".ui, systemImage: "envelope.badge") }
+                    Button { snoozing = message } label: { Label("Snooze…".ui, systemImage: "moon.zzz") }
                 } label: {
                     Label("Reply".ui, systemImage: "arrowshape.turn.up.left")
                 } primaryAction: {

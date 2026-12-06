@@ -9,8 +9,9 @@ struct MailList: View {
     var selection: Binding<String?>? = nil
     @AppStorage("swipeLeft") private var left = SwipeAction.archive
     @AppStorage("swipeLeft2") private var left2 = SwipeAction.delete
-    @AppStorage("swipeRight") private var right = SwipeAction.read
-    @AppStorage("swipeRight2") private var right2 = SwipeAction.none
+    @AppStorage("swipeRight") private var right = SwipeAction.snooze
+    @AppStorage("swipeRight2") private var right2 = SwipeAction.read
+    @State private var snoozing: MessageSummary?
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
@@ -20,6 +21,9 @@ struct MailList: View {
             // On iPad the sidebar picks the account.
             if selection == nil, store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            }
+            if !store.snoozedMail.isEmpty {
+                SnoozedRow().listRowSeparatorTint(Ink.hairline)
             }
             if !store.scheduled.isEmpty {
                 ScheduledRow().listRowSeparatorTint(Ink.hairline)
@@ -80,6 +84,7 @@ struct MailList: View {
             }
         }
         .sheet(isPresented: $showingSettings) { AccountsView() }
+        .snoozeChooser($snoozing)
     }
 
     /// One swipe button. Delete is red, always.
@@ -94,6 +99,9 @@ struct MailList: View {
                 Label(m.seen ? "Unread".ui : "Read".ui, systemImage: m.seen ? "envelope.badge" : "envelope.open")
             }
             .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
+        case .snooze:
+            Button { snoozing = m } label: { Label("Snooze".ui, systemImage: "moon.zzz") }
+                .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
         case .none:
             EmptyView()
         }
@@ -202,13 +210,14 @@ struct MailRow: View {
 
 /// What a swipe on a mail does (Settings › Swipe actions).
 enum SwipeAction: String, CaseIterable, Identifiable {
-    case archive, delete, read, none
+    case archive, delete, read, snooze, none
     var id: String { rawValue }
     var title: String {
         switch self {
         case .archive: "Archive".ui
         case .delete: "Delete".ui
         case .read: "Read / Unread".ui
+        case .snooze: "Snooze".ui
         case .none: "Nothing".ui
         }
     }

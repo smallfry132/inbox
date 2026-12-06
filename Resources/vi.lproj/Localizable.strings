@@ -919,3 +919,13 @@
 "Swipe right, also shows" = "Vuốt phải, hiện thêm";
 "Swipe actions" = "Thao tác vuốt";
 "A long swipe does it at once; a short one shows the buttons. Archive and Delete can be undone for a few seconds." = "Vuốt dài làm ngay, vuốt ngắn hiện các nút. Lưu trữ và Xóa có thể hoàn tác trong vài giây.";
+"%lld snoozed mails" = "%lld thư đã hoãn";
+"1 snoozed mail" = "1 thư đã hoãn";
+"A long swipe does it at once; a short one shows the buttons. Archive, Delete and Snooze can be undone for a few seconds." = "Vuốt dài làm ngay, vuốt ngắn hiện các nút. Lưu trữ, Xóa và Hoãn có thể hoàn tác trong vài giây.";
+"Back Now" = "Trả lại ngay";
+"Next back: %@" = "Trở lại tiếp theo: %@";
+"Nothing snoozed" = "Không có thư hoãn";
+"Snooze until" = "Hoãn đến";
+"Snooze…" = "Hoãn…";
+"Snoozed until %@" = "Đã hoãn đến %@";
+"Until" = "Đến";

@@ -11,8 +11,8 @@ struct AccountsView: View {
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
     @AppStorage("swipeLeft") private var left = SwipeAction.archive
     @AppStorage("swipeLeft2") private var left2 = SwipeAction.delete
-    @AppStorage("swipeRight") private var right = SwipeAction.read
-    @AppStorage("swipeRight2") private var right2 = SwipeAction.none
+    @AppStorage("swipeRight") private var right = SwipeAction.snooze
+    @AppStorage("swipeRight2") private var right2 = SwipeAction.read
 
     var body: some View {
         NavigationStack {
@@ -65,7 +65,7 @@ struct AccountsView: View {
                 } header: {
                     Text("Swipe actions".ui)
                 } footer: {
-                    Text("A long swipe does it at once; a short one shows the buttons. Archive and Delete can be undone for a few seconds.".ui)
+                    Text("A long swipe does it at once; a short one shows the buttons. Archive, Delete and Snooze can be undone for a few seconds.".ui)
                 }
                 Section {
                     IconPicker()

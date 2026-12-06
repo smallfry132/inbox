@@ -919,3 +919,13 @@
 "Swipe right, also shows" = "Nach rechts, zeigt auch";
 "Swipe actions" = "Wischgesten";
 "A long swipe does it at once; a short one shows the buttons. Archive and Delete can be undone for a few seconds." = "Ein langes Wischen erledigt es sofort, ein kurzes zeigt die Tasten. Archivieren und Löschen lassen sich ein paar Sekunden lang widerrufen.";
+"%lld snoozed mails" = "%lld zurückgestellte E-Mails";
+"1 snoozed mail" = "1 zurückgestellte E-Mail";
+"A long swipe does it at once; a short one shows the buttons. Archive, Delete and Snooze can be undone for a few seconds." = "Ein langes Wischen erledigt es sofort, ein kurzes zeigt die Tasten. Archivieren, Löschen und Zurückstellen lassen sich ein paar Sekunden lang widerrufen.";
+"Back Now" = "Jetzt zurück";
+"Next back: %@" = "Als Nächstes zurück: %@";
+"Nothing snoozed" = "Nichts zurückgestellt";
+"Snooze until" = "Zurückstellen bis";
+"Snooze…" = "Zurückstellen …";
+"Snoozed until %@" = "Zurückgestellt bis %@";
+"Until" = "Bis";

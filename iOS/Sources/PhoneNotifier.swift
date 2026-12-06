@@ -64,6 +64,25 @@ enum PhoneNotifier {
                                                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
     }
 
+    /// "Back from snooze" at the time chosen, even with Inbox closed; tapping opens the mail.
+    static func snoozed(_ m: MessageSummary, until: Date, account: String) {
+        let content = UNMutableNotificationContent()
+        content.title = m.from.display
+        content.subtitle = "Back from snooze".ui
+        content.body = m.subject.isEmpty ? "(no subject)".ui : m.subject
+        content.categoryIdentifier = mailCategory
+        content.userInfo = ["id": m.id]
+        content.sound = .default
+        content.threadIdentifier = m.accountID
+        let wait = max(1, until.timeIntervalSinceNow)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "snooze-" + m.id, content: content,
+                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+    }
+
+    static func unschedule(snooze id: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["snooze-" + id])
+    }
+
     static func unschedule(_ id: String) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ["scheduled-" + id])
