@@ -74,7 +74,7 @@
   let mails, state;
   function reset() {
     mails = seed();
-    state = { sel: null, acct: "all", copied: false, images: false, added: false, arrived: false, translated: {} };
+    state = { sel: null, acct: "all", copied: false, images: false, added: new Set(), arrived: false, translated: {}, view: "mail" };
   }
 
   const when = (min) => {
@@ -98,10 +98,10 @@
           <button data-acct="G" aria-pressed="false" aria-label="Gmail">G</button>
         </div>
         <div class="folders">
-          <div class="on">${svg("inbox")}Inbox<b data-count></b></div>
+          <button data-folder="mail">${svg("inbox")}Inbox<b data-count></b></button>
           <div>${svg("sent")}Sent</div><div>${svg("archive")}Archive</div>
           <div>${svg("junk")}Junk</div><div>${svg("trash")}Trash</div><hr>
-          <div>${svg("cal")}Calendar</div>
+          <button data-folder="cal">${svg("cal")}Calendar</button>
         </div>
         <div class="foot">2 accounts · made-up mail</div>
       </aside>
@@ -110,6 +110,7 @@
         <div class="rows" role="list"></div>
       </section>
       <section class="reader" aria-live="polite"></section>
+      <section class="cal" aria-label="Calendar"></section>
     </div>
     <div class="toast" role="status"><span></span><button hidden>Undo</button><i></i></div>
     <div class="cursor" aria-hidden="true">${svg("cursor")}</div>
@@ -143,7 +144,7 @@
       <span class="codechip${state.copied ? " copied" : ""}">${m.code}<button data-copy>${state.copied ? "Copied" : "Copy"}</button></span></div>`;
     if (m.scam) extra += `<div class="card warn"><b>${svg("warn")}This mail may not be from who it says</b><ul>${m.scam.map((s) => `<li>${s}</li>`).join("")}</ul>
       <small>Don't enter passwords or payment details from its links. If in doubt, open the site yourself.</small></div>`;
-    const added = state.added === m.id;
+    const added = state.added.has(m.id);
     if (m.date) extra += `<div class="card datecard${added ? " added" : ""}">${svg("cal")}A date in this mail<button data-date>${added ? "✓ In your calendar" : m.date}</button></div>`;
     const tr = state.translated[m.id];
     if (m.lang) extra += `<div class="card tbar"><span class="tglyph" aria-hidden="true">文A</span><span>${tr ? `Translated from ${m.lang} on this Mac.` : `This mail is in ${m.lang}.`}</span>
@@ -175,7 +176,41 @@
     root.classList.add("reading");
   }
 
-  const render = (enterId) => { renderList(enterId); renderReader(); };
+  // The calendar: this week (or the one with Mara's visit), what's planned, and what the mail suggests.
+  const weekStart = (() => { const d = new Date(nextThursday); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
+  const events = [
+    { day: 0, from: 9.5, len: 0.5, title: "Standup" },
+    { day: 1, from: 12.5, len: 1, title: "Lunch with Alma" },
+    { day: 2, from: 15, len: 1, title: "Design review" },
+    { day: 3, from: 10, len: 1.5, title: "Studio visit", where: "Harbour Street", from_mail: "mara", who: "Mara's mail" },
+    { day: 4, from: 20, len: 2, title: "Dinner at Lucía's", from_mail: "lucia", who: "Lucía's mail" },
+    { day: 5, from: 19, len: 2, title: "Dinner at Priya's" },
+  ];
+  const H0 = 8, H1 = 23;
+  function renderCal() {
+    const cal = $(".cal");
+    const days = [...Array(7)].map((_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
+    const today = new Date().toDateString();
+    const fmt = (h) => `${Math.floor(h)}:${h % 1 ? "30" : "00"}`;
+    cal.innerHTML = `
+      <header><b>${weekStart.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>
+        <div class="seg"><span>Next</span><span class="on">Week</span><span>Month</span></div></header>
+      <div class="cal-days"><span></span>${days.map((d) => `<span class="${d.toDateString() === today ? "today" : ""}">${d.toLocaleDateString("en-US", { weekday: "short" })} <b>${d.getDate()}</b></span>`).join("")}</div>
+      <div class="cal-grid" style="--rows:${H1 - H0}">
+        <div class="hours">${[...Array(H1 - H0)].map((_, i) => `<span>${H0 + i}:00</span>`).join("")}</div>
+        ${days.map((_, i) => `<div class="col">${events.filter((e) => e.day === i).map((e) => {
+          const ghost = e.from_mail && !state.added.has(e.from_mail);
+          return `<div class="ev${ghost ? " ghost" : ""}${e.from_mail && !ghost ? " new" : ""}" style="--from:${e.from - H0};--len:${e.len}">
+            <b>${e.title}</b><small>${fmt(e.from)}${ghost ? ` · in ${e.who}` : e.where ? ` · ${e.where}` : ""}</small>
+            ${ghost ? `<button data-add="${e.from_mail}">Add</button>` : ""}</div>`;
+        }).join("")}</div>`).join("")}
+      </div>`;
+  }
+  const render = (enterId) => {
+    root.classList.toggle("cal-view", state.view === "cal");
+    root.querySelectorAll("[data-folder]").forEach((b) => b.classList.toggle("on", b.dataset.folder === state.view));
+    renderList(enterId); renderReader(); if (state.view === "cal") renderCal();
+  };
 
   let toastTimer;
   function say(text, ms = 2600, undo) {
@@ -190,14 +225,16 @@
 
   // Actions, shared by people and the tour.
   const act = {
-    open(id) { const m = find(id); if (!m) return; state.sel = id; m.unread = false; render(); },
+    open(id) { const m = find(id); if (!m) return; state.sel = id; state.view = "mail"; m.unread = false; render(); },
+    folder(view) { state.view = view; render(); },
+    add(id) { state.added.add(id); renderCal(); renderReader(); say(`Added to your calendar: ${id === "lucia" ? "Dinner at Lucía's, Friday 20:00" : "Studio visit, Thursday 10:00"}`, 2600); },
     copy() {
       state.copied = true; render();
       navigator.clipboard?.writeText("482913").catch(() => {});
       say("Copied. The clipboard forgets it in 90 seconds.", 3000);
     },
     images() { state.images = true; renderReader(); },
-    date() { const m = find(state.sel); state.added = state.sel; renderReader(); say(`Added to your calendar: ${m.dateLabel || "Studio visit, 10:00"}`, 2600); },
+    date() { const m = find(state.sel); state.added.add(state.sel); renderReader(); say(`Added to your calendar: ${m.dateLabel || "Studio visit, 10:00"}`, 2600); },
     translate() {
       state.translated[state.sel] = !state.translated[state.sel];
       state.fresh = false; renderReader(); state.fresh = true;
@@ -222,6 +259,8 @@
     if (t.dataset.copy !== undefined) { e.stopPropagation(); act.copy(); }
     else if (t.dataset.images !== undefined) act.images();
     else if (t.dataset.date !== undefined) act.date();
+    else if (t.dataset.folder) act.folder(t.dataset.folder);
+    else if (t.dataset.add) act.add(t.dataset.add);
     else if (t.dataset.translate !== undefined) act.translate();
     else if (t.dataset.signhint !== undefined) say("In the app, this opens the PDF to sign with your trackpad", 2600);
     else if (t.dataset.archive !== undefined) act.archive(t.dataset.archive === "trash");
@@ -240,8 +279,8 @@
     ["New mail arrives.", "<b>A code arrives.</b> Inbox finds it on your Mac, nothing is sent anywhere.", async () => { act.arrive(); await wait(1400); await click('[data-id="gh"] [data-copy]', act.copy); }],
     ["Scams", "<b>Scams are called out.</b> It names who the mail really comes from.", async () => { await click('[data-id="scam"]', () => act.open("scam")); }],
     ["Trackers", "<b>Trackers stay blocked</b> until you say so.", async () => { await click('[data-id="fn"]', () => act.open("fn")); await wait(1700); await click("[data-images]", act.images); }],
-    ["Dates", "<b>Dates go to your calendar</b> in one click.", async () => { await click('[data-id="mara"]', () => act.open("mara")); await wait(1300); await click("[data-date]", act.date); }],
-    ["Translate", "<b>Mail in another language?</b> Translated on your Mac, nothing sent anywhere.", async () => { await click('[data-id="lucia"]', () => act.open("lucia")); await wait(1500); await click("[data-translate]", act.translate); }],
+    ["Dates", "<b>Dates go to your calendar</b> in one click.", async () => { await click('[data-id="mara"]', () => act.open("mara")); await wait(1300); await click("[data-date]", act.date); await wait(1500); await click('[data-folder="cal"]', () => act.folder("cal")); await wait(800); }],
+    ["Translate", "<b>Mail in another language?</b> Translated on your Mac, nothing sent anywhere.", async () => { await click('[data-folder="mail"]', () => act.folder("mail")); await wait(600); await click('[data-id="lucia"]', () => act.open("lucia")); await wait(1500); await click("[data-translate]", act.translate); }],
     ["Archive", "<b>Done with it?</b> Archive, and undo if you change your mind.", async () => { await click("[data-archive]", () => act.archive(false)); }],
   ];
   const dots = $(".steps"); dots.innerHTML = steps.map(() => "<i></i>").join("");
@@ -252,7 +291,7 @@
 
   async function click(selector, fn) {
     const el = root.querySelector(selector);
-    if (el && !narrow()) {
+    if (el && !narrow() && el.getClientRects().length) {
       const a = el.getBoundingClientRect(), b = root.getBoundingClientRect();
       cursor.classList.add("on");
       cursor.style.transform = `translate(${a.left - b.left + Math.min(a.width / 2, 40)}px, ${a.top - b.top + a.height / 2}px)`;
