@@ -45,112 +45,165 @@
   }
 
   // ───────── iPad ─────────
+  // As the simulator shows Inbox on a 13-inch iPad in portrait: status bar, the list with its
+  // glass buttons and search, the open mail beside it; the sidebar slides over.
   const pad = document.getElementById("ipad-demo");
   if (pad) {
+    const pi = {
+      side: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
+      folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+      gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+      compose: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
+      search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+      snooze: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+      clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+      chev: '<path d="m9 5 7 7-7 7"/>',
+      dcal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+      clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7L9.2 17.2a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>',
+      sign: '<path d="M3 17c3-6 5-9 6-7s-2 7 0 7 3-5 5-5 1 4 3 4 2-2 4-2"/><path d="M3 21h18"/>',
+    };
+    const p = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${pi[n] || ic[n]}</svg>`;
+    const wifi = '<svg class="wifi" viewBox="0 0 24 18" aria-hidden="true"><path d="M2.5 6.2a14 14 0 0 1 19 0"/><path d="M5.8 9.6a9.3 9.3 0 0 1 12.4 0"/><path d="M9 13a4.6 4.6 0 0 1 6 0"/><circle cx="12" cy="16" r="1.6"/></svg>';
     const seed = () => [
-      { id: "gh", a: "G", name: "GitHub", ini: "G", subj: "Your GitHub sign-in code", t: "now", unread: true, code: "7BF7C5", ver: "github.com",
-        body: ["Here is your GitHub sign-in code: 7BF7C5", "It expires in 10 minutes. If you didn't try to sign in, you can ignore this mail."] },
-      { id: "mara", a: "i", name: "Mara Lindqvist", ini: "ML", subj: "Studio visit on Thursday", t: "9:23", unread: true,
-        body: ["Hi! Thursday at 10 works for us. I'll send the floor plan before then.", "Shall we meet at the entrance?"] },
-      { id: "air", a: "G", name: "Northwind Air", ini: "NA", subj: "Your flight to Lisbon · NW 482", t: "8:02", ver: "northwind-air.example",
-        body: ["NW 482 · Monday 12 January · Hamburg 07:15 → Lisbon 10:05 · Seat 14A", "Check-in opens 24 hours before departure."] },
-      { id: "jo", a: "i", name: "Jo Okafor", ini: "JO", subj: "Re: Photos from the weekend", t: "Yesterday", body: ["These came out so well. Sending the rest tonight."] },
-      { id: "ember", a: "G", name: "Ember Coffee", ini: "EC", subj: "Your order has shipped", t: "Thu", body: ["Your order #4471 is on its way and should arrive on Friday."] },
-      { id: "alma", a: "G", name: "Alma Reyes", ini: "AR", subj: "Notes from today's call", t: "Wed", body: ["Thanks for the call! Next step: a first draft by Friday."] },
+      { id: "gh", a: "G", name: "GitHub", ini: "G", subj: "Your GitHub sign-in code", t: "10:26 PM", unread: true, code: "7BF7C5", ver: "github.com",
+        from: "noreply@github.com · Gmail", body: ["Here is your GitHub sign-in code: 7BF7C5", "It expires in 10 minutes. If you didn't try to sign in, you can ignore this mail."] },
+      { id: "mara", a: "i", name: "Mara Lindqvist", ini: "ML", subj: "Studio visit on Thursday", t: "10:09 PM", from: "mara@studio.example · iCloud",
+        date: "Thu, Dec 10 at 10:00 AM", att: "floor-plan.pdf", body: ["Hi! Thursday at 10 works for us. I'll send the floor plan before then. Shall we meet at the entrance?"] },
+      { id: "kenji", a: "i", name: "Kenji Watanabe", ini: "KW", subj: "Invitation: Design review", t: "9:57 PM", unread: true, from: "kenji@atelier.example · iCloud",
+        date: "Fri, Dec 11 at 2:00 PM", body: ["Kenji invited you to Design review, Friday 2–3 PM in the studio."] },
+      { id: "db", a: "G", name: "Deutsche Bahn", ini: "DB", subj: "Ihre Fahrkarte: Hamburg → Berlin", t: "9:23 PM", from: "buchung@bahn.example · Gmail",
+        body: ["Gute Reise! Ihre Fahrkarte für den 17. Dezember liegt im Anhang."] },
+      { id: "lumen", a: "G", name: "Lumen Bank", ini: "LB", subj: "Unusual sign-in: confirm your account", t: "8:52 PM", unread: true, from: "security@lumen-bank-verify.example · Gmail", scam: true,
+        body: ["Dear customer, we noticed an unusual sign-in. Please confirm your details within 24 hours to avoid suspension."] },
+      { id: "jo", a: "i", name: "Jo Okafor", ini: "JO", subj: "Re: Photos from the weekend", t: "7:17 PM", from: "jo@okafor.example · iCloud", body: ["These came out so well. Sending the rest tonight."] },
+      { id: "ember", a: "G", name: "Ember Coffee", ini: "EC", subj: "Your order has shipped", t: "Yesterday", from: "orders@ember.example · Gmail", body: ["Your order #4471 is on its way and should arrive on Friday."] },
     ];
     let mails, st;
-    const reset = () => { mails = seed(); st = { place: "all", sel: "mara", copied: false }; mails[1].unread = false; draw(); };
     pad.innerHTML = `
       <div class="pad-fit"><div class="pad-box"><div class="ipad" role="group" aria-label="A working demo of Inbox on iPad with made-up mail"><div class="pscr"></div></div></div></div>
-      <div class="ptoast2" role="status"><span></span><button hidden>Undo</button></div>
       <div class="dv-caption"></div>`;
     const scr = pad.querySelector(".pscr"), box = pad.querySelector(".pad-box"), fit = pad.querySelector(".pad-fit");
-    const touch = document.createElement("div"); touch.className = "touch"; scr.appendChild(touch);
-    const toast = pad.querySelector(".ptoast2");
-    const scale = () => { const k = fit.clientWidth / 924; box.style.transform = `scale(${k})`; fit.style.height = 700 * k + "px"; };
-    new ResizeObserver(scale).observe(fit);
+    const touch = document.createElement("div"); touch.className = "touch";
+    new ResizeObserver(() => { const k = fit.clientWidth / 1072; box.style.transform = `scale(${k})`; fit.style.height = 1416 * k + "px"; }).observe(fit);
     const find = (id) => mails.find((m) => m.id === id);
     const shown = () => mails.filter((m) => !m.gone && (st.place === "all" || st.place === m.a));
+    const reset = () => { mails = seed(); st = { place: "all", sel: "mara", copied: false, side: false }; draw(); };
 
+    const status = `<div class="pstat"><span>9:41 AM</span><em>Sun Dec 6</em><span class="icons">${wifi}<span class="bat"><i></i></span></span></div>`;
+    function sidebar() {
+      const n = (a) => mails.filter((m) => !m.gone && m.unread && (!a || m.a === a)).length || "";
+      const b = (pl, label, extra = "") => `<button data-place="${pl}" class="${st.place === pl ? "on" : ""}">${label}${extra}</button>`;
+      return `<div class="pside"><h6>Inbox</h6>
+        ${b("all", `${p("tray")}All inboxes`, `<em>${n()}</em>`)}
+        ${b("i", '<span class="mk">i</span>iCloud', `<em>${n("i")}</em>`)}
+        ${b("G", '<span class="mk">G</span>Gmail', `<em>${n("G")}</em>`)}<hr>
+        ${b("cal", `${p("cal")}Calendar`)}${b("codes", `${p("hash")}Codes`)}</div>`;
+    }
+    function reader(m) {
+      if (!m) return '<div class="pread"><div class="empty">No mail selected</div></div>';
+      return `<div class="pread"><h5>${m.subj}</h5>
+        <div class="from"><div class="pav">${m.ini}</div><div><b>${m.name}</b><small>${m.from} · ${m.t}</small></div></div>
+        ${m.ver ? `<div class="ver">✓ Verified · ${m.ver}</div>` : ""}
+        ${m.scam ? '<div class="warn"><b>⚠ This mail may not be from who it says</b><span>It\'s signed “Lumen Bank”, but comes from lumen-bank-verify.example.</span></div>' : ""}
+        ${m.code ? `<div class="codecard"><div>${m.code}<small>Sign-in code</small></div><button data-copy>${st.copied ? "Copied" : "Copy Code"}</button></div>` : ""}
+        ${m.date ? `<div class="dcard">${p("dcal")}A date in this mail<b>${m.date}</b></div>` : ""}
+        ${m.body.map((x) => `<p>${x}</p>`).join("")}
+        ${m.att ? `<div class="att"><div>${p("clip")}${m.att}</div><span aria-label="Sign">${p("sign")}</span></div>` : ""}
+        <div class="ptools"><div class="cap glass"><button data-arch aria-label="Archive">${p("archive")}</button><button data-del aria-label="Delete">${p("trash")}</button></div>
+          <button class="gbtn glass" aria-label="Reply">${p("reply")}</button></div></div>`;
+    }
     function draw() {
-      const unread = (a) => mails.filter((m) => !m.gone && m.unread && (!a || m.a === a)).length || "";
-      const side = `<aside class="side"><h6>Inbox</h6>
-        <button data-place="all" class="${st.place === "all" ? "on" : ""}">${s("tray")}All inboxes<em>${unread()}</em></button>
-        <button data-place="i" class="${st.place === "i" ? "on" : ""}"><span class="mk">i</span>iCloud<em>${unread("i")}</em></button>
-        <button data-place="G" class="${st.place === "G" ? "on" : ""}"><span class="mk">G</span>Gmail<em>${unread("G")}</em></button><hr>
-        <button data-place="cal" class="${st.place === "cal" ? "on" : ""}">${s("cal")}Calendar</button>
-        <button data-place="codes" class="${st.place === "codes" ? "on" : ""}">${s("hash")}Codes</button></aside>`;
       let main;
+      const tools = (title, sub) => `<div class="ptool"><button class="gbtn glass" data-side aria-label="Sidebar">${p("side")}</button>
+        <button class="gbtn glass" aria-label="Folders">${p("folder")}</button>
+        <div class="ttl"><b>${title}</b><small>${sub}</small></div>
+        <button class="gbtn glass" aria-label="Settings">${p("gear")}</button><button class="gbtn glass" aria-label="New mail">${p("compose")}</button></div>`;
       if (st.place === "cal") {
-        main = `<div class="day"><h5>Today</h5>
-          <div class="ev"><time>9:00</time><div><b>Design review</b><small>Studio · 1 h</small></div></div>
-          <div class="ev"><time>12:30</time><div><b>Lunch with Jo</b><small>Café Lindwurm</small></div></div>
-          <div class="ev"><time>16:00</time><div><b>Call with Mara</b><small>Join with one click</small></div></div></div>`;
+        main = `<div class="pfull">${tools("Calendar", "Today")}<h5>Today</h5>
+          <div class="pev"><time>10:00 AM</time><div><b>Studio visit</b><small>With Mara · from her mail</small></div></div>
+          <div class="pev"><time>12:30 PM</time><div><b>Lunch with Jo</b><small>Café Lindwurm</small></div></div>
+          <div class="pev"><time>4:00 PM</time><div><b>Call with Kenji</b><small>Join with one click</small></div></div></div>`;
       } else if (st.place === "codes") {
         const c = find("gh");
-        main = `<div class="codes"><h5>Codes</h5>${c && !c.gone ? `<div class="card2"><div>7BF7C5<small>GitHub · now</small></div><button data-copy>${st.copied ? "Copied" : "Copy"}</button></div>` : '<p class="empty">No codes this week</p>'}</div>`;
+        main = `<div class="pfull">${tools("Codes", "This week")}<h5>Codes</h5>
+          ${c && !c.gone ? `<div class="codecard"><div>7BF7C5<small>GitHub · 10:26 PM</small></div><button data-copy>${st.copied ? "Copied" : "Copy"}</button></div>` : '<p class="empty">No codes this week</p>'}</div>`;
       } else {
         const list = shown();
         if (!list.some((m) => m.id === st.sel)) st.sel = list[0]?.id ?? null;
-        const m = find(st.sel);
-        main = `<div class="plist"><h6>${st.place === "all" ? "All inboxes" : st.place === "i" ? "iCloud" : "Gmail"}</h6>
-          <div class="psub">${list.filter((x) => x.unread).length} unread</div><div class="prs">
-          ${list.map((x) => `<div class="pr${x.unread ? " unread" : ""}${x.id === st.sel ? " on" : ""}" data-id="${x.id}" role="button" tabindex="0">
-            <i></i><b>${x.name}</b><time>${x.t}</time><small>${x.subj}</small>
-            ${x.code ? `<span class="chip${st.copied ? " copied" : ""}">${x.code}<button data-copy>${st.copied ? "Copied" : "Copy"}</button></span>` : ""}</div>`).join("")}
-          </div></div>
-          <div class="pread">${m ? `<h5>${m.subj}</h5>
-            <div class="from"><div class="av">${m.ini}</div><div><b>${m.name}</b><small>${m.a === "G" ? "Gmail" : "iCloud"} · ${m.t}</small></div></div>
-            ${m.ver ? `<div class="ver">✓ Verified · ${m.ver}</div>` : ""}
-            ${m.code ? `<div class="card2"><div>${m.code}<small>Sign-in code</small></div><button data-copy>${st.copied ? "Copied" : "Copy code"}</button></div>` : ""}
-            ${m.body.map((p) => `<p>${p}</p>`).join("")}
-            <div class="tools"><button data-arch aria-label="Archive">${s("archive")}</button><button class="del" data-del aria-label="Delete">${s("trash")}</button><button aria-label="Reply">${s("reply")}</button></div>`
-            : '<div class="empty">No mail selected</div>'}</div>`;
+        const unread = list.filter((m) => m.unread).length;
+        main = `<div class="plist">${tools(st.place === "all" ? "Inbox" : st.place === "i" ? "iCloud" : "Gmail", `${unread} unread · updated just now`)}
+          <div class="pfind">${p("search")}Search</div><div class="prs">
+          <div class="pinfo">${p("snooze")}<b>1 snoozed mail</b><small>Next back: Mon, Dec 7 at 8:00 AM</small>${p("chev").replace("<svg", '<svg class="chev"')}</div>
+          <div class="pinfo">${p("clock")}<b>1 scheduled mail</b><small>Next: Mon, Dec 7 at 8:00 AM</small>${p("chev").replace("<svg", '<svg class="chev"')}</div>
+          ${list.map((x) => `<div class="pwrap" data-wrap="${x.id}"><div class="red"><span>${p("trash")}Trash</span></div>
+            <div class="pr${x.unread ? " unread" : ""}${x.id === st.sel ? " on" : ""}" data-id="${x.id}" role="button" tabindex="0">
+            <i class="dot"></i><div class="pav">${x.ini}<em>${x.a}</em></div><b>${x.name}</b><time>${x.t}</time><div class="ps">${x.subj}</div>
+            ${x.code ? `<span class="chip${st.copied ? " copied" : ""}">${x.code}<button data-copy>${st.copied ? "Copied" : "Copy"}</button></span>` : ""}</div></div>`).join("")}
+          </div></div>${reader(find(st.sel))}`;
       }
-      scr.innerHTML = side + main; scr.appendChild(touch);
+      scr.innerHTML = status + main + sidebar() + '<div class="ptoast2 glass" role="status"><span></span><button hidden>Undo</button></div>';
+      scr.classList.toggle("side-open", st.side);
+      scr.appendChild(touch);
     }
     let tt;
     function say(text, undo) {
+      const toast = scr.querySelector(".ptoast2");
       toast.querySelector("span").textContent = text;
-      const u = toast.querySelector("button"); u.hidden = !undo; u.onclick = () => { undo(); toast.classList.remove("show"); };
-      // Inside the iPad's frame, scaled with it.
-      pad.querySelector(".ipad").appendChild(toast);
-      toast.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("show"), 3000);
+      const u = toast.querySelector("button"); u.hidden = !undo; u.onclick = () => { undo(); };
+      requestAnimationFrame(() => toast.classList.add("show")); clearTimeout(tt); tt = setTimeout(() => scr.querySelector(".ptoast2")?.classList.remove("show"), 3000);
     }
     const act = {
       open(id) { st.sel = id; const m = find(id); if (m) m.unread = false; draw(); },
-      place(p) { st.place = p; draw(); },
+      place(pl) { st.place = pl; st.side = false; draw(); },
+      side() { st.side = !st.side; scr.classList.toggle("side-open", st.side); },
       copy() { st.copied = true; draw(); navigator.clipboard?.writeText("7BF7C5").catch(() => {}); say("Copied · the clipboard forgets it in 90 s"); },
-      remove(trash) {
-        const m = find(st.sel); if (!m) return;
-        scr.querySelector(`[data-id="${m.id}"]`)?.classList.add("gone");
-        setTimeout(() => { m.gone = true; draw(); say(trash ? "Moved to the Trash" : "Archived", () => { m.gone = false; st.sel = m.id; draw(); }); }, 300);
+      remove(id, trash) {
+        const m = find(id || st.sel); if (!m) return;
+        scr.querySelector(`[data-wrap="${m.id}"]`)?.classList.add("gone");
+        setTimeout(() => { m.gone = true; draw(); say(trash ? "Moved to the Trash" : "Archived", () => { m.gone = false; st.sel = m.id; draw(); }); }, 320);
       },
     };
+    let swiped = false;
     pad.addEventListener("click", (e) => {
       const b = e.target.closest("button, .pr"); if (!b) return;
       const d = b.dataset;
       if (d.copy !== undefined) { e.stopPropagation(); act.copy(); }
+      else if (d.side !== undefined) act.side();
       else if (d.place) act.place(d.place);
-      else if (d.arch !== undefined) act.remove(false);
-      else if (d.del !== undefined) act.remove(true);
-      else if (d.id) act.open(d.id);
+      else if (d.arch !== undefined) act.remove(null, false);
+      else if (d.del !== undefined) act.remove(null, true);
+      else if (d.id && !swiped) act.open(d.id);
     });
+    // Swipe a row left: the red Trash grows; far enough and the mail goes.
+    let drag = null;
+    const pull = (r, dx, anim) => { r.classList.toggle("drag", !anim); r.parentNode.classList.toggle("swiping", !!dx); r.style.transform = dx ? `translateX(${dx}px)` : ""; };
+    const kk = () => scr.getBoundingClientRect().width / scr.offsetWidth || 1;
+    pad.addEventListener("pointerdown", (e) => { const r = e.target.closest(".pr"); swiped = false; if (r && !e.target.closest("button")) drag = { r, x: e.clientX, dx: 0, k: kk() }; });
+    pad.addEventListener("pointermove", (e) => { if (!drag) return; drag.dx = Math.min(0, (e.clientX - drag.x) / drag.k); if (drag.dx < -6) { swiped = true; pull(drag.r, drag.dx, false); } });
+    const end = () => { if (!drag) return; const { r, dx } = drag; drag = null; if (dx < -120) { pull(r, -r.offsetWidth, true); act.remove(r.dataset.id, true); } else pull(r, 0, true); };
+    pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+
     const cap = pad.querySelector(".dv-caption");
     reset();
-    Tour(pad, cap, "<b>Your turn.</b> Pick an inbox, open a mail, copy the code or delete one.", (t) => [
-      ["<b>Laid out like the Mac:</b> your inboxes, the list and the open mail side by side.", async () => {
-        await t.wait(600); await tapAt(t, pad, scr, '[data-id="gh"]', () => act.open("gh")); await t.wait(900);
-        await tapAt(t, pad, scr, ".pread [data-copy]", act.copy); await t.wait(1800);
+    Tour(pad, cap, "<b>Your turn.</b> Open a mail, swipe one left, or open the sidebar.", (t) => [
+      ["<b>The list and the open mail</b> side by side, as on your iPad.", async () => {
+        await t.wait(600); await tapAt(t, pad, scr, '[data-id="gh"]', () => act.open("gh")); await t.wait(1000);
+        await tapAt(t, pad, scr, ".pread [data-copy]", act.copy); await t.wait(2000);
       }],
-      ["<b>Delete is red</b>, and undone in a tap.", async () => {
-        await tapAt(t, pad, scr, '[data-id="ember"]', () => act.open("ember")); await t.wait(900);
-        await tapAt(t, pad, scr, "[data-del]", () => act.remove(true)); await t.wait(2400);
+      ["<b>Swipe to delete</b>, red as everywhere, and undone in a tap.", async () => {
+        const r = scr.querySelector('[data-id="db"]'); if (!r) return;
+        const a = r.getBoundingClientRect(), b = scr.getBoundingClientRect(), z = kk();
+        const y = (a.top - b.top + a.height / 2) / z, x0 = (a.right - b.left) / z - 40;
+        touch.classList.add("on"); touch.style.transform = `translate(${x0}px, ${y}px)`; await t.wait(750);
+        touch.classList.add("follow");
+        for (let i = 1; i <= 36; i++) { const dx = -210 * (1 - Math.pow(1 - i / 36, 3)); pull(r, dx, false); touch.style.transform = `translate(${x0 + dx}px, ${y}px)`; await t.wait(16); }
+        touch.classList.remove("follow", "on"); pull(r, -r.offsetWidth, true); act.remove("db", true); await t.wait(2600);
       }],
-      ["<b>Calendar and Codes</b> are a tap away in the sidebar.", async () => {
-        await tapAt(t, pad, scr, '[data-place="cal"]', () => act.place("cal")); await t.wait(2000);
-        await tapAt(t, pad, scr, '[data-place="codes"]', () => act.place("codes")); await t.wait(1800);
-        await tapAt(t, pad, scr, '[data-place="all"]', () => act.place("all")); await t.wait(800);
+      ["<b>Calendar and Codes</b> are in the sidebar.", async () => {
+        await tapAt(t, pad, scr, "[data-side]", act.side); await t.wait(900);
+        await tapAt(t, pad, scr, '[data-place="cal"]', () => act.place("cal")); await t.wait(2200);
+        await tapAt(t, pad, scr, "[data-side]", act.side); await t.wait(800);
+        await tapAt(t, pad, scr, '[data-place="all"]', () => act.place("all")); await t.wait(900);
       }],
     ], reset);
   }
@@ -218,7 +271,7 @@
     });
     // Swipe a row left: red Delete shows; far enough and it goes.
     let drag = null, swiped = false;
-    const pull = (r, dx, anim) => { r.classList.toggle("drag", !anim); r.style.transform = dx ? `translateX(${dx}px)` : ""; };
+    const pull = (r, dx, anim) => { r.classList.toggle("drag", !anim); r.parentNode.classList.toggle("swiping", !!dx); r.style.transform = dx ? `translateX(${dx}px)` : ""; };
     w.addEventListener("pointerdown", (e) => { const r = e.target.closest(".wrow"); swiped = false; if (r) drag = { r, x: e.clientX, dx: 0 }; });
     w.addEventListener("pointermove", (e) => { if (!drag) return; drag.dx = Math.min(0, e.clientX - drag.x); if (drag.dx < -5) { swiped = true; pull(drag.r, drag.dx, false); } });
     const end = () => { if (!drag) return; const { r, dx } = drag; drag = null; if (dx < -90) { pull(r, -r.offsetWidth, true); remove(r.dataset.id, "Moved to the Trash"); } else pull(r, dx < -30 ? -56 : 0, true); };
