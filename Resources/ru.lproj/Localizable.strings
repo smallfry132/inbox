@@ -929,3 +929,5 @@
 "Snooze…" = "Отложить…";
 "Snoozed until %@" = "Отложено до %@";
 "Until" = "До";
+"Check for updates automatically" = "Проверять обновления автоматически";
+"Once a day, from Inbox's website; it learns nothing about you but your IP address" = "Раз в день, с сайта Inbox; он не узнаёт о вас ничего, кроме IP-адреса";

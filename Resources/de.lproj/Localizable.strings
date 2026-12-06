@@ -929,3 +929,5 @@
 "Snooze…" = "Zurückstellen …";
 "Snoozed until %@" = "Zurückgestellt bis %@";
 "Until" = "Bis";
+"Check for updates automatically" = "Automatisch nach Updates suchen";
+"Once a day, from Inbox's website; it learns nothing about you but your IP address" = "Einmal am Tag, von der Website von Inbox; sie erfährt nichts über dich außer deiner IP-Adresse";

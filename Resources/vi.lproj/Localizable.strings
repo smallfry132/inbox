@@ -929,3 +929,5 @@
 "Snooze…" = "Hoãn…";
 "Snoozed until %@" = "Đã hoãn đến %@";
 "Until" = "Đến";
+"Check for updates automatically" = "Tự động kiểm tra cập nhật";
+"Once a day, from Inbox's website; it learns nothing about you but your IP address" = "Mỗi ngày một lần, từ trang web của Inbox; nó không biết gì về bạn ngoài địa chỉ IP";
