@@ -54,6 +54,13 @@ struct AccountsView: View {
                     Text("Off: senders can't see when or where you open their mail. Each mail still has Load images.".ui)
                 }
                 Section {
+                    IconPicker()
+                } header: {
+                    Text("App icon".ui)
+                } footer: {
+                    Text("Each one follows iOS: dark, clear or tinted when you choose that for your Home Screen.".ui)
+                }
+                Section {
                     Link("Privacy".ui, destination: URL(string: "https://github.com/smallfry132/inbox/blob/main/PRIVACY.md")!)
                     Link("Source code".ui, destination: URL(string: "https://github.com/smallfry132/inbox")!)
                     LabeledContent("Version".ui, value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")

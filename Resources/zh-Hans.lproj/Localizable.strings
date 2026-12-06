@@ -875,3 +875,5 @@
 "Saturday and Sunday in the week and month" = "在周和月视图中显示周六和周日";
 "%lld earlier" = "更早 %lld 项";
 "%lld later" = "更晚 %lld 项";
+"Each one follows iOS: dark, clear or tinted when you choose that for your Home Screen." = "每个图标都跟随 iOS：在主屏幕选择深色、透明或着色时随之变化。";
+"Green" = "绿色";

@@ -81,7 +81,10 @@ the parts that aren't UI.
 - [x] Step 1: add an account, the inbox with account chips and search [i1], codes copied from the list, read a mail with its code card and Verified badge [i2], swipe to archive, trash, read [i12], first run [i13]
 - [x] Step 2: write, reply, reply all, forward (the reply's cursor above the quote), Outbox with 5 s undo and retries, a copy in Sent where the provider keeps none; conversations, newest in full and the rest as a timeline that opens in place [i11]
 - [x] Step 3: notifications for new mail; codes Time Sensitive with Copy Code (clipboard, 90 s) and Delete [i3]; background checks when iPhone allows (Background App Refresh) and every minute while open [i4, third option]
-- Next: new mail through the Mac (CloudKit push) [i4], settings [i5, i6], calendar [i7–i10], iPad [p1]
+- [x] Step 4: Settings (your name, accounts, codes, opening mail, about) [i6]; web images off with Load images per mail, mail sized to its content
+- [x] Send Later: quick choices or a date and time, a list of scheduled mail, background send with a reminder if iOS doesn't wake Inbox
+- [x] App icon on the Home Screen (the Mac's Icon Composer file) and a picker: Default, Ink, Green [i5]
+- Next: calendar [i7–i10], iPad [p1], new mail through the Mac (CloudKit push) [i4]
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
 - iCloud sync of settings (CloudKit, end to end encrypted)
 - New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]

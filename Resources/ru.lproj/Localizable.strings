@@ -875,3 +875,5 @@
 "Saturday and Sunday in the week and month" = "Суббота и воскресенье в неделе и месяце";
 "%lld earlier" = "раньше: %lld";
 "%lld later" = "позже: %lld";
+"Each one follows iOS: dark, clear or tinted when you choose that for your Home Screen." = "Каждый следует настройкам iOS: тёмный, прозрачный или тонированный, если вы выберете это для экрана «Домой».";
+"Green" = "Зелёный";
