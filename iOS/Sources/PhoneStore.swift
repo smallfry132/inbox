@@ -56,6 +56,30 @@ final class PhoneStore {
         .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
     }
 
+    // MARK: Invitations
+
+    static func answerKey(_ i: Invitation) -> String { "answered.\(i.uid).\(i.sequence)" }
+
+    /// What you answered to this invitation, here or on this iPhone before.
+    func answered(_ i: Invitation) -> Invitation.Answer? {
+        UserDefaults.standard.string(forKey: Self.answerKey(i)).flatMap(Invitation.Answer.init(rawValue:))
+    }
+
+    /// Accept, Maybe or Decline: an iMIP REPLY to the organizer through the Outbox, as on the Mac.
+    func answer(_ invite: Invitation, in m: MessageSummary, with answer: Invitation.Answer) throws {
+        guard let account = account(m.accountID), let organizer = invite.organizer else { return }
+        let me = me(account)
+        let verb = switch answer { case .accepted: "Accepted"; case .tentative: "Tentative"; case .declined: "Declined" }
+        let who = me.name.isEmpty ? me.email : me.name
+        let said = switch answer { case .accepted: "accepted"; case .tentative: "tentatively accepted"; case .declined: "declined" }
+        var reply = OutgoingMessage(from: me, to: [organizer], subject: "\(verb): \(invite.title)",
+                                    body: "\(who) has \(said) this invitation.", inReplyTo: m.messageID.isEmpty ? nil : m.messageID,
+                                    references: m.messageID.isEmpty ? [] : [m.messageID])
+        reply.calendarReply = invite.reply(from: me, answer: answer)
+        try queue(reply, account: account.id)
+        UserDefaults.standard.set(answer.rawValue, forKey: Self.answerKey(invite))
+    }
+
     // MARK: Drafts
 
     /// Drafts being continued (their Message-ID): once sent, the copy in Drafts goes.
@@ -663,13 +687,14 @@ final class PhoneStore {
         accounts = [Account(email: "you@icloud.com", provider: .icloud), Account(email: "you@gmail.com", provider: .gmail)]
         let now = Date()
         func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
-                  mailbox: String = "INBOX", id: String = "", replyTo: String? = nil, html: String? = nil) {
+                  mailbox: String = "INBOX", id: String = "", replyTo: String? = nil, html: String? = nil, calendar: String? = nil) {
             var m = MessageSummary(accountID: accounts[account].id, mailbox: mailbox, uid: uid, from: Address(name: name, email: email),
                                    subject: subject, date: now.addingTimeInterval(-minutes * 60), seen: seen, messageID: id)
             m.inReplyTo = replyTo
             messages.append(m)
             bodies[m.id] = MIME.Body(text: text, html: html, attachments: [],
-                                     auth: MailAuth.Result(verdict: email.hasSuffix("github.com") ? .verified : nil, reasons: []))
+                                     auth: MailAuth.Result(verdict: email.hasSuffix("github.com") ? .verified : nil, reasons: []),
+                                     calendar: calendar)
         }
         mail(1, 1, "GitHub", "noreply@github.com", "Your GitHub sign-in code", minutes: 1, seen: false,
              "Here is your GitHub sign-in code: 482913\n\nIt expires in 10 minutes. If you didn't try to sign in, you can ignore this mail.")
@@ -684,6 +709,22 @@ final class PhoneStore {
              "Wow, the light on the water! Can you send the one with the boat in full size?", id: "<t2@demo>", replyTo: "<t1@demo>")
         mail(4, 0, "Jo Okafor", "jo@example.org", "Re: Photos from the weekend", minutes: 190, seen: true,
              "These came out so well. Sending the rest tonight.", id: "<t3@demo>", replyTo: "<t2@demo>")
+        // A made-up invitation, in Tokyo time.
+        mail(8, 0, "Kenji Watanabe", "kenji@watanabe-design.example", "Invitation: Design review", minutes: 30, seen: false,
+             "Kenji invited you to Design review.", calendar: """
+             BEGIN:VCALENDAR
+             METHOD:REQUEST
+             BEGIN:VEVENT
+             UID:demo-design-review@watanabe-design.example
+             SEQUENCE:0
+             SUMMARY:Design review
+             DTSTART;TZID=Asia/Tokyo:20261217T150000
+             DTEND;TZID=Asia/Tokyo:20261217T160000
+             LOCATION:Zoom
+             ORGANIZER;CN=Kenji Watanabe:mailto:kenji@watanabe-design.example
+             END:VEVENT
+             END:VCALENDAR
+             """)
         // A made-up scam: its link says one site and goes to another.
         mail(7, 1, "Lumen Bank", "security@lumen-bank-verify.example", "Unusual sign-in: confirm your account", minutes: 95, seen: false,
              "We noticed an unusual sign-in. Confirm your details within 24 hours.", html: """

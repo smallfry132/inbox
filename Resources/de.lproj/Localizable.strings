@@ -951,3 +951,6 @@
 "Keep Writing" = "Weiterschreiben";
 "Save Draft" = "Als Entwurf sichern";
 "This account has no Drafts folder." = "Dieses Konto hat keinen Entwürfe-Ordner.";
+"%@ %@, the organizer's time" = "%@ %@, Zeit des Organisators";
+"Cancelled" = "Abgesagt";
+"The organizer cancelled this. If it's in your calendar, delete it there." = "Der Organisator hat den Termin abgesagt. Steht er in deinem Kalender, lösche ihn dort.";

@@ -80,6 +80,9 @@ struct MessageView: View {
                 if store.isDraft(message) {
                     PrimaryButton(title: "Continue Writing".ui, height: 48) { store.continueDraft(message) }
                 }
+                if let ics = store.bodies[message.id]?.calendar, let invite = Invitation(ics) {
+                    InvitationCard(invite: invite, message: message) { adding = $0 }
+                }
                 if let body = store.bodies[message.id] {
                     // Mailing lists: leave in one tap, the way the mail itself says how.
                     if let how = body.unsubscribe, !how.isEmpty { unsubscribeRow }
@@ -131,6 +134,8 @@ struct MessageView: View {
         // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
         .toolbar(.hidden, for: .tabBar)
         .snoozeChooser($snoozing)
+        // Add to Calendar, from a date in the mail or an invitation.
+        .sheet(item: Binding(get: { adding.map(ProposalBox.init) }, set: { adding = $0?.proposal })) { AddEventSheet(proposal: $0.proposal) }
         .quickLookPreview($previewing)
         // Snoozed from here: back to the list, where it's gone until then.
         .onChange(of: store.snoozed[message.id]) { _, until in if until != nil { dismiss() } }
@@ -293,7 +298,6 @@ struct MessageView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(format: "Add to Calendar: %@".ui, found.text))
-        .sheet(item: Binding(get: { adding.map(ProposalBox.init) }, set: { adding = $0?.proposal })) { AddEventSheet(proposal: $0.proposal) }
     }
 
     private struct ProposalBox: Identifiable { let proposal: AddEventSheet.Proposal; var id: Date { proposal.start } }

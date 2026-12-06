@@ -951,3 +951,6 @@
 "Keep Writing" = "Tiếp tục viết";
 "Save Draft" = "Lưu bản nháp";
 "This account has no Drafts folder." = "Tài khoản này không có thư mục Bản nháp.";
+"%@ %@, the organizer's time" = "%@ %@, giờ của người tổ chức";
+"Cancelled" = "Đã hủy";
+"The organizer cancelled this. If it's in your calendar, delete it there." = "Người tổ chức đã hủy. Nếu sự kiện có trong lịch của bạn, hãy xóa ở đó.";

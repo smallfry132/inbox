@@ -951,3 +951,6 @@
 "Keep Writing" = "继续写";
 "Save Draft" = "存储草稿";
 "This account has no Drafts folder." = "此帐户没有草稿文件夹。";
+"%@ %@, the organizer's time" = "%@ %@（组织者的时间）";
+"Cancelled" = "已取消";
+"The organizer cancelled this. If it's in your calendar, delete it there." = "组织者已取消。如果它在你的日历中，请在那里删除。";

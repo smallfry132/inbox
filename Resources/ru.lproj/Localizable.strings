@@ -951,3 +951,6 @@
 "Keep Writing" = "Писать дальше";
 "Save Draft" = "Сохранить черновик";
 "This account has no Drafts folder." = "У этой учётной записи нет папки «Черновики».";
+"%@ %@, the organizer's time" = "%@ %@, время организатора";
+"Cancelled" = "Отменено";
+"The organizer cancelled this. If it's in your calendar, delete it there." = "Организатор отменил встречу. Если она есть в вашем календаре, удалите её там.";
