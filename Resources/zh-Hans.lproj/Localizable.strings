@@ -945,3 +945,9 @@
 "This iPhone's language" = "这台 iPhone 的语言";
 "Translated from %@ on this iPhone." = "已在这台 iPhone 上从%@翻译。";
 "You left this list." = "你已退订此列表。";
+"Continue Writing" = "继续编写";
+"Couldn't save the draft: %@" = "无法保存草稿：%@";
+"Keep this mail?" = "保留这封邮件？";
+"Keep Writing" = "继续写";
+"Save Draft" = "存储草稿";
+"This account has no Drafts folder." = "此帐户没有草稿文件夹。";

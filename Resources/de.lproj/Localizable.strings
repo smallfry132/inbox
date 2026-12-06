@@ -945,3 +945,9 @@
 "This iPhone's language" = "Sprache dieses iPhones";
 "Translated from %@ on this iPhone." = "Auf diesem iPhone aus dem %@ übersetzt.";
 "You left this list." = "Du hast dich abgemeldet.";
+"Continue Writing" = "Weiterschreiben";
+"Couldn't save the draft: %@" = "Der Entwurf ließ sich nicht sichern: %@";
+"Keep this mail?" = "Diese E-Mail behalten?";
+"Keep Writing" = "Weiterschreiben";
+"Save Draft" = "Als Entwurf sichern";
+"This account has no Drafts folder." = "Dieses Konto hat keinen Entwürfe-Ordner.";

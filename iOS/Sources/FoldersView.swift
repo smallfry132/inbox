@@ -35,6 +35,8 @@ struct FoldersView: View {
             .navigationTitle("Folders".ui)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
+            // Writing from here (a reply, a draft continued): over this sheet, not behind it.
+            .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(start: $0) }
         }
     }
 

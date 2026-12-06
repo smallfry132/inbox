@@ -945,3 +945,9 @@
 "This iPhone's language" = "Ngôn ngữ của iPhone này";
 "Translated from %@ on this iPhone." = "Đã dịch từ %@ trên iPhone này.";
 "You left this list." = "Bạn đã rời danh sách này.";
+"Continue Writing" = "Viết tiếp";
+"Couldn't save the draft: %@" = "Không lưu được bản nháp: %@";
+"Keep this mail?" = "Giữ thư này?";
+"Keep Writing" = "Tiếp tục viết";
+"Save Draft" = "Lưu bản nháp";
+"This account has no Drafts folder." = "Tài khoản này không có thư mục Bản nháp.";

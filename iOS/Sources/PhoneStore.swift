@@ -56,6 +56,51 @@ final class PhoneStore {
         .sorted { (resurfaced[$0.id] ?? $0.date) > (resurfaced[$1.id] ?? $1.date) }
     }
 
+    // MARK: Drafts
+
+    /// Drafts being continued (their Message-ID): once sent, the copy in Drafts goes.
+    private var continuedDrafts: Set<String> = []
+
+    func canSaveDraft(_ account: String) -> Bool { demo || folder(.drafts, of: account) != nil }
+
+    func isDraft(_ m: MessageSummary) -> Bool { folder(.drafts, of: m.accountID)?.name == m.mailbox }
+
+    /// Into the account's Drafts folder on the server, replacing an earlier copy of the same draft.
+    func saveDraft(_ message: OutgoingMessage, account id: String) async throws {
+        if demo { return }
+        guard let account = account(id), let password = Keychain.password(for: id), let drafts = folder(.drafts, of: id)?.name else {
+            throw IMAPError.badInput("This account has no Drafts folder.".ui)
+        }
+        let raw = try message.rfc822(draft: true)
+        let client = account.client()
+        try await client.connect()
+        try await client.login(user: account.username, password: password)
+        _ = try await client.select(drafts)
+        try await client.saveDraft(raw, messageID: message.messageID, in: drafts)
+        await client.logout()
+    }
+
+    /// A draft from Drafts back into writing, keeping its Message-ID so sending it removes the draft.
+    func continueDraft(_ m: MessageSummary) {
+        guard let account = account(m.accountID) else { return }
+        let text = bodies[m.id]?.text ?? ""
+        let message = OutgoingMessage(from: me(account), to: m.to, subject: m.subject, body: text,
+                                      inReplyTo: m.inReplyTo, messageID: m.messageID.isEmpty ? nil : m.messageID)
+        continuedDrafts.insert(message.messageID)
+        composing = Compose(account: account.id, message: message)
+    }
+
+    /// After sending a continued draft: its copy in Drafts goes.
+    private func dropDraft(_ message: OutgoingMessage, account: Account, password: String) async {
+        guard continuedDrafts.remove(message.messageID) != nil, let drafts = folder(.drafts, of: account.id)?.name else { return }
+        let client = account.client()
+        try? await client.connect()
+        try? await client.login(user: account.username, password: password)
+        _ = try? await client.select(drafts)
+        try? await client.deleteDrafts(messageID: message.messageID)
+        await client.logout()
+    }
+
     // MARK: Unsubscribe
 
     /// Senders left, and when: the button then says so (the Mac keeps the same list on its own).
@@ -589,6 +634,7 @@ final class PhoneStore {
             await smtp.quit()
             db.removeFromOutbox(item.id)
             PhoneNotifier.unschedule(item.id)
+            await dropDraft(item.message, account: account, password: password)
             if !account.serverKeepsSentCopy {
                 let client = account.client()
                 try? await client.connect()

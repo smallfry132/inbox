@@ -945,3 +945,9 @@
 "This iPhone's language" = "Язык этого iPhone";
 "Translated from %@ on this iPhone." = "Переведено с языка «%@» на этом iPhone.";
 "You left this list." = "Вы отписались от рассылки.";
+"Continue Writing" = "Продолжить";
+"Couldn't save the draft: %@" = "Не удалось сохранить черновик: %@";
+"Keep this mail?" = "Сохранить это письмо?";
+"Keep Writing" = "Писать дальше";
+"Save Draft" = "Сохранить черновик";
+"This account has no Drafts folder." = "У этой учётной записи нет папки «Черновики».";

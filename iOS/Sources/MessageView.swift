@@ -77,6 +77,9 @@ struct MessageView: View {
                 if let body = store.bodies[message.id], let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil).first {
                     dateCard(found)
                 }
+                if store.isDraft(message) {
+                    PrimaryButton(title: "Continue Writing".ui, height: 48) { store.continueDraft(message) }
+                }
                 if let body = store.bodies[message.id] {
                     // Mailing lists: leave in one tap, the way the mail itself says how.
                     if let how = body.unsubscribe, !how.isEmpty { unsubscribeRow }

@@ -16,6 +16,9 @@ struct ComposeView: View {
     /// A reply's cursor at the very start, above the quote.
     @State private var selection: TextSelection?
     @State private var error: String?
+    /// Cancel with something written: keep it in Drafts, throw it away, or go on.
+    @State private var leaving = false
+    @State private var savingDraft = false
     @State private var choosingTime = false
     @State private var later = Date().addingTimeInterval(3600)
     @FocusState private var field: Field?
@@ -47,7 +50,16 @@ struct ComposeView: View {
             .navigationTitle(subject.isEmpty ? "New Message".ui : subject)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel".ui) { if written { leaving = true } else { dismiss() } }
+                        .confirmationDialog("Keep this mail?".ui, isPresented: $leaving, titleVisibility: .visible) {
+                            if store.canSaveDraft(account) {
+                                Button("Save Draft".ui) { Task { await saveDraft() } }
+                            }
+                            Button("Delete Draft".ui, role: .destructive) { dismiss() }
+                            Button("Keep Writing".ui, role: .cancel) {}
+                        }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     // Tap sends; hold for Send Later.
                     Menu {
@@ -62,6 +74,8 @@ struct ComposeView: View {
                 }
             }
             .onAppear(perform: fill)
+            // A swipe down would lose what's written: Cancel asks instead.
+            .interactiveDismissDisabled(written)
             .sheet(isPresented: $choosingTime) {
                 NavigationStack {
                     Form {
@@ -110,14 +124,38 @@ struct ComposeView: View {
 
     static func typed(_ a: Address) -> String { a.name.isEmpty ? a.email : "\(a.name) <\(a.email)>" }
 
-    private func send(at date: Date? = nil) {
-        guard let from = store.account(account) else { return }
+    /// Anything typed beyond what the sheet opened with (a reply's quote alone isn't worth keeping).
+    private var written: Bool {
+        text != start.message.body || subject != start.message.subject
+            || to != start.message.to.map(Self.typed).joined(separator: ", ")
+    }
+
+    /// The mail as it stands in the sheet.
+    private func current() -> OutgoingMessage? {
+        guard let from = store.account(account) else { return nil }
         var message = start.message
         message.from = store.me(from)
         message.to = AddressList.parse(to)
         message.cc = AddressList.parse(cc)
         message.subject = subject
         message.body = text
+        return message
+    }
+
+    private func saveDraft() async {
+        guard let message = current() else { return }
+        savingDraft = true
+        defer { savingDraft = false }
+        do {
+            try await store.saveDraft(message, account: account)
+            dismiss()
+        } catch {
+            self.error = String(format: "Couldn't save the draft: %@".ui, error.localizedDescription)
+        }
+    }
+
+    private func send(at date: Date? = nil) {
+        guard let from = store.account(account), let message = current() else { return }
         do {
             try store.queue(message, account: from.id, at: date)
             dismiss()
