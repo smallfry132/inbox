@@ -117,3 +117,16 @@
   .translate .en { display: none; }
   .sig-line path { stroke-dashoffset: 0 !important; }
 }
+
+/* Light on your Mac: measured memory, as bars that grow in when seen. */
+.ram { margin-top: 36px; display: grid; gap: 14px; max-width: 760px; }
+.ram-row { display: grid; grid-template-columns: 180px 1fr 80px; align-items: center; gap: 14px; font-size: 15px; }
+.ram-row b { color: var(--ink); font-weight: 600; }
+.ram-bar { height: 14px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.ram-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--muted); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+.ram-row.us .ram-bar i { background: var(--safe); }
+.ram.in .ram-bar i { width: var(--w); }
+.ram-row span { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.ram-note { font-size: 13px; color: var(--muted); margin-top: 18px; max-width: 760px; }
+@media (max-width: 600px) { .ram-row { grid-template-columns: 1fr 70px; } .ram-row .ram-bar { grid-column: 1 / 3; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { .ram-bar i { transition: none; } }
