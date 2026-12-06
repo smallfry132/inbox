@@ -116,7 +116,7 @@ struct ComposeView: View {
         to = m.to.map(Self.typed).joined(separator: ", ")
         cc = m.cc.map(Self.typed).joined(separator: ", ")
         subject = m.subject
-        text = m.body
+        text = start.sign ? OutgoingMessage.signed(m.body, store.signature(start.account)) : m.body
         selection = TextSelection(insertionPoint: text.startIndex)
         // A reply starts in the text, above the quote; a new mail at To.
         field = m.to.isEmpty ? .to : .body

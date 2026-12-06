@@ -977,3 +977,7 @@
 "Rule" = "Regel";
 "Sender" = "Absender";
 "Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "Neue E-Mails gleich beim Eintreffen sortieren: archivieren, als gelesen markieren, verschieben oder in den Feed legen.";
+"Check for Data Leaks" = "Auf Datenlecks prüfen";
+"Checking…" = "Wird geprüft …";
+"The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "Die Adresse geht an XposedOrNot, eine freie, offene Datenbank von Datenlecks. Sonst wird nichts gesendet, und Inbox behält die Antwort nur, solange diese Seite offen ist.";
+"Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "Unter jeder neuen E-Mail, Antwort und Weiterleitung von diesem Konto, nach „-- “, damit Mail-Apps sie als Signatur erkennen.";

@@ -27,9 +27,13 @@ struct AccountsView: View {
                 }
                 Section {
                     ForEach(store.accounts) { a in
-                        VStack(alignment: .leading) {
-                            Text(a.email)
-                            Text(a.provider.name).font(.footnote).foregroundStyle(.secondary)
+                        NavigationLink {
+                            AccountDetail(account: a)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(a.email)
+                                Text(a.provider.name).font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .onDelete { offsets in for i in offsets { store.remove(store.accounts[i]) } }
@@ -229,6 +233,92 @@ struct AddAccountView: View {
                 showServer = true
             }
             working = false
+        }
+    }
+}
+
+/// One account: its signature, and whether its address is in known data leaks.
+struct AccountDetail: View {
+    @Environment(PhoneStore.self) private var store
+    let account: Account
+    @State private var signature = ""
+    @State private var asking = false
+    @State private var checking = false
+    @State private var found: [Breaches.Breach]?
+    @State private var failed: String?
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Signature".ui, text: $signature, axis: .vertical).lineLimit(3...8)
+                    .onChange(of: signature) { _, new in store.setSignature(new, for: account.id) }
+            } header: {
+                Text("Signature".ui)
+            } footer: {
+                Text("Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature.".ui)
+            }
+            Section {
+                if checking {
+                    HStack { Text("Checking…".ui); Spacer(); ProgressView() }
+                } else if let found {
+                    Text(found.isEmpty ? "In no known leak".ui : found.count == 1 ? "In 1 leak".ui : String(format: "In %lld leaks".ui, found.count))
+                        .foregroundStyle(found.isEmpty ? Ink.safe : .red)
+                    if !found.isEmpty {
+                        if found.contains(where: \.passwords) {
+                            Label("A password leaked: change it wherever you used it, and use a different one for each site.".ui, systemImage: "key")
+                                .font(.footnote).foregroundStyle(.red)
+                        } else {
+                            Label("No password leaked: nothing to change. Deleting the account later doesn't take the data back.".ui, systemImage: "checkmark.circle")
+                                .font(.footnote).foregroundStyle(Ink.muted)
+                        }
+                        Label("Expect mail that knows what leaked, like your name, and treat it as a scam until proven otherwise. Don't use a leaked birthday as a security answer.".ui, systemImage: "exclamationmark.bubble")
+                            .font(.footnote).foregroundStyle(Ink.muted)
+                        ForEach(found) { b in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(b.name)\(b.year.isEmpty ? "" : " · " + b.year)\(b.domain.isEmpty ? "" : " · " + b.domain)").font(.system(size: 15, weight: .medium))
+                                Text(b.exposed.joined(separator: ", ")).font(.footnote).foregroundStyle(b.passwords ? .red : Ink.muted)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                } else {
+                    Button("Check for Data Leaks".ui) { asking = true }
+                }
+                if let failed { Text(failed).font(.footnote).foregroundStyle(.red) }
+            } header: {
+                Text("Data leaks".ui)
+            } footer: {
+                Text("Whether an address appears in known data leaks, and what leaked with it. Checked only when you ask.".ui)
+            }
+        }
+        .navigationTitle(account.email)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { signature = UserDefaults.standard.string(forKey: "signature.\(account.id)") ?? "" }
+        .confirmationDialog(String(format: "Check %@ for data leaks?".ui, account.email), isPresented: $asking, titleVisibility: .visible) {
+            Button("Check".ui) { Task { await check() } }
+            Button("Cancel".ui, role: .cancel) {}
+        } message: {
+            Text("The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open.".ui)
+        }
+    }
+
+    /// Only the address, only now: an ephemeral session, nothing kept.
+    private func check() async {
+        guard let url = Breaches.url(for: account.email) else { return }
+        checking = true
+        failed = nil
+        defer { checking = false }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            var request = URLRequest(url: url, timeoutInterval: 20)
+            request.setValue("Inbox", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await session.data(for: request)
+            // XposedOrNot answers 404 when an address is in no leak.
+            if (response as? HTTPURLResponse)?.statusCode == 404 { found = []; return }
+            found = try Breaches.parse(data)
+        } catch {
+            failed = String(format: "Couldn't check: %@".ui, error.localizedDescription)
         }
     }
 }

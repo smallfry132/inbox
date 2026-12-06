@@ -977,3 +977,7 @@
 "Rule" = "规则";
 "Sender" = "发件人";
 "Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "新邮件一到就整理：归档、标为已读、移动或放入订阅。";
+"Check for Data Leaks" = "检查数据泄露";
+"Checking…" = "正在检查…";
+"The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "该地址会发送到 XposedOrNot（一个免费、开放的数据泄露数据库）。不会发送其他内容，Inbox 只在此页面打开时保留结果。";
+"Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "附在此帐户的每封新邮件、回复和转发下方，放在“-- ”之后，以便邮件 App 识别为签名。";

@@ -977,3 +977,7 @@
 "Rule" = "Правило";
 "Sender" = "Отправитель";
 "Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "Сортируйте новые письма сразу: в архив, прочитанными, в папку или в ленту.";
+"Check for Data Leaks" = "Проверить утечки данных";
+"Checking…" = "Проверка…";
+"The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "Адрес отправляется в XposedOrNot, бесплатную открытую базу утечек данных. Больше ничего не отправляется, и Inbox хранит ответ, только пока открыта эта страница.";
+"Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "Под каждым новым письмом, ответом и пересылкой с этой учётной записи, после «-- », чтобы почтовые приложения узнавали подпись.";

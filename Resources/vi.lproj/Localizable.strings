@@ -977,3 +977,7 @@
 "Rule" = "Quy tắc";
 "Sender" = "Người gửi";
 "Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed." = "Sắp xếp thư mới ngay khi đến: lưu trữ, đánh dấu đã đọc, chuyển thư mục hoặc đưa vào Bảng tin.";
+"Check for Data Leaks" = "Kiểm tra rò rỉ dữ liệu";
+"Checking…" = "Đang kiểm tra…";
+"The address is sent to XposedOrNot, a free, open database of data leaks. Nothing else is sent, and Inbox keeps the answer only while this page is open." = "Địa chỉ được gửi tới XposedOrNot, một cơ sở dữ liệu mở, miễn phí về các vụ rò rỉ. Không gì khác được gửi, và Inbox chỉ giữ kết quả khi trang này còn mở.";
+"Under every new mail, reply and forward from this account, after “-- ” so mail apps know it's a signature." = "Dưới mọi thư mới, thư trả lời và chuyển tiếp từ tài khoản này, sau “-- ” để ứng dụng thư nhận ra đó là chữ ký.";

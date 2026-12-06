@@ -23,7 +23,7 @@ Those two are all it does by default.
   - One-click unsubscribe: a request to the address the sender's mail names, when you click Unsubscribe.
   - Links you open go to your browser, with known tracking parameters removed (Settings › Links & apps).
   - Replies to calendar invitations go to the organizer when you answer.
-  - Data leak check: when you click Check in Addresses › Data leaks, that one address goes to [XposedOrNot](https://xposedornot.com), a free, open database of known leaks. Nothing else is sent, and the answer isn't saved.
+  - Data leak check: when you click Check in Addresses › Data leaks (on the iPhone: Settings › an account › Check for Data Leaks), that one address goes to [XposedOrNot](https://xposedornot.com), a free, open database of known leaks. Nothing else is sent, and the answer isn't saved.
   - AI assistants (off by default; Settings › Privacy): an assistant you connect can read the mail it asks for, and that text goes to whoever runs the assistant.
 - **On your Mac only, if you turn it on:** subject, sender, recipients and date of mail in the Mac's Spotlight index (off by default; Settings › Privacy). Other apps and Siri on your Mac can read that index.
 

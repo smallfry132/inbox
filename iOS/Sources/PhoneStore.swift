@@ -195,7 +195,7 @@ final class PhoneStore {
         let message = OutgoingMessage(from: me(account), to: m.to, subject: m.subject, body: text,
                                       inReplyTo: m.inReplyTo, messageID: m.messageID.isEmpty ? nil : m.messageID)
         continuedDrafts.insert(message.messageID)
-        composing = Compose(account: account.id, message: message)
+        composing = Compose(account: account.id, message: message, sign: false)
     }
 
     /// After sending a continued draft: its copy in Drafts goes.
@@ -630,6 +630,17 @@ final class PhoneStore {
         let id = UUID()
         var account: String
         var message: OutgoingMessage
+        /// Add the account's signature; not to a mail taken back from the Outbox or a draft, which have it.
+        var sign = true
+    }
+
+    /// The account's signature (Settings › Accounts), kept under the same key as on the Mac.
+    func signature(_ accountID: String) -> String {
+        UserDefaults.standard.string(forKey: "signature.\(accountID)")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    func setSignature(_ text: String, for accountID: String) {
+        UserDefaults.standard.set(text, forKey: "signature.\(accountID)")
     }
 
     /// Mail waiting to go: a few seconds to undo, then retried while the app is open.
@@ -709,7 +720,7 @@ final class PhoneStore {
         if !demo { db.removeFromOutbox(id) }
         outbox.removeAll { $0.id == id }
         PhoneNotifier.unschedule(id)
-        composing = Compose(account: item.account, message: item.message)
+        composing = Compose(account: item.account, message: item.message, sign: false)
     }
 
     func startSending() {
