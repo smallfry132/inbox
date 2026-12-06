@@ -27,7 +27,7 @@ struct MailList: View {
                 .listRowSeparatorTint(Ink.hairline)
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.ink)
-                    Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }.tint(.gray)
+                    Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }.tint(.red)
                 }
                 .swipeActions(edge: .leading) {
                     Button { store.toggleSeen(m) } label: {

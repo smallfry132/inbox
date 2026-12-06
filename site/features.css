@@ -88,6 +88,23 @@
 @keyframes b1 { 0%, 55% { opacity: 1; } 58%, 92% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes b2 { 0%, 55% { opacity: 0; transform: translateY(8px); } 60%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* 5 · Translate */
+.translate { padding: 26px; display: flex; align-items: center; }
+.tr-mail { width: 100%; background: var(--ground); border-radius: 20px; padding: 18px; }
+.tr-from { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.tr-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--card); font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+.tr-glyph { font-weight: 700; font-size: 11px; color: var(--ink); background: var(--chip); border-radius: 6px; padding: 3px 5px; }
+.tr-state { flex: 1; display: grid; } .tr-state > span, .tr-btn > span, .tr-text > p { grid-area: 1 / 1; }
+.tr-btn { display: grid; justify-items: center; font-weight: 650; color: var(--ink); background: var(--ground); padding: 4px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hairline); white-space: nowrap; }
+.tr-text { display: grid; } .tr-text p { margin: 0; font-size: 15px; color: var(--body); line-height: 1.5; }
+.translate .en { opacity: 0; }
+.translate.in .es { animation: trOut 7s infinite; }
+.translate.in .en { animation: trIn 7s infinite; }
+.translate.in .tr-btn { animation: press2 7s infinite; }
+@keyframes trOut { 0%, 34% { opacity: 1; filter: none; } 40%, 90% { opacity: 0; filter: blur(4px); } 96%, 100% { opacity: 1; filter: none; } }
+@keyframes trIn { 0%, 36% { opacity: 0; filter: blur(4px); } 44%, 88% { opacity: 1; filter: none; } 94%, 100% { opacity: 0; } }
+@keyframes press2 { 0%, 30% { transform: none; } 33% { transform: scale(.92); } 36%, 100% { transform: none; } }
+
 .grid.more { margin-top: 80px; }
 
 @media (max-width: 860px) {
@@ -97,5 +114,6 @@
 @media (prefers-reduced-motion: reduce) {
   .stage *, .stage { animation: none !important; }
   .note, .s-card, .t-total, .trackers li, .trackers li em { opacity: 1 !important; transform: none !important; }
+  .translate .en { display: none; }
   .sig-line path { stroke-dashoffset: 0 !important; }
 }

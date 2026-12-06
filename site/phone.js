@@ -1,5 +1,5 @@
 // The iPhone demo: Inbox's iPhone screens with made-up mail (the app's own -demo data).
-// A tour plays until someone taps; then rows open, swipe to archive, and replies can be undone.
+// A tour plays until someone taps; then rows open, swipe to delete, and replies can be undone.
 (() => {
   const root = document.getElementById("phone-demo");
   if (!root) return;
@@ -21,7 +21,14 @@
       body: ["Hi! Thursday at 10 works for us. I'll send the floor plan before then.", "Shall we meet at the entrance?"] },
     { id: "db", acct: "G", name: "Deutsche Bahn", ini: "DB", subj: "Ihre Fahrkarte: Hamburg → Berlin", t: "8:37", body: ["Gute Reise! Ihre Fahrkarte für den 17. Dezember liegt im Anhang."] },
     { id: "jo", acct: "i", name: "Jo Okafor", ini: "JO", subj: "Re: Photos from the weekend", t: "Yesterday", body: ["These came out so well. Sending the rest tonight."] },
+    { id: "lucia", acct: "i", name: "Lucía Fernández", ini: "LF", subj: "¿Cena el viernes?", t: "Yesterday", unread: true,
+      body: ["¡Hola! ¿Te apetece cenar el viernes en casa? Hago paella. A las ocho, ¿te va bien?"] },
+    { id: "air", acct: "G", name: "Northwind Air", ini: "NA", subj: "Your flight to Lisbon · NW 482", t: "Yesterday", verified: "northwind-air.example",
+      body: ["NW 482 · Monday 12 January · Hamburg 07:15 → Lisbon 10:05 · Seat 14A"] },
     { id: "apple", acct: "i", name: "Apple", ini: "A", subj: "Your receipt from Apple", t: "Fri", body: ["Thank you for your purchase."] },
+    { id: "fn", acct: "G", name: "Field Notes", ini: "FN", subj: "Five small habits for a calmer inbox", t: "Thu", verified: "fieldnotes.example",
+      body: ["Archive what's done, snooze what isn't due, and let the rest wait for the time you set aside for it."] },
+    { id: "alma", acct: "G", name: "Alma Reyes", ini: "AR", subj: "Notes from today's call", t: "Wed", body: ["Thanks for the call! Next step: a first draft by Friday."] },
     { id: "ember", acct: "G", name: "Ember Coffee", ini: "EC", subj: "Your order has shipped", t: "Thu", body: ["Your order #4471 is on its way and should arrive on Friday."] },
   ];
   let mails, st;
@@ -57,7 +64,7 @@
     const shown = mails.filter((m) => !m.gone && (!m.late || st.arrived));
     rows.innerHTML = shown.map((m) => `
       <div class="prow-wrap${m.id === enter ? " new" : ""}" data-wrap="${m.id}">
-        <div class="swipe-bg"><span>${s("archive")}Archive</span></div>
+        <div class="swipe-bg"><span>${s("trash")}Trash</span></div>
         <div class="prow${m.unread ? " unread" : ""}" data-id="${m.id}" role="button" tabindex="0">
           <i class="dot"></i><div class="pav">${m.ini}<em>${m.acct}</em></div>
           <b>${m.name}</b><time>${m.t}</time><div class="ps">${m.subj}</div>
@@ -76,7 +83,7 @@
         ${m.verified ? `<div class="vchip">✓ Verified · ${m.verified}</div>` : ""}
         ${m.code ? `<div class="mcode${st.copied ? " copied" : ""}"><small>Sign-in code</small><div>${m.code}</div><button data-copy>${st.copied ? "Copied" : "Copy code"}</button></div>` : ""}
         ${m.body.map((p) => `<p>${p}</p>`).join("")}</div>
-      <div class="mtools"><div class="capsule"><button data-archive aria-label="Archive">${s("archive")}</button><button data-archive aria-label="Delete">${s("trash")}</button></div>
+      <div class="mtools"><div class="capsule"><button data-archive aria-label="Archive">${s("archive")}</button><button data-archive="trash" aria-label="Delete">${s("trash")}</button></div>
         <button class="circle" data-reply aria-label="Reply">${s("reply")}</button></div>`;
     root.classList.add("open"); list();
   }
@@ -91,14 +98,15 @@
   }
   const act = {
     copy() { st.copied = true; list(); if (st.sel) open(st.sel); navigator.clipboard?.writeText("482913").catch(() => {}); say("Copied · the clipboard forgets it in 90 s", 2600); },
-    archive(id) {
+    // From the open mail (Archive or Delete), or a row swiped away (always the Trash).
+    remove(id, trash) {
       const m = find(id || st.sel); if (!m) return;
       if (!id) back();
       setTimeout(() => {
         const w = rows.querySelector(`[data-wrap="${m.id}"]`);
         w?.classList.add("gone");
-        setTimeout(() => { m.gone = true; list(); say("Archived", 3000, () => { m.gone = false; list(); }); }, 330);
-      }, id ? 0 : 380);
+        setTimeout(() => { m.gone = true; list(); say(trash ? "Moved to the Trash" : "Archived", 3000, () => { m.gone = false; list(); }); }, 330);
+      }, id ? 120 : 380);
     },
     compose(text) { typed.textContent = text || ""; root.classList.add("composing"); },
     send() {
@@ -113,7 +121,7 @@
     if (d.copy !== undefined || d.bcopy !== undefined) { e.stopPropagation(); act.copy(); banner.classList.remove("show"); }
     else if (d.bclose !== undefined) banner.classList.remove("show");
     else if (d.back !== undefined) back();
-    else if (d.archive !== undefined) act.archive();
+    else if (d.archive !== undefined) act.remove(null, d.archive === "trash");
     else if (d.reply !== undefined) act.compose("Thursday at 10 is perfect. See you at the entrance!");
     else if (d.compose !== undefined) act.compose("");
     else if (d.cancel !== undefined) root.classList.remove("composing");
@@ -121,7 +129,14 @@
     else if (d.id && !swiped) open(d.id);
   });
 
-  // Swipe a row left to archive it, as on the phone.
+  // Swipe a row left to delete it, as on the phone: the red grows with the swipe.
+  function pull(r, dx, animate) {
+    const w = r.parentNode;
+    r.classList.toggle("drag", !animate); w.classList.toggle("dragging", !animate);
+    r.style.transform = dx ? `translateX(${dx}px)` : "";
+    w.style.setProperty("--rev", -dx + "px");
+  }
+  const swipeAway = (r) => { pull(r, -r.offsetWidth, true); act.remove(r.dataset.id, true); };
   let drag = null, swiped = false;
   root.addEventListener("pointerdown", (e) => {
     const r = e.target.closest(".prow"); swiped = false;
@@ -130,13 +145,12 @@
   root.addEventListener("pointermove", (e) => {
     if (!drag) return;
     drag.dx = Math.min(0, e.clientX - drag.x);
-    if (drag.dx < -6) { swiped = true; drag.r.classList.add("drag"); drag.r.style.transform = `translateX(${drag.dx}px)`; }
+    if (drag.dx < -6) { swiped = true; pull(drag.r, drag.dx, false); }
   });
   const end = () => {
     if (!drag) return;
-    const { r, dx } = drag; drag = null; r.classList.remove("drag");
-    if (dx < -110) { r.style.transform = "translateX(-100%)"; act.archive(r.dataset.id); }
-    else r.style.transform = "";
+    const { r, dx } = drag; drag = null;
+    if (dx < -110) swipeAway(r); else pull(r, 0, true);
   };
   root.addEventListener("pointerup", end); root.addEventListener("pointercancel", end);
 
@@ -156,9 +170,18 @@
   async function swipeRow(id) {
     const r = rows.querySelector(`[data-id="${id}"]`); if (!r) return;
     const a = r.getBoundingClientRect(), b = scr.getBoundingClientRect(), y = a.top - b.top + a.height / 2;
-    touch.classList.add("on"); touch.style.transform = `translate(${b.width - 50}px, ${y}px)`; await wait(700);
-    touch.classList.add("slow"); r.style.transform = "translateX(-60%)"; touch.style.transform = `translate(${b.width * 0.3}px, ${y}px)`;
-    await wait(700); touch.classList.remove("slow"); r.style.transform = "translateX(-100%)"; act.archive(id); await wait(300);
+    const x0 = b.width - 40;
+    touch.classList.add("on"); touch.style.transform = `translate(${x0}px, ${y}px)`; await wait(750);
+    // Finger and row move together, frame by frame, then let go past the threshold.
+    touch.classList.add("follow");
+    const span = a.width * 0.62, frames = 40;
+    for (let i = 1; i <= frames; i++) {
+      const dx = -span * (1 - Math.pow(1 - i / frames, 3));
+      pull(r, dx, false); touch.style.transform = `translate(${x0 + dx}px, ${y}px)`;
+      await wait(16); // the tour's own timer: a tap stops the swipe halfway, not after
+    }
+    touch.classList.remove("follow", "on"); await wait(120);
+    swipeAway(r); await wait(400);
   }
   const steps = [
     ["<b>A code arrives</b> on the Lock Screen, with Copy Code right there.", async () => {
@@ -174,7 +197,7 @@
     ["<b>Undo send</b> gives you a few seconds to take it back.", async () => {
       await tapAt("[data-send]", act.send); await wait(2400); back(); await wait(1600);
     }],
-    ["<b>Swipe to archive.</b> Done mail gets out of the way.", async () => { await swipeRow("ember"); await wait(2600); }],
+    ["<b>Swipe to delete.</b> Undo is right there if you didn't mean it.", async () => { await swipeRow("apple"); await wait(2600); }],
   ];
   async function play() {
     stop(); reset(); list(); tour.on = true;
@@ -190,7 +213,7 @@
   function stop(person) {
     tour.cancel.forEach((c) => c()); tour.cancel = [];
     if (!tour.on) return;
-    tour.on = false; touch.classList.remove("on", "slow");
+    tour.on = false; touch.classList.remove("on", "follow");
     if (person) {
       banner.classList.remove("show"); st.arrived = true; list();
       cap.innerHTML = "<b>Your turn.</b> Tap a mail, swipe one left, or write a reply. <button class=\"replay\" data-play>Play again</button>";

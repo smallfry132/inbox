@@ -1,13 +1,13 @@
 /* The iPhone demo: Inbox's iPhone screens in a phone frame, made-up mail. */
 .phone-demo {
   --p-bg: #ffffff; --p-ink: #171717; --p-on-ink: #ffffff; --p-body: #4a4a4a; --p-muted: #6b6b6b; --p-chip: #efefef;
-  --p-card: #f6f6f6; --p-line: #efefef; --p-safe: #14803d; --p-glass: rgba(255,255,255,.72);
+  --p-card: #f6f6f6; --p-line: #efefef; --p-red: #ff3b30; --p-safe: #14803d; --p-glass: rgba(255,255,255,.72);
   font: 15px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-user-select: none; user-select: none;
   display: flex; flex-direction: column; align-items: center;
 }
 @media (prefers-color-scheme: dark) {
   .phone-demo { --p-bg: #000; --p-ink: #ededed; --p-on-ink: #171717; --p-body: #bdbdbd; --p-muted: #949494; --p-chip: #2d2d2d;
-    --p-card: #1c1c1c; --p-line: #1f1f1f; --p-safe: #4ade80; --p-glass: rgba(40,40,40,.72); }
+    --p-card: #1c1c1c; --p-line: #1f1f1f; --p-red: #ff453a; --p-safe: #4ade80; --p-glass: rgba(40,40,40,.72); }
 }
 .phone-demo button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .phone-demo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -32,13 +32,15 @@
 .pchips { display: flex; gap: 8px; padding: 0 18px 8px; }
 .pchips span { height: 30px; min-width: 40px; padding: 0 13px; display: grid; place-items: center; border-radius: 999px; background: var(--p-chip); color: var(--p-muted); font-weight: 600; font-size: 13px; }
 .pchips span.on { background: var(--p-ink); color: var(--p-on-ink); }
-.prows { flex: 1; overflow: hidden; padding-bottom: 80px; }
+.prows { flex: 1; overflow: hidden auto; padding-bottom: 80px; scrollbar-width: none; overscroll-behavior: contain; }
+.prows::-webkit-scrollbar { display: none; }
 .prow-wrap { position: relative; overflow: hidden; max-height: 120px; transition: max-height .35s ease, opacity .3s; }
 .prow-wrap.gone { max-height: 0; opacity: 0; }
 .prow-wrap.new { animation: pIn .6s cubic-bezier(.2,.8,.2,1); }
 @keyframes pIn { from { max-height: 0; opacity: 0; } to { max-height: 120px; opacity: 1; } }
-.swipe-bg { position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: stretch; background: var(--p-ink); }
-.swipe-bg span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 84px; color: var(--p-on-ink); font-size: 11.5px; font-weight: 600; }
+.swipe-bg { position: absolute; inset: 0; display: flex; justify-content: flex-end; background: var(--p-red); }
+.swipe-bg span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: max(84px, var(--rev, 0px)); color: #fff; font-size: 11.5px; font-weight: 600; transition: width .3s cubic-bezier(.2,.8,.2,1); }
+.prow-wrap.dragging .swipe-bg span { transition: none; }
 .prow { position: relative; display: grid; grid-template-columns: 12px 44px 1fr auto; column-gap: 10px; padding: 11px 16px 11px 6px; background: var(--p-bg); cursor: pointer; touch-action: pan-y; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 .prow.drag { transition: none; }
 .prow::after { content: ""; position: absolute; left: 72px; right: 0; bottom: 0; border-bottom: 1px solid var(--p-line); }
@@ -116,7 +118,7 @@
 .touch.on { opacity: 1; }
 .touch.tap { animation: tap .3s ease; }
 @keyframes tap { 50% { scale: .7; background: rgba(120,120,120,.6); } }
-.touch.slow { transition: transform .7s ease-in-out, opacity .25s; }
+.touch.follow { transition: opacity .25s; }
 .pcaption { margin-top: 22px; min-height: 48px; text-align: center; font-size: 15px; color: var(--muted); max-width: 340px; }
 .pcaption b { color: var(--ink); font-weight: 600; }
 

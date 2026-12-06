@@ -38,19 +38,35 @@
       scam: ["It's signed “Lumen Bank”, but comes from lumen-bank-verify.example, not from Lumen Bank.",
              "A link reads “lumenbank.example” but goes to lumen-bank-verify.example."],
       body: ["Dear customer,", "We noticed an unusual sign-in to your account. Please confirm your details within 24 hours to avoid suspension.", "Confirm at lumenbank.example"] },
+    { id: "lucia", acct: "i", name: "Lucía Fernández", email: "lucia.fernandez@example.es", subject: "¿Cena el viernes?", min: 44, unread: true,
+      lang: "Spanish",
+      body: ["¡Hola Alex!", "¿Te apetece cenar el viernes en casa? Hago paella y vienen Marta y Jo. A las ocho, ¿te va bien?", "Un abrazo,\nLucía"],
+      english: ["Hi Alex!", "Do you fancy dinner at ours on Friday? I'm making paella and Marta and Jo are coming. At eight, does that work for you?", "Hugs,\nLucía"] },
     { id: "nord", acct: "G", name: "Nordbahn", email: "tickets@nordbahn.example", subject: "Your ticket: Hamburg → Berlin, 17 Dec", min: 52, verified: "nordbahn.example",
       files: ["ticket-ICE1009.pdf"], body: ["Have a good trip!", "ICE 1009 · Wed 17 Dec · Hamburg Hbf 08:24 → Berlin Hbf 10:05 · Coach 7, seat 64", "Your ticket is attached."] },
     { id: "jo", acct: "i", name: "Jo Okafor", email: "jo.okafor@example.org", subject: "Re: Photos from the weekend", min: 95, unread: true,
       files: ["lake.jpg", "dinner.jpg"], body: ["These came out so well! The one at the lake is my favourite. Sending the rest tonight."] },
     { id: "fn", acct: "G", name: "Field Notes", email: "letters@fieldnotes.example", subject: "Five small habits for a calmer inbox", min: 180, verified: "fieldnotes.example", letter: true },
+    { id: "air", acct: "G", name: "Northwind Air", email: "trips@northwind-air.example", subject: "Your flight to Lisbon · NW 482", min: 240, verified: "northwind-air.example",
+      date: "Mon, Jan 12", dateLabel: "Flight NW 482, 07:15", files: ["boarding-pass.pdf"],
+      body: ["Your booking is confirmed.", "NW 482 · Monday 12 January · Hamburg 07:15 → Lisbon 10:05 · Seat 14A", "Check-in opens 24 hours before departure."] },
     { id: "priya", acct: "i", name: "Priya Natarajan", email: "priya.n@example.net", subject: "Dinner on Saturday?", min: 300, flag: true,
       body: ["We're having a small dinner on Saturday around 7. Would love for you to come. Bring nothing but yourself!"] },
+    { id: "hanna", acct: "G", name: "Hanna Becker", email: "hanna.becker@example.de", subject: "Wohnungsbesichtigung am Samstag", min: 600,
+      lang: "German",
+      body: ["Hallo Alex,", "die Besichtigung ist am Samstag um 11 Uhr. Bring bitte deinen Ausweis mit, der Vermieter möchte ihn kurz sehen.", "Viele Grüße\nHanna"],
+      english: ["Hi Alex,", "The viewing is on Saturday at 11. Please bring your ID, the landlord would like to see it briefly.", "Best wishes\nHanna"] },
+    { id: "paper", acct: "i", name: "Paperline", email: "sign@paperline.example", subject: "Your lease is ready to sign", min: 1300, verified: "paperline.example",
+      files: ["lease-agreement.pdf"], sign: true,
+      body: ["Your lease for Harbour Street 12 is ready. Please sign and send it back by Friday."] },
     { id: "kenji", acct: "i", name: "Kenji Watanabe", email: "kenji@watanabe-design.example", subject: "Design review · Wed 17 Dec, 15:00 Tokyo", min: 1560,
       body: ["Hi Alex, can we do the review on Wednesday 17 December at 15:00 Tokyo time? I'll send an invite."] },
     { id: "ember", acct: "G", name: "Ember Coffee", email: "hello@embercoffee.example", subject: "Your order has shipped", min: 1800,
       body: ["Your order #4471 is on its way and should arrive on Friday."] },
     { id: "gym", acct: "i", name: "Harbour Gym", email: "info@harbourgym.example", subject: "New winter class schedule", min: 3000,
       body: ["The winter schedule starts on 5 January. Yoga moves to Tuesdays and Thursdays at 7."] },
+    { id: "alma", acct: "G", name: "Alma Reyes", email: "alma.reyes@example.com", subject: "Notes from today's call", min: 3240,
+      body: ["Thanks for the call! Notes are below. Next step: a first draft by Friday."] },
     { id: "tomas", acct: "i", name: "Tomas Berg", email: "tomas@example.org", subject: "Book recommendation", min: 4500,
       body: ["You have to read The Overstory. I'll lend you my copy."] },
   ];
@@ -58,7 +74,7 @@
   let mails, state;
   function reset() {
     mails = seed();
-    state = { sel: null, acct: "all", copied: false, images: false, added: false, arrived: false };
+    state = { sel: null, acct: "all", copied: false, images: false, added: false, arrived: false, translated: {} };
   }
 
   const when = (min) => {
@@ -127,8 +143,13 @@
       <span class="codechip${state.copied ? " copied" : ""}">${m.code}<button data-copy>${state.copied ? "Copied" : "Copy"}</button></span></div>`;
     if (m.scam) extra += `<div class="card warn"><b>${svg("warn")}This mail may not be from who it says</b><ul>${m.scam.map((s) => `<li>${s}</li>`).join("")}</ul>
       <small>Don't enter passwords or payment details from its links. If in doubt, open the site yourself.</small></div>`;
-    if (m.date) extra += `<div class="card datecard${state.added ? " added" : ""}">${svg("cal")}A date in this mail<button data-date>${state.added ? "✓ In your calendar" : m.date}</button></div>`;
-    let body = (m.body || []).map((p) => `<p>${p}</p>`).join("");
+    const added = state.added === m.id;
+    if (m.date) extra += `<div class="card datecard${added ? " added" : ""}">${svg("cal")}A date in this mail<button data-date>${added ? "✓ In your calendar" : m.date}</button></div>`;
+    const tr = state.translated[m.id];
+    if (m.lang) extra += `<div class="card tbar"><span class="tglyph" aria-hidden="true">文A</span><span>${tr ? `Translated from ${m.lang} on this Mac.` : `This mail is in ${m.lang}.`}</span>
+      <em>Into English</em><button data-translate>${tr ? "Show Original" : "Translate"}</button></div>`;
+    if (m.sign) extra += `<div class="card datecard">${svg("clip")}lease-agreement.pdf<button data-signhint>Sign and Reply</button></div>`;
+    let body = ((tr ? m.english : m.body) || []).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
     if (m.letter) {
       if (!state.images) extra += `<div class="card imgbar">${svg("eye")}<span>Images from the web are off, so the sender can't see that you opened this.</span><button data-images>Load images</button></div>`;
       body = `<div class="letter"><div class="hero-img${state.images ? " loaded" : ""}">${state.images ? "" : "Blocked: image from fieldnotes.example"}</div>
@@ -144,7 +165,7 @@
         <button aria-label="Flag" title="Flag">${svg("flag")}</button><span class="sep"></span>
         <button aria-label="Reply" title="Reply">${svg("reply")}</button>
       </div>
-      <div class="page enter">
+      <div class="page${state.fresh === false ? "" : " enter"}">
         <h3>${m.subject}</h3>
         <div class="from"><div class="avatar">${initials(m.name)}</div>
           <div><b>${m.name}</b><small>${m.email} · ${when(m.min)}</small><small>To alex.rivera@${m.acct === "G" ? "gmail.com" : "icloud.com"}</small></div>
@@ -176,7 +197,12 @@
       say("Copied. The clipboard forgets it in 90 seconds.", 3000);
     },
     images() { state.images = true; renderReader(); },
-    date() { state.added = true; renderReader(); say("Added to your calendar: Studio visit, 10:00", 2600); },
+    date() { const m = find(state.sel); state.added = state.sel; renderReader(); say(`Added to your calendar: ${m.dateLabel || "Studio visit, 10:00"}`, 2600); },
+    translate() {
+      state.translated[state.sel] = !state.translated[state.sel];
+      state.fresh = false; renderReader(); state.fresh = true;
+      reader.querySelectorAll(".page p").forEach((p, i) => { p.style.animationDelay = i * 60 + "ms"; p.classList.add("swap"); });
+    },
     archive(trash) {
       const m = find(state.sel); if (!m) return;
       const row = rows.querySelector(`[data-id="${m.id}"]`);
@@ -196,6 +222,8 @@
     if (t.dataset.copy !== undefined) { e.stopPropagation(); act.copy(); }
     else if (t.dataset.images !== undefined) act.images();
     else if (t.dataset.date !== undefined) act.date();
+    else if (t.dataset.translate !== undefined) act.translate();
+    else if (t.dataset.signhint !== undefined) say("In the app, this opens the PDF to sign with your trackpad", 2600);
     else if (t.dataset.archive !== undefined) act.archive(t.dataset.archive === "trash");
     else if (t.dataset.back !== undefined) { state.sel = null; render(); }
     else if (t.dataset.acct) act.account(t.dataset.acct);
@@ -213,6 +241,7 @@
     ["Scams", "<b>Scams are called out.</b> It names who the mail really comes from.", async () => { await click('[data-id="scam"]', () => act.open("scam")); }],
     ["Trackers", "<b>Trackers stay blocked</b> until you say so.", async () => { await click('[data-id="fn"]', () => act.open("fn")); await wait(1700); await click("[data-images]", act.images); }],
     ["Dates", "<b>Dates go to your calendar</b> in one click.", async () => { await click('[data-id="mara"]', () => act.open("mara")); await wait(1300); await click("[data-date]", act.date); }],
+    ["Translate", "<b>Mail in another language?</b> Translated on your Mac, nothing sent anywhere.", async () => { await click('[data-id="lucia"]', () => act.open("lucia")); await wait(1500); await click("[data-translate]", act.translate); }],
     ["Archive", "<b>Done with it?</b> Archive, and undo if you change your mind.", async () => { await click("[data-archive]", () => act.archive(false)); }],
   ];
   const dots = $(".steps"); dots.innerHTML = steps.map(() => "<i></i>").join("");
