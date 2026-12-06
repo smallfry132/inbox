@@ -857,3 +857,11 @@
 "Off: senders can't see when or where you open their mail. Each mail still has Load images." = "关闭时：发件人无法知道你何时、在哪里打开了邮件。每封邮件仍可单独“加载图像”。";
 "Version" = "版本";
 "There is no Inbox server: no sign-up, no tracking, no analytics." = "Inbox 没有服务器：无需注册，不追踪，不做分析。";
+"Scheduled" = "已定时";
+"Nothing scheduled" = "没有定时邮件";
+"Next: %@" = "下一封：%@";
+"1 scheduled mail" = "1 封定时邮件";
+"%lld scheduled mails" = "%lld 封定时邮件";
+"Scheduled mail is waiting" = "定时邮件正在等待";
+"Open Inbox to send “%@”." = "打开 Inbox 以发送“%@”。";
+"There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "Inbox 没有服务器，所以由这台 iPhone 发送：iOS 允许 Inbox 运行时准时发送，否则会提醒你打开 Inbox。";

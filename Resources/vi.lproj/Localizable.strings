@@ -857,3 +857,11 @@
 "Off: senders can't see when or where you open their mail. Each mail still has Load images." = "Tắt: người gửi không thấy bạn mở thư khi nào hay ở đâu. Mỗi thư vẫn có nút Tải ảnh.";
 "Version" = "Phiên bản";
 "There is no Inbox server: no sign-up, no tracking, no analytics." = "Inbox không có máy chủ: không đăng ký, không theo dõi, không phân tích.";
+"Scheduled" = "Đã hẹn giờ";
+"Nothing scheduled" = "Không có thư hẹn giờ";
+"Next: %@" = "Tiếp theo: %@";
+"1 scheduled mail" = "1 thư hẹn giờ";
+"%lld scheduled mails" = "%lld thư hẹn giờ";
+"Scheduled mail is waiting" = "Thư hẹn giờ đang chờ";
+"Open Inbox to send “%@”." = "Mở Inbox để gửi “%@”.";
+"There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "Inbox không có máy chủ, nên iPhone này sẽ gửi thư: đúng giờ nếu iOS cho Inbox chạy, nếu không bạn sẽ nhận lời nhắc mở Inbox.";

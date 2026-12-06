@@ -51,6 +51,25 @@ enum PhoneNotifier {
         post(content, id: m.id)
     }
 
+    /// Fires a minute after the time set; taken back once the mail has gone, so it only shows
+    /// when iOS didn't let Inbox send in the background.
+    static func scheduled(_ item: OutboxItem) {
+        let content = UNMutableNotificationContent()
+        content.title = "Scheduled mail is waiting".ui
+        content.body = String(format: "Open Inbox to send “%@”.".ui, item.message.subject.isEmpty ? "(no subject)".ui : item.message.subject)
+        content.sound = .default
+        content.userInfo = ["scheduled": item.id]
+        let wait = max(60, item.sendAfter.timeIntervalSinceNow + 60)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "scheduled-" + item.id, content: content,
+                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+    }
+
+    static func unschedule(_ id: String) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["scheduled-" + id])
+        center.removeDeliveredNotifications(withIdentifiers: ["scheduled-" + id])
+    }
+
     private static func post(_ content: UNNotificationContent, id: String) {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }

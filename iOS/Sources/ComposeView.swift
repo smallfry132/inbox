@@ -16,6 +16,8 @@ struct ComposeView: View {
     /// A reply's cursor at the very start, above the quote.
     @State private var selection: TextSelection?
     @State private var error: String?
+    @State private var choosingTime = false
+    @State private var later = Date().addingTimeInterval(3600)
     @FocusState private var field: Field?
     enum Field { case to, cc, subject, body }
 
@@ -47,11 +49,37 @@ struct ComposeView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { send() } label: { Label("Send".ui, systemImage: "arrow.up") }
-                        .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
+                    // Tap sends; hold for Send Later.
+                    Menu {
+                        ForEach(SendLater.choices(), id: \.title) { c in
+                            Button(c.title.ui) { send(at: c.date) }
+                        }
+                        Button("Choose a Time…".ui, systemImage: "calendar") { choosingTime = true }
+                    } label: {
+                        Label("Send".ui, systemImage: "arrow.up")
+                    } primaryAction: { send() }
+                    .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .onAppear(perform: fill)
+            .sheet(isPresented: $choosingTime) {
+                NavigationStack {
+                    Form {
+                        DatePicker("Send at".ui, selection: $later, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                            .datePickerStyle(.graphical)
+                        Section {} footer: {
+                            Text("There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox.".ui)
+                        }
+                    }
+                    .navigationTitle("Send Later".ui)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { choosingTime = false } }
+                        ToolbarItem(placement: .confirmationAction) { Button("Schedule".ui) { choosingTime = false; send(at: later) } }
+                    }
+                }
+                .presentationDetents([.large])
+            }
         }
     }
 
@@ -82,7 +110,7 @@ struct ComposeView: View {
 
     static func typed(_ a: Address) -> String { a.name.isEmpty ? a.email : "\(a.name) <\(a.email)>" }
 
-    private func send() {
+    private func send(at date: Date? = nil) {
         guard let from = store.account(account) else { return }
         var message = start.message
         message.from = store.me(from)
@@ -91,7 +119,7 @@ struct ComposeView: View {
         message.subject = subject
         message.body = text
         do {
-            try store.queue(message, account: from.id)
+            try store.queue(message, account: from.id, at: date)
             dismiss()
         } catch {
             self.error = error.localizedDescription
@@ -105,7 +133,8 @@ struct UndoToast: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            if let item = store.outbox.last(where: { $0.attempts == 0 && !$0.failed && $0.sendAfter > context.date }) {
+            if let item = store.outbox.last(where: { $0.attempts == 0 && !$0.failed && $0.sendAfter > context.date
+                && $0.sendAfter.timeIntervalSince(context.date) <= PhoneStore.undoSeconds + 1 }) {
                 HStack(spacing: 12) {
                     Text(String(format: "Sending to %@".ui, item.message.to.first?.display ?? ""))
                         .font(.system(size: 15, weight: .medium)).lineLimit(1)

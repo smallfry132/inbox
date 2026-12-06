@@ -14,18 +14,20 @@ struct InboxPhoneApp: App {
             // Greyscale with green for meaning (i1–i14): no system blue on buttons and links.
             RootView().environment(store).tint(Ink.ink)
         }
-        .onChange(of: phase) { _, now in if now == .background { Self.scheduleRefresh() } }
+        .onChange(of: phase) { _, now in if now == .background { Self.scheduleRefresh(next: store.nextScheduled) } }
         // i4 · "When iPhone allows": iOS wakes Inbox now and then, it checks and notifies.
         .backgroundTask(.appRefresh(Self.refreshTask)) {
-            Self.scheduleRefresh()
+            Self.scheduleRefresh(next: await store.nextScheduled)
+            await store.sendDue()
             await store.refresh()
         }
     }
 
-    /// Asks iOS to wake Inbox in about 15 minutes; iOS decides when, by how often it's opened.
-    nonisolated static func scheduleRefresh() {
+    /// Asks iOS to wake Inbox in about 15 minutes, or when the next scheduled mail is due if
+    /// that's sooner; iOS decides when, by how often it's opened.
+    nonisolated static func scheduleRefresh(next: Date? = nil) {
         let request = BGAppRefreshTaskRequest(identifier: refreshTask)
-        request.earliestBeginDate = Date().addingTimeInterval(15 * 60)
+        request.earliestBeginDate = min(Date().addingTimeInterval(15 * 60), max(next ?? .distantFuture, Date()))
         try? BGTaskScheduler.shared.submit(request)
     }
 }

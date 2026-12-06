@@ -857,3 +857,11 @@
 "Off: senders can't see when or where you open their mail. Each mail still has Load images." = "Выключено: отправители не видят, когда и где вы открываете их письма. В каждом письме можно нажать «Загрузить изображения».";
 "Version" = "Версия";
 "There is no Inbox server: no sign-up, no tracking, no analytics." = "У Inbox нет сервера: без регистрации, без отслеживания, без аналитики.";
+"Scheduled" = "Запланировано";
+"Nothing scheduled" = "Ничего не запланировано";
+"Next: %@" = "Следующее: %@";
+"1 scheduled mail" = "1 запланированное письмо";
+"%lld scheduled mails" = "Запланировано писем: %lld";
+"Scheduled mail is waiting" = "Запланированное письмо ждёт отправки";
+"Open Inbox to send “%@”." = "Откройте Inbox, чтобы отправить «%@».";
+"There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "У Inbox нет сервера, поэтому письмо отправляет этот iPhone: вовремя, если iOS позволит Inbox работать, иначе придёт напоминание открыть Inbox.";

@@ -857,3 +857,11 @@
 "Off: senders can't see when or where you open their mail. Each mail still has Load images." = "Aus: Absender sehen nicht, wann oder wo du ihre E-Mail öffnest. Jede E-Mail hat trotzdem „Bilder laden“.";
 "Version" = "Version";
 "There is no Inbox server: no sign-up, no tracking, no analytics." = "Es gibt keinen Inbox-Server: keine Registrierung, kein Tracking, keine Analysen.";
+"Scheduled" = "Geplant";
+"Nothing scheduled" = "Nichts geplant";
+"Next: %@" = "Nächste: %@";
+"1 scheduled mail" = "1 geplante E-Mail";
+"%lld scheduled mails" = "%lld geplante E-Mails";
+"Scheduled mail is waiting" = "Eine geplante E-Mail wartet";
+"Open Inbox to send “%@”." = "Öffne Inbox, um „%@“ zu senden.";
+"There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox." = "Es gibt keinen Inbox-Server, also sendet dieses iPhone die E-Mail: pünktlich, wenn iOS Inbox laufen lässt, sonst erinnert dich eine Mitteilung, Inbox zu öffnen.";

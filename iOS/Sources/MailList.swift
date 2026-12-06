@@ -14,6 +14,9 @@ struct MailList: View {
             if store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             }
+            if !store.scheduled.isEmpty {
+                ScheduledRow().listRowSeparatorTint(Ink.hairline)
+            }
             ForEach(Array(store.errors.keys.sorted()), id: \.self) { id in
                 Label("\(id): \(store.errors[id] ?? "")", systemImage: "exclamationmark.triangle")
                     .font(.footnote).foregroundStyle(.red)

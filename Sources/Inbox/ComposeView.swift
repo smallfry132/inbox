@@ -249,7 +249,7 @@ struct ComposeView: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Menu {
-                    ForEach(Self.laterChoices(), id: \.title) { c in Button(c.title) { send(at: c.date) } }
+                    ForEach(SendLater.choices(), id: \.title) { c in Button(c.title.ui) { send(at: c.date) } }
                     Divider()
                     Button("Choose a Time…") { choosing = true }
                 } label: { Text("Send Later") }
@@ -418,17 +418,6 @@ struct ComposeView: View {
     }
 
     /// Tomorrow morning and the like, from now.
-    static func laterChoices(now: Date = Date()) -> [(title: String, date: Date)] {
-        let cal = Calendar.current
-        func at(_ h: Int, daysFrom d: Int) -> Date { cal.date(bySettingHour: h, minute: 0, second: 0, of: cal.date(byAdding: .day, value: d, to: now)!)! }
-        var out: [(String, Date)] = [("In an hour", now.addingTimeInterval(3600))]
-        if cal.component(.hour, from: now) < 17 { out.append(("This evening, 18:00", at(18, daysFrom: 0))) }
-        out.append(("Tomorrow morning, 8:00", at(8, daysFrom: 1)))
-        let monday = cal.nextDate(after: now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime)!
-        out.append(("Monday morning, 8:00", monday))
-        return out.map { (title: $0.0, date: $0.1) }
-    }
-
     /// The mail as it stands in the window.
     private func current() -> OutgoingMessage {
         var message = request.message

@@ -294,12 +294,46 @@ final class PhoneStore {
         composing = Compose(account: account.id, message: .forward(m, body: bodies[m.id]?.text ?? "", from: me(account)))
     }
 
-    /// Into the Outbox: it goes after the undo seconds.
-    func queue(_ message: OutgoingMessage, account: String) throws {
+    /// Into the Outbox: it goes after the undo seconds, or at `at` (Send Later). There's no
+    /// server: the iPhone sends it then if iOS lets Inbox run, else a notification asks to open it.
+    func queue(_ message: OutgoingMessage, account: String, at: Date? = nil) throws {
         try message.validate()
-        let item = OutboxItem(account: account, message: message, sendAfter: Date().addingTimeInterval(Self.undoSeconds))
+        let item = OutboxItem(account: account, message: message, sendAfter: at ?? Date().addingTimeInterval(Self.undoSeconds))
         if demo { outbox.append(item) } else { db.enqueue(item); outbox = db.outbox() }
+        if at != nil { PhoneNotifier.scheduled(item) }
         startSending()
+    }
+
+    /// Mail waiting for a time set with Send Later (not the few undo seconds), soonest first.
+    var scheduled: [OutboxItem] {
+        outbox.filter { !$0.failed && $0.attempts == 0 && $0.sendAfter.timeIntervalSinceNow > Self.undoSeconds + 1 }
+            .sorted { $0.sendAfter < $1.sendAfter }
+    }
+
+    /// When the next scheduled mail is due, for asking iOS to wake Inbox then.
+    var nextScheduled: Date? { scheduled.first?.sendAfter }
+
+    func sendNow(_ id: String) {
+        guard var item = outbox.first(where: { $0.id == id }) else { return }
+        item.sendAfter = Date()
+        if demo { outbox.removeAll { $0.id == id }; outbox.append(item) } else { db.enqueue(item); outbox = db.outbox() }
+        PhoneNotifier.unschedule(id)
+    }
+
+    /// Deleted before it went; nothing reaches anyone.
+    func cancelScheduled(_ id: String) {
+        if !demo { db.removeFromOutbox(id) }
+        outbox.removeAll { $0.id == id }
+        PhoneNotifier.unschedule(id)
+    }
+
+    /// Woken in the background: whatever is due goes now, one after another.
+    func sendDue() async {
+        if !demo { outbox = db.outbox() }
+        for item in outbox where !item.failed && item.sendAfter <= Date() && !sending.contains(item.id) {
+            sending.insert(item.id)
+            await deliver(item)
+        }
     }
 
     /// Taken back before it went: back into the compose sheet.
@@ -307,6 +341,7 @@ final class PhoneStore {
         guard let item = outbox.first(where: { $0.id == id }), !sending.contains(id) else { return }
         if !demo { db.removeFromOutbox(id) }
         outbox.removeAll { $0.id == id }
+        PhoneNotifier.unschedule(id)
         composing = Compose(account: item.account, message: item.message)
     }
 
@@ -343,6 +378,7 @@ final class PhoneStore {
             try await smtp.send(from: account.email, to: item.message.recipients, message: raw)
             await smtp.quit()
             db.removeFromOutbox(item.id)
+            PhoneNotifier.unschedule(item.id)
             if !account.serverKeepsSentCopy {
                 let client = account.client()
                 try? await client.connect()
@@ -401,6 +437,11 @@ final class PhoneStore {
              <tr><td><b>Total</b></td><td align="right"><b>0,99 €</b></td></tr></table></div>
              """)
         messages.sort { $0.date > $1.date }
+        // One mail held with Send Later, so the Scheduled row shows.
+        let monday = SendLater.choices(now: now).last!.date
+        outbox.append(OutboxItem(account: accounts[0].id, message: OutgoingMessage(
+            from: Address(name: "", email: accounts[0].email), to: [Address(name: "Jo Okafor", email: "jo@example.org")],
+            subject: "The rest of the lake photos", body: "Here they are, as promised!"), sendAfter: monday))
         lastRefresh = now
     }
 
