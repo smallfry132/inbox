@@ -89,6 +89,9 @@
   const shown = () => mails.filter((m) => !m.gone && (!m.late || state.arrived) && (state.acct === "all" || m.acct === state.acct));
 
   root.innerHTML = `
+    <div class="mac-fit"><div class="mac-box"><div class="mac"><div class="mac-scr">
+    <div class="menubar" aria-hidden="true"><b>Inbox</b><span>File</span><span>Edit</span><span>View</span><span>Mailbox</span><span>Message</span><span>Window</span><span>Help</span><em>Sun 6 Dec 9:41</em></div>
+    <div class="notch" aria-hidden="true"></div>
     <div class="win" role="group" aria-label="A working demo of Inbox with made-up mail">
       <aside class="side">
         <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -111,12 +114,18 @@
       </section>
       <section class="reader" aria-live="polite"></section>
       <section class="cal" aria-label="Calendar"></section>
+      <div class="toast" role="status"><span></span><button hidden>Undo</button><i></i></div>
     </div>
-    <div class="toast" role="status"><span></span><button hidden>Undo</button><i></i></div>
     <div class="cursor" aria-hidden="true">${svg("cursor")}</div>
+    </div></div><div class="mac-base" aria-hidden="true"></div></div></div>
     <div class="under"><div class="steps" aria-hidden="true"></div><div class="caption"></div><button class="replay" hidden>Play the tour</button></div>`;
 
   const $ = (s) => root.querySelector(s);
+  // A MacBook Air's screen (1470 × 956 points) with the window on it at its real size, the
+  // whole Mac drawn at 1640 px wide and shown at the width there is.
+  const fit = $(".mac-fit"), box = $(".mac-box"), screen = $(".mac-scr");
+  new ResizeObserver(() => { const z = fit.clientWidth / 1640; box.style.transform = `scale(${z})`; fit.style.height = 1012 * z + "px"; }).observe(fit);
+  const k = () => screen.getBoundingClientRect().width / screen.offsetWidth || 1;
   const rows = $(".rows"), reader = $(".reader"), toast = $(".toast"), cursor = $(".cursor");
 
   function renderList(enterId) {
@@ -336,14 +345,13 @@
   const caption = $(".caption"), replay = $(".replay");
   const wait = (ms) => new Promise((r, x) => { const t = setTimeout(r, ms); tour.cancel.push(() => { clearTimeout(t); x("stop"); }); });
   const tour = { running: false, cancel: [] };
-  const narrow = () => matchMedia("(max-width: 760px)").matches;
 
   async function click(selector, fn) {
     const el = root.querySelector(selector);
-    if (el && !narrow() && el.getClientRects().length) {
-      const a = el.getBoundingClientRect(), b = root.getBoundingClientRect();
+    if (el && el.getClientRects().length) {
+      const a = el.getBoundingClientRect(), b = screen.getBoundingClientRect(), z = k();
       cursor.classList.add("on");
-      cursor.style.transform = `translate(${a.left - b.left + Math.min(a.width / 2, 40)}px, ${a.top - b.top + a.height / 2}px)`;
+      cursor.style.transform = `translate(${(a.left - b.left + Math.min(a.width / 2, 40 * z)) / z}px, ${(a.top - b.top + a.height / 2) / z}px)`;
       await wait(850);
       cursor.classList.remove("click"); void cursor.offsetWidth; cursor.classList.add("click");
       await wait(120);
@@ -355,7 +363,7 @@
   async function play() {
     stop(); reset(); render();
     tour.running = true; replay.hidden = true;
-    cursor.style.transform = `translate(${root.clientWidth * 0.6}px, 420px)`;
+    cursor.style.transform = `translate(900px, 560px)`;
     try {
       for (;;) {
         for (let i = 0; i < steps.length; i++) {

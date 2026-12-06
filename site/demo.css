@@ -20,11 +20,36 @@
 .demo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 .win {
-  display: grid; grid-template-columns: 172px 320px 1fr; height: 600px; overflow: hidden;
+  position: absolute; left: 150px; top: 84px; width: 1170px; height: 790px;
+  display: grid; grid-template-columns: 190px 340px 1fr; overflow: hidden;
   background: var(--w-bg); border-radius: 14px; padding: 8px; gap: 8px;
   box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 30px 70px rgba(0,0,0,.18), 0 8px 20px rgba(0,0,0,.08);
 }
 @media (prefers-color-scheme: dark) { .win { box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 30px 70px rgba(0,0,0,.6); } }
+
+/* The Mac: a MacBook Air, 13-inch, its screen 1470 × 956 points; the window sits on it
+   at its real size. Drawn at 1640 px wide, scaled to fit (demo.js). */
+.mac-fit { position: relative; width: 100%; }
+.mac-box { position: absolute; left: 0; top: 0; width: 1640px; height: 1012px; transform-origin: 0 0; }
+.mac { position: absolute; left: 69px; top: 0; width: 1502px; height: 990px; padding: 18px 16px 16px; border-radius: 26px 26px 6px 6px;
+  background: #0c0c0c; box-shadow: inset 0 0 0 2px #c9c9ce, 0 30px 70px rgba(0,0,0,.16); }
+.mac-scr { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 10px 10px 0 0;
+  background: linear-gradient(140deg, #dbe4ef 0%, #ece7df 55%, #e3dcea 100%); }
+.mac-base { position: absolute; left: 0; bottom: 0; width: 1640px; height: 22px; border-radius: 2px 2px 18px 18px;
+  background: linear-gradient(#e6e6e9, #b9b9be); box-shadow: 0 18px 30px rgba(0,0,0,.12); }
+.mac-base::before { content: ""; position: absolute; left: 50%; top: 0; width: 240px; height: 8px; transform: translateX(-50%); border-radius: 0 0 10px 10px; background: #a9a9ae; }
+.menubar { position: absolute; left: 0; right: 0; top: 0; height: 34px; display: flex; align-items: center; gap: 22px; padding: 0 20px;
+  font: 500 14px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #1d1d1f; background: rgba(255,255,255,.4); }
+.menubar b { font-weight: 700; }
+.menubar em { margin-left: auto; font-style: normal; }
+.notch { position: absolute; left: 50%; top: 0; width: 200px; height: 34px; transform: translateX(-50%); background: #0c0c0c; border-radius: 0 0 12px 12px; }
+@media (prefers-color-scheme: dark) {
+  .mac { box-shadow: inset 0 0 0 2px #3a3a3a, 0 30px 70px rgba(0,0,0,.4); }
+  .mac-scr { background: linear-gradient(140deg, #1e2330 0%, #15161b 55%, #1d1a24 100%); }
+  .mac-base { background: linear-gradient(#3a3a3e, #1f1f22); }
+  .mac-base::before { background: #151517; }
+  .menubar { color: #f2f2f2; background: rgba(0,0,0,.3); }
+}
 
 /* Sidebar */
 .side { background: var(--w-side); display: flex; flex-direction: column; padding: 6px 4px; min-width: 0; }
@@ -187,7 +212,7 @@
 
 /* Toast, cursor, caption */
 .toast {
-  position: absolute; left: 50%; bottom: 76px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  position: absolute; left: 50%; bottom: 28px; z-index: 6; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 16px; border-radius: 999px; overflow: hidden;
   background: var(--w-ink); color: var(--w-pane); font-weight: 550; white-space: nowrap; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s;
 }
@@ -209,17 +234,6 @@
 .steps i.on { background: var(--ink, #171717); width: 18px; border-radius: 3px; }
 .replay { font: 600 13px -apple-system, system-ui, sans-serif; color: var(--ink, #171717); background: var(--chip, #eee); border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
 
-/* Narrow: one pane at a time, like the iPhone. */
-@media (max-width: 760px) {
-  .win { grid-template-columns: 1fr; height: 560px; position: relative; padding: 6px; }
-  .side { display: none; }
-  .reader { position: absolute; inset: 6px; transform: translateX(105%); transition: transform .4s cubic-bezier(.2,.8,.2,1); z-index: 2; }
-  .demo.reading .reader { transform: none; }
-  .tools .back { margin-right: auto; display: grid !important; }
-  .page { padding: 4px 18px 24px; }
-  .search { width: 110px; }
-  .cursor { display: none; }
-}
 .tools .back { display: none; }
 
 @media (prefers-reduced-motion: reduce) {

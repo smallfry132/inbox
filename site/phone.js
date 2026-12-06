@@ -34,7 +34,7 @@
   const reset = () => { mails = seed(); st = { sel: null, copied: false, arrived: false }; root.classList.remove("open", "composing"); };
 
   root.innerHTML = `
-    <div class="device" role="group" aria-label="A working demo of Inbox on iPhone with made-up mail"><div class="screen">
+    <div class="device-box"><div class="device" role="group" aria-label="A working demo of Inbox on iPhone with made-up mail"><div class="screen">
       <div class="status"><span>9:41</span><i></i></div>
       <div class="island" aria-hidden="true">
         <div class="isl-full"><div class="bh"><img src="/img/icon.svg" alt=""><span>GitHub · Sign-in code</span><em>now</em></div>
@@ -56,11 +56,13 @@
       </div>
       <div class="ptoast glass" role="status"><span></span><button hidden>Undo</button><i></i></div>
       <div class="touch" aria-hidden="true"></div>
-    </div></div>
+    </div></div></div>
     <div class="pcaption"></div>`;
   const $ = (q) => root.querySelector(q);
   const rows = $(".prows"), msg = $(".view.msg"), toast = $(".ptoast"), touch = $(".touch"), island = $(".island"), typed = $(".typed");
   const find = (id) => mails.find((m) => m.id === id);
+  // The phone is drawn at its real size in points and shown smaller.
+  const k = () => { const sc = root.querySelector(".screen"); return sc.getBoundingClientRect().width / sc.offsetWidth || 1; };
 
   function list(enter) {
     const shown = mails.filter((m) => !m.gone && (!m.late || st.arrived));
@@ -148,11 +150,11 @@
   let drag = null, swiped = false;
   root.addEventListener("pointerdown", (e) => {
     const r = e.target.closest(".prow"); swiped = false;
-    if (r && !e.target.closest("button")) drag = { r, x: e.clientX, dx: 0 };
+    if (r && !e.target.closest("button")) drag = { r, x: e.clientX, dx: 0, k: k() };
   });
   root.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    drag.dx = Math.min(0, e.clientX - drag.x);
+    drag.dx = Math.min(0, (e.clientX - drag.x) / drag.k);
     if (drag.dx < -6) { swiped = true; pull(drag.r, drag.dx, false); }
   });
   const end = () => {
@@ -169,20 +171,20 @@
   const scr = $(".screen");
   async function tapAt(sel, fn) {
     const el = root.querySelector(sel); if (!el) return;
-    const a = el.getBoundingClientRect(), b = scr.getBoundingClientRect();
-    touch.classList.add("on"); touch.style.transform = `translate(${a.left - b.left + a.width / 2}px, ${a.top - b.top + a.height / 2}px)`;
+    const a = el.getBoundingClientRect(), b = scr.getBoundingClientRect(), z = k();
+    touch.classList.add("on"); touch.style.transform = `translate(${(a.left - b.left + a.width / 2) / z}px, ${(a.top - b.top + a.height / 2) / z}px)`;
     await wait(700); touch.classList.remove("tap"); void touch.offsetWidth; touch.classList.add("tap"); await wait(150);
     fn(); await wait(250);
   }
   async function type(text) { typed.textContent = ""; for (const ch of text) { typed.textContent += ch; await wait(38); } }
   async function swipeRow(id) {
     const r = rows.querySelector(`[data-id="${id}"]`); if (!r) return;
-    const a = r.getBoundingClientRect(), b = scr.getBoundingClientRect(), y = a.top - b.top + a.height / 2;
-    const x0 = b.width - 40;
+    const a = r.getBoundingClientRect(), b = scr.getBoundingClientRect(), y = (a.top - b.top + a.height / 2) / k();
+    const x0 = scr.offsetWidth - 50;
     touch.classList.add("on"); touch.style.transform = `translate(${x0}px, ${y}px)`; await wait(750);
     // Finger and row move together, frame by frame, then let go past the threshold.
     touch.classList.add("follow");
-    const span = a.width * 0.62, frames = 40;
+    const span = r.offsetWidth * 0.62, frames = 40;
     for (let i = 1; i <= frames; i++) {
       const dx = -span * (1 - Math.pow(1 - i / frames, 3));
       pull(r, dx, false); touch.style.transform = `translate(${x0 + dx}px, ${y}px)`;

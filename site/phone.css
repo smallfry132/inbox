@@ -11,16 +11,21 @@
 }
 .phone-demo button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .phone-demo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* iPhone 17 Pro: a 402 × 874-point screen, drawn at that size and shown at 70%,
+   so the app takes the room on it that it does on the real one. */
+.device-box { width: 297px; height: 627px; }
 .device {
-  position: relative; width: 320px; height: 660px; border-radius: 54px; padding: 11px; background: #111;
-  box-shadow: inset 0 0 0 2px #333, 0 40px 80px rgba(0,0,0,.25);
+  position: relative; width: 424px; height: 896px; border-radius: 68px; padding: 11px; background: #0c0c0c;
+  transform: scale(.7); transform-origin: 0 0;
+  box-shadow: inset 0 0 0 2px #c9c9ce, 0 40px 80px rgba(0,0,0,.2);
 }
-.screen { position: relative; width: 100%; height: 100%; border-radius: 44px; overflow: hidden; background: var(--p-bg); color: var(--p-ink); }
-.status { position: absolute; top: 0; left: 0; right: 0; height: 46px; display: flex; justify-content: space-between; align-items: center; padding: 4px 30px 0 36px; font-weight: 650; font-size: 15px; z-index: 15; }
+@media (prefers-color-scheme: dark) { .device { box-shadow: inset 0 0 0 2px #3a3a3a, 0 40px 80px rgba(0,0,0,.3); } }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 58px; overflow: hidden; background: var(--p-bg); color: var(--p-ink); }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 58px; display: flex; justify-content: space-between; align-items: center; padding: 4px 40px 0 52px; font-weight: 650; font-size: 17px; z-index: 15; }
 .status i { width: 24px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; opacity: .9; position: relative; }
 .status i::after { content: ""; position: absolute; inset: 1.5px; background: currentColor; border-radius: 1px; }
 
-.view { position: absolute; inset: 0; padding-top: 50px; background: var(--p-bg); display: flex; flex-direction: column; transition: transform .42s cubic-bezier(.2,.8,.2,1); }
+.view { position: absolute; inset: 0; padding-top: 62px; background: var(--p-bg); display: flex; flex-direction: column; transition: transform .42s cubic-bezier(.2,.8,.2,1); }
 .view.msg { transform: translateX(100%); z-index: 3; box-shadow: -10px 0 30px rgba(0,0,0,.08); }
 .phone-demo.open .view.msg { transform: none; }
 .phone-demo.open .view.list { transform: translateX(-28%); }
@@ -37,7 +42,7 @@
 .prow-wrap.gone { max-height: 0; opacity: 0; }
 .prow-wrap.new { animation: pIn .6s cubic-bezier(.2,.8,.2,1); }
 @keyframes pIn { from { max-height: 0; opacity: 0; } to { max-height: 120px; opacity: 1; } }
-.swipe-bg { position: absolute; inset: 0; display: flex; justify-content: flex-end; background: var(--p-red); }
+.swipe-bg { position: absolute; inset: 1px 0; display: flex; justify-content: flex-end; background: var(--p-red); }
 .swipe-bg span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: max(84px, var(--rev, 0px)); color: #fff; font-size: 11.5px; font-weight: 600; transition: width .3s cubic-bezier(.2,.8,.2,1); }
 .prow-wrap.dragging .swipe-bg span { transition: none; }
 .prow { position: relative; display: grid; grid-template-columns: 12px 44px 1fr auto; column-gap: 10px; padding: 11px 16px 11px 6px; background: var(--p-bg); cursor: pointer; touch-action: pan-y; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
@@ -145,13 +150,13 @@ button.glass:active { transform: scale(1.08); }
 
 /* The Dynamic Island, and the notification that grows out of it. */
 .island {
-  position: absolute; top: 11px; left: 50%; width: 96px; height: 28px; transform: translateX(-50%); z-index: 30;
+  position: absolute; top: 11px; left: 50%; width: 126px; height: 37px; transform: translateX(-50%); z-index: 30;
   border-radius: 20px; background: #000; color: #fff; overflow: hidden;
   box-shadow: 0 0 0 1px rgba(255,255,255,.07);
   transition: width .55s cubic-bezier(.3,1.35,.45,1), height .55s cubic-bezier(.3,1.35,.45,1), border-radius .55s, top .55s;
 }
 .island.expanded { width: calc(100% - 18px); height: 152px; border-radius: 42px; top: 8px; box-shadow: 0 14px 30px rgba(0,0,0,.35); }
-.island.compact { width: 132px; height: 34px; top: 8px; }
+.island.compact { width: 170px; height: 37px; top: 11px; }
 .status { transition: opacity .25s; }
 .screen:has(.island.expanded) .status, .screen:has(.island.compact) .status { opacity: 0; }
 .isl-full, .isl-mini { position: absolute; inset: 0; opacity: 0; transition: opacity .2s, transform .35s; pointer-events: none; }
