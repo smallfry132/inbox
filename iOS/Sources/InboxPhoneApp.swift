@@ -14,13 +14,19 @@ struct InboxPhoneApp: App {
         WindowGroup {
             // Greyscale with green for meaning (i1–i14): no system blue on buttons and links.
             RootView().environment(store).environment(calendar).tint(Ink.ink)
+                // The widgets and the Watch follow the inbox.
+                .onAppear { GlanceLink.shared.calendar = calendar; GlanceLink.shared.publish() }
+                .onChange(of: store.messages) { GlanceLink.shared.publish() }
         }
-        .onChange(of: phase) { _, now in if now == .background { Self.scheduleRefresh(next: store.nextScheduled) } }
+        .onChange(of: phase) { _, now in
+            if now == .background { Self.scheduleRefresh(next: store.nextScheduled); GlanceLink.shared.publish() }
+        }
         // i4 · "When iPhone allows": iOS wakes Inbox now and then, it checks and notifies.
         .backgroundTask(.appRefresh(Self.refreshTask)) {
             Self.scheduleRefresh(next: await store.nextScheduled)
             await store.sendDue()
             await store.refresh()
+            await GlanceLink.shared.publish()
         }
     }
 
@@ -75,6 +81,20 @@ struct RootView: View {
         }
         .sheet(isPresented: $adding) { AddAccountView() }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(start: $0) }
+        // From a widget or Control Center: inbox://open?id=…, inbox://compose, inbox://codes.
+        .onOpenURL { url in
+            guard url.scheme == "inbox" else { return }
+            switch url.host() {
+            case "open": store.opening = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+            case "compose": store.newMail()
+            case "codes": store.showCodes = true
+            default: break
+            }
+        }
+        // On the iPad's own layout, IPadRoot goes there.
+        .onChange(of: store.showCodes) { _, now in
+            if now, UIDevice.current.userInterfaceIdiom != .pad || sizeClass != .regular { tab = .codes; store.showCodes = false }
+        }
         // A notification tapped: its mail.
         .onChange(of: store.opening) { _, id in
             guard let id else { return }

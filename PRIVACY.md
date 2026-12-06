@@ -25,6 +25,7 @@ Those two are all it does by default.
   - Replies to calendar invitations go to the organizer when you answer.
   - Data leak check: when you click Check in Addresses › Data leaks (on the iPhone: Settings › an account › Check for Data Leaks), that one address goes to [XposedOrNot](https://xposedornot.com), a free, open database of known leaks. Nothing else is sent, and the answer isn't saved.
   - AI assistants (off by default; Settings › Privacy): an assistant you connect can read the mail it asks for, and that text goes to whoever runs the assistant.
+- **Widgets and Apple Watch (only if you add them):** the widgets show the sender and subject of your newest unread mail, the newest sign-in code and today's events, read from a file on your iPhone or iPad; while it's locked, the Lock Screen shows only the count. The Watch gets the same, plus the text of those mails, straight from your iPhone over Apple's encrypted Watch connection; it has no account or password, and archiving, deleting and replies go back to your iPhone, which does them.
 - **On your Mac only, if you turn it on:** subject, sender, recipients and date of mail in the Mac's Spotlight index (off by default; Settings › Privacy). Other apps and Siri on your Mac can read that index.
 
 ## Contact

@@ -1,6 +1,6 @@
 # Inbox
 
-A minimal, fast mail app for the Mac and iPhone, and later the iPad and Apple Watch.
+A minimal, fast mail app for the Mac, iPhone, iPad and Apple Watch, with widgets for the Home Screen and Lock Screen.
 Native SwiftUI, designed after [Search](https://github.com/driceroland/Search). Product page: [inbox-rosy-nine.vercel.app](https://inbox-rosy-nine.vercel.app)
 
 ![All inboxes, a sign-in code found in the mail, copied with one click](docs/screenshots/mac-code.png)

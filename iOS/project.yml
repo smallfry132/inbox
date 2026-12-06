@@ -5,6 +5,7 @@ options:
   bundleIdPrefix: io.github.smallfry132
   deploymentTarget:
     iOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
 packages:
   InboxPackage:
@@ -27,9 +28,16 @@ targets:
         buildPhase: resources
       - path: ../Icon/Inbox-Green.icon
         buildPhase: resources
+    # Shared with the widgets: the file they read (Glance), nothing else.
+    entitlements:
+      path: Inbox.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.smallfry132.inbox]
     dependencies:
       - package: InboxPackage
         product: InboxCore
+      - target: InboxWidgets
+      - target: InboxWatch
     settings:
       base:
         PRODUCT_NAME: Inbox
@@ -51,3 +59,91 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: Inbox
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "Inbox-Ink Inbox-Green"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+
+  # Home Screen, Lock Screen and Control Center. Reads only Glance, so only that file of the core.
+  InboxWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: ../Sources/InboxCore/Glance.swift
+      - path: ../Resources
+        buildPhase: resources
+        includes: ["*.lproj/**"]
+    entitlements:
+      path: Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.smallfry132.inbox]
+    settings:
+      base:
+        PRODUCT_NAME: InboxWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smallfry132.inbox.widgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: WidgetInfo.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Inbox
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # The Watch app: no account of its own, the iPhone sends what it shows (GlanceLink).
+  InboxWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch
+      - path: ../Sources/InboxCore/Glance.swift
+      - path: ../Resources
+        buildPhase: resources
+        includes: ["*.lproj/**"]
+      - path: ../Icon/Inbox.icon
+        buildPhase: resources
+    dependencies:
+      - target: InboxWatchWidgets
+    entitlements:
+      path: Watch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.smallfry132.inbox]
+    settings:
+      base:
+        PRODUCT_NAME: Inbox
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smallfry132.inbox.watchkitapp
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Inbox
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: io.github.smallfry132.inbox
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: Inbox
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # The watch face's complications: the same widgets, read from the Watch's own copy.
+  InboxWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: Widgets
+      - path: ../Sources/InboxCore/Glance.swift
+      - path: ../Resources
+        buildPhase: resources
+        includes: ["*.lproj/**"]
+    entitlements:
+      path: WatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.smallfry132.inbox]
+    settings:
+      base:
+        PRODUCT_NAME: InboxWatchWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smallfry132.inbox.watchkitapp.widgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: WidgetInfo.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Inbox
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES

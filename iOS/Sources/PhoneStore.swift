@@ -381,6 +381,17 @@ final class PhoneStore {
 
     var unread: Int { visible.filter { !$0.seen }.count }
 
+    /// Unread in all inboxes, as the list shows them without a search: for the widgets and the Watch.
+    var inboxUnread: [MessageSummary] {
+        messages.filter { $0.mailbox == "INBOX" && !$0.seen && snoozed[$0.id] == nil && verdict($0) == .yes }
+            .sorted { $0.date > $1.date }
+    }
+
+    /// A mail's text if it's been fetched already; nothing is fetched for this.
+    func cachedText(_ m: MessageSummary) -> String? {
+        (bodies[m.id] ?? (demo ? nil : db.body(of: m)))?.text
+    }
+
     func account(_ id: String) -> Account? { accounts.first { $0.id == id } }
 
     /// The sign-in code in a mail: from its text once fetched, else its subject.
@@ -497,6 +508,8 @@ final class PhoneStore {
 
     /// A notification tapped: the mail to open (RootView pushes it).
     var opening: String?
+    /// The Codes widget tapped.
+    var showCodes = false
     /// The store the notification buttons reach, from outside SwiftUI.
     nonisolated(unsafe) static weak var live: PhoneStore?
 

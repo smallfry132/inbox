@@ -37,6 +37,7 @@ struct IPadRoot: View {
         .onChange(of: place) { _, now in
             if case .mail(let account) = now ?? .mail(nil) { store.selectedAccount = account }
         }
+        .onChange(of: store.showCodes) { _, now in if now { place = .codes; store.showCodes = false } }
         // A notification tapped: that mail, in all inboxes.
         .onChange(of: store.opening) { _, id in
             guard let id else { return }

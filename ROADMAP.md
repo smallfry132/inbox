@@ -89,11 +89,12 @@ the parts that aren't UI.
 - [x] Swipe actions to choose for each side (long swipe at once, short shows the buttons), Delete always red; Archive and Delete undone from a toast for a few seconds [i12]
 - [x] Snooze on the iPhone: quick choices or a time, back on top with a notification at the time even with Inbox closed, a Snoozed list, undo; a long swipe right by default [i12]
 - [x] iPhone: scam warnings, attachments (Quick Look), folders, your own mail server
+- [x] Widgets: unread mail (small, medium, large with today's events, and the Lock Screen), the newest sign-in code for ten minutes, New Mail in Control Center; sender, subject and code hidden while locked [w1]
+- [x] Apple Watch: the newest code, today's events and unread mail; read, archive, delete (red), reply by dictation; the iPhone does the mail, the Watch keeps no password; complications for unread and the code [w1]
 - Next: new mail through the Mac (CloudKit push) [i4]; Outlook.com needs Microsoft's sign-in (OAuth)
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
 - iCloud sync of settings (CloudKit, end to end encrypted)
 - New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]
-- Widgets and Apple Watch [w1]
 
 ## 9 · Release
 
