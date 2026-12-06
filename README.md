@@ -1,7 +1,7 @@
 # Inbox
 
 A quiet, private mail app for the Mac, and later the iPhone, iPad and Apple Watch.
-Native SwiftUI, designed after [Search](https://github.com/driceroland/Search).
+Native SwiftUI, designed after [Search](https://github.com/driceroland/Search). Product page: [inbox-rosy-nine.vercel.app](https://inbox-rosy-nine.vercel.app)
 
 ![All inboxes, a sign-in code found in the mail, copied with one click](docs/screenshots/mac-code.png)
 
