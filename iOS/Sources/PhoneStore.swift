@@ -510,6 +510,10 @@ final class PhoneStore {
     var opening: String?
     /// The Codes widget tapped.
     var showCodes = false
+    /// iPhone: Mail, Calendar or Codes; the menu at the top left; a sheet it opened.
+    var place = ProcessInfo.processInfo.arguments.contains("-calendar") ? PhonePlace.calendar : .mail
+    var menuOpen = ProcessInfo.processInfo.arguments.contains("-menu")
+    var sheet: PhoneSheet?
     /// The store the notification buttons reach, from outside SwiftUI.
     nonisolated(unsafe) static weak var live: PhoneStore?
 

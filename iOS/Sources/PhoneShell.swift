@@ -1,0 +1,184 @@
+import SwiftUI
+import InboxCore
+
+/// The iPhone's frame around Mail and Calendar: a menu at the top left (inboxes, folders, codes,
+/// calendars, Settings at the bottom), and one glass bar at the bottom in thumb reach: Inbox and
+/// Calendar in the left corner, the screen's own control in the middle (search, Week/Month), its
+/// main action on the right (new mail, new event).
+enum PhonePlace: Hashable { case mail, calendar, codes }
+
+/// The sheets the menu opens, shown from the root so the menu can close behind them.
+enum PhoneSheet: String, Identifiable { case settings, folders, calendars, zones; var id: String { rawValue } }
+
+/// The menu button every screen puts at the top left.
+struct MenuButton: View {
+    @Environment(PhoneStore.self) private var store
+    var body: some View {
+        Button { withAnimation(.snappy) { store.menuOpen = true } } label: {
+            Label("Menu".ui, systemImage: "line.3.horizontal")
+        }
+    }
+}
+
+struct BottomBar<Middle: View, Trailing: View>: View {
+    @Environment(PhoneStore.self) private var store
+    @ViewBuilder var middle: Middle
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 2) {
+                    tab(.mail, "Inbox".ui, "tray")
+                    tab(.calendar, "Calendar".ui, "calendar")
+                }
+                .padding(4)
+                .glassEffect(.regular.interactive(), in: Capsule())
+                middle.frame(maxWidth: .infinity)
+                trailing
+            }
+        }
+        .padding(.horizontal, 14).padding(.bottom, 4)
+    }
+
+    private func tab(_ place: PhonePlace, _ title: String, _ icon: String) -> some View {
+        let on = store.place == place
+        return Button { withAnimation(.snappy) { store.place = place } } label: {
+            Image(systemName: icon).font(.system(size: 18, weight: .medium))
+                .frame(width: 46, height: 42)
+                .background(on ? Color.primary.opacity(0.12) : .clear, in: Capsule())
+                .foregroundStyle(Ink.ink)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A round glass button for a bar's right end.
+struct BarButton: View {
+    let title: String
+    let icon: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
+                .frame(width: 50, height: 50).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: Circle())
+        .accessibilityLabel(title)
+    }
+}
+
+/// Mail's middle: search, in the bar itself.
+struct SearchField: View {
+    @Environment(PhoneStore.self) private var store
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        @Bindable var store = store
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Ink.muted)
+            TextField("Search".ui, text: $store.query).focused($focused).submitLabel(.search)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            if !store.query.isEmpty {
+                Button { store.query = ""; focused = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.muted) }
+                    .buttonStyle(.plain).accessibilityLabel("Clear search".ui)
+            }
+        }
+        .font(.system(size: 16))
+        .padding(.horizontal, 14).frame(height: 50)
+        .glassEffect(.regular.interactive(), in: Capsule())
+    }
+}
+
+/// The menu from the top left: your inboxes, then Folders, Codes and the calendar's settings;
+/// Settings at the bottom left.
+struct SideMenu: View {
+    @Environment(PhoneStore.self) private var store
+    @Environment(PhoneCalendar.self) private var calendar
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if store.menuOpen {
+                Color.black.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { close() }
+                    .transition(.opacity)
+                    .accessibilityLabel("Close menu".ui).accessibilityAddTraits(.isButton)
+                panel.transition(.move(edge: .leading))
+            }
+        }
+        .animation(.snappy, value: store.menuOpen)
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Inbox").font(.system(size: 30, weight: .bold)).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 14)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    row("All inboxes".ui, icon: "tray.2", count: unread(nil), on: store.place == .mail && store.selectedAccount == nil) {
+                        store.selectedAccount = nil; go(.mail)
+                    }
+                    ForEach(store.accounts) { a in
+                        row(a.email, mark: a.provider.mark, count: unread(a.id), on: store.place == .mail && store.selectedAccount == a.id) {
+                            store.selectedAccount = a.id; go(.mail)
+                        }
+                    }
+                    Divider().overlay(Ink.hairline).padding(.vertical, 8).padding(.horizontal, 12)
+                    row("Folders".ui, icon: "folder") { open(.folders) }
+                    row("Codes".ui, icon: "number", on: store.place == .codes) { go(.codes) }
+                    Divider().overlay(Ink.hairline).padding(.vertical, 8).padding(.horizontal, 12)
+                    row("Calendars".ui, icon: "square.stack") { open(.calendars) }
+                    row(String(format: "%lld zones".ui, calendar.zones.count + 1), icon: "globe") { open(.zones) }
+                }
+                .padding(.horizontal, 8)
+            }
+            Spacer(minLength: 0)
+            Divider().overlay(Ink.hairline)
+            Button { open(.settings) } label: {
+                Label("Settings".ui, systemImage: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(Ink.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).frame(height: 56).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(width: 300)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Ink.ground.ignoresSafeArea())
+        .overlay(alignment: .trailing) { Rectangle().fill(Ink.hairline).frame(width: 1).ignoresSafeArea() }
+        .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.width < -40 { close() } })
+    }
+
+    private func unread(_ account: String?) -> Int {
+        store.inboxUnread.filter { account == nil || $0.accountID == account }.count
+    }
+
+    private func row(_ title: String, icon: String? = nil, mark: String? = nil, count: Int = 0, on: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Group {
+                    if let icon { Image(systemName: icon).font(.system(size: 17)) }
+                    else if let mark {
+                        Text(mark).font(.system(size: 12, weight: .bold)).foregroundStyle(Ink.muted)
+                            .frame(width: 26, height: 26).background(Ink.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+                .frame(width: 28)
+                Text(title).font(.system(size: 17)).lineLimit(1)
+                Spacer(minLength: 4)
+                if count > 0 { Text("\(count)").font(.system(size: 15).monospacedDigit()).foregroundStyle(Ink.muted) }
+            }
+            .foregroundStyle(Ink.ink)
+            .padding(.horizontal, 12).frame(height: 46)
+            .background(on ? Ink.chip : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func go(_ place: PhonePlace) { store.place = place; close() }
+    private func open(_ sheet: PhoneSheet) { close(); store.sheet = sheet }
+    private func close() { withAnimation(.snappy) { store.menuOpen = false } }
+}

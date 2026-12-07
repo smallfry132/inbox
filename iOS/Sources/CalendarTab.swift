@@ -3,9 +3,12 @@ import EventKit
 import EventKitUI
 import InboxCore
 
-/// i7 · The week on top, the day's events below, each with the time in your other zones.
+/// i7 · The week (or the month) on top, the day's events below, each with the time in your other zones.
 struct CalendarTab: View {
     @Environment(PhoneCalendar.self) private var calendar
+    /// iPhone: the menu at the top left and the bottom bar (PhoneShell); iPad: its toolbar.
+    var bar = false
+    @AppStorage("calendarMonth") private var month = false
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var adding = false
     @State private var showingCalendars = false
@@ -16,7 +19,7 @@ struct CalendarTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    WeekStrip(day: $day)
+                    if month { MonthGrid(day: $day) } else { WeekStrip(day: $day) }
                     ZoneChips()
                     if !calendar.allowed {
                         access
@@ -39,6 +42,46 @@ struct CalendarTab: View {
             .navigationTitle(day.formatted(.dateTime.month(.wide)))
             .navigationDestination(for: PhoneCalendar.Event.self) { EventDetail(event: $0) }
             .toolbar {
+                if bar {
+                    ToolbarItem(placement: .topBarLeading) { MenuButton() }
+                } else { padToolbar }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if bar {
+                    BottomBar { modePicker } trailing: { BarButton(title: "New Event".ui, icon: "plus") { adding = true } }
+                }
+            }
+            .sheet(isPresented: $adding) {
+                AddEventSheet(proposal: .init(title: "", start: cal.date(bySettingHour: 10, minute: 0, second: 0, of: day)!, allDay: false, zone: nil, sender: nil))
+            }
+            .sheet(isPresented: $showingCalendars) { CalendarsView() }
+            .sheet(isPresented: $showingZones) { ZonesView() }
+        }
+    }
+
+    /// Today · Week · Month, in the bar's middle.
+    private var modePicker: some View {
+        HStack(spacing: 2) {
+            mode("Today".ui, on: false) { withAnimation(.snappy) { day = cal.startOfDay(for: Date()) } }
+            mode("Week".ui, on: !month) { withAnimation(.snappy) { month = false } }
+            mode("Month".ui, on: month) { withAnimation(.snappy) { month = true } }
+        }
+        .padding(4)
+        .glassEffect(.regular.interactive(), in: Capsule())
+    }
+
+    private func mode(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                .frame(maxWidth: .infinity).frame(height: 42)
+                .background(on ? Color.primary.opacity(0.12) : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    @ToolbarContentBuilder private var padToolbar: some ToolbarContent {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showingCalendars = true } label: { Label("Calendars".ui, systemImage: "square.stack") }
                 }
@@ -51,13 +94,6 @@ struct CalendarTab: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { adding = true } label: { Label("New Event".ui, systemImage: "plus") }
                 }
-            }
-            .sheet(isPresented: $adding) {
-                AddEventSheet(proposal: .init(title: "", start: cal.date(bySettingHour: 10, minute: 0, second: 0, of: day)!, allDay: false, zone: nil, sender: nil))
-            }
-            .sheet(isPresented: $showingCalendars) { CalendarsView() }
-            .sheet(isPresented: $showingZones) { ZonesView() }
-        }
     }
 
     private var access: some View {
@@ -112,6 +148,57 @@ struct WeekStrip: View {
         })
         .accessibilityAction(named: "Next week".ui) { day = cal.date(byAdding: .weekOfYear, value: 1, to: day)! }
         .accessibilityAction(named: "Previous week".ui) { day = cal.date(byAdding: .weekOfYear, value: -1, to: day)! }
+    }
+}
+
+/// The month: a dot under days with events, today green, the chosen day filled; swipe for the
+/// next or previous month, tap a day for its events below.
+struct MonthGrid: View {
+    @Environment(PhoneCalendar.self) private var calendar
+    @Binding var day: Date
+    private var cal: Calendar { Calendar.current }
+
+    var body: some View {
+        let month = cal.dateInterval(of: .month, for: day)!
+        let lead = (cal.component(.weekday, from: month.start) - cal.firstWeekday + 7) % 7
+        let count = cal.range(of: .day, in: .month, for: day)!.count
+        let days = (0..<count).map { cal.date(byAdding: .day, value: $0, to: month.start)! }
+        let busy = calendar.days(with: calendar.events(from: month.start, to: month.end))
+        let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
+        VStack(spacing: 6) {
+            HStack(spacing: 0) {
+                ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
+                    Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
+                ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 48) }
+                ForEach(days, id: \.self) { d in
+                    let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
+                    Button { withAnimation(.snappy) { day = d } } label: {
+                        VStack(spacing: 3) {
+                            Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular))
+                                .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : Ink.ink)
+                                .frame(width: 36, height: 36)
+                                .background(on ? Ink.ink : .clear, in: Circle())
+                            Circle().fill(busy.contains(d) ? Ink.muted : .clear).frame(width: 4, height: 4)
+                        }
+                        .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(d.formatted(date: .complete, time: .omitted))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 24).onEnded { g in
+            guard abs(g.translation.width) > abs(g.translation.height) else { return }
+            withAnimation(.snappy) { day = cal.date(byAdding: .month, value: g.translation.width < 0 ? 1 : -1, to: day)! }
+        })
+        .accessibilityAction(named: "Next month".ui) { day = cal.date(byAdding: .month, value: 1, to: day)! }
+        .accessibilityAction(named: "Previous month".ui) { day = cal.date(byAdding: .month, value: -1, to: day)! }
     }
 }
 
@@ -384,8 +471,16 @@ struct ZonesView: View {
                 Section {
                     Text("\(Zones.city(.current)) · \("this iPhone".ui)").foregroundStyle(Ink.muted)
                     ForEach(calendar.zones, id: \.self) { id in
-                        Text(TimeZone(identifier: id).map(Zones.city) ?? id)
-                            .swipeActions { Button(role: .destructive) { calendar.zones.removeAll { $0 == id } } label: { Label("Delete".ui, systemImage: "trash") }.tint(.red) }
+                        let city = TimeZone(identifier: id).map(Zones.city) ?? id
+                        HStack {
+                            Text(city)
+                            Spacer()
+                            Button(role: .destructive) { withAnimation { calendar.zones.removeAll { $0 == id } } } label: {
+                                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(.white, .red)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(String(format: "Remove %@".ui, city))
+                        }
                     }
                 } header: { Text("Shown".ui) }
                 if !query.isEmpty {

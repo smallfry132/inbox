@@ -1005,3 +1005,8 @@
 "iPhone not in reach." = "iPhone вне досягаемости.";
 "Open Inbox on your iPhone once." = "Откройте Inbox на iPhone один раз.";
 "Nothing to send." = "Нечего отправлять.";
+"Menu" = "Меню";
+"Close menu" = "Закрыть меню";
+"Clear search" = "Очистить поиск";
+"%lld selected" = "Выбрано: %lld";
+"Select All" = "Выбрать все";

@@ -129,6 +129,8 @@ struct AddEventSheet: View {
 /// Codes from recent mail, newest first, each a tap from the clipboard.
 struct CodesTab: View {
     @Environment(PhoneStore.self) private var store
+    /// iPhone: reached from the menu, with the menu button and the bottom bar (PhoneShell).
+    var bar = false
 
     var body: some View {
         NavigationStack {
@@ -159,6 +161,8 @@ struct CodesTab: View {
                 }
             }
             .navigationTitle("Codes".ui)
+            .toolbar { if bar { ToolbarItem(placement: .topBarLeading) { MenuButton() } } }
+            .safeAreaInset(edge: .bottom) { if bar { BottomBar { Color.clear.frame(height: 50) } trailing: { EmptyView() } } }
         }
     }
 }

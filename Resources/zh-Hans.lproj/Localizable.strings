@@ -1005,3 +1005,8 @@
 "iPhone not in reach." = "iPhone 不在范围内。";
 "Open Inbox on your iPhone once." = "请先在 iPhone 上打开一次 Inbox。";
 "Nothing to send." = "没有可发送的内容。";
+"Menu" = "菜单";
+"Close menu" = "关闭菜单";
+"Clear search" = "清除搜索";
+"%lld selected" = "已选择 %lld 封";
+"Select All" = "全选";

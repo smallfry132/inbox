@@ -49,9 +49,6 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var adding = false
     @State private var path: [String] = []
-    /// i7 · Mail, Calendar, Codes. `-calendar` starts on the calendar, for screenshots.
-    @State private var tab = ProcessInfo.processInfo.arguments.contains("-calendar") ? Tab.calendar : .mail
-    enum Tab: Hashable { case mail, calendar, codes }
 
     var body: some View {
         Group {
@@ -60,13 +57,15 @@ struct RootView: View {
             } else if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular {
                 IPadRoot()
             } else {
-                TabView(selection: $tab) {
-                    SwiftUI.Tab("Mail".ui, systemImage: "tray", value: Tab.mail) {
-                        NavigationStack(path: $path) { MailList() }
+                // The iPhone: the place in view, the menu over it (PhoneShell).
+                Group {
+                    switch store.place {
+                    case .mail: NavigationStack(path: $path) { MailList() }
+                    case .calendar: CalendarTab(bar: true)
+                    case .codes: CodesTab(bar: true)
                     }
-                    SwiftUI.Tab("Calendar".ui, systemImage: "calendar", value: Tab.calendar) { CalendarTab() }
-                    SwiftUI.Tab("Codes".ui, systemImage: "number", value: Tab.codes) { CodesTab() }
                 }
+                .overlay { SideMenu() }
                     // `-demo -open`: straight to the first mail, for screenshots.
                     // `-open 3`: the fourth mail; `-open` alone the first.
                     .onAppear {
@@ -80,6 +79,14 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $adding) { AddAccountView() }
+        .sheet(item: Binding(get: { store.sheet }, set: { store.sheet = $0 })) { sheet in
+            switch sheet {
+            case .settings: AccountsView()
+            case .folders: FoldersView()
+            case .calendars: CalendarsView()
+            case .zones: ZonesView()
+            }
+        }
         .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(start: $0) }
         // From a widget or Control Center: inbox://open?id=…, inbox://compose, inbox://codes.
         .onOpenURL { url in
@@ -93,12 +100,12 @@ struct RootView: View {
         }
         // On the iPad's own layout, IPadRoot goes there.
         .onChange(of: store.showCodes) { _, now in
-            if now, UIDevice.current.userInterfaceIdiom != .pad || sizeClass != .regular { tab = .codes; store.showCodes = false }
+            if now, UIDevice.current.userInterfaceIdiom != .pad || sizeClass != .regular { store.place = .codes; store.showCodes = false }
         }
         // A notification tapped: its mail.
         .onChange(of: store.opening) { _, id in
             guard let id else { return }
-            tab = .mail
+            store.place = .mail
             path = [id]
             store.opening = nil
         }

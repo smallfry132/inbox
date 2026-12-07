@@ -12,13 +12,16 @@ struct MailList: View {
     @AppStorage("swipeRight") private var right = SwipeAction.snooze
     @AppStorage("swipeRight2") private var right2 = SwipeAction.read
     @State private var snoozing: MessageSummary?
+    /// iPhone: a long press starts choosing mails; the top right then acts on all of them.
+    @State private var selecting = false
+    @State private var picked: Set<String> = []
     @State private var showingFolders = false
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
     var body: some View {
         @Bindable var store = store
-        List {
+        List(selection: $picked) {
             // On iPad the sidebar picks the account.
             if selection == nil, store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
@@ -56,14 +59,23 @@ struct MailList: View {
                     }
                 }
                 .listRowSeparatorTint(Ink.hairline)
+                // Hold a mail to start choosing (iPhone).
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                    guard selection == nil, !selecting else { return }
+                    withAnimation(.snappy) { selecting = true; picked = [m.id] }
+                })
                 // i12 · Settings › Swipe actions: a long swipe does the first at once, a short one shows both.
                 .swipeActions(edge: .trailing, allowsFullSwipe: left != .none) {
-                    swipe(left, m)
-                    if left2 != left { swipe(left2, m) }
+                    if !selecting {
+                        swipe(left, m)
+                        if left2 != left { swipe(left2, m) }
+                    }
                 }
                 .swipeActions(edge: .leading, allowsFullSwipe: right != .none) {
-                    swipe(right, m)
-                    if right2 != right { swipe(right2, m) }
+                    if !selecting {
+                        swipe(right, m)
+                        if right2 != right { swipe(right2, m) }
+                    }
                 }
             }
             if store.visible.isEmpty {
@@ -72,15 +84,71 @@ struct MailList: View {
             }
         }
         .listStyle(.plain)
-        .navigationTitle(title)
-        .navigationSubtitle(subtitle)
+        .environment(\.editMode, .constant(selecting ? .active : .inactive))
+        .sensoryFeedback(.selection, trigger: selecting) { _, now in now }
+        .navigationTitle(selecting ? String(format: "%lld selected".ui, picked.count) : title)
+        .navigationSubtitle(selecting ? "" : subtitle)
         .navigationDestination(for: String.self) { id in
             if let m = store.messages.first(where: { $0.id == id }) { MessageView(message: m) }
         }
-        .searchable(text: $store.query, prompt: "Search".ui)
         .refreshable { await store.refresh() }
         .task { await store.refresh() }
+        // `-select`: choosing, the first two mails picked, for screenshots.
+        .onAppear {
+            if selection == nil, ProcessInfo.processInfo.arguments.contains("-select") {
+                selecting = true; picked = Set(store.visible.prefix(2).map(\.id))
+            }
+        }
         .toolbar {
+            if selection == nil { phoneToolbar } else { padToolbar }
+        }
+        // iPhone: Inbox and Calendar, search, a new draft; out of the way while choosing.
+        .safeAreaInset(edge: .bottom) {
+            if selection == nil, !selecting {
+                BottomBar { SearchField() } trailing: { BarButton(title: "New Message".ui, icon: "square.and.pencil") { store.newMail() } }
+            }
+        }
+        .sheet(isPresented: $showingSettings) { AccountsView() }
+        .snoozeChooser($snoozing)
+        .sheet(isPresented: $showingFolders) { FoldersView() }
+    }
+
+    /// iPhone: the menu at the top left; while choosing, Done there and the actions at the top right.
+    @ToolbarContentBuilder private var phoneToolbar: some ToolbarContent {
+        if selecting {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Done".ui) { withAnimation(.snappy) { selecting = false; picked = [] } }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { act { store.archive($0) } } label: { Label("Archive".ui, systemImage: "archivebox") }.disabled(picked.isEmpty)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(role: .destructive) { act { store.delete($0) } } label: { Label("Delete".ui, systemImage: "trash") }
+                    .tint(.red).disabled(picked.isEmpty)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { act(keep: true) { if !$0.seen { store.toggleSeen($0) } } } label: { Label("Mark as Read".ui, systemImage: "envelope.open") }
+                    Button { act(keep: true) { if $0.seen { store.toggleSeen($0) } } } label: { Label("Mark as Unread".ui, systemImage: "envelope.badge") }
+                    Divider()
+                    Button { picked = Set(store.visible.map(\.id)) } label: { Label("Select All".ui, systemImage: "checkmark.circle") }
+                } label: { Label("More".ui, systemImage: "ellipsis") }
+            }
+        } else {
+            ToolbarItem(placement: .topBarLeading) { MenuButton() }
+        }
+    }
+
+    /// Every chosen mail, then out of choosing (or still choosing, to mark them read and keep going).
+    private func act(keep: Bool = false, _ work: (MessageSummary) -> Void) {
+        for m in store.visible where picked.contains(m.id) { work(m) }
+        if !keep {
+            store.commitRemovalNow()
+            withAnimation(.snappy) { selecting = false; picked = [] }
+        }
+    }
+
+    @ToolbarContentBuilder private var padToolbar: some ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingSettings = true } label: { Label("Settings".ui, systemImage: "gearshape") }
             }
@@ -92,10 +160,6 @@ struct MailList: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.newMail() } label: { Label("New Message".ui, systemImage: "square.and.pencil") }
             }
-        }
-        .sheet(isPresented: $showingSettings) { AccountsView() }
-        .snoozeChooser($snoozing)
-        .sheet(isPresented: $showingFolders) { FoldersView() }
     }
 
     /// One swipe button. Delete is red, always.
