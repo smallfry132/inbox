@@ -20,39 +20,70 @@ struct MenuButton: View {
     }
 }
 
-struct BottomBar<Middle: View, Trailing: View>: View {
+struct PhoneBar: View {
     @Environment(PhoneStore.self) private var store
-    @ViewBuilder var middle: Middle
-    @ViewBuilder var trailing: Trailing
 
     var body: some View {
+        @Bindable var store = store
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                HStack(spacing: 2) {
-                    tab(.mail, "Inbox".ui, "tray")
-                    tab(.calendar, "Calendar".ui, "calendar")
+                PlaceSwitch()
+                Group {
+                    switch store.place {
+                    case .mail: SearchField(text: $store.query, prompt: "Search".ui)
+                    case .calendar: SearchField(text: $store.calendarQuery, prompt: "Search events".ui)
+                    case .codes: Color.clear.frame(height: 50)
+                    }
                 }
-                .padding(4)
-                .glassEffect(.regular.interactive(), in: Capsule())
-                middle.frame(maxWidth: .infinity)
-                trailing
+                .frame(maxWidth: .infinity)
+                if store.place != .codes {
+                    BarButton(title: store.place == .mail ? "New Message".ui : "New Event".ui,
+                              icon: store.place == .mail ? "square.and.pencil" : "plus") {
+                        if store.place == .mail { store.newMail() } else { store.addingEvent = true }
+                    }
+                }
             }
         }
         .padding(.horizontal, 14).padding(.bottom, 4)
     }
+}
 
-    private func tab(_ place: PhonePlace, _ title: String, _ icon: String) -> some View {
-        let on = store.place == place
-        return Button { withAnimation(.snappy) { store.place = place } } label: {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium))
-                .frame(width: 46, height: 42)
-                .background(on ? Color.primary.opacity(0.12) : .clear, in: Capsule())
-                .foregroundStyle(Ink.ink)
-                .contentShape(Capsule())
+/// Mail and Calendar in one button: it shows the other place and goes there. From Mail, a
+/// calendar page with today's date; from Calendar, the inbox with what's unread.
+struct PlaceSwitch: View {
+    @Environment(PhoneStore.self) private var store
+
+    var body: some View {
+        let toCalendar = store.place != .calendar
+        let unread = store.inboxUnread.count
+        Button { withAnimation(.snappy) { store.place = toCalendar ? .calendar : .mail } } label: {
+            ZStack {
+                if toCalendar {
+                    VStack(spacing: -2) {
+                        Text(Date().formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                            .font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.safe)
+                        Text(Date().formatted(.dateTime.day())).font(.system(size: 20, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Ink.ink)
+                    }
+                    .transition(.blurReplace)
+                } else {
+                    Image(systemName: "tray").font(.system(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
+                        .overlay(alignment: .topTrailing) {
+                            if unread > 0 {
+                                Text("\(min(unread, 99))").font(.system(size: 10, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(Ink.onInk).padding(.horizontal, 4)
+                                    .frame(minWidth: 16, minHeight: 16).background(Ink.ink, in: Capsule())
+                                    .offset(x: 10, y: -8)
+                            }
+                        }
+                        .transition(.blurReplace)
+                }
+            }
+            .frame(width: 50, height: 50).contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .glassEffect(.regular.interactive(), in: Circle())
+        .accessibilityLabel(toCalendar ? "Calendar".ui : String(format: "Inbox, %lld unread".ui, unread))
     }
 }
 
@@ -64,6 +95,7 @@ struct BarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 50, height: 50).contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -72,19 +104,19 @@ struct BarButton: View {
     }
 }
 
-/// Mail's middle: search, in the bar itself.
+/// The bar's middle: search, in the bar itself (mail, or the calendar's events).
 struct SearchField: View {
-    @Environment(PhoneStore.self) private var store
+    @Binding var text: String
+    let prompt: String
     @FocusState private var focused: Bool
 
     var body: some View {
-        @Bindable var store = store
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ink.muted)
-            TextField("Search".ui, text: $store.query).focused($focused).submitLabel(.search)
+            TextField(prompt, text: $text).focused($focused).submitLabel(.search)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            if !store.query.isEmpty {
-                Button { store.query = ""; focused = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.muted) }
+            if !text.isEmpty {
+                Button { text = ""; focused = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.muted) }
                     .buttonStyle(.plain).accessibilityLabel("Clear search".ui)
             }
         }

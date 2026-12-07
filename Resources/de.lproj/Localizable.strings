@@ -1010,3 +1010,13 @@
 "Clear search" = "Suche löschen";
 "%lld selected" = "%lld ausgewählt";
 "Select All" = "Alle auswählen";
+"Search events" = "Termine suchen";
+"No events found." = "Keine Termine gefunden.";
+"Shows the week" = "Zeigt die Woche";
+"Shows the month" = "Zeigt den Monat";
+"Show the week" = "Woche zeigen";
+"Show the month" = "Monat zeigen";
+"Select" = "Auswählen";
+"Star" = "Markieren";
+"Remove star" = "Markierung entfernen";
+"starred" = "markiert";

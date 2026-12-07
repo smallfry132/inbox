@@ -162,7 +162,6 @@ struct CodesTab: View {
             }
             .navigationTitle("Codes".ui)
             .toolbar { if bar { ToolbarItem(placement: .topBarLeading) { MenuButton() } } }
-            .safeAreaInset(edge: .bottom) { if bar { BottomBar { Color.clear.frame(height: 50) } trailing: { EmptyView() } } }
         }
     }
 }

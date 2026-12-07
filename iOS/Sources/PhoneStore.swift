@@ -486,6 +486,7 @@ final class PhoneStore {
             // Rules first, as on the Mac; only what they leave is announced.
             let unsorted = news.filter { !applyRules(to: $0) }
             if !unsorted.isEmpty { await announce(unsorted, account: account, password: password) }
+            await prefetchBodies(account, password: password)
         } catch {
             errors[account.id] = error.localizedDescription
         }
@@ -514,6 +515,12 @@ final class PhoneStore {
     var place = ProcessInfo.processInfo.arguments.contains("-calendar") ? PhonePlace.calendar : .mail
     var menuOpen = ProcessInfo.processInfo.arguments.contains("-menu")
     var sheet: PhoneSheet?
+    /// Choosing mails (Select, or holding one): the bar steps aside.
+    var selecting = false
+    /// The calendar's search, its pushed event, and New Event from the bar.
+    var calendarQuery = ""
+    var calendarPath: [PhoneCalendar.Event] = []
+    var addingEvent = false
     /// The store the notification buttons reach, from outside SwiftUI.
     nonisolated(unsafe) static weak var live: PhoneStore?
 
@@ -577,6 +584,48 @@ final class PhoneStore {
         } else {
             takeOut(m, "Deleted".ui) { try await $0.deletePermanently(uid: m.uid) }
         }
+    }
+
+    /// The star: IMAP's \Flagged, so Mail, Gmail and the Mac see it too.
+    func toggleFlagged(_ m: MessageSummary) {
+        let on = !m.flagged
+        if let i = messages.firstIndex(where: { $0.id == m.id }) { messages[i].flagged = on }
+        guard !demo else { return }
+        db.setFlagged(m, on)
+        Task { try? await onServer(m) { try await $0.setFlagged(uid: m.uid, on) } }
+    }
+
+    /// Two lines of a mail's text for the list (MailPreview), once its text is here.
+    @ObservationIgnored private var previews: [String: String] = [:]
+    /// Rises when fetched texts arrive, so the list shows their previews.
+    private(set) var previewRevision = 0
+
+    func preview(_ m: MessageSummary) -> String? {
+        if let p = previews[m.id] { return p.isEmpty ? nil : p }
+        guard let text = cachedText(m) else { return nil }
+        let p = MailPreview.text(text)
+        previews[m.id] = p
+        return p.isEmpty ? nil : p
+    }
+
+    /// The newest mails' text, fetched once over one connection without marking them read.
+    private func prefetchBodies(_ account: Account, password: String) async {
+        let missing = messages.filter { $0.accountID == account.id && $0.mailbox == "INBOX" && db.body(of: $0) == nil }.prefix(25).map { $0 }
+        guard !missing.isEmpty else { return }
+        let raws = (try? await Self.fetchRaws(account, password: password, uids: missing.map(\.uid))) ?? [:]
+        for m in missing { if let raw = raws[m.uid] { db.saveBody(MIME.body(of: raw), for: m); previews[m.id] = nil } }
+        previewRevision += 1
+    }
+
+    nonisolated private static func fetchRaws(_ account: Account, password: String, uids: [UInt32]) async throws -> [UInt32: Data] {
+        let client = account.client()
+        try await client.connect()
+        try await client.login(user: account.username, password: password)
+        _ = try await client.select("INBOX")
+        var out: [UInt32: Data] = [:]
+        for uid in uids { if let raw = try? await client.fetchRaw(uid: uid) { out[uid] = raw } }
+        await client.logout()
+        return out
     }
 
     func toggleSeen(_ m: MessageSummary) {

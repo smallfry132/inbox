@@ -67,6 +67,12 @@ struct RootView: View {
                         case .codes: CodesTab(bar: true)
                         }
                     }
+                    // One bar for every place, so its glass morphs between them; away while a
+                    // mail or an event is open, or mails are being chosen.
+                    .safeAreaInset(edge: .bottom) {
+                        let open = store.place == .mail ? !path.isEmpty : store.place == .calendar ? !store.calendarPath.isEmpty : false
+                        if !open, !store.selecting { PhoneBar() }
+                    }
                     SideMenu()
                 }
                 .onAppear { KeyboardDismisser.install() }

@@ -1010,3 +1010,13 @@
 "Clear search" = "清除搜索";
 "%lld selected" = "已选择 %lld 封";
 "Select All" = "全选";
+"Search events" = "搜索日程";
+"No events found." = "未找到日程。";
+"Shows the week" = "显示本周";
+"Shows the month" = "显示本月";
+"Show the week" = "显示周视图";
+"Show the month" = "显示月视图";
+"Select" = "选择";
+"Star" = "加星标";
+"Remove star" = "移除星标";
+"starred" = "已加星标";

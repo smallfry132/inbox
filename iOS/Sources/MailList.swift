@@ -13,14 +13,15 @@ struct MailList: View {
     @AppStorage("swipeRight2") private var right2 = SwipeAction.read
     @State private var snoozing: MessageSummary?
     /// iPhone: a long press starts choosing mails; the top right then acts on all of them.
-    @State private var selecting = false
+    private var selecting: Bool { store.selecting }
     @State private var picked: Set<String> = []
     @State private var showingFolders = false
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
     var body: some View {
-        @Bindable var store = store
+        // Fetched texts arriving redraw the list with their previews.
+        let _ = store.previewRevision
         // A selection only while choosing: with one, a tap picks the row instead of opening it.
         List(selection: selecting ? $picked : nil) {
             // On iPad the sidebar picks the account.
@@ -45,7 +46,8 @@ struct MailList: View {
             }
             ForEach(store.visible) { m in
                 let row = MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
-                                  code: store.code(for: m)) { store.copy($0) }
+                                  code: store.code(for: m), preview: store.preview(m), copy: { store.copy($0) },
+                                  star: selecting ? nil : { store.toggleFlagged(m) })
                 Group {
                     if let selection {
                         // The chosen mail on a light grey with its text as it is, as on the Mac
@@ -64,7 +66,7 @@ struct MailList: View {
                 // row swallows the tap that opens the mail.
                 .gesture(HoldGesture {
                     guard selection == nil, !selecting else { return }
-                    withAnimation(.snappy) { selecting = true; picked = [m.id] }
+                    withAnimation(.snappy) { store.selecting = true; picked = [m.id] }
                 })
                 // i12 · Settings › Swipe actions: a long swipe does the first at once, a short one shows both.
                 .swipeActions(edge: .trailing, allowsFullSwipe: left != .none) {
@@ -100,18 +102,14 @@ struct MailList: View {
         // `-select`: choosing, the first two mails picked, for screenshots.
         .onAppear {
             if selection == nil, ProcessInfo.processInfo.arguments.contains("-select") {
-                selecting = true; picked = Set(store.visible.prefix(2).map(\.id))
+                store.selecting = true; picked = Set(store.visible.prefix(2).map(\.id))
             }
         }
         .toolbar {
             if selection == nil { phoneToolbar } else { padToolbar }
         }
-        // iPhone: Inbox and Calendar, search, a new draft; out of the way while choosing.
-        .safeAreaInset(edge: .bottom) {
-            if selection == nil, !selecting {
-                BottomBar { SearchField() } trailing: { BarButton(title: "New Message".ui, icon: "square.and.pencil") { store.newMail() } }
-            }
-        }
+        // Choosing ends when Mail goes away (the menu, Calendar).
+        .onDisappear { if selection == nil { store.selecting = false; picked = [] } }
         .sheet(isPresented: $showingSettings) { AccountsView() }
         .snoozeChooser($snoozing)
         .sheet(isPresented: $showingFolders) { FoldersView() }
@@ -121,7 +119,7 @@ struct MailList: View {
     @ToolbarContentBuilder private var phoneToolbar: some ToolbarContent {
         if selecting {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Done".ui) { withAnimation(.snappy) { selecting = false; picked = [] } }
+                Button("Done".ui) { withAnimation(.snappy) { store.selecting = false; picked = [] } }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { act { store.archive($0) } } label: { Label("Archive".ui, systemImage: "archivebox") }.disabled(picked.isEmpty)
@@ -140,6 +138,10 @@ struct MailList: View {
             }
         } else {
             ToolbarItem(placement: .topBarLeading) { MenuButton() }
+            // As in Mail: Select at the top right starts choosing (holding a mail does too).
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Select".ui) { withAnimation(.snappy) { store.selecting = true; picked = [] } }
+            }
         }
     }
 
@@ -148,7 +150,7 @@ struct MailList: View {
         for m in store.visible where picked.contains(m.id) { work(m) }
         if !keep {
             store.commitRemovalNow()
-            withAnimation(.snappy) { selecting = false; picked = [] }
+            withAnimation(.snappy) { store.selecting = false; picked = [] }
         }
     }
 
@@ -230,7 +232,12 @@ struct MailRow: View {
     let message: MessageSummary
     let mark: String?
     let code: String?
+    /// The start of its text, once fetched (MailPreview).
+    var preview: String? = nil
     var copy: (String) -> Void = { _ in }
+    /// The star, as in Gmail: IMAP's \Flagged. None while choosing.
+    var star: (() -> Void)? = nil
+    static let gold = Color(light: 0xF4B400, dark: 0xFDD663)
     @State private var copied = false
 
     var body: some View {
@@ -244,10 +251,32 @@ struct MailRow: View {
                     Spacer(minLength: 6)
                     Text(Self.time(message.date)).font(.system(size: 13).monospacedDigit()).foregroundStyle(Ink.muted)
                 }
-                Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
-                    .font(.system(size: 14, weight: message.seen ? .regular : .semibold))
-                    .foregroundStyle(message.seen ? Ink.body : Ink.ink)
-                    .lineLimit(2)
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
+                            .font(.system(size: 14, weight: message.seen ? .regular : .semibold))
+                            .foregroundStyle(message.seen ? Ink.body : Ink.ink)
+                            .lineLimit(preview == nil ? 2 : 1)
+                        if let preview {
+                            Text(preview).font(.system(size: 14)).foregroundStyle(Ink.muted).lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    if let star {
+                        Button(action: star) {
+                            Image(systemName: message.flagged ? "star.fill" : "star").font(.system(size: 16))
+                                .foregroundStyle(message.flagged ? Self.gold : Ink.muted.opacity(0.7))
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 28, height: 28)
+                                // 44 points to tap: a near miss mustn't open the mail.
+                                .padding(8).contentShape(Rectangle()).padding(-8)
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel(message.flagged ? "Remove star".ui : "Star".ui)
+                    } else if message.flagged {
+                        Image(systemName: "star.fill").font(.system(size: 14)).foregroundStyle(Self.gold).accessibilityHidden(true)
+                    }
+                }
                 if let code {
                     HStack(spacing: 8) {
                         Text(Self.spaced(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).tracking(0.9)
@@ -272,7 +301,8 @@ struct MailRow: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
-        .accessibilityValue([message.seen ? "" : "unread".ui, code.map { String(format: "code %@".ui, $0) } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAction(named: message.flagged ? "Remove star".ui : "Star".ui) { star?() }
+        .accessibilityValue([message.seen ? "" : "unread".ui, message.flagged ? "starred".ui : "", code.map { String(format: "code %@".ui, $0) } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     static func time(_ date: Date) -> String {

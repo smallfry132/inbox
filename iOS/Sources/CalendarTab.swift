@@ -6,6 +6,7 @@ import InboxCore
 /// i7 · The week (or the month) on top, the day's events below, each with the time in your other zones.
 struct CalendarTab: View {
     @Environment(PhoneCalendar.self) private var calendar
+    @Environment(PhoneStore.self) private var store
     /// iPhone: the menu at the top left and the bottom bar (PhoneShell); iPad: its toolbar.
     var bar = false
     @AppStorage("calendarMonth") private var month = false
@@ -16,12 +17,21 @@ struct CalendarTab: View {
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
-        NavigationStack {
+        @Bindable var store = store
+        NavigationStack(path: $store.calendarPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if month { MonthGrid(day: $day) } else { WeekStrip(day: $day) }
+                    if bar {
+                        header
+                        // The week, or the month around it: pull down or tap the title for the month.
+                        CalendarStrip(day: $day, month: $month)
+                    } else {
+                        WeekStrip(day: $day)
+                    }
                     ZoneChips()
-                    if !calendar.allowed {
+                    if bar, !store.calendarQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                        results
+                    } else if !calendar.allowed {
                         access
                     } else {
                         let events = calendar.events(from: day, to: cal.date(byAdding: .day, value: 1, to: day)!)
@@ -39,18 +49,16 @@ struct CalendarTab: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
             }
-            .navigationTitle(day.formatted(.dateTime.month(.wide)))
+            .navigationTitle(bar ? "" : day.formatted(.dateTime.month(.wide)))
+            .navigationBarTitleDisplayMode(bar ? .inline : .large)
             .navigationDestination(for: PhoneCalendar.Event.self) { EventDetail(event: $0) }
             .toolbar {
                 if bar {
                     ToolbarItem(placement: .topBarLeading) { MenuButton() }
                 } else { padToolbar }
             }
-            .safeAreaInset(edge: .bottom) {
-                if bar {
-                    BottomBar { modePicker } trailing: { BarButton(title: "New Event".ui, icon: "plus") { adding = true } }
-                }
-            }
+            // New Event from the bar at the root.
+            .onChange(of: store.addingEvent) { _, now in if now { adding = true; store.addingEvent = false } }
             .sheet(isPresented: $adding) {
                 AddEventSheet(proposal: .init(title: "", start: cal.date(bySettingHour: 10, minute: 0, second: 0, of: day)!, allDay: false, zone: nil, sender: nil))
             }
@@ -59,26 +67,61 @@ struct CalendarTab: View {
         }
     }
 
-    /// Today · Week · Month, in the bar's middle.
-    private var modePicker: some View {
-        HStack(spacing: 2) {
-            mode("Today".ui, on: false) { withAnimation(.snappy) { day = cal.startOfDay(for: Date()) } }
-            mode("Week".ui, on: !month) { withAnimation(.snappy) { month = false } }
-            mode("Month".ui, on: month) { withAnimation(.snappy) { month = true } }
+    /// The month's name: a tap opens the month or folds it back to the week. Today appears only
+    /// while the week or month on screen doesn't hold it.
+    private var header: some View {
+        let today = Date()
+        let showsToday = cal.isDate(day, equalTo: today, toGranularity: month ? .month : .weekOfYear)
+        return HStack(alignment: .firstTextBaseline) {
+            Button { withAnimation(.snappy) { month.toggle() } } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(day.formatted(.dateTime.month(.wide))).font(.system(size: 34, weight: .bold))
+                    if !cal.isDate(day, equalTo: today, toGranularity: .year) {
+                        Text(day.formatted(.dateTime.year())).font(.system(size: 34, weight: .bold)).foregroundStyle(Ink.muted)
+                    }
+                    Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.muted)
+                        .rotationEffect(.degrees(month ? 180 : 0))
+                }
+                .foregroundStyle(Ink.ink)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityHint(month ? "Shows the week".ui : "Shows the month".ui)
+            Spacer()
+            if !showsToday {
+                Button { withAnimation(.snappy) { day = cal.startOfDay(for: today) } } label: {
+                    Text("Today".ui).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                        .padding(.horizontal, 14).frame(height: 34).background(Ink.chip, in: Capsule())
+                        .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
+                }
+                .buttonStyle(PressStyle())
+                .transition(.opacity)
+            }
         }
-        .padding(4)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .padding(.top, 4)
     }
 
-    private func mode(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
-                .frame(maxWidth: .infinity).frame(height: 42)
-                .background(on ? Color.primary.opacity(0.12) : .clear, in: Capsule())
-                .contentShape(Capsule())
+    /// Events a year back and a year ahead whose title, place or notes hold the search.
+    private var results: some View {
+        let q = store.calendarQuery.trimmingCharacters(in: .whitespaces)
+        let now = Date()
+        let hits = calendar.events(from: cal.date(byAdding: .year, value: -1, to: now)!, to: cal.date(byAdding: .year, value: 1, to: now)!)
+            .filter { e in [e.title, e.location ?? "", e.notes ?? ""].contains { $0.localizedCaseInsensitiveContains(q) } }
+            .prefix(80)
+        let days = Dictionary(grouping: hits) { cal.startOfDay(for: $0.start) }.sorted { $0.key < $1.key }
+        return VStack(alignment: .leading, spacing: 10) {
+            if hits.isEmpty {
+                Text("No events found.".ui).font(.system(size: 15)).foregroundStyle(Ink.muted)
+                    .frame(maxWidth: .infinity).padding(.top, 30)
+            }
+            ForEach(days, id: \.key) { d, events in
+                Text(d.formatted(date: .complete, time: .omitted)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                    .padding(.top, 6)
+                ForEach(events) { e in
+                    NavigationLink(value: e) { EventCard(event: e, highlighted: false) }.buttonStyle(.plain)
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ToolbarContentBuilder private var padToolbar: some ToolbarContent {
@@ -151,54 +194,90 @@ struct WeekStrip: View {
     }
 }
 
-/// The month: a dot under days with events, today green, the chosen day filled; swipe for the
-/// next or previous month, tap a day for its events below.
-struct MonthGrid: View {
+/// The week and the month as one: every week of the month, with only the chosen day's week
+/// shown in week view. Opening the month folds the other weeks out around it, closing folds them
+/// away, so the week you're in stays where it is. In week view the days are the tiles of
+/// WeekStrip; in the month, plain numbers. Swipe sideways for the next week or month, pull down
+/// for the month and up for the week.
+struct CalendarStrip: View {
     @Environment(PhoneCalendar.self) private var calendar
     @Binding var day: Date
+    @Binding var month: Bool
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
-        let month = cal.dateInterval(of: .month, for: day)!
-        let lead = (cal.component(.weekday, from: month.start) - cal.firstWeekday + 7) % 7
-        let count = cal.range(of: .day, in: .month, for: day)!.count
-        let days = (0..<count).map { cal.date(byAdding: .day, value: $0, to: month.start)! }
-        let busy = calendar.days(with: calendar.events(from: month.start, to: month.end))
+        let range = cal.dateInterval(of: .month, for: day)!
+        let first = cal.dateInterval(of: .weekOfYear, for: range.start)!.start
+        let last = cal.dateInterval(of: .weekOfYear, for: range.end.addingTimeInterval(-1))!.start
+        let weeks = stride(from: 0, through: cal.dateComponents([.weekOfYear], from: first, to: last).weekOfYear ?? 0, by: 1)
+            .map { cal.date(byAdding: .weekOfYear, value: $0, to: first)! }
+        let current = cal.dateInterval(of: .weekOfYear, for: day)!.start
+        let busy = calendar.days(with: calendar.events(from: first, to: cal.date(byAdding: .day, value: 7, to: last)!))
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
-        VStack(spacing: 6) {
-            HStack(spacing: 0) {
-                ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
-                    Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-                ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 48) }
-                ForEach(days, id: \.self) { d in
-                    let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
-                    Button { withAnimation(.snappy) { day = d } } label: {
-                        VStack(spacing: 3) {
-                            Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
-                                .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : Ink.ink)
-                                .frame(width: 36, height: 36)
-                                .background(on ? Ink.ink : .clear, in: Circle())
-                            Circle().fill(busy.contains(d) ? Ink.muted : .clear).frame(width: 4, height: 4)
-                        }
-                        .frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+        VStack(spacing: month ? 2 : 0) {
+            if month {
+                HStack(spacing: 0) {
+                    ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
+                        Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(d.formatted(date: .complete, time: .omitted))
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                .accessibilityHidden(true)
+                .transition(.opacity)
+            }
+            ForEach(weeks, id: \.self) { w in
+                if month || cal.isDate(w, inSameDayAs: current) {
+                    HStack(spacing: month ? 0 : 6) {
+                        ForEach(0..<7, id: \.self) { i in
+                            let d = cal.date(byAdding: .day, value: i, to: w)!
+                            cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
+                        }
+                    }
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -6)), removal: .opacity))
                 }
             }
         }
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 24).onEnded { g in
-            guard abs(g.translation.width) > abs(g.translation.height) else { return }
-            withAnimation(.snappy) { day = cal.date(byAdding: .month, value: g.translation.width < 0 ? 1 : -1, to: day)! }
+        .gesture(DragGesture(minimumDistance: 20).onEnded { g in
+            let dx = g.translation.width, dy = g.translation.height
+            withAnimation(.snappy) {
+                if abs(dy) > abs(dx) {
+                    if dy > 30 { month = true } else if dy < -30 { month = false }
+                } else {
+                    day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)!
+                }
+            }
         })
-        .accessibilityAction(named: "Next month".ui) { day = cal.date(byAdding: .month, value: 1, to: day)! }
-        .accessibilityAction(named: "Previous month".ui) { day = cal.date(byAdding: .month, value: -1, to: day)! }
+        .accessibilityAction(named: month ? "Next month".ui : "Next week".ui) {
+            day = cal.date(byAdding: month ? .month : .weekOfYear, value: 1, to: day)!
+        }
+        .accessibilityAction(named: month ? "Previous month".ui : "Previous week".ui) {
+            day = cal.date(byAdding: month ? .month : .weekOfYear, value: -1, to: day)!
+        }
+        .accessibilityAction(named: month ? "Show the week".ui : "Show the month".ui) { withAnimation(.snappy) { month.toggle() } }
+    }
+
+    private func cell(_ d: Date, busy: Bool, inMonth: Bool) -> some View {
+        let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
+        let number = on && month ? Ink.onInk : on ? Ink.onInk : today ? Ink.safe : (month && !inMonth ? Ink.muted : Ink.ink)
+        return Button { withAnimation(.snappy) { day = d } } label: {
+            VStack(spacing: 3) {
+                if !month {
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 11))
+                        .foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
+                }
+                Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today || !month ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(number)
+                    .frame(width: 36, height: month ? 36 : 22)
+                    .background(on && month ? Ink.ink : .clear, in: Circle())
+                Circle().fill(busy ? (on && !month ? Ink.onInk : Ink.muted) : .clear).frame(width: 4, height: 4)
+            }
+            .frame(maxWidth: .infinity).frame(height: month ? 48 : 56)
+            .background(month ? Color.clear : (on ? Ink.ink : Ink.card), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(d.formatted(date: .complete, time: .omitted))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

@@ -96,4 +96,46 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Copied"].firstMatch.waitForExistence(timeout: 3), "the code wasn't copied")
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "noreply@github.com")).firstMatch.exists, "Copy opened the mail")
     }
+
+    /// Select at the top right starts choosing, as in Mail.
+    func testSelectButton() {
+        app.buttons["Select"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["0 selected"].waitForExistence(timeout: 3))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Select"].firstMatch.waitForExistence(timeout: 3))
+    }
+
+    /// The star flags a mail at once and can be taken back.
+    func testStar() {
+        let star = app.buttons["Star"].firstMatch
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        star.tap()
+        XCTAssertTrue(app.buttons["Remove star"].firstMatch.waitForExistence(timeout: 3), "the star didn't stick")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "noreply@github.com")).firstMatch.exists, "the star opened the mail")
+    }
+
+    /// The switch goes to Calendar and back; the title opens the month and closes it again.
+    func testCalendarSwitchAndMonth() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
+        // Week or month as left last time (it's remembered): the title switches to the other.
+        let week = days.count == 7
+        XCTAssertTrue(week || days.count >= 28)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "December")).firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: week ? "count >= 28" : "count == 7"), evaluatedWith: days)], timeout: 3)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Inbox")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Select"].firstMatch.waitForExistence(timeout: 3), "the switch didn't go back to Mail")
+    }
+
+    /// Calendar search finds events by title.
+    func testCalendarSearch() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let field = app.textFields["Search events"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Dinner")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Dinner at Priya")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Standup"].exists, "search should leave only matching events")
+    }
 }

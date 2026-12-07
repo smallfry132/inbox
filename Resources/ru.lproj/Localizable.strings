@@ -1010,3 +1010,13 @@
 "Clear search" = "Очистить поиск";
 "%lld selected" = "Выбрано: %lld";
 "Select All" = "Выбрать все";
+"Search events" = "Поиск событий";
+"No events found." = "События не найдены.";
+"Shows the week" = "Показывает неделю";
+"Shows the month" = "Показывает месяц";
+"Show the week" = "Показать неделю";
+"Show the month" = "Показать месяц";
+"Select" = "Выбрать";
+"Star" = "Отметить";
+"Remove star" = "Снять отметку";
+"starred" = "отмечено";

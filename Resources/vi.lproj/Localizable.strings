@@ -1010,3 +1010,13 @@
 "Clear search" = "Xoá tìm kiếm";
 "%lld selected" = "Đã chọn %lld";
 "Select All" = "Chọn tất cả";
+"Search events" = "Tìm sự kiện";
+"No events found." = "Không tìm thấy sự kiện.";
+"Shows the week" = "Hiện tuần";
+"Shows the month" = "Hiện tháng";
+"Show the week" = "Xem tuần";
+"Show the month" = "Xem tháng";
+"Select" = "Chọn";
+"Star" = "Gắn sao";
+"Remove star" = "Bỏ sao";
+"starred" = "đã gắn sao";
