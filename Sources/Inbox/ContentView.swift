@@ -661,6 +661,7 @@ struct MessageList: View {
                     .padding(6)
                     // The highlight glides from one mail to the next.
                     .animation(Motion.glide(listReduce), value: store.selectedMessage)
+                    .firstClickCounts()
                 }
                 .onChange(of: store.selectedMessage) { _, id in
                     if let id { proxy.scrollTo(id) }
@@ -1109,7 +1110,8 @@ struct MessageActions: View {
             Button("Save Conversation as PDF…") { store.savePDF(message) }
             Button("Save This Message as PDF…") { store.savePDF(message, whole: false) }
         }
-        Menu("Mail from \(message.from.email)") {
+        // Who, briefly: the name, else the real address behind a relay; never a long relay address.
+        Menu("Mail from \(Self.who(message, relayed: store.relayed(message)))") {
             Button("In the Inbox") { store.screen(message.from.email, .yes) }
             Button("In the Feed") { store.screen(message.from.email, .feed) }
             Button("Screened Out") { store.screen(message.from.email, .no) }
@@ -1118,6 +1120,22 @@ struct MessageActions: View {
             ForEach(store.moveTargets(for: message)) { f in Button(f.display) { store.move(message, to: f) } }
         }
         Menu("Snooze") { SnoozeMenu(message: message) }
+    }
+}
+
+extension MessageActions {
+    static func who(_ m: MessageSummary, relayed: String?) -> String {
+        let name = m.from.name.trimmingCharacters(in: .whitespaces)
+        let who = name.isEmpty ? (relayed ?? m.from.email) : name
+        return who.count > 32 ? String(who.prefix(31)) + "…" : who
+    }
+}
+
+extension View {
+    /// The click that brings the window forward also does what it hit, as in Mail: without it
+    /// the first click from another app only activated the window (macOS 15 and later).
+    @ViewBuilder func firstClickCounts() -> some View {
+        if #available(macOS 15.0, *) { allowsWindowActivationEvents(true) } else { self }
     }
 }
 
