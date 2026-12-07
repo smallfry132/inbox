@@ -1038,3 +1038,6 @@
 "⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-bấm để thêm hoặc bỏ một thư, ⇧-bấm để chọn một dải.";
 "Include Trash" = "Gồm cả Thùng rác";
 "Select All (%lld)" = "Chọn tất cả (%lld)";
+"Select Mails" = "Chọn thư";
+"Click mails to tick them, ⌘A ticks all." = "Bấm vào thư để chọn, ⌘A chọn tất cả.";
+"Tick several mails with a click" = "Chọn nhiều thư bằng một cú bấm";

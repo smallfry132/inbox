@@ -16,7 +16,6 @@ struct ComposeView: View {
     @State private var to = ""
     @State private var cc = ""
     @State private var bcc = ""
-    @State private var showCopies = false
     @State private var subject = ""
     @State private var text = ""
     @State private var error: String?
@@ -91,14 +90,10 @@ struct ComposeView: View {
                 }
                 row("To") {
                     TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("To")
-                    Button(showCopies ? "Hide Cc, Bcc" : "Cc, Bcc") { showCopies.toggle() }
-                        .buttonStyle(.plain).font(size: 11.5).foregroundStyle(Palette.muted)
                 }
-                if showCopies {
-                    row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc") }
-                    row("Bcc") {
-                        TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Bcc")
-                    }
+                row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc") }
+                row("Bcc") {
+                    TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Bcc")
                 }
                 if !suggestions.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -403,7 +398,6 @@ struct ComposeView: View {
         to = m.to.map(Self.typed).joined(separator: ", ")
         cc = m.cc.map(Self.typed).joined(separator: ", ")
         bcc = m.bcc.map(Self.typed).joined(separator: ", ")
-        showCopies = !m.cc.isEmpty || !m.bcc.isEmpty
         subject = m.subject
         text = request.sign ? OutgoingMessage.signed(m.body, store.signature(request.account, email: sender.email)) : m.body
         // A reply starts at the top of the text; a new mail or a forward at To.

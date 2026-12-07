@@ -62,7 +62,7 @@ struct ContentView: View {
         .background(ArrowKeys(step: { delta in if !store.calendarOpen { Task { await store.step(delta) } } },
                               delete: {
                                   guard !store.calendarOpen else { return }
-                                  if store.picked.count > 1 { store.deletePicked() }
+                                  if store.multi { store.deletePicked() }
                                   else if let id = store.selectedMessage, let m = store.message(id) { store.requestDelete(m) }
                               }))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
@@ -210,14 +210,10 @@ struct ResizeGrip: View {
     var toggle: () -> Void
     @State private var start: Double?
     @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let lit = hovering || start != nil
-        Capsule(style: .continuous)
-            .fill(lit ? Palette.muted : .clear)
-            .frame(width: 4, height: lit ? 40 : 28)
-            .animation(Motion.quick(reduceMotion), value: lit)
+        // No pill: the pointer turning into ↔ over the gap is enough.
+        Color.clear
             .frame(width: Metrics.cardGap)
             .frame(maxHeight: .infinity)
             .padding(.top, Metrics.cardGap)
@@ -589,11 +585,15 @@ struct MessageList: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(store.filter.isEmpty ? store.placeTitle : "Search, every folder")
-                        .font(size: 13, weight: .semibold)
+                    Text(store.filter.isEmpty ? store.placeTitle : "Search")
+                        .font(size: 13, weight: .semibold).lineLimit(1)
                     Text("\(store.unreadCount) unread").font(size: 11).foregroundStyle(Palette.muted)
                 }
                 Spacer()
+                Button(store.selecting ? "Done" : "Select") { searching = false; store.selecting.toggle() }
+                    .buttonStyle(.plain).font(size: 12, weight: store.selecting ? .semibold : .regular)
+                    .foregroundStyle(store.selecting ? Palette.ink : Palette.muted)
+                    .help("Tick several mails with a click")
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(size: 11).foregroundStyle(Palette.muted)
                     TextField("Search", text: $store.filter).textFieldStyle(.plain).font(size: 12)
@@ -631,7 +631,7 @@ struct MessageList: View {
                     .accessibilityValue(store.query.unread || store.query.flagged ? "On" : "Off")
                 }
                 .padding(.horizontal, 10)
-                .frame(width: 170, height: 28)
+                .frame(width: 150, height: 28)
                 .background(Palette.wash, in: Capsule())
             }
             .padding(.horizontal, 16)
@@ -642,8 +642,8 @@ struct MessageList: View {
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(store.visibleMessages) { m in
-                            MessageRow(message: m, live: store.picked.count < 2 && store.selectedMessage == m.id,
-                                       picked: store.picked.count > 1 && store.picked.contains(m.id), code: store.code(for: m),
+                            MessageRow(message: m, live: !store.multi && store.selectedMessage == m.id,
+                                       picked: store.multi && store.picked.contains(m.id), ticking: store.selecting, code: store.code(for: m),
                                        // Inside one account every mail is from it: no letter needed.
                                        mark: store.selectedAccount == nil && store.accounts.count > 1 ? (store.account(m.accountID)?.provider.mark ?? "?") : "", selection: selection,
                                        account: store.selectedAccount == nil && store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
@@ -674,6 +674,7 @@ struct MessageList: View {
                     // The highlight glides from one mail to the next.
                     .animation(Motion.glide(listReduce), value: store.selectedMessage)
                     .firstClickCounts()
+                    .background(TracklessScroller.Install())
                 }
                 .onChange(of: store.selectedMessage) { _, id in
                     if let id { proxy.scrollTo(id) }
@@ -694,6 +695,8 @@ struct MessageRow: View {
     let live: Bool
     /// One of several chosen mails: shaded as the open one is.
     var picked = false
+    /// Select mode: a tick circle in front of every mail.
+    var ticking = false
     @Environment(\.colorScheme) private var scheme
     let code: String?
     let mark: String
@@ -704,6 +707,12 @@ struct MessageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
+            if ticking {
+                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                    .font(size: 16).foregroundStyle(picked ? Color.accentColor : Palette.muted)
+                    .padding(.top, 8)
+                    .accessibilityHidden(true)
+            }
             // Unread: a clear dot, the sender bold, the subject in ink.
             // Read: no dot, nothing bold, the subject quiet.
             Circle()
@@ -836,7 +845,7 @@ struct MessageView: View {
     }
 
     var body: some View {
-        if store.picked.count > 1 {
+        if store.multi {
             PickedPane()
         } else if let id = store.selectedMessage, let m = store.message(id) {
             ScrollView {
@@ -1121,21 +1130,24 @@ struct PickedPane: View {
         let read = all.allSatisfy(\.seen), flagged = all.allSatisfy(\.flagged)
         VStack(spacing: 16) {
             Image(systemName: "square.stack").font(size: 34).foregroundStyle(Palette.muted).accessibilityHidden(true)
-            Text(String(format: "%lld mails selected".ui, all.count)).font(size: 17, weight: .semibold)
+            Text(store.selecting && all.isEmpty ? "Select Mails".ui : String(format: "%lld mails selected".ui, all.count)).font(size: 17, weight: .semibold)
             HStack(spacing: 8) {
                 Button("Archive") { store.archivePicked() }
                     .keyboardShortcut("a", modifiers: [.command, .control])
+                    .disabled(all.isEmpty)
                 Button("Move to Trash") { store.deletePicked() }
                     .keyboardShortcut(.delete, modifiers: .command)
                     .tint(.red)
+                    .disabled(all.isEmpty)
                 Button(flagged ? "Unflag" : "Flag") { store.setPickedFlag(!flagged) }
                 Button(read ? "Mark as Unread" : "Mark as Read") { store.setPickedSeen(!read) }
             }
+            .disabled(all.isEmpty)
             .buttonStyle(.bordered).controlSize(.large)
-            Button("Deselect") { store.picked = [] }
+            Button(store.selecting ? "Done" : "Deselect") { store.selecting = false; store.picked = [] }
                 .keyboardShortcut(.escape, modifiers: [])
                 .buttonStyle(.plain).foregroundStyle(Palette.muted)
-            Text("⌘-click adds or removes a mail, ⇧-click selects a range.")
+            Text(store.selecting ? "Click mails to tick them, ⌘A ticks all." : "⌘-click adds or removes a mail, ⇧-click selects a range.")
                 .font(size: 11.5).foregroundStyle(Palette.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1148,7 +1160,7 @@ struct MessageActions: View {
     let message: MessageSummary
 
     var body: some View {
-        if store.picked.count > 1, store.picked.contains(message.id) {
+        if store.multi, store.picked.count > 1, store.picked.contains(message.id) {
             let n = store.picked.count
             Button(String(format: "Archive %lld Mails".ui, n)) { store.archivePicked() }
             Button(String(format: "Move %lld Mails to Trash".ui, n)) { store.deletePicked() }
@@ -1494,5 +1506,27 @@ struct PhishingCard: View {
         .background(Palette.unsafe.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.unsafe.opacity(0.25)))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The list's scroller without its track: only the thumb, also while hovered.
+final class TracklessScroller: NSScroller {
+    override class var isCompatibleWithOverlayScrollers: Bool { true }
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+
+    /// Put inside a ScrollView's content: swaps that scroll view's vertical scroller.
+    struct Install: NSViewRepresentable {
+        func makeNSView(context: Context) -> Probe { Probe() }
+        func updateNSView(_ view: Probe, context: Context) {}
+    }
+
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let scroll = enclosingScrollView, !(scroll.verticalScroller is TracklessScroller) else { return }
+            let scroller = TracklessScroller()
+            scroller.scrollerStyle = scroll.scrollerStyle
+            scroll.verticalScroller = scroller
+        }
     }
 }

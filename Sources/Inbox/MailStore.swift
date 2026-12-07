@@ -1576,12 +1576,21 @@ final class MailStore {
     /// Mails chosen with ⌘-click or ⇧-click, as in Mail; the reader then acts on all of them.
     var picked: Set<String> = []
     private var pickAnchor: String?
+    /// Select mode, as on the iPhone: a plain click ticks a mail instead of opening it.
+    var selecting = false { didSet { if !selecting { picked = [] } } }
+    /// The reader shows what to do with the chosen mails rather than one mail.
+    var multi: Bool { selecting || picked.count > 1 }
 
     var pickedMessages: [MessageSummary] { visibleMessages.filter { picked.contains($0.id) } }
 
     /// A click on a mail in the list: ⌘ adds or removes it, ⇧ takes the range from the last one,
     /// a plain click opens just it.
     func click(_ id: String, command: Bool, shift: Bool) async {
+        if selecting, !shift {
+            if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+            pickAnchor = id
+            return
+        }
         if command {
             if picked.isEmpty, let open = selectedMessage { picked = [open] }
             if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
@@ -1607,13 +1616,13 @@ final class MailStore {
     /// ⌘A: every mail in the list or the search results.
     func pickAll() {
         let all = visibleMessages.map(\.id)
-        guard all.count > 1 else { return }
+        guard all.count > 1 || selecting else { return }
         picked = Set(all)
         pickAnchor = nil
     }
 
-    func archivePicked() { let all = pickedMessages; picked = []; for m in all { archive(m) } }
-    func deletePicked() { let all = pickedMessages; picked = []; for m in all { delete(m) } }
+    func archivePicked() { let all = pickedMessages; picked = []; selecting = false; for m in all { archive(m) } }
+    func deletePicked() { let all = pickedMessages; picked = []; selecting = false; for m in all { delete(m) } }
     func setPickedSeen(_ seen: Bool) { for m in pickedMessages where m.seen != seen { toggleSeen(m) } }
     func setPickedFlag(_ on: Bool) { for m in pickedMessages where m.flagged != on { toggleFlag(m) } }
 

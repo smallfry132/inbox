@@ -1038,3 +1038,6 @@
 "⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-щелчок добавляет или убирает письмо, ⇧-щелчок выбирает диапазон.";
 "Include Trash" = "Включая корзину";
 "Select All (%lld)" = "Выбрать все (%lld)";
+"Select Mails" = "Выберите письма";
+"Click mails to tick them, ⌘A ticks all." = "Щёлкните письма, чтобы отметить их, ⌘A отмечает все.";
+"Tick several mails with a click" = "Отмечать несколько писем щелчком";

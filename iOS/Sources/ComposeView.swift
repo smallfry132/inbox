@@ -10,9 +10,9 @@ struct ComposeView: View {
     @State private var account = ""
     @State private var to = ""
     @State private var cc = ""
+    @State private var bcc = ""
     @State private var subject = ""
     @State private var text = ""
-    @State private var showCc = false
     /// A reply's cursor at the very start, above the quote.
     @State private var selection: TextSelection?
     @State private var error: String?
@@ -22,7 +22,7 @@ struct ComposeView: View {
     @State private var choosingTime = false
     @State private var later = Date().addingTimeInterval(3600)
     @FocusState private var field: Field?
-    enum Field { case to, cc, subject, body }
+    enum Field { case to, cc, bcc, subject, body }
 
     var body: some View {
         NavigationStack {
@@ -34,7 +34,8 @@ struct ComposeView: View {
                         }
                     }
                     row("To".ui, $to, .to)
-                    if showCc || !cc.isEmpty { row("Cc".ui, $cc, .cc) }
+                    row("Cc".ui, $cc, .cc)
+                    row("Bcc".ui, $bcc, .bcc)
                     TextField("Subject".ui, text: $subject).focused($field, equals: .subject)
                 }
                 if let files = start.message.attachments, !files.isEmpty {
@@ -109,9 +110,6 @@ struct ComposeView: View {
                 .textContentType(.emailAddress).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($field, equals: which)
-            if which == .to, !showCc, cc.isEmpty {
-                Button("Cc") { showCc = true; field = .cc }.font(.footnote).buttonStyle(.borderless)
-            }
         }
     }
 
@@ -120,6 +118,7 @@ struct ComposeView: View {
         account = start.account
         to = m.to.map(Self.typed).joined(separator: ", ")
         cc = m.cc.map(Self.typed).joined(separator: ", ")
+        bcc = m.bcc.map(Self.typed).joined(separator: ", ")
         subject = m.subject
         text = start.sign ? OutgoingMessage.signed(m.body, store.signature(start.account)) : m.body
         selection = TextSelection(insertionPoint: text.startIndex)
@@ -142,6 +141,7 @@ struct ComposeView: View {
         message.from = store.me(from)
         message.to = AddressList.parse(to)
         message.cc = AddressList.parse(cc)
+        message.bcc = AddressList.parse(bcc)
         message.subject = subject
         message.body = text
         return message
