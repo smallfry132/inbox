@@ -373,6 +373,8 @@ struct MailWeb: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         view.isOpaque = false
+        // Mail sits on white (MailHTML): its dark-mode CSS would paint white text on it, as on the Mac.
+        view.overrideUserInterfaceStyle = .light
         view.scrollView.isScrollEnabled = false
         return view
     }
