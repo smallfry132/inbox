@@ -90,7 +90,7 @@ struct AddEventSheet: View {
     /// The written zone, then your other zones; never your own twice.
     private var zoneRows: [TimeZone] {
         var out: [TimeZone] = []
-        for z in [proposal.zone].compactMap({ $0 }) + calendar.zones.compactMap(TimeZone.init(identifier:))
+        for z in [proposal.zone].compactMap({ $0 }) + calendar.zones.compactMap(Zones.zone)
         where z.secondsFromGMT(for: start) != TimeZone.current.secondsFromGMT(for: start) && !out.contains(where: { $0.identifier == z.identifier }) {
             out.append(z)
         }

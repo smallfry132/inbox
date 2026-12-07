@@ -59,6 +59,12 @@ struct CalendarTab: View {
             }
             // New Event from the bar at the root.
             .onChange(of: store.addingEvent) { _, now in if now { adding = true; store.addingEvent = false } }
+            // `-month`, `-names`: the month, with event names, for screenshots.
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-month") { month = true }
+                if args.contains("-names") { UserDefaults.standard.set(100.0, forKey: "monthRowHeight") }
+            }
             .sheet(isPresented: $adding) {
                 AddEventSheet(proposal: .init(title: "", start: cal.date(bySettingHour: 10, minute: 0, second: 0, of: day)!, allDay: false, zone: nil, sender: nil))
             }
@@ -73,7 +79,7 @@ struct CalendarTab: View {
         let today = Date()
         let showsToday = cal.isDate(day, equalTo: today, toGranularity: month ? .month : .weekOfYear)
         return HStack(alignment: .firstTextBaseline) {
-            Button { withAnimation(.snappy) { month.toggle() } } label: {
+            Button { withAnimation(CalendarStrip.fold) { month.toggle() } } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(day.formatted(.dateTime.month(.wide))).font(.system(size: 34, weight: .bold))
                     if !cal.isDate(day, equalTo: today, toGranularity: .year) {
@@ -203,7 +209,15 @@ struct CalendarStrip: View {
     @Environment(PhoneCalendar.self) private var calendar
     @Binding var day: Date
     @Binding var month: Bool
+    /// The month's row height: pinch it open for the events' names, closed for dots, as in
+    /// Calendar; remembered. 48 shows dots, from 70 the names, as many as fit.
+    @AppStorage("monthRowHeight") private var rowHeight = 48.0
+    @State private var pinch: Double?
     private var cal: Calendar { Calendar.current }
+    private var height: Double { pinch ?? rowHeight }
+    private var names: Bool { month && height >= 70 }
+    /// Opening and closing the month: a soft spring, the weeks growing out of yours.
+    static let fold = Animation.spring(duration: 0.45, bounce: 0.12)
 
     var body: some View {
         let range = cal.dateInterval(of: .month, for: day)!
@@ -212,7 +226,8 @@ struct CalendarStrip: View {
         let weeks = stride(from: 0, through: cal.dateComponents([.weekOfYear], from: first, to: last).weekOfYear ?? 0, by: 1)
             .map { cal.date(byAdding: .weekOfYear, value: $0, to: first)! }
         let current = cal.dateInterval(of: .weekOfYear, for: day)!.start
-        let busy = calendar.days(with: calendar.events(from: first, to: cal.date(byAdding: .day, value: 7, to: last)!))
+        let shown = calendar.events(from: first, to: cal.date(byAdding: .day, value: 7, to: last)!)
+        let busy = calendar.days(with: shown)
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
         VStack(spacing: month ? 2 : 0) {
             if month {
@@ -226,20 +241,41 @@ struct CalendarStrip: View {
             }
             ForEach(weeks, id: \.self) { w in
                 if month || cal.isDate(w, inSameDayAs: current) {
+                    // Weeks above yours grow up out of it, weeks below grow down.
+                    let above = w < current
                     HStack(spacing: month ? 0 : 6) {
                         ForEach(0..<7, id: \.self) { i in
                             let d = cal.date(byAdding: .day, value: i, to: w)!
-                            cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
+                            if names {
+                                namedCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },
+                                          inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
+                            } else {
+                                cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
+                            }
                         }
                     }
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -6)), removal: .opacity))
+                    .overlay(alignment: .top) { if names { Rectangle().fill(Ink.hairline).frame(height: 1) } }
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: above ? .bottom : .top))
+                            .combined(with: .offset(y: above ? 14 : -14)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95, anchor: above ? .bottom : .top))))
                 }
             }
+        }
+        // Pinch the month: open for names, closed for dots.
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { g in if month { pinch = min(140, max(48, rowHeight * g.magnification)) } }
+            .onEnded { _ in
+                guard let p = pinch else { return }
+                withAnimation(.snappy) { rowHeight = p < 60 ? 48 : max(70, p); pinch = nil }
+            })
+        .accessibilityAction(named: names ? "Show dots".ui : "Show event names".ui) {
+            withAnimation(.snappy) { rowHeight = names ? 48 : 100 }
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 20).onEnded { g in
             let dx = g.translation.width, dy = g.translation.height
-            withAnimation(.snappy) {
+            withAnimation(abs(dy) > abs(dx) ? Self.fold : .snappy) {
                 if abs(dy) > abs(dx) {
                     if dy > 30 { month = true } else if dy < -30 { month = false }
                 } else {
@@ -253,7 +289,40 @@ struct CalendarStrip: View {
         .accessibilityAction(named: month ? "Previous month".ui : "Previous week".ui) {
             day = cal.date(byAdding: month ? .month : .weekOfYear, value: -1, to: day)!
         }
-        .accessibilityAction(named: month ? "Show the week".ui : "Show the month".ui) { withAnimation(.snappy) { month.toggle() } }
+        .accessibilityAction(named: month ? "Show the week".ui : "Show the month".ui) { withAnimation(Self.fold) { month.toggle() } }
+    }
+
+    /// A day of the opened month: its number, then its events' names in their calendar's colour,
+    /// as many as the row holds, and how many more.
+    private func namedCell(_ d: Date, events: [PhoneCalendar.Event], inMonth: Bool) -> some View {
+        let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
+        let fit = max(1, Int((height - 30) / 15))
+        let shown = events.count > fit ? fit - 1 : fit
+        return Button { withAnimation(.snappy) { day = d } } label: {
+            VStack(spacing: 2) {
+                Text(d.formatted(.dateTime.day())).font(.system(size: 14, weight: on || today ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : inMonth ? Ink.ink : Ink.muted)
+                    .frame(width: 26, height: 26)
+                    .background(on ? Ink.ink : .clear, in: Circle())
+                ForEach(events.prefix(shown)) { e in
+                    Text(e.title).font(.system(size: 9.5, weight: .medium)).lineLimit(1)
+                        .foregroundStyle(Ink.ink)
+                        .padding(.horizontal, 3).frame(maxWidth: .infinity, alignment: .leading).frame(height: 13)
+                        .background(Color(e.color).opacity(0.3), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                }
+                if events.count > shown {
+                    Text("+\(events.count - shown)").font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 1).padding(.top, 3)
+            .frame(maxWidth: .infinity).frame(height: height, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(d.formatted(date: .complete, time: .omitted))
+        .accessibilityValue(events.map(\.title).joined(separator: ", "))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func cell(_ d: Date, busy: Bool, inMonth: Bool) -> some View {
@@ -289,22 +358,22 @@ struct ZoneChips: View {
         TimelineView(.everyMinute) { context in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(.current, at: context.date, mine: true)
-                    ForEach(calendar.zones, id: \.self) { id in
-                        if let z = TimeZone(identifier: id) { chip(z, at: context.date, mine: false) }
+                    chip(.current, name: Zones.city(.current), at: context.date, mine: true)
+                    ForEach(calendar.zones, id: \.self) { entry in
+                        if let z = Zones.zone(entry) { chip(z, name: Zones.name(entry), at: context.date, mine: false) }
                     }
                 }
             }
         }
     }
 
-    private func chip(_ zone: TimeZone, at date: Date, mine: Bool) -> some View {
-        Text("\(Zones.city(zone)) \(Zones.time(date, in: zone))")
+    private func chip(_ zone: TimeZone, name: String, at date: Date, mine: Bool) -> some View {
+        Text("\(name) \(Zones.time(date, in: zone))")
             .font(.system(size: 13, weight: .semibold).monospacedDigit())
             .padding(.horizontal, 12).frame(height: 28)
             .foregroundStyle(mine ? Ink.onInk : Ink.ink)
             .background(mine ? Ink.ink : Ink.chip, in: Capsule())
-            .accessibilityLabel("\(Zones.city(zone)) \(Zones.time(date, in: zone))")
+            .accessibilityLabel("\(name) \(Zones.time(date, in: zone))")
     }
 }
 
@@ -324,10 +393,23 @@ enum Zones {
         return h < 7 || h >= 22
     }
     /// "Tokyo 15:00 · New York 01:00 · night"
-    static func others(_ date: Date, _ ids: [String]) -> String {
-        ids.compactMap(TimeZone.init(identifier:)).filter { $0.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) }
-            .map { "\(city($0)) \(time(date, in: $0))" + (night(date, in: $0) ? " · " + "night".ui : "") }
+    static func others(_ date: Date, _ entries: [String]) -> String {
+        entries.compactMap { e in zone(e).map { (name(e), $0) } }.filter { $0.1.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) }
+            .map { "\($0.0) \(time(date, in: $0.1))" + (night(date, in: $0.1) ? " · " + "night".ui : "") }
             .joined(separator: " · ")
+    }
+
+    /// A shown zone: its identifier, with the city picked for it after a # ("Europe/Berlin#Hamburg").
+    static func entry(_ zone: String, name: String) -> String {
+        zone + "#" + name.replacingOccurrences(of: ",", with: " ").replacingOccurrences(of: "#", with: " ")
+    }
+    static func zone(_ entry: String) -> TimeZone? {
+        TimeZone(identifier: String(entry.split(separator: "#", maxSplits: 1).first ?? ""))
+    }
+    /// The city picked (Hamburg), else the zone's own (Berlin).
+    static func name(_ entry: String) -> String {
+        let parts = entry.split(separator: "#", maxSplits: 1)
+        return parts.count > 1 ? String(parts[1]) : zone(entry).map(city) ?? entry
     }
 }
 
@@ -386,10 +468,10 @@ struct EventDetail: View {
                 if !event.allDay {
                     card {
                         row(Zones.city(.current), Zones.time(event.start, in: .current), bold: true)
-                        ForEach(calendar.zones, id: \.self) { id in
-                            if let z = TimeZone(identifier: id) {
+                        ForEach(calendar.zones, id: \.self) { entry in
+                            if let z = Zones.zone(entry) {
                                 Divider().overlay(Ink.hairline)
-                                row(Zones.city(z), Zones.time(event.start, in: z) + (Zones.night(event.start, in: z) ? " · " + "night".ui : ""))
+                                row(Zones.name(entry), Zones.time(event.start, in: z) + (Zones.night(event.start, in: z) ? " · " + "night".ui : ""))
                             }
                         }
                     }
@@ -538,49 +620,80 @@ struct CalendarsView: View {
     }
 }
 
-/// Your other time zones: shown on the chips, the cards and the events.
+/// Your other time zones: shown on the chips, the cards and the events. Swipe to delete (red);
+/// Edit shows the handles to reorder, as in Clock. Found by airport code, city, country or zone.
 struct ZonesView: View {
     @Environment(PhoneCalendar.self) private var calendar
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var editing = false
+    /// The airports' cities (iOS/Airports.tsv), read the first time a search needs them.
+    private static let airports: [Airport] = Bundle.main.url(forResource: "Airports", withExtension: "tsv")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map(Airport.parse) ?? []
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     Text("\(Zones.city(.current)) · \("this iPhone".ui)").foregroundStyle(Ink.muted)
-                    ForEach(calendar.zones, id: \.self) { id in
-                        let city = TimeZone(identifier: id).map(Zones.city) ?? id
-                        HStack {
-                            Text(city)
-                            Spacer()
-                            Button(role: .destructive) { withAnimation { calendar.zones.removeAll { $0 == id } } } label: {
-                                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(.white, .red)
+                    ForEach(calendar.zones, id: \.self) { entry in
+                        Text(Zones.name(entry))
+                            // While reordering, only the handles: no minus beside them.
+                            .deleteDisabled(editing)
+                    }
+                    .onDelete { calendar.zones.remove(atOffsets: $0) }
+                    .onMove { calendar.zones.move(fromOffsets: $0, toOffset: $1) }
+                } header: { Text("Shown".ui) }
+                if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    let cities = Airport.search(query, in: Self.airports)
+                    if !cities.isEmpty {
+                        Section("Cities".ui) {
+                            ForEach(cities, id: \.code) { a in
+                                Button { add(Zones.entry(a.zone, name: a.city)) } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(a.city).foregroundStyle(Ink.ink)
+                                        Text([a.code, Locale.current.localizedString(forRegionCode: a.country) ?? a.country,
+                                              TimeZone(identifier: a.zone).map { Zones.time(Date(), in: $0) } ?? ""]
+                                                .filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.footnote).foregroundStyle(Ink.muted)
+                                    }
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(String(format: "Remove %@".ui, city))
                         }
                     }
-                } header: { Text("Shown".ui) }
-                if !query.isEmpty {
-                    Section("Add".ui) {
-                        ForEach(matches, id: \.self) { id in
-                            Button { calendar.zones.append(id); query = "" } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(Zones.city(TimeZone(identifier: id)!)).foregroundStyle(Ink.ink)
-                                    Text([ZoneCountries.country[id].flatMap { Locale.current.localizedString(forRegionCode: $0) }, id].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.footnote).foregroundStyle(Ink.muted)
+                    let zones = matches
+                    if !zones.isEmpty {
+                        Section("Time zones".ui) {
+                            ForEach(zones, id: \.self) { id in
+                                Button { add(id) } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(Zones.city(TimeZone(identifier: id)!)).foregroundStyle(Ink.ink)
+                                        Text([ZoneCountries.country[id].flatMap { Locale.current.localizedString(forRegionCode: $0) }, id].compactMap { $0 }.joined(separator: " · "))
+                                            .font(.footnote).foregroundStyle(Ink.muted)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Add a city or zone".ui)
+            .environment(\.editMode, .constant(editing ? .active : .inactive))
+            .searchable(text: $query, prompt: "City, airport or zone".ui)
             .navigationTitle("Time zones".ui)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(editing ? "Done".ui : "Edit".ui) { withAnimation { editing.toggle() } }.disabled(calendar.zones.count < 2 && !editing)
+                }
+                // One Done at a time: while reordering it ends that, not the sheet.
+                if !editing { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
+            }
         }
+    }
+
+    private func add(_ entry: String) {
+        if !calendar.zones.contains(entry) { calendar.zones.append(entry) }
+        query = ""
     }
 
     private var matches: [String] {

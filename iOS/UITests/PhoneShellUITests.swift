@@ -136,6 +136,88 @@ final class PhoneShellUITests: XCTestCase {
         field.tap()
         field.typeText("Dinner")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Dinner at Priya")).firstMatch.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Standup"].exists, "search should leave only matching events")
+        field.typeText("zzzz")
+        XCTAssertTrue(app.staticTexts["No events found."].firstMatch.waitForExistence(timeout: 3), "a search without matches should say so")
+    }
+
+    /// Time zones: Edit shows handles that reorder; swipe deletes; airports find cities.
+    func testTimeZonesReorderSwipeAndAirports() {
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
+        let tokyo = app.staticTexts["Tokyo"].firstMatch, york = app.staticTexts["New York"].firstMatch
+        XCTAssertTrue(tokyo.waitForExistence(timeout: 5) && york.exists)
+        let yorkFirst = york.frame.minY < tokyo.frame.minY
+        app.buttons["Edit"].firstMatch.tap()
+        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reorder")).element(boundBy: 1)
+        XCTAssertTrue(handle.waitForExistence(timeout: 3), "no reorder handles")
+        let top = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reorder")).element(boundBy: 0)
+        handle.press(forDuration: 0.6, thenDragTo: top)
+        let swapped = NSPredicate { _, _ in (york.frame.minY < tokyo.frame.minY) != yorkFirst }
+        wait(for: [expectation(for: swapped, evaluatedWith: nil)], timeout: 3)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 3))
+
+        york.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3), "no Delete on swipe")
+        delete.tap()
+        XCTAssertTrue(york.waitForNonExistence(timeout: 3), "the zone wasn't deleted")
+
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText("HAM")
+        let hamburg = app.staticTexts["Hamburg"].firstMatch
+        XCTAssertTrue(hamburg.waitForExistence(timeout: 3), "HAM found no Hamburg")
+        hamburg.tap()
+        XCTAssertTrue(app.staticTexts["Hamburg"].firstMatch.waitForExistence(timeout: 3), "Hamburg wasn't added")
+    }
+
+    /// A deleted mail waits in the Trash: it can be restored, and the Trash emptied.
+    func testTrashRestoreAndEmpty() {
+        let rows = app.staticTexts["Invitation: Design review"].firstMatch
+        XCTAssertTrue(rows.waitForExistence(timeout: 5))
+        rows.tap()
+        let toTrash = app.buttons["Move to Trash"].firstMatch
+        XCTAssertTrue(toTrash.waitForExistence(timeout: 5))
+        toTrash.tap()
+        XCTAssertTrue(rows.waitForNonExistence(timeout: 3))
+
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons["Folders"].firstMatch.tap()
+        // The iCloud account's Trash: the first one listed.
+        let trash = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Trash")).element(boundBy: 0)
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap()
+        let gone = app.staticTexts["Invitation: Design review"].firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 5), "the deleted mail isn't in the Trash")
+        gone.swipeRight()
+        // A full swipe restores at once; a shorter one shows the button.
+        let restore = app.buttons["Restore"].firstMatch
+        if restore.waitForExistence(timeout: 1) { restore.tap() }
+        // Restored, it's in the inbox behind this sheet again: the Trash itself is empty now.
+        XCTAssertTrue(app.staticTexts["Nothing here"].firstMatch.waitForExistence(timeout: 3), "Restore didn't take it out of the Trash")
+        XCTAssertFalse(app.buttons["Empty Trash"].firstMatch.isEnabled, "an empty Trash can't be emptied")
+    }
+
+    /// Empty Trash asks first, then the Trash is empty.
+    func testEmptyTrash() {
+        let row = app.staticTexts["Invitation: Design review"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let toTrash = app.buttons["Move to Trash"].firstMatch
+        XCTAssertTrue(toTrash.waitForExistence(timeout: 5))
+        toTrash.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons["Folders"].firstMatch.tap()
+        let trash = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Trash")).element(boundBy: 0)
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap()
+        XCTAssertTrue(app.staticTexts["Invitation: Design review"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons["Empty Trash"].firstMatch.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Empty Trash")).allElementsBoundByIndex.last!
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "no confirmation")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Nothing here"].firstMatch.waitForExistence(timeout: 3), "the Trash wasn't emptied")
     }
 }

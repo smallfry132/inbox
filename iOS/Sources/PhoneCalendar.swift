@@ -49,8 +49,10 @@ final class PhoneCalendar {
     }
 
     /// Other time zones shown next to yours (i7's chips), as identifiers.
-    var zones: [String] = (UserDefaults.standard.string(forKey: "calendarZones") ?? "Asia/Tokyo,America/New_York").split(separator: ",").map(String.init) {
-        didSet { UserDefaults.standard.set(zones.joined(separator: ","), forKey: "calendarZones") }
+    /// The demo always starts with Tokyo and New York and keeps no changes.
+    var zones: [String] = (ProcessInfo.processInfo.arguments.contains("-demo") ? nil : UserDefaults.standard.string(forKey: "calendarZones"))
+        .map { $0.split(separator: ",").map(String.init) } ?? ["Asia/Tokyo", "America/New_York"] {
+        didSet { if !demo { UserDefaults.standard.set(zones.joined(separator: ","), forKey: "calendarZones") } }
     }
 
     init() {

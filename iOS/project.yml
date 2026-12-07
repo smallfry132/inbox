@@ -21,6 +21,9 @@ targets:
         buildPhase: resources
         includes: ["*.lproj/**"]
       - path: Assets.xcassets
+      # Cities by airport for time zones (from github.com/mwgg/Airports, MIT).
+      - path: Airports.tsv
+        buildPhase: resources
       # The Mac's Icon Composer icon, and two to pick from in Settings [i5].
       - path: ../Icon/Inbox.icon
         buildPhase: resources

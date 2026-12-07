@@ -1020,3 +1020,14 @@
 "Star" = "Markieren";
 "Remove star" = "Markierung entfernen";
 "starred" = "markiert";
+"Cities" = "Städte";
+"City, airport or zone" = "Stadt, Flughafen oder Zone";
+"Move up" = "Nach oben";
+"Move down" = "Nach unten";
+"Show dots" = "Punkte zeigen";
+"Show event names" = "Terminnamen zeigen";
+"Restore" = "Wiederherstellen";
+"Move to Inbox" = "In den Posteingang";
+"Empty Trash" = "Papierkorb leeren";
+"Delete %lld mails for good?" = "%lld E-Mails endgültig löschen?";
+"They can't be brought back." = "Sie lassen sich nicht wiederherstellen.";

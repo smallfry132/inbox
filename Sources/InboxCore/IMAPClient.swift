@@ -309,6 +309,12 @@ public actor IMAPClient {
         try await command(try await can("UIDPLUS") ? "UID EXPUNGE \(uid)" : "EXPUNGE")
     }
 
+    /// Everything in the selected mailbox gone for good: Empty Trash.
+    public func deleteAll() async throws {
+        try await command("UID STORE 1:* +FLAGS.SILENT (\\Deleted)")
+        try await command("EXPUNGE")
+    }
+
     public func setFlagged(uid: UInt32, _ on: Bool) async throws {
         try await command("UID STORE \(uid) \(on ? "+" : "-")FLAGS.SILENT (\\Flagged)")
     }

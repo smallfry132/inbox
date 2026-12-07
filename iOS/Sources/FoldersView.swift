@@ -60,6 +60,7 @@ struct FolderView: View {
     @State private var mail: [MessageSummary] = []
     @State private var loading = true
     @State private var error: String?
+    @State private var emptying = false
 
     var body: some View {
         List {
@@ -72,6 +73,24 @@ struct FolderView: View {
                 }
                 .navigationLinkIndicatorVisibility(.hidden)
                 .listRowSeparatorTint(Ink.hairline)
+                // Swipe right: back to the inbox (from the Trash, the Archive, anywhere).
+                .swipeActions(edge: .leading, allowsFullSwipe: folder.role != .inbox) {
+                    if folder.role != .inbox {
+                        Button { restore(m) } label: {
+                            Label(folder.role == .trash ? "Restore".ui : "Move to Inbox".ui, systemImage: "arrow.uturn.backward")
+                        }
+                        .tint(Ink.ink)
+                    }
+                }
+                // Swipe left in the Trash: gone for good, red.
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    if folder.role == .trash {
+                        Button(role: .destructive) { store.delete(m); mail.removeAll { $0.id == m.id } } label: {
+                            Label("Delete".ui, systemImage: "trash")
+                        }
+                        .tint(.red)
+                    }
+                }
             }
         }
         .listStyle(.plain)
@@ -80,9 +99,35 @@ struct FolderView: View {
             else if mail.isEmpty, error == nil { ContentUnavailableView("Nothing here".ui, systemImage: FoldersView.icon(folder.role)) }
         }
         .navigationTitle(folder.role?.title.ui ?? folder.display)
+        .toolbar {
+            if folder.role == .trash {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Empty Trash".ui, role: .destructive) { emptying = true }.tint(.red).disabled(mail.isEmpty)
+                }
+            }
+        }
+        .confirmationDialog(String(format: "Delete %lld mails for good?".ui, mail.count), isPresented: $emptying, titleVisibility: .visible) {
+            Button("Empty Trash".ui, role: .destructive) {
+                Task {
+                    do { try await store.empty(folder); mail = [] } catch { self.error = error.localizedDescription }
+                }
+            }
+        } message: {
+            Text("They can't be brought back.".ui)
+        }
         .refreshable { await load() }
         // Back from a mail (archived, deleted, read): the folder as it is now.
         .task { await load() }
+    }
+
+    private func restore(_ m: MessageSummary) {
+        withAnimation { mail.removeAll { $0.id == m.id } }
+        Task {
+            do { try await store.restore(m) } catch {
+                self.error = error.localizedDescription
+                await load()
+            }
+        }
     }
 
     private func load() async {

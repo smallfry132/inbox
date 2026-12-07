@@ -550,8 +550,49 @@ final class PhoneStore {
     }
 
     /// A folder's newest 100, fetched now. In the demo, the made-up mail of that kind.
+    /// Demo only: mail deleted this session.
+    private var demoTrash: [MessageSummary] = []
+
+    /// Back to the inbox from the Trash, the Archive or any folder.
+    func restore(_ m: MessageSummary) async throws {
+        if demo {
+            demoTrash.removeAll { $0.id == m.id }
+            var back = m
+            back.mailbox = "INBOX"
+            messages.append(back)
+            messages.sort { $0.date > $1.date }
+            return
+        }
+        try await onServer(m) { try await $0.move(uid: m.uid, to: "INBOX") }
+        if let account = account(m.accountID) { await refresh(account) }
+    }
+
+    /// A folder emptied for good (the Trash): what's in it can't come back.
+    func empty(_ folder: Folder) async throws {
+        if demo { demoTrash.removeAll { $0.accountID == folder.account }; return }
+        guard let account = account(folder.account), let password = Keychain.password(for: account.id) else {
+            throw IMAPError.badInput("The account or its password is gone.")
+        }
+        let client = account.client()
+        do {
+            try await client.connect()
+            try await client.login(user: account.username, password: password)
+            if try await client.select(folder.name) > 0 { try await client.deleteAll() }
+            await client.logout()
+        } catch {
+            await client.close()
+            throw error
+        }
+    }
+
     func folderMail(_ folder: Folder) async throws -> [MessageSummary] {
-        if demo { return folder.role == .inbox ? messages.filter { $0.accountID == folder.account } : [] }
+        if demo {
+            switch folder.role {
+            case .inbox: return messages.filter { $0.accountID == folder.account }
+            case .trash: return demoTrash.filter { $0.accountID == folder.account }.sorted { $0.date > $1.date }
+            default: return []
+            }
+        }
         guard let account = account(folder.account), let password = Keychain.password(for: account.id) else {
             throw IMAPError.badInput("The account or its password is gone.")
         }
@@ -579,6 +620,12 @@ final class PhoneStore {
 
     /// To the Trash; from the Trash, or without one, gone for good.
     func delete(_ m: MessageSummary) {
+        // The demo keeps what's deleted, so its Trash can be emptied and mail restored.
+        if demo, let trash = folder(.trash, of: m.accountID)?.name, trash != m.mailbox {
+            var gone = m
+            gone.mailbox = trash
+            demoTrash.append(gone)
+        }
         if let trash = folder(.trash, of: m.accountID)?.name, trash != m.mailbox {
             takeOut(m, "Moved to the Trash".ui) { try await $0.move(uid: m.uid, to: trash) }
         } else {
@@ -875,6 +922,11 @@ final class PhoneStore {
     /// Two made-up accounts and a morning's mail, a code among it: what the screenshots show.
     private func loadDemo() {
         accounts = [Account(email: "you@icloud.com", provider: .icloud), Account(email: "you@gmail.com", provider: .gmail)]
+        folders = accounts.flatMap { a in
+            [Folder(account: a.id, name: "INBOX", delimiter: "/", attributes: []),
+             Folder(account: a.id, name: "Archive", delimiter: "/", attributes: ["\\Archive"]),
+             Folder(account: a.id, name: "Trash", delimiter: "/", attributes: ["\\Trash"])]
+        }
         let now = Date()
         func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
                   mailbox: String = "INBOX", id: String = "", replyTo: String? = nil, html: String? = nil, calendar: String? = nil) {

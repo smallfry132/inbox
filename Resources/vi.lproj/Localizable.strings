@@ -1020,3 +1020,14 @@
 "Star" = "Gắn sao";
 "Remove star" = "Bỏ sao";
 "starred" = "đã gắn sao";
+"Cities" = "Thành phố";
+"City, airport or zone" = "Thành phố, sân bay hoặc múi giờ";
+"Move up" = "Lên trên";
+"Move down" = "Xuống dưới";
+"Show dots" = "Hiện dấu chấm";
+"Show event names" = "Hiện tên sự kiện";
+"Restore" = "Khôi phục";
+"Move to Inbox" = "Chuyển vào Hộp thư đến";
+"Empty Trash" = "Dọn sạch Thùng rác";
+"Delete %lld mails for good?" = "Xoá vĩnh viễn %lld thư?";
+"They can't be brought back." = "Không thể khôi phục lại.";

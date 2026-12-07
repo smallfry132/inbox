@@ -61,6 +61,17 @@ import Testing
         #expect(server.written == ["A1 CAPABILITY", #"A2 UID COPY 7 "Trash""#, #"A3 UID STORE 7 +FLAGS.SILENT (\Deleted)"#, "A4 UID EXPUNGE 7"])
     }
 
+    @Test func emptiesTheSelectedMailbox() async throws {
+        let server = FakeServer { line in
+            if let tag = line.split(separator: " ").first { return ["\(tag) OK"] }
+            return []
+        }
+        let client = IMAPClient(host: "t", port: 0)
+        try await client.start(server)
+        try await client.deleteAll()
+        #expect(server.written == [#"A1 UID STORE 1:* +FLAGS.SILENT (\Deleted)"#, "A2 EXPUNGE"])
+    }
+
     @Test func flags() async throws {
         let server = FakeServer { line in line.hasPrefix("A1") ? ["A1 OK"] : line.hasPrefix("A2") ? ["A2 OK"] : [] }
         let client = IMAPClient(host: "t", port: 0)

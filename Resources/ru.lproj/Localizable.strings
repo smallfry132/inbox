@@ -1020,3 +1020,14 @@
 "Star" = "Отметить";
 "Remove star" = "Снять отметку";
 "starred" = "отмечено";
+"Cities" = "Города";
+"City, airport or zone" = "Город, аэропорт или пояс";
+"Move up" = "Выше";
+"Move down" = "Ниже";
+"Show dots" = "Показать точки";
+"Show event names" = "Показать названия событий";
+"Restore" = "Восстановить";
+"Move to Inbox" = "Во входящие";
+"Empty Trash" = "Очистить корзину";
+"Delete %lld mails for good?" = "Удалить %lld писем навсегда?";
+"They can't be brought back." = "Их нельзя будет вернуть.";
