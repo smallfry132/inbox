@@ -1031,3 +1031,8 @@
 "Empty Trash" = "清倒废纸篓";
 "Delete %lld mails for good?" = "永久删除 %lld 封邮件？";
 "They can't be brought back." = "删除后无法恢复。";
+"Archive %lld Mails" = "归档 %lld 封邮件";
+"Move %lld Mails to Trash" = "将 %lld 封邮件移到废纸篓";
+"%lld mails selected" = "已选择 %lld 封邮件";
+"Deselect" = "取消选择";
+"⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-点按添加或移除邮件，⇧-点按选择一个范围。";

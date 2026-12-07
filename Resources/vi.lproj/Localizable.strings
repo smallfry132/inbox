@@ -1031,3 +1031,8 @@
 "Empty Trash" = "Dọn sạch Thùng rác";
 "Delete %lld mails for good?" = "Xoá vĩnh viễn %lld thư?";
 "They can't be brought back." = "Không thể khôi phục lại.";
+"Archive %lld Mails" = "Lưu trữ %lld thư";
+"Move %lld Mails to Trash" = "Chuyển %lld thư vào Thùng rác";
+"%lld mails selected" = "Đã chọn %lld thư";
+"Deselect" = "Bỏ chọn";
+"⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-bấm để thêm hoặc bỏ một thư, ⇧-bấm để chọn một dải.";

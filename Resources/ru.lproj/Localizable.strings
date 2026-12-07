@@ -1031,3 +1031,8 @@
 "Empty Trash" = "Очистить корзину";
 "Delete %lld mails for good?" = "Удалить %lld писем навсегда?";
 "They can't be brought back." = "Их нельзя будет вернуть.";
+"Archive %lld Mails" = "Архивировать писем: %lld";
+"Move %lld Mails to Trash" = "Переместить в корзину писем: %lld";
+"%lld mails selected" = "Выбрано писем: %lld";
+"Deselect" = "Снять выбор";
+"⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-щелчок добавляет или убирает письмо, ⇧-щелчок выбирает диапазон.";

@@ -61,7 +61,9 @@ struct ContentView: View {
         // Not on the calendar page: ⌫ there must not delete a mail out of sight.
         .background(ArrowKeys(step: { delta in if !store.calendarOpen { Task { await store.step(delta) } } },
                               delete: {
-                                  if !store.calendarOpen, let id = store.selectedMessage, let m = store.message(id) { store.requestDelete(m) }
+                                  guard !store.calendarOpen else { return }
+                                  if store.picked.count > 1 { store.deletePicked() }
+                                  else if let id = store.selectedMessage, let m = store.message(id) { store.requestDelete(m) }
                               }))
         .sheet(isPresented: $addingAccount) { AddAccountView() }
         .sheet(isPresented: $showingOutbox) { OutboxSheet() }
@@ -633,7 +635,8 @@ struct MessageList: View {
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(store.visibleMessages) { m in
-                            MessageRow(message: m, live: store.selectedMessage == m.id, code: store.code(for: m),
+                            MessageRow(message: m, live: store.picked.count < 2 && store.selectedMessage == m.id,
+                                       picked: store.picked.count > 1 && store.picked.contains(m.id), code: store.code(for: m),
                                        // Inside one account every mail is from it: no letter needed.
                                        mark: store.selectedAccount == nil && store.accounts.count > 1 ? (store.account(m.accountID)?.provider.mark ?? "?") : "", selection: selection,
                                        account: store.selectedAccount == nil && store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
@@ -642,7 +645,9 @@ struct MessageList: View {
                                                         removal: .opacity.combined(with: .scale(scale: 0.97))))
                                 .onTapGesture {
                                     searching = false
-                                    Task { await store.open(m.id) }
+                                    // ⌘-click adds or removes a mail, ⇧-click takes a range, as in Mail.
+                                    let keys = NSApp.currentEvent?.modifierFlags ?? []
+                                    Task { await store.click(m.id, command: keys.contains(.command), shift: keys.contains(.shift)) }
                                 }
                                 // VoiceOver's "press" opens it too; a tap gesture alone it may not reach.
                                 .accessibilityAction { searching = false; Task { await store.open(m.id) } }
@@ -680,6 +685,8 @@ struct MessageList: View {
 struct MessageRow: View {
     let message: MessageSummary
     let live: Bool
+    /// One of several chosen mails: shaded as the open one is.
+    var picked = false
     @Environment(\.colorScheme) private var scheme
     let code: String?
     let mark: String
@@ -739,6 +746,8 @@ struct MessageRow: View {
             let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
             if live {
                 shape.fill(Palette.wash).matchedGeometryEffect(id: "selection", in: selection)
+            } else if picked {
+                shape.fill(Palette.wash)
             } else if hovering {
                 shape.fill(Palette.hover)
             }
@@ -820,14 +829,17 @@ struct MessageView: View {
     }
 
     var body: some View {
-        if let id = store.selectedMessage, let m = store.message(id) {
+        if store.picked.count > 1 {
+            PickedPane()
+        } else if let id = store.selectedMessage, let m = store.message(id) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 2) {
                         Spacer()
                         Door(icon: "archivebox", help: "Archive") { store.archive(m) }
                             .keyboardShortcut("a", modifiers: [.command, .control])
-                        Door(icon: "trash", help: "Delete") { store.requestDelete(m) }
+                        // ⌘⌫ deletes at once; the menu's Delete for Good… still asks.
+                        Door(icon: "trash", help: "Delete") { store.delete(m) }
                             .keyboardShortcut(.delete, modifiers: .command)
                         Door(icon: m.flagged ? "flag.fill" : "flag", help: m.flagged ? "Unflag" : "Flag") { store.toggleFlag(m) }
                             .keyboardShortcut("l", modifiers: [.command, .shift])
@@ -1093,12 +1105,56 @@ struct ScreenerCard: View {
     }
 }
 
+/// Several mails chosen: how many, and what to do with all of them.
+struct PickedPane: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        let all = store.pickedMessages
+        let read = all.allSatisfy(\.seen), flagged = all.allSatisfy(\.flagged)
+        VStack(spacing: 16) {
+            Image(systemName: "square.stack").font(size: 34).foregroundStyle(Palette.muted).accessibilityHidden(true)
+            Text(String(format: "%lld mails selected".ui, all.count)).font(size: 17, weight: .semibold)
+            HStack(spacing: 8) {
+                Button("Archive") { store.archivePicked() }
+                    .keyboardShortcut("a", modifiers: [.command, .control])
+                Button("Move to Trash") { store.deletePicked() }
+                    .keyboardShortcut(.delete, modifiers: .command)
+                    .tint(.red)
+                Button(flagged ? "Unflag" : "Flag") { store.setPickedFlag(!flagged) }
+                Button(read ? "Mark as Unread" : "Mark as Read") { store.setPickedSeen(!read) }
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            Button("Deselect") { store.picked = [] }
+                .keyboardShortcut(.escape, modifiers: [])
+                .buttonStyle(.plain).foregroundStyle(Palette.muted)
+            Text("⌘-click adds or removes a mail, ⇧-click selects a range.")
+                .font(size: 11.5).foregroundStyle(Palette.muted)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// Archive, Delete, Flag and Move, for a message's right-click menu.
 struct MessageActions: View {
     @Environment(MailStore.self) private var store
     let message: MessageSummary
 
     var body: some View {
+        if store.picked.count > 1, store.picked.contains(message.id) {
+            let n = store.picked.count
+            Button(String(format: "Archive %lld Mails".ui, n)) { store.archivePicked() }
+            Button(String(format: "Move %lld Mails to Trash".ui, n)) { store.deletePicked() }
+            Button("Mark as Read") { store.setPickedSeen(true) }
+            Button("Mark as Unread") { store.setPickedSeen(false) }
+            Button("Flag") { store.setPickedFlag(true) }
+            Button("Unflag") { store.setPickedFlag(false) }
+        } else {
+            single
+        }
+    }
+
+    @ViewBuilder private var single: some View {
         Button("Archive") { store.archive(message) }
         Button(store.deletesForGood(message) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(message) }
         Button(message.flagged ? "Unflag" : "Flag") { store.toggleFlag(message) }

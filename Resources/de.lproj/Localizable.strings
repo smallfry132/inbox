@@ -1031,3 +1031,8 @@
 "Empty Trash" = "Papierkorb leeren";
 "Delete %lld mails for good?" = "%lld E-Mails endgültig löschen?";
 "They can't be brought back." = "Sie lassen sich nicht wiederherstellen.";
+"Archive %lld Mails" = "%lld Mails archivieren";
+"Move %lld Mails to Trash" = "%lld Mails in den Papierkorb";
+"%lld mails selected" = "%lld Mails ausgewählt";
+"Deselect" = "Auswahl aufheben";
+"⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-Klick fügt eine Mail hinzu oder entfernt sie, ⇧-Klick wählt einen Bereich.";

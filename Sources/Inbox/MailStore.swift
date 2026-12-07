@@ -1555,6 +1555,8 @@ final class MailStore {
     /// The mail above (-1) or below (+1) the open one in the list, opened.
     /// With none open, ↓ opens the first.
     func step(_ delta: Int) async {
+        // ↑ ↓ move one open mail: several chosen ones go back to that.
+        picked = []
         let list = visibleMessages
         guard !list.isEmpty else { return }
         let next = list.firstIndex { $0.id == selectedMessage }.map { min(max($0 + delta, 0), list.count - 1) } ?? 0
@@ -1564,6 +1566,44 @@ final class MailStore {
 
     /// Opens a message: its body from the Mac if kept, else from the
     /// server, and marks it read in both places.
+    // MARK: Several mails
+
+    /// Mails chosen with ⌘-click or ⇧-click, as in Mail; the reader then acts on all of them.
+    var picked: Set<String> = []
+    private var pickAnchor: String?
+
+    var pickedMessages: [MessageSummary] { visibleMessages.filter { picked.contains($0.id) } }
+
+    /// A click on a mail in the list: ⌘ adds or removes it, ⇧ takes the range from the last one,
+    /// a plain click opens just it.
+    func click(_ id: String, command: Bool, shift: Bool) async {
+        if command {
+            if picked.isEmpty, let open = selectedMessage { picked = [open] }
+            if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+            pickAnchor = id
+            // One left: it's simply the open mail again.
+            if picked.count <= 1 {
+                let only = picked.first
+                picked = []
+                if let only { await open(only) } else { selectedMessage = nil }
+            }
+            return
+        }
+        if shift, let anchor = pickAnchor ?? selectedMessage,
+           let a = visibleMessages.firstIndex(where: { $0.id == anchor }), let b = visibleMessages.firstIndex(where: { $0.id == id }), a != b {
+            picked = Set(visibleMessages[min(a, b)...max(a, b)].map(\.id))
+            return
+        }
+        picked = []
+        pickAnchor = id
+        await open(id)
+    }
+
+    func archivePicked() { let all = pickedMessages; picked = []; for m in all { archive(m) } }
+    func deletePicked() { let all = pickedMessages; picked = []; for m in all { delete(m) } }
+    func setPickedSeen(_ seen: Bool) { for m in pickedMessages where m.seen != seen { toggleSeen(m) } }
+    func setPickedFlag(_ on: Bool) { for m in pickedMessages where m.flagged != on { toggleFlag(m) } }
+
     func open(_ id: String?) async {
         selectedMessage = id
         guard let id, let m = message(id) else { return }
