@@ -1036,3 +1036,5 @@
 "%lld mails selected" = "已选择 %lld 封邮件";
 "Deselect" = "取消选择";
 "⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-点按添加或移除邮件，⇧-点按选择一个范围。";
+"Include Trash" = "包括废纸篓";
+"Select All (%lld)" = "全选（%lld）";

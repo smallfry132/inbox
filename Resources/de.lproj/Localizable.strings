@@ -1036,3 +1036,5 @@
 "%lld mails selected" = "%lld Mails ausgewählt";
 "Deselect" = "Auswahl aufheben";
 "⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-Klick fügt eine Mail hinzu oder entfernt sie, ⇧-Klick wählt einen Bereich.";
+"Include Trash" = "Papierkorb einbeziehen";
+"Select All (%lld)" = "Alle auswählen (%lld)";

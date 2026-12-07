@@ -605,10 +605,17 @@ struct MessageList: View {
                         .onSubmit { intoResults() }
                         .background {
                             Button("Search") { searching = true }.keyboardShortcut("f", modifiers: [.command, .option]).hidden()
+                            // In the field ⌘A selects its text, as usual.
+                            Button("Select All") { store.pickAll() }.keyboardShortcut("a", modifiers: .command)
+                                .disabled(searching).hidden()
                         }
                     Menu {
                         Toggle("Unread", isOn: Binding(get: { store.query.unread }, set: { _ in store.toggle("is:unread") }))
                         Toggle("Flagged", isOn: Binding(get: { store.query.flagged }, set: { _ in store.toggle("is:flagged") }))
+                        Toggle("Include Trash", isOn: $store.searchTrash)
+                        Divider()
+                        Button(String(format: "Select All (%lld)".ui, store.visibleMessages.count)) { searching = false; store.pickAll() }
+                            .disabled(store.visibleMessages.count < 2)
                         Divider()
                         Text("Also: from:name")
                     } label: {

@@ -1036,3 +1036,5 @@
 "%lld mails selected" = "Выбрано писем: %lld";
 "Deselect" = "Снять выбор";
 "⌘-click adds or removes a mail, ⇧-click selects a range." = "⌘-щелчок добавляет или убирает письмо, ⇧-щелчок выбирает диапазон.";
+"Include Trash" = "Включая корзину";
+"Select All (%lld)" = "Выбрать все (%lld)";

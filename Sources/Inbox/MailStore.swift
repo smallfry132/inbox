@@ -37,6 +37,10 @@ final class MailStore {
     var openedInvite: OpenedInvite?
     var calendarOpen = false { didSet { if calendarOpen { selectedMessage = nil } } }
     var filter = "" { didSet { updateSearch() } }
+    /// Search leaves the Trash out unless this is on.
+    var searchTrash = UserDefaults.standard.bool(forKey: "searchTrash") {
+        didSet { UserDefaults.standard.set(searchTrash, forKey: "searchTrash") }
+    }
     /// Ids matching `filter` in the local index; nil when not searching.
     private var searchIDs: Set<String>?
     /// Matches older than the newest 10,000 the list keeps in memory.
@@ -133,6 +137,7 @@ final class MailStore {
         let shown = (q.isEmpty ? messages : messages + searchExtras).filter { m in
             guard selectedAccount == nil || m.accountID == selectedAccount, focusShows(m.accountID) else { return false }
             if q.isEmpty { return isIn(m, place) && (place == .snoozed || snoozed[m.id] == nil) }
+            if !searchTrash, folder(.trash, of: m.accountID)?.name == m.mailbox { return false }
             return (searchIDs?.contains(m.id) ?? true) && q.matches(m) && (m.messageID.isEmpty || once.insert(m.messageID).inserted)
         }
         // Back from snooze: on top, as if it had just come.
@@ -1597,6 +1602,14 @@ final class MailStore {
         picked = []
         pickAnchor = id
         await open(id)
+    }
+
+    /// ⌘A: every mail in the list or the search results.
+    func pickAll() {
+        let all = visibleMessages.map(\.id)
+        guard all.count > 1 else { return }
+        picked = Set(all)
+        pickAnchor = nil
     }
 
     func archivePicked() { let all = pickedMessages; picked = []; for m in all { archive(m) } }
