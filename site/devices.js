@@ -142,6 +142,7 @@
       scr.innerHTML = status + main + sidebar() + '<div class="ptoast2 glass" role="status"><span></span><button hidden>Undo</button></div>';
       scr.classList.toggle("side-hidden", !st.side);
       scr.appendChild(touch);
+      scr.querySelectorAll(".glass:not(.ptoast2)").forEach((g) => Lens.attach(g, scr));
     }
     let tt;
     function say(text, undo) {
