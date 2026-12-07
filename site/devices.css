@@ -38,10 +38,10 @@
 .pscr .gbtn { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 
 .pscr .plist { position: relative; display: flex; flex-direction: column; border-right: 1px solid var(--d-line); padding-top: 34px; overflow: hidden; }
-.pscr .ptool { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
-.pscr .ptool .ttl { flex: 1; min-width: 0; text-align: center; }
-.pscr .ptool .ttl b { display: block; font-size: 16px; }
-.pscr .ptool .ttl small { display: block; font-size: 12.5px; color: var(--d-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pscr .ptool { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px 18px; }
+.pscr .ptool .ttl { flex: 1; min-width: 0; }
+.pscr .ptool .ttl b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.pscr .ptool .ttl small { display: block; font-size: 14px; color: var(--d-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pscr .pfind { margin: 10px 14px 6px; height: 46px; border-radius: 23px; background: var(--d-chip); display: flex; align-items: center; gap: 8px; padding: 0 16px; color: var(--d-muted); }
 .pscr .prs { flex: 1; overflow: hidden auto; scrollbar-width: none; }
 .pscr .pinfo { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 12px; align-items: center; padding: 14px 16px 14px 18px; border-bottom: 1px solid var(--d-line); margin-left: 0; }

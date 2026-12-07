@@ -56,7 +56,7 @@
         <h4>Inbox</h4><div class="sub"></div>
         <div class="pchips"><span class="on">All</span><span>i</span><span>G</span></div>
         <div class="prows"></div>
-        <div class="tabbar glass" aria-hidden="true"><span class="on">${s("tray")}Mail</span><span>${s("cal")}Calendar</span><span>${s("hash")}Codes</span></div>
+        <div class="tabbar glass" aria-hidden="true"><div class="lens"><div class="lens-in"></div></div><span class="on">${s("tray")}Mail</span><span>${s("cal")}Calendar</span><span>${s("hash")}Codes</span></div>
       </div>
       <div class="view msg" aria-live="polite"></div>
       <div class="sheet">
@@ -182,6 +182,59 @@
   };
   root.addEventListener("pointerup", end); root.addEventListener("pointercancel", end);
 
+  // Liquid Glass on the tab bar: what's behind it, bent at the rim and fringed with colour.
+  const bar = $(".tabbar"), lensIn = bar.querySelector(".lens-in"), M = 40;
+  function lensFilter() {
+    const w = bar.offsetWidth, h = bar.offsetHeight, W = w + 2 * M, H = h + 2 * M, r = h / 2, bevel = 22;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"), img = g.createImageData(W, H);
+    // Signed distance to the bar's rounded edge (negative inside).
+    const sd = (x, y) => {
+      const qx = Math.abs(x - M - w / 2) - (w / 2 - r), qy = Math.abs(y - M - h / 2) - (h / 2 - r);
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, d = -sd(x + .5, y + .5);
+      let dx = 0, dy = 0;
+      if (d > 0 && d < bevel) {
+        // Toward the rim the glass curves away: light from further out is bent in.
+        const t = 1 - d / bevel, m = t * t * (3 - 2 * t);
+        const nx = sd(x + 1.5, y + .5) - sd(x - .5, y + .5), ny = sd(x + .5, y + 1.5) - sd(x + .5, y - .5), n = Math.hypot(nx, ny) || 1;
+        dx = nx / n * m; dy = ny / n * m;
+      }
+      img.data[i] = 128 + 127 * dx; img.data[i + 1] = 128 + 127 * dy; img.data[i + 2] = 128; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const S = 34, ns = "http://www.w3.org/2000/svg";
+    const map = (sc, res) => `<feDisplacementMap in="SourceGraphic" in2="map" scale="${sc}" xChannelSelector="R" yChannelSelector="G" result="${res}"/>`;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.style.position = "absolute";
+    svg.innerHTML = `<filter id="lg-bar" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
+      <feImage href="${c.toDataURL()}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="map"/>
+      ${map(S * 1.12, "r")}${map(S, "g")}${map(S * .88, "b")}
+      <feColorMatrix in="r" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rr"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gg"/>
+      <feColorMatrix in="b" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bb"/>
+      <feBlend in="rr" in2="gg" mode="screen" result="rg"/><feBlend in="rg" in2="bb" mode="screen"/></filter>`;
+    root.appendChild(svg);
+    lensIn.style.cssText = `left:${-M}px;top:${-M}px;width:${w + 2 * M}px;height:${h + 2 * M}px`;
+  }
+  // The copy follows the rows: scrolling, swipes, mail coming and going.
+  let lensQueued = false;
+  function syncLens() {
+    if (lensQueued) return; lensQueued = true;
+    requestAnimationFrame(() => {
+      lensQueued = false;
+      const z = k(), rr = rows.getBoundingClientRect(), br = bar.getBoundingClientRect();
+      const left = (rr.left - br.left) / z + M, top = (rr.top - br.top) / z + M - rows.scrollTop;
+      lensIn.innerHTML = `<div class="lens-rows" style="left:${left}px;top:${top}px;width:${rows.clientWidth}px">${rows.innerHTML.replace(/data-(id|wrap|copy)=/g, "data-lens-$1=")}</div>`;
+    });
+  }
+  lensFilter();
+  new MutationObserver(syncLens).observe(rows, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+  rows.addEventListener("scroll", syncLens, { passive: true });
+  new MutationObserver(syncLens).observe(root, { attributes: true, attributeFilter: ["class"] });
+
   // Tour
   const cap = $(".pcaption");
   const tour = { on: false, cancel: [] };
@@ -249,6 +302,7 @@
   cap.addEventListener("click", (e) => { if (e.target.closest("[data-play]")) play(); });
 
   reset();
+  syncLens();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     st.arrived = true; list(); cap.innerHTML = "Tap a mail, swipe one left, or write a reply. Everything here is made up.";
   } else {

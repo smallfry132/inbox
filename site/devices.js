@@ -114,10 +114,8 @@
     }
     function draw() {
       let main;
-      const tools = (title, sub) => `<div class="ptool"><button class="gbtn glass" data-side aria-label="Sidebar">${p("side")}</button>
-        <button class="gbtn glass" aria-label="Folders">${p("folder")}</button>
-        <div class="ttl"><b>${title}</b><small>${sub}</small></div>
-        <button class="gbtn glass" aria-label="Settings">${p("gear")}</button><button class="gbtn glass" aria-label="New mail">${p("compose")}</button></div>`;
+      const tools = (title, sub) => `<div class="ptool"><div class="ttl"><b>${title}</b><small>${sub}</small></div>
+        <button class="gbtn glass" aria-label="New mail">${p("compose")}</button></div>`;
       if (st.place === "cal") {
         main = `<div class="pfull">${tools("Calendar", "Today")}<h5>Today</h5>
           <div class="pev"><time>10:00 AM</time><div><b>Studio visit</b><small>With Mara · from her mail</small></div></div>
@@ -155,7 +153,6 @@
     const act = {
       open(id) { st.sel = id; const m = find(id); if (m) m.unread = false; draw(); },
       place(pl) { st.place = pl; draw(); },
-      side() { st.side = !st.side; scr.classList.toggle("side-hidden", !st.side); },
       copy() { st.copied = true; draw(); navigator.clipboard?.writeText("7BF7C5").catch(() => {}); say("Copied · the clipboard forgets it in 90 s"); },
       remove(id, trash) {
         const m = find(id || st.sel); if (!m) return;
@@ -168,7 +165,6 @@
       const b = e.target.closest("button, .pr"); if (!b) return;
       const d = b.dataset;
       if (d.copy !== undefined) { e.stopPropagation(); act.copy(); }
-      else if (d.side !== undefined) act.side();
       else if (d.place) act.place(d.place);
       else if (d.arch !== undefined) act.remove(null, false);
       else if (d.del !== undefined) act.remove(null, true);

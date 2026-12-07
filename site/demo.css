@@ -132,6 +132,7 @@
 .side .foot { margin-top: auto; padding: 8px 10px; color: var(--w-muted); font-size: 12px; }
 
 /* List */
+.win > .list { margin: 0; padding: 0; }
 .list { background: var(--w-pane); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .list header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px; border-bottom: 1px solid var(--w-line); }
 .list header b { display: block; color: var(--w-ink); font-size: 14px; }
