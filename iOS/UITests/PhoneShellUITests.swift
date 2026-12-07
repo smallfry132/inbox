@@ -87,4 +87,13 @@ final class PhoneShellUITests: XCTestCase {
         field.typeText("Vietnam")
         XCTAssertTrue(app.staticTexts["Ho Chi Minh"].waitForExistence(timeout: 3), "Vietnam found nothing")
     }
+
+    /// Copy on a code copies it and leaves the list where it is.
+    func testCopyDoesNotOpenTheMail() {
+        let copy = app.buttons["Copy"].firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.tap()
+        XCTAssertTrue(app.buttons["Copied"].firstMatch.waitForExistence(timeout: 3), "the code wasn't copied")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "noreply@github.com")).firstMatch.exists, "Copy opened the mail")
+    }
 }

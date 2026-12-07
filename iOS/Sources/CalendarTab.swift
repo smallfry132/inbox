@@ -129,7 +129,7 @@ struct WeekStrip: View {
                 Button { withAnimation(.snappy) { day = d } } label: {
                     VStack(spacing: 3) {
                         Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 11)).foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
-                        Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: .semibold))
+                        Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: .semibold).monospacedDigit())
                             .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : Ink.ink)
                         Circle().fill(busy.contains(d) ? (on ? Ink.onInk : Ink.muted) : .clear).frame(width: 4, height: 4)
                     }
@@ -178,7 +178,7 @@ struct MonthGrid: View {
                     let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
                     Button { withAnimation(.snappy) { day = d } } label: {
                         VStack(spacing: 3) {
-                            Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular))
+                            Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
                                 .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : Ink.ink)
                                 .frame(width: 36, height: 36)
                                 .background(on ? Ink.ink : .clear, in: Circle())

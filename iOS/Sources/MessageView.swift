@@ -67,6 +67,7 @@ struct MessageView: View {
                                 .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
                                 .padding(.horizontal, 12).frame(height: 28)
                                 .background(Ink.chip, in: Capsule())
+                                .padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)
                         }
                         .buttonStyle(.plain)
                         if notVerified {

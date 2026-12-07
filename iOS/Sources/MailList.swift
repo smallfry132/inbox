@@ -242,7 +242,7 @@ struct MailRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(message.from.display).font(.system(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
                     Spacer(minLength: 6)
-                    Text(Self.time(message.date)).font(.system(size: 13)).foregroundStyle(Ink.muted)
+                    Text(Self.time(message.date)).font(.system(size: 13).monospacedDigit()).foregroundStyle(Ink.muted)
                 }
                 Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
                     .font(.system(size: 14, weight: message.seen ? .regular : .semibold))
@@ -259,8 +259,10 @@ struct MailRow: View {
                             Text(copied ? "Copied".ui : "Copy".ui).font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(Ink.onInk).padding(.horizontal, 12).frame(height: 26)
                                 .background(Ink.ink, in: Capsule())
+                                // 44 points to tap, the pill as it looks: a near miss mustn't open the mail.
+                                .padding(.vertical, 9).contentShape(Rectangle()).padding(.vertical, -9)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(PressStyle())
                     }
                     .padding(.leading, 12).padding(.trailing, 3).frame(height: 32)
                     .background(Ink.chip, in: Capsule())
