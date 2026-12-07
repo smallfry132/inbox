@@ -25,6 +25,7 @@ if (navigator.userAgentData && navigator.userAgentData.brands.some(function (b) 
 :root {
   --ground: #ffffff; --frame: #f3f3f3; --card: #f6f6f6; --chip: #efefef; --hairline: #efefef;
   --ink: #171717; --on-ink: #ffffff; --body: #4a4a4a; --muted: #6b6b6b; --safe: #14803d;
+  --logo-bg: #ffffff; --logo-fg: #171717;
   color-scheme: light dark;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -33,11 +34,13 @@ if (navigator.userAgentData && navigator.userAgentData.brands.some(function (b) 
   :root:not([data-theme="light"]) {
     --ground: #000000; --frame: #0d0d0d; --card: #1c1c1c; --chip: #2d2d2d; --hairline: #1f1f1f;
     --ink: #ededed; --on-ink: #171717; --body: #bdbdbd; --muted: #949494; --safe: #4ade80;
+    --logo-bg: #1c1c1c; --logo-fg: #ededed;
   }
 }
 :root[data-theme="dark"] {
     --ground: #000000; --frame: #0d0d0d; --card: #1c1c1c; --chip: #2d2d2d; --hairline: #1f1f1f;
     --ink: #ededed; --on-ink: #171717; --body: #bdbdbd; --muted: #949494; --safe: #4ade80;
+    --logo-bg: #1c1c1c; --logo-fg: #ededed;
   }
 
 * { box-sizing: border-box; }
@@ -53,7 +56,7 @@ h1, h2, h3 { color: var(--ink); margin: 0; letter-spacing: -0.02em; line-height:
 
 nav { display: flex; align-items: center; justify-content: space-between; height: 72px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 650; text-decoration: none; font-size: 18px; }
-.brand img { width: 30px; height: 30px; }
+.brand .logo { width: 30px; height: 30px; }
 nav .links { display: flex; gap: 24px; font-size: 15px; }
 nav .links a { text-decoration: none; color: var(--muted); }
 nav .links a:hover { color: var(--ink); }
@@ -127,7 +130,7 @@ nav .links { align-items: center; }
 <body>
 <div class="wrap">
   <nav>
-    <a class="brand" href="/"><img src="/img/icon.svg" alt="">Inbox</a>
+    <a class="brand" href="/"><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" style="fill:var(--logo-bg);stroke:none"/><path transform="translate(200 296) scale(1.2)" style="fill:var(--logo-fg);stroke:none" d="M520 88v184c0 48.6-39.4 88-88 88H88c-48.6 0-88-39.4-88-88V88C0 39.4 39.4 0 88 0h344c48.6 0 88 39.4 88 88zM431.92 62.31 260 188.89 88.08 62.31c-7.56-5.57-18.2-3.95-23.77 3.61-5.57 7.56-3.95 18.2 3.61 23.77l182 134c6 4.41 14.16 4.41 20.16 0l182-134c7.56-5.57 9.18-16.21 3.61-23.77-5.57-7.56-16.21-9.18-23.77-3.61z"/></svg>Inbox</a>
     <div class="links">
       <a href="#features">Features</a>
       <a href="#iphone">iPhone</a>
@@ -139,7 +142,7 @@ nav .links { align-items: center; }
   </nav>
 
   <header class="hero">
-    <img class="icon" src="/img/icon.svg" alt="The Inbox app icon: an envelope">
+    <svg class="icon logo" viewBox="0 0 1024 1024" role="img" aria-label="The Inbox app icon: an envelope"><rect width="1024" height="1024" rx="230" style="fill:var(--logo-bg);stroke:none"/><path transform="translate(200 296) scale(1.2)" style="fill:var(--logo-fg);stroke:none" d="M520 88v184c0 48.6-39.4 88-88 88H88c-48.6 0-88-39.4-88-88V88C0 39.4 39.4 0 88 0h344c48.6 0 88 39.4 88 88zM431.92 62.31 260 188.89 88.08 62.31c-7.56-5.57-18.2-3.95-23.77 3.61-5.57 7.56-3.95 18.2 3.61 23.77l182 134c6 4.41 14.16 4.41 20.16 0l182-134c7.56-5.57 9.18-16.21 3.61-23.77-5.57-7.56-16.21-9.18-23.77-3.61z"/></svg>
     <h1>Mail, made light.</h1>
     <p>A minimal, faster alternative for your mail on Mac, iPhone and iPad. Native, light on your Mac, and it works with the accounts you already have.</p>
     <div class="cta">
@@ -165,7 +168,7 @@ nav .links { align-items: center; }
       <div class="stage lock" aria-hidden="true">
         <div class="lock-time">9:41</div><div class="lock-date">Sunday 6 December</div>
         <div class="note">
-          <div class="note-head"><img src="/img/icon.svg" alt=""><span>INBOX</span><em>now</em></div>
+          <div class="note-head"><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" style="fill:var(--logo-bg);stroke:none"/><path transform="translate(200 296) scale(1.2)" style="fill:var(--logo-fg);stroke:none" d="M520 88v184c0 48.6-39.4 88-88 88H88c-48.6 0-88-39.4-88-88V88C0 39.4 39.4 0 88 0h344c48.6 0 88 39.4 88 88zM431.92 62.31 260 188.89 88.08 62.31c-7.56-5.57-18.2-3.95-23.77 3.61-5.57 7.56-3.95 18.2 3.61 23.77l182 134c6 4.41 14.16 4.41 20.16 0l182-134c7.56-5.57 9.18-16.21 3.61-23.77-5.57-7.56-16.21-9.18-23.77-3.61z"/></svg><span>INBOX</span><em>now</em></div>
           <b>GitHub</b><small>Sign-in code · Gmail</small>
           <div class="note-code">482 913</div>
           <div class="note-actions"><span class="copy-btn">Copy Code</span><span>Delete</span></div>

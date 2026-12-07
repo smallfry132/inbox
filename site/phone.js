@@ -48,7 +48,7 @@
     <div class="device-box"><div class="device" role="group" aria-label="A working demo of Inbox on iPhone with made-up mail"><div class="screen">
       <div class="status"><span>9:41</span><b class="sicons"><svg class="sig" viewBox="0 0 18 12" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg class="pwifi" viewBox="0 0 24 18" aria-hidden="true"><path d="M2.5 6.2a14 14 0 0 1 19 0"/><path d="M5.8 9.6a9.3 9.3 0 0 1 12.4 0"/><path d="M9 13a4.6 4.6 0 0 1 6 0"/><circle cx="12" cy="16" r="1.6"/></svg><i></i></b></div>
       <div class="island" aria-hidden="true">
-        <div class="isl-full"><div class="bh"><img src="/img/icon.svg" alt=""><span>GitHub · Sign-in code</span><em>now</em></div>
+        <div class="isl-full"><div class="bh"><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" style="fill:var(--logo-bg);stroke:none"/><path transform="translate(200 296) scale(1.2)" style="fill:var(--logo-fg);stroke:none" d="M520 88v184c0 48.6-39.4 88-88 88H88c-48.6 0-88-39.4-88-88V88C0 39.4 39.4 0 88 0h344c48.6 0 88 39.4 88 88zM431.92 62.31 260 188.89 88.08 62.31c-7.56-5.57-18.2-3.95-23.77 3.61-5.57 7.56-3.95 18.2 3.61 23.77l182 134c6 4.41 14.16 4.41 20.16 0l182-134c7.56-5.57 9.18-16.21 3.61-23.77-5.57-7.56-16.21-9.18-23.77-3.61z"/></svg><span>GitHub · Sign-in code</span><em>now</em></div>
           <div class="bc">482913</div><div class="ba"><button data-bcopy>Copy Code</button><button data-bclose>Delete</button></div></div>
         <div class="isl-mini"><span class="isl-check">✓</span><span>Copied</span></div>
       </div>
