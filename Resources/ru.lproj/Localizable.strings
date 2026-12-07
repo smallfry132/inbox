@@ -1041,3 +1041,5 @@
 "Select Mails" = "Выберите письма";
 "Click mails to tick them, ⌘A ticks all." = "Щёлкните письма, чтобы отметить их, ⌘A отмечает все.";
 "Tick several mails with a click" = "Отмечать несколько писем щелчком";
+"1 mail selected" = "Выбрано 1 письмо";
+"Done Selecting" = "Завершить выбор";

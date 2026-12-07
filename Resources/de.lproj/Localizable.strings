@@ -1041,3 +1041,5 @@
 "Select Mails" = "Mails auswählen";
 "Click mails to tick them, ⌘A ticks all." = "Klicke Mails an, um sie auszuwählen, ⌘A wählt alle.";
 "Tick several mails with a click" = "Mehrere Mails per Klick auswählen";
+"1 mail selected" = "1 Mail ausgewählt";
+"Done Selecting" = "Auswahl beenden";

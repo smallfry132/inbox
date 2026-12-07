@@ -42,10 +42,10 @@ struct ContentView: View {
             } else {
                 // Gives way down to 260 when the window is too narrow for every width at once.
                 MessageList()
-                    .frame(minWidth: 260, idealWidth: listWidth, maxWidth: listWidth)
+                    .frame(minWidth: 300, idealWidth: listWidth, maxWidth: max(listWidth, 300))
                     .card()
                     .padding(.top, Metrics.cardGap)
-                ResizeGrip(width: $listWidth, range: 260...640) { $0 } toggle: { listWidth = 360 }
+                ResizeGrip(width: $listWidth, range: 300...640) { $0 } toggle: { listWidth = 360 }
                 MessageView()
                     .frame(minWidth: 340, maxWidth: .infinity)
                     .card()
@@ -587,13 +587,23 @@ struct MessageList: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.filter.isEmpty ? store.placeTitle : "Search")
                         .font(size: 13, weight: .semibold).lineLimit(1)
-                    Text("\(store.unreadCount) unread").font(size: 11).foregroundStyle(Palette.muted)
+                    Text("\(store.unreadCount) unread").font(size: 11).foregroundStyle(Palette.muted).lineLimit(1)
                 }
-                Spacer()
-                Button(store.selecting ? "Done" : "Select") { searching = false; store.selecting.toggle() }
-                    .buttonStyle(.plain).font(size: 12, weight: store.selecting ? .semibold : .regular)
-                    .foregroundStyle(store.selecting ? Palette.ink : Palette.muted)
-                    .help("Tick several mails with a click")
+                .layoutPriority(1)
+                Spacer(minLength: 0)
+                // Select mode on and off: a round button like the search field, lit while on.
+                Button { searching = false; store.selecting.toggle() } label: {
+                    Image(systemName: store.selecting ? "checkmark.circle.fill" : "checkmark.circle")
+                        .font(size: 14)
+                        .foregroundStyle(store.selecting ? Color.accentColor : Palette.muted)
+                        .frame(width: 28, height: 28)
+                        .background(Palette.wash, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(store.selecting ? "Done Selecting" : "Select Mails")
+                .accessibilityLabel("Select Mails")
+                .accessibilityValue(store.selecting ? "On" : "Off")
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(size: 11).foregroundStyle(Palette.muted)
                     TextField("Search", text: $store.filter).textFieldStyle(.plain).font(size: 12)
@@ -631,7 +641,8 @@ struct MessageList: View {
                     .accessibilityValue(store.query.unread || store.query.flagged ? "On" : "Off")
                 }
                 .padding(.horizontal, 10)
-                .frame(width: 150, height: 28)
+                .frame(minWidth: 110, maxWidth: 170)
+                .frame(height: 28)
                 .background(Palette.wash, in: Capsule())
             }
             .padding(.horizontal, 16)
@@ -1130,7 +1141,7 @@ struct PickedPane: View {
         let read = all.allSatisfy(\.seen), flagged = all.allSatisfy(\.flagged)
         VStack(spacing: 16) {
             Image(systemName: "square.stack").font(size: 34).foregroundStyle(Palette.muted).accessibilityHidden(true)
-            Text(store.selecting && all.isEmpty ? "Select Mails".ui : String(format: "%lld mails selected".ui, all.count)).font(size: 17, weight: .semibold)
+            Text(store.selecting && all.isEmpty ? "Select Mails".ui : all.count == 1 ? "1 mail selected".ui : String(format: "%lld mails selected".ui, all.count)).font(size: 17, weight: .semibold)
             HStack(spacing: 8) {
                 Button("Archive") { store.archivePicked() }
                     .keyboardShortcut("a", modifiers: [.command, .control])

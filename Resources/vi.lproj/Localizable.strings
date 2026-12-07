@@ -1041,3 +1041,5 @@
 "Select Mails" = "Chọn thư";
 "Click mails to tick them, ⌘A ticks all." = "Bấm vào thư để chọn, ⌘A chọn tất cả.";
 "Tick several mails with a click" = "Chọn nhiều thư bằng một cú bấm";
+"1 mail selected" = "Đã chọn 1 thư";
+"Done Selecting" = "Xong chọn";
