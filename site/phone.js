@@ -209,7 +209,7 @@
     const map = (sc, res) => `<feDisplacementMap in="SourceGraphic" in2="map" scale="${sc}" xChannelSelector="R" yChannelSelector="G" result="${res}"/>`;
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("width", "0"); svg.setAttribute("height", "0"); svg.style.position = "absolute";
-    svg.innerHTML = `<filter id="lg-bar" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
+    svg.innerHTML = `<filter id="lg-bar" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
       <feImage href="${c.toDataURL()}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="map"/>
       ${map(S * 1.12, "r")}${map(S, "g")}${map(S * .88, "b")}
       <feColorMatrix in="r" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rr"/>
@@ -223,12 +223,13 @@
   let lensQueued = false;
   function syncLens() {
     if (lensQueued) return; lensQueued = true;
-    requestAnimationFrame(() => {
+    // A timer, not an animation frame: WebKit pauses those while the page isn't painted.
+    setTimeout(() => {
       lensQueued = false;
       const z = k(), rr = rows.getBoundingClientRect(), br = bar.getBoundingClientRect();
       const left = (rr.left - br.left) / z + M, top = (rr.top - br.top) / z + M - rows.scrollTop;
       lensIn.innerHTML = `<div class="lens-rows" style="left:${left}px;top:${top}px;width:${rows.clientWidth}px">${rows.innerHTML.replace(/data-(id|wrap|copy)=/g, "data-lens-$1=")}</div>`;
-    });
+    }, 16);
   }
   lensFilter();
   new MutationObserver(syncLens).observe(rows, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
