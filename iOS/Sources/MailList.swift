@@ -21,7 +21,8 @@ struct MailList: View {
 
     var body: some View {
         @Bindable var store = store
-        List(selection: $picked) {
+        // A selection only while choosing: with one, a tap picks the row instead of opening it.
+        List(selection: selecting ? $picked : nil) {
             // On iPad the sidebar picks the account.
             if selection == nil, store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
@@ -59,8 +60,9 @@ struct MailList: View {
                     }
                 }
                 .listRowSeparatorTint(Ink.hairline)
-                // Hold a mail to start choosing (iPhone).
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                // Hold a mail to start choosing (iPhone). A UIKit long press: a SwiftUI one on the
+                // row swallows the tap that opens the mail.
+                .gesture(HoldGesture {
                     guard selection == nil, !selecting else { return }
                     withAnimation(.snappy) { selecting = true; picked = [m.id] }
                 })
@@ -84,6 +86,8 @@ struct MailList: View {
             }
         }
         .listStyle(.plain)
+        // Scrolling puts the search's keyboard away (a tap anywhere does too: KeyboardDismisser).
+        .scrollDismissesKeyboard(.immediately)
         .environment(\.editMode, .constant(selecting ? .active : .inactive))
         .sensoryFeedback(.selection, trigger: selecting) { _, now in now }
         .navigationTitle(selecting ? String(format: "%lld selected".ui, picked.count) : title)

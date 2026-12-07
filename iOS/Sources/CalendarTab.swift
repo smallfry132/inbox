@@ -486,8 +486,13 @@ struct ZonesView: View {
                 if !query.isEmpty {
                     Section("Add".ui) {
                         ForEach(matches, id: \.self) { id in
-                            Button(Zones.city(TimeZone(identifier: id)!) + " · " + id) { calendar.zones.append(id); query = "" }
-                                .foregroundStyle(Ink.ink)
+                            Button { calendar.zones.append(id); query = "" } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Zones.city(TimeZone(identifier: id)!)).foregroundStyle(Ink.ink)
+                                    Text([ZoneCountries.country[id].flatMap { Locale.current.localizedString(forRegionCode: $0) }, id].compactMap { $0 }.joined(separator: " · "))
+                                        .font(.footnote).foregroundStyle(Ink.muted)
+                                }
+                            }
                         }
                     }
                 }
@@ -500,6 +505,7 @@ struct ZonesView: View {
     }
 
     private var matches: [String] {
-        TimeZone.knownTimeZoneIdentifiers.filter { !calendar.zones.contains($0) && $0.localizedCaseInsensitiveContains(query.replacingOccurrences(of: " ", with: "_")) }.prefix(30).map { $0 }
+        // City, country ("Vietnam", "China"), zone name, in this language or English.
+        TimeZone.knownTimeZoneIdentifiers.filter { !calendar.zones.contains($0) && ZoneCountries.matches($0, query) }.prefix(40).map { $0 }
     }
 }

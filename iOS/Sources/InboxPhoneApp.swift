@@ -57,15 +57,19 @@ struct RootView: View {
             } else if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular {
                 IPadRoot()
             } else {
-                // The iPhone: the place in view, the menu over it (PhoneShell).
-                Group {
-                    switch store.place {
-                    case .mail: NavigationStack(path: $path) { MailList() }
-                    case .calendar: CalendarTab(bar: true)
-                    case .codes: CodesTab(bar: true)
+                // The iPhone: the place in view, the menu beside it (PhoneShell), not inside it:
+                // switching places under an overlay left the menu's closing stuck.
+                ZStack {
+                    Group {
+                        switch store.place {
+                        case .mail: NavigationStack(path: $path) { MailList() }
+                        case .calendar: CalendarTab(bar: true)
+                        case .codes: CodesTab(bar: true)
+                        }
                     }
+                    SideMenu()
                 }
-                .overlay { SideMenu() }
+                .onAppear { KeyboardDismisser.install() }
                     // `-demo -open`: straight to the first mail, for screenshots.
                     // `-open 3`: the fourth mail; `-open` alone the first.
                     .onAppear {

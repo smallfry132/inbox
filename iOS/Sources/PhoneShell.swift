@@ -136,12 +136,9 @@ struct SideMenu: View {
                 .padding(.horizontal, 8)
             }
             Spacer(minLength: 0)
-            Divider().overlay(Ink.hairline)
-            Button { open(.settings) } label: {
-                Label("Settings".ui, systemImage: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(Ink.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).frame(height: 56).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            // Settings: a glass gear in the bottom left corner.
+            BarButton(title: "Settings".ui, icon: "gearshape") { open(.settings) }
+                .padding(.leading, 16).padding(.bottom, 8)
         }
         .frame(width: 300)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -178,7 +175,54 @@ struct SideMenu: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func go(_ place: PhonePlace) { store.place = place; close() }
+    /// The menu closes first, then the place changes.
+    private func go(_ place: PhonePlace) {
+        close()
+        DispatchQueue.main.async { store.place = place }
+    }
     private func open(_ sheet: PhoneSheet) { close(); store.sheet = sheet }
     private func close() { withAnimation(.snappy) { store.menuOpen = false } }
+}
+
+/// A long press as UIKit's lists see it: the row's tap still opens the mail, a hold starts choosing.
+struct HoldGesture: UIGestureRecognizerRepresentable {
+    var action: () -> Void
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let g = UILongPressGestureRecognizer()
+        g.minimumPressDuration = 0.45
+        return g
+    }
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+        if g.state == .began { action() }
+    }
+}
+
+/// A tap anywhere but a text field puts the keyboard away (the search in the bar, mostly).
+@MainActor
+final class KeyboardDismisser: NSObject, UIGestureRecognizerDelegate {
+    private static let shared = KeyboardDismisser()
+    private static var installed = Set<ObjectIdentifier>()
+
+    static func install() {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        for w in windows where !installed.contains(ObjectIdentifier(w)) {
+            let tap = UITapGestureRecognizer(target: shared, action: #selector(dismiss(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delegate = shared
+            w.addGestureRecognizer(tap)
+            installed.insert(ObjectIdentifier(w))
+        }
+    }
+
+    @objc private func dismiss(_ g: UITapGestureRecognizer) { g.view?.endEditing(true) }
+
+    nonisolated func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        MainActor.assumeIsolated {
+            var v = touch.view
+            while let view = v { if view is UITextField || view is UITextView { return false }; v = view.superview }
+            return true
+        }
+    }
+
+    nonisolated func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
