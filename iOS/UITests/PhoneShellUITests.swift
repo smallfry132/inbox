@@ -144,7 +144,7 @@ final class PhoneShellUITests: XCTestCase {
     func testTimeZonesReorderSwipeAndAirports() {
         app.buttons["Menu"].firstMatch.tap()
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
-        let tokyo = app.staticTexts["Tokyo"].firstMatch, york = app.staticTexts["New York"].firstMatch
+        let tokyo = app.staticTexts["Tokyo · TYO"].firstMatch, york = app.staticTexts["New York · NYC"].firstMatch
         XCTAssertTrue(tokyo.waitForExistence(timeout: 5) && york.exists)
         let yorkFirst = york.frame.minY < tokyo.frame.minY
         app.buttons["Edit"].firstMatch.tap()
@@ -169,7 +169,21 @@ final class PhoneShellUITests: XCTestCase {
         let hamburg = app.staticTexts["Hamburg"].firstMatch
         XCTAssertTrue(hamburg.waitForExistence(timeout: 3), "HAM found no Hamburg")
         hamburg.tap()
-        XCTAssertTrue(app.staticTexts["Hamburg"].firstMatch.waitForExistence(timeout: 3), "Hamburg wasn't added")
+        XCTAssertTrue(app.staticTexts["Hamburg · HAM"].firstMatch.waitForExistence(timeout: 3), "Hamburg wasn't added with its code")
+    }
+
+    /// A town without an airport comes from Apple Maps, with its zone (needs the network).
+    func testTimeZoneForATownWithoutAirport() {
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Fatih")
+        let town = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Fatih")).firstMatch
+        XCTAssertTrue(town.waitForExistence(timeout: 10), "Apple Maps found no Fatih")
+        town.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Fatih")).firstMatch.waitForExistence(timeout: 3), "Fatih wasn't added")
     }
 
     /// A deleted mail waits in the Trash: it can be restored, and the Trash emptied.

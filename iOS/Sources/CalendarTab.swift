@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 import EventKit
 import EventKitUI
 import InboxCore
@@ -358,9 +359,9 @@ struct ZoneChips: View {
         TimelineView(.everyMinute) { context in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(.current, name: Zones.city(.current), at: context.date, mine: true)
+                    chip(.current, name: Zones.short(.current), at: context.date, mine: true)
                     ForEach(calendar.zones, id: \.self) { entry in
-                        if let z = Zones.zone(entry) { chip(z, name: Zones.name(entry), at: context.date, mine: false) }
+                        if let z = Zones.zone(entry) { chip(z, name: Zones.short(entry), at: context.date, mine: false) }
                     }
                 }
             }
@@ -392,9 +393,22 @@ enum Zones {
         let h = c.component(.hour, from: date)
         return h < 7 || h >= 22
     }
-    /// "Tokyo 15:00 · New York 01:00 · night"
+    /// The airports' cities (iOS/Airports.tsv), read the first time they're needed.
+    static let airports: [Airport] = Bundle.main.url(forResource: "Airports", withExtension: "tsv")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map(Airport.parse) ?? []
+
+    /// For clocks side by side: the airport code ("SGN"), else the city.
+    static func short(_ entry: String) -> String {
+        guard let z = zone(entry) else { return name(entry) }
+        return Airport.code(city: name(entry), zone: z.identifier, in: airports) ?? name(entry)
+    }
+    static func short(_ zone: TimeZone) -> String {
+        Airport.code(city: city(zone), zone: zone.identifier, in: airports) ?? city(zone)
+    }
+
+    /// "TYO 15:00 · NYC 01:00 · night"
     static func others(_ date: Date, _ entries: [String]) -> String {
-        entries.compactMap { e in zone(e).map { (name(e), $0) } }.filter { $0.1.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) }
+        entries.compactMap { e in zone(e).map { (short(e), $0) } }.filter { $0.1.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) }
             .map { "\($0.0) \(time(date, in: $0.1))" + (night(date, in: $0.1) ? " · " + "night".ui : "") }
             .joined(separator: " · ")
     }
@@ -627,17 +641,17 @@ struct ZonesView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var editing = false
-    /// The airports' cities (iOS/Airports.tsv), read the first time a search needs them.
-    private static let airports: [Airport] = Bundle.main.url(forResource: "Airports", withExtension: "tsv")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map(Airport.parse) ?? []
+    /// Any town Apple Maps knows, for places without an airport of their own.
+    @State private var places: [Place] = []
+    struct Place: Hashable { let city: String; let country: String; let zone: String }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text("\(Zones.city(.current)) · \("this iPhone".ui)").foregroundStyle(Ink.muted)
+                    Text("\(Zones.city(.current)) · \(Zones.short(.current)) · \("this iPhone".ui)").foregroundStyle(Ink.muted)
                     ForEach(calendar.zones, id: \.self) { entry in
-                        Text(Zones.name(entry))
+                        Text(Zones.short(entry) == Zones.name(entry) ? Zones.name(entry) : "\(Zones.name(entry)) · \(Zones.short(entry))")
                             // While reordering, only the handles: no minus beside them.
                             .deleteDisabled(editing)
                     }
@@ -645,7 +659,7 @@ struct ZonesView: View {
                     .onMove { calendar.zones.move(fromOffsets: $0, toOffset: $1) }
                 } header: { Text("Shown".ui) }
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    let cities = Airport.search(query, in: Self.airports)
+                    let cities = Airport.search(query, in: Zones.airports)
                     if !cities.isEmpty {
                         Section("Cities".ui) {
                             ForEach(cities, id: \.code) { a in
@@ -654,6 +668,22 @@ struct ZonesView: View {
                                         Text(a.city).foregroundStyle(Ink.ink)
                                         Text([a.code, Locale.current.localizedString(forRegionCode: a.country) ?? a.country,
                                               TimeZone(identifier: a.zone).map { Zones.time(Date(), in: $0) } ?? ""]
+                                                .filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.footnote).foregroundStyle(Ink.muted)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let more = places.filter { p in !cities.contains { $0.zone == p.zone && $0.city == p.city } }
+                    if !more.isEmpty {
+                        Section("Places".ui) {
+                            ForEach(more, id: \.self) { p in
+                                Button { add(Zones.entry(p.zone, name: p.city)) } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(p.city).foregroundStyle(Ink.ink)
+                                        Text([Locale.current.localizedString(forRegionCode: p.country) ?? p.country,
+                                              TimeZone(identifier: p.zone).map { Zones.time(Date(), in: $0) } ?? ""]
                                                 .filter { !$0.isEmpty }.joined(separator: " · "))
                                             .font(.footnote).foregroundStyle(Ink.muted)
                                     }
@@ -679,6 +709,7 @@ struct ZonesView: View {
             }
             .environment(\.editMode, .constant(editing ? .active : .inactive))
             .searchable(text: $query, prompt: "City, airport or zone".ui)
+            .task(id: query) { await findPlaces() }
             .navigationTitle("Time zones".ui)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -688,6 +719,26 @@ struct ZonesView: View {
                 // One Done at a time: while reordering it ends that, not the sheet.
                 if !editing { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
             }
+        }
+    }
+
+    /// Towns from Apple Maps with their zones, a moment after typing stops; the query goes to Apple.
+    private func findPlaces() async {
+        places = []
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 3 else { return }
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = q
+        request.resultTypes = .address
+        let items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+        guard !Task.isCancelled else { return }
+        var seen = Set<Place>()
+        places = items.compactMap { item -> Place? in
+            guard let zone = item.timeZone?.identifier, let city = item.placemark.locality ?? item.name else { return nil }
+            let p = Place(city: city, country: item.placemark.isoCountryCode ?? "", zone: zone)
+            return seen.insert(p).inserted ? p : nil
         }
     }
 

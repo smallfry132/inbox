@@ -29,6 +29,15 @@ import Testing
         #expect(Airport.search("Hamburg", in: list).count == 1)
     }
 
+    @Test func shortCodesForClocksSideBySide() {
+        #expect(Airport.code(city: "Hamburg", zone: "Europe/Berlin", in: list) == "HAM")
+        #expect(Airport.code(city: "Bangkok", zone: "Asia/Bangkok", in: list) == "BKK")
+        #expect(Airport.code(city: "London", zone: "Europe/London", in: list) == "LON")
+        #expect(Airport.code(city: "Ho Chi Minh", zone: "Asia/Ho_Chi_Minh", in: list) == "SGN")
+        #expect(Airport.code(city: "Hamburg", zone: "America/New_York", in: list) == nil)
+        #expect(Airport.code(city: "Nowhere", zone: "Europe/Berlin", in: list) == nil)
+    }
+
     @Test func tooShortFindsNothing() {
         #expect(Airport.search("h", in: list).isEmpty)
     }

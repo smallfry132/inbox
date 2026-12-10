@@ -40,6 +40,29 @@ public struct Airport: Equatable, Sendable {
         return out
     }
 
+    /// Cities with several airports go by their IATA city code; keyed "city|zone".
+    static let metro: [String: String] = [
+        "London|Europe/London": "LON", "New York|America/New_York": "NYC", "Paris|Europe/Paris": "PAR",
+        "Tokyo|Asia/Tokyo": "TYO", "Berlin|Europe/Berlin": "BER", "Milan|Europe/Rome": "MIL", "Rome|Europe/Rome": "ROM",
+        "Moscow|Europe/Moscow": "MOW", "Chicago|America/Chicago": "CHI", "Washington|America/New_York": "WAS",
+        "Sao Paulo|America/Sao_Paulo": "SAO", "Rio de Janeiro|America/Sao_Paulo": "RIO", "Buenos Aires|America/Argentina/Buenos_Aires": "BUE",
+        "Osaka|Asia/Tokyo": "OSA", "Seoul|Asia/Seoul": "SEL", "Beijing|Asia/Shanghai": "BJS", "Shanghai|Asia/Shanghai": "SHA",
+        "Stockholm|Europe/Stockholm": "STO", "Toronto|America/Toronto": "YTO", "Montreal|America/Toronto": "YMQ",
+        "Jakarta|Asia/Jakarta": "JKT", "Istanbul|Europe/Istanbul": "IST", "Bangkok|Asia/Bangkok": "BKK", "Dubai|Asia/Dubai": "DXB",
+        "Ho Chi Minh|Asia/Ho_Chi_Minh": "SGN", "Ho Chi Minh City|Asia/Ho_Chi_Minh": "SGN", "Los Angeles|America/Los_Angeles": "LAX",
+        "Sydney|Australia/Sydney": "SYD", "Singapore|Asia/Singapore": "SIN", "Hong Kong|Asia/Hong_Kong": "HKG",
+    ]
+
+    /// A city's code, short enough for clocks side by side: its city code, else its only airport's; nil when unclear.
+    public static func code(city: String, zone: String, in airports: [Airport]) -> String? {
+        if let m = metro["\(city)|\(zone)"] { return m }
+        let hits = airports.filter { $0.zone == zone && fold($0.city) == fold(city) }
+        if hits.count == 1 { return hits[0].code }
+        // Hamburg: HAM over the factory field XFW, the code that starts as the city does.
+        let alike = hits.filter { $0.code.first == fold(city).uppercased().first }
+        return alike.count == 1 ? alike[0].code : nil
+    }
+
     private static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
