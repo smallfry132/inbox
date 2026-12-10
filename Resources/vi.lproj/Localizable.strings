@@ -1055,3 +1055,7 @@
 "Your city in this time zone, e.g. Hamburg instead of Berlin" = "Thành phố của bạn trong múi giờ này, ví dụ Hamburg thay vì Berlin";
 "Pictures from Gravatar" = "Ảnh từ Gravatar";
 "Off: senders show their initials. On: Inbox asks Gravatar for each sender's picture, which sends Gravatar a hash of the sender's address, so Gravatar can tell who writes to you." = "Tắt: người gửi hiện chữ cái đầu. Bật: Inbox hỏi Gravatar ảnh của từng người gửi và gửi cho Gravatar mã băm địa chỉ của họ, nên Gravatar có thể biết ai viết cho bạn.";
+"Passwords stay in this iPhone's keychain." = "Mật khẩu được giữ trong chuỗi khóa của iPhone này.";
+"Sends Gravatar a hash of each sender's address." = "Gửi cho Gravatar mã băm địa chỉ của từng người gửi.";
+"Off: senders can't see when you open their mail." = "Tắt: người gửi không thấy khi nào bạn mở thư.";
+"A new sender's first mail waits until you decide." = "Thư đầu tiên của người gửi mới sẽ chờ bạn quyết định.";

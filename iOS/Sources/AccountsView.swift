@@ -23,8 +23,6 @@ struct AccountsView: View {
                         .textContentType(.name)
                 } header: {
                     Text("Your name".ui)
-                } footer: {
-                    Text("Shown next to your address on mail you send.".ui)
                 }
                 Section {
                     ForEach(store.accounts) { a in
@@ -42,7 +40,7 @@ struct AccountsView: View {
                 } header: {
                     Text("Accounts".ui)
                 } footer: {
-                    Text("App passwords stay in this iPhone's keychain. Removing an account deletes its password and what Inbox keeps of it; nothing changes on the server.".ui)
+                    Text("Passwords stay in this iPhone's keychain.".ui)
                 }
                 Section {
                     Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(.green)
@@ -52,29 +50,27 @@ struct AccountsView: View {
                     }
                 } header: {
                     Text("Codes".ui)
-                } footer: {
-                    Text("Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS.".ui)
                 }
                 Section {
                     Toggle("Pictures from Gravatar".ui, isOn: $gravatar).tint(.green)
                 } header: {
                     Text("Sender pictures".ui)
                 } footer: {
-                    Text("Off: senders show their initials. On: Inbox asks Gravatar for each sender's picture, which sends Gravatar a hash of the sender's address, so Gravatar can tell who writes to you.".ui)
+                    Text("Sends Gravatar a hash of each sender's address.".ui)
                 }
                 Section {
                     Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(.green)
                 } header: {
                     Text("Opening mail".ui)
                 } footer: {
-                    Text("Off: senders can't see when or where you open their mail. Each mail still has Load images.".ui)
+                    Text("Off: senders can't see when you open their mail.".ui)
                 }
                 Section {
                     Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 })).tint(.green)
                 } header: {
                     Text("Screener".ui)
                 } footer: {
-                    Text("A sender's first mail waits until you say Yes, Feed or No, once. People who wrote before and people you write to never wait. Sign-in codes always come through. Other mail apps still show these mails.".ui)
+                    Text("A new sender's first mail waits until you decide.".ui)
                 }
                 Section {
                     NavigationLink {
@@ -82,8 +78,6 @@ struct AccountsView: View {
                     } label: {
                         LabeledContent("Rules".ui, value: store.rules.isEmpty ? "None".ui : String(store.rules.filter(\.on).count))
                     }
-                } footer: {
-                    Text("Sort new mail as it comes: archive it, mark it read, move it or put it in the Feed.".ui)
                 }
                 Section {
                     swipePicker("Swipe left, long".ui, $left)
@@ -92,15 +86,6 @@ struct AccountsView: View {
                     swipePicker("Swipe right, also shows".ui, $right2)
                 } header: {
                     Text("Swipe actions".ui)
-                } footer: {
-                    Text("A long swipe does it at once; a short one shows the buttons. Archive, Delete and Snooze can be undone for a few seconds.".ui)
-                }
-                Section {
-                    IconPicker()
-                } header: {
-                    Text("App icon".ui)
-                } footer: {
-                    Text("Each one follows iOS: dark, clear or tinted when you choose that for your Home Screen.".ui)
                 }
                 Section {
                     Link("Privacy".ui, destination: URL(string: "https://github.com/smallfry132/inbox/blob/main/PRIVACY.md")!)
@@ -108,8 +93,6 @@ struct AccountsView: View {
                     LabeledContent("Version".ui, value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 } header: {
                     Text("About".ui)
-                } footer: {
-                    Text("There is no Inbox server: no sign-up, no tracking, no analytics.".ui)
                 }
             }
             .navigationTitle("Settings".ui)

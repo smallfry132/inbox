@@ -1055,3 +1055,7 @@
 "Your city in this time zone, e.g. Hamburg instead of Berlin" = "你在此时区的城市，例如汉堡而非柏林";
 "Pictures from Gravatar" = "来自 Gravatar 的头像";
 "Off: senders show their initials. On: Inbox asks Gravatar for each sender's picture, which sends Gravatar a hash of the sender's address, so Gravatar can tell who writes to you." = "关：发件人显示姓名缩写。开：Inbox 会向 Gravatar 请求每位发件人的头像，并发送其地址的哈希值，因此 Gravatar 能得知谁在给你写信。";
+"Passwords stay in this iPhone's keychain." = "密码保存在此 iPhone 的钥匙串中。";
+"Sends Gravatar a hash of each sender's address." = "会向 Gravatar 发送每位发件人地址的哈希值。";
+"Off: senders can't see when you open their mail." = "关：发件人无法得知你何时打开邮件。";
+"A new sender's first mail waits until you decide." = "新发件人的第一封邮件会等你决定。";

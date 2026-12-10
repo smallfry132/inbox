@@ -1055,3 +1055,7 @@
 "Your city in this time zone, e.g. Hamburg instead of Berlin" = "Ваш город в этом поясе, например Гамбург вместо Берлина";
 "Pictures from Gravatar" = "Фото из Gravatar";
 "Off: senders show their initials. On: Inbox asks Gravatar for each sender's picture, which sends Gravatar a hash of the sender's address, so Gravatar can tell who writes to you." = "Выкл.: у отправителей видны инициалы. Вкл.: Inbox запрашивает фото у Gravatar и отправляет ему хеш адреса отправителя, так что Gravatar может узнать, кто вам пишет.";
+"Passwords stay in this iPhone's keychain." = "Пароли хранятся в связке ключей этого iPhone.";
+"Sends Gravatar a hash of each sender's address." = "Отправляет в Gravatar хеш адреса каждого отправителя.";
+"Off: senders can't see when you open their mail." = "Выкл.: отправители не видят, когда вы открываете их письма.";
+"A new sender's first mail waits until you decide." = "Первое письмо нового отправителя ждёт вашего решения.";
