@@ -1043,3 +1043,5 @@
 "Tick several mails with a click" = "Mehrere Mails per Klick auswählen";
 "1 mail selected" = "1 Mail ausgewählt";
 "Done Selecting" = "Auswahl beenden";
+"Reservation Number: %@" = "Reservierungsnummer: %@";
+"Telephone: %@" = "Telefon: %@";

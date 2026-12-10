@@ -1043,3 +1043,5 @@
 "Tick several mails with a click" = "Отмечать несколько писем щелчком";
 "1 mail selected" = "Выбрано 1 письмо";
 "Done Selecting" = "Завершить выбор";
+"Reservation Number: %@" = "Номер бронирования: %@";
+"Telephone: %@" = "Телефон: %@";

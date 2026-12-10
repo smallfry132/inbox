@@ -1,5 +1,6 @@
 import SwiftUI
 import EventKit
+import CoreLocation
 import InboxCore
 
 /// "2 dates in this mail": each found date as a chip, in your time, with
@@ -88,7 +89,9 @@ struct ReservationCard: View {
         .accessibilityElement(children: .combine)
         .sheet(isPresented: $adding) {
             AddEventView(found: FoundDate(text: r.title, start: r.start, allDay: r.allDay, zone: r.zone), message: message,
-                         title0: Self.calendarTitle(r), end: r.end, location: r.location, note: r.confirmation.map { String(format: "Booking %@".ui, $0) })
+                         title0: Self.calendarTitle(r), end: r.end,
+                         location: r.placeName.map { name in [name, r.address].compactMap { $0 }.joined(separator: "\n") } ?? r.location,
+                         address: r.address, note: Self.details(r, from: message), mentionMail: false)
         }
     }
 
@@ -103,13 +106,16 @@ struct ReservationCard: View {
         }
     }
 
-    /// "Stay at Hotel Alfama Lisboa", "Flight LH 1234 BER → LIS".
+    /// "Hotel Alfama Lisboa", "Flight LH 1234 BER → LIS": the place itself, as Apple's suggestions name a stay.
     static func calendarTitle(_ r: Reservation) -> String {
-        switch r.kind {
-        case .hotel: String(format: "Stay at %@".ui, r.title)
-        case .flight: String(format: "Flight %@".ui, r.title)
-        default: r.title
-        }
+        r.kind == .flight ? String(format: "Flight %@".ui, r.title) : r.title
+    }
+
+    /// The event's notes as Apple's suggestions write them: who it's booked with, the number, the phone.
+    static func details(_ r: Reservation, from message: MessageSummary) -> String {
+        [message.from.name.isEmpty ? nil : message.from.name,
+         r.confirmation.map { String(format: "Reservation Number: %@".ui, $0) },
+         r.phone.map { String(format: "Telephone: %@".ui, $0) }].compactMap { $0 }.joined(separator: "\n")
     }
 
     /// In your time: "Fri 18 Dec, 10:45 – 14:20", or "Fri 18 Dec – Sun 27 Dec" for a stay.
@@ -143,8 +149,12 @@ struct AddEventView: View {
     var title0: String? = nil
     var end: Date? = nil
     var location: String? = nil
+    /// Where to look the place up on the map ("Fatih, Istanbul, TR"), so Calendar shows it there.
+    var address: String? = nil
     /// Added to the event's notes: a booking number.
     var note: String? = nil
+    /// "From Airbnb <…>, “subject”" in the notes; a booking's own details say enough.
+    var mentionMail = true
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var start = Date()
@@ -218,7 +228,13 @@ struct AddEventView: View {
             event.endDate = allDay ? max(start, lastDay) : start.addingTimeInterval(TimeInterval(minutes * 60))
             if let zone = found.zone, !allDay { event.timeZone = zone }
             event.location = location
-            let from = message.map { "From \($0.from.display) <\($0.from.email)>, \u{201C}\($0.subject)\u{201D}" }
+            // A place with coordinates: Calendar shows it on a map, its address under its name.
+            if let location, let address, let geo = try? await CLGeocoder().geocodeAddressString(address).first?.location {
+                let place = EKStructuredLocation(title: location)
+                place.geoLocation = geo
+                event.structuredLocation = place
+            }
+            let from = mentionMail ? message.map { "From \($0.from.display) <\($0.from.email)>, \u{201C}\($0.subject)\u{201D}" } : nil
             event.notes = [note, from].compactMap { $0 }.joined(separator: "\n")
             if alert, !allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
             event.calendar = events.defaultCalendarForNewEvents

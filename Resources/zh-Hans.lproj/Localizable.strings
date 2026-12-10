@@ -1043,3 +1043,5 @@
 "Tick several mails with a click" = "点按勾选多封邮件";
 "1 mail selected" = "已选择 1 封邮件";
 "Done Selecting" = "结束选择";
+"Reservation Number: %@" = "预订号：%@";
+"Telephone: %@" = "电话：%@";

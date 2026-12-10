@@ -16,6 +16,11 @@ public struct Reservation: Equatable, Sendable {
     public var allDay: Bool
     public var location: String?
     public var confirmation: String?
+    /// The place on its own, for Calendar: its name, and where it is ("Fatih, Istanbul, TR").
+    public var placeName: String? = nil
+    public var address: String? = nil
+    /// The place's phone, as the booking wrote it.
+    public var phone: String? = nil
     /// The zone the booking was written in, when it said (+01:00).
     public var zone: TimeZone?
 }
@@ -55,6 +60,30 @@ public enum Reservations {
         return nil
     }
 
+    /// A place's name and its address apart, for Calendar's location.
+    static func parts(_ any: Any?) -> (name: String?, address: String?) {
+        if let s = string(any) { return (s, nil) }
+        guard let d = any as? [String: Any] else { return (nil, nil) }
+        if let a = d["address"] as? [String: Any] {
+            let parts = ["streetAddress", "postalCode", "addressLocality", "addressRegion", "addressCountry"].compactMap { k -> String? in
+                if let c = a[k] as? [String: Any] { return string(c["name"]) }
+                return string(a[k])
+            }
+            return (string(d["name"]), parts.isEmpty ? nil : parts.joined(separator: ", "))
+        }
+        return (string(d["name"]), string(d["address"]))
+    }
+
+    /// The booking with its place's name, address and phone filled in.
+    static func with(_ r: Reservation?, place: Any?) -> Reservation? {
+        guard var r else { return nil }
+        let p = parts(place)
+        r.placeName = p.name
+        r.address = p.address
+        r.phone = (place as? [String: Any]).flatMap { string($0["telephone"]) }
+        return r
+    }
+
     /// A place's name, or its address on one line.
     static func place(_ any: Any?) -> String? {
         if let s = string(any) { return s }
@@ -89,13 +118,14 @@ public enum Reservations {
                                location: place(what["departureAirport"]), confirmation: confirmation, zone: zone)
         case "LodgingReservation":
             guard let (start, zone) = date(d["checkinTime"] ?? d["checkinDate"]) else { return nil }
-            return Reservation(kind: .hotel, title: string(what["name"]) ?? "Hotel", start: start,
-                               end: date(d["checkoutTime"] ?? d["checkoutDate"])?.0, allDay: true,
-                               location: place(what), confirmation: confirmation, zone: zone)
+            return with(Reservation(kind: .hotel, title: string(what["name"]) ?? "Hotel", start: start,
+                                    end: date(d["checkoutTime"] ?? d["checkoutDate"])?.0, allDay: true,
+                                    location: place(what), confirmation: confirmation, zone: zone), place: what)
         case "EventReservation":
             guard let (start, zone) = date(what["startDate"]) else { return nil }
-            return Reservation(kind: .event, title: string(what["name"]) ?? "Event", start: start, end: date(what["endDate"])?.0,
-                               allDay: false, location: place(what["location"]), confirmation: confirmation, zone: zone)
+            return with(Reservation(kind: .event, title: string(what["name"]) ?? "Event", start: start, end: date(what["endDate"])?.0,
+                                    allDay: false, location: place(what["location"]), confirmation: confirmation, zone: zone),
+                        place: what["location"])
         case "TrainReservation", "BusReservation":
             let train = kind == "TrainReservation"
             guard let (start, zone) = date(what["departureTime"]) else { return nil }
@@ -107,8 +137,8 @@ public enum Reservations {
                                location: from.isEmpty ? nil : from, confirmation: confirmation, zone: zone)
         case "FoodEstablishmentReservation":
             guard let (start, zone) = date(d["startTime"]) else { return nil }
-            return Reservation(kind: .restaurant, title: string(what["name"]) ?? "Table", start: start, end: date(d["endTime"])?.0,
-                               allDay: false, location: place(what), confirmation: confirmation, zone: zone)
+            return with(Reservation(kind: .restaurant, title: string(what["name"]) ?? "Table", start: start, end: date(d["endTime"])?.0,
+                                    allDay: false, location: place(what), confirmation: confirmation, zone: zone), place: what)
         default:
             return nil
         }

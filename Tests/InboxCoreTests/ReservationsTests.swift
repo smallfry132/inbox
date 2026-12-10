@@ -46,6 +46,21 @@ import Testing
         #expect(found[1].location == "Taberna da Rua, Rua das Flores 5, Lisboa")
     }
 
+    @Test func aStayKeepsItsPlaceAddressAndPhoneApartForCalendar() {
+        let html = """
+            <script type="application/ld+json">
+            {"@type": "LodgingReservation", "reservationNumber": "HMTEST1234", "checkinDate": "2027-01-22", "checkoutDate": "2027-01-28",
+             "reservationFor": {"@type": "LodgingBusiness", "name": "Garden Loft with Terrace", "telephone": "+351 210 000 000",
+               "address": {"@type": "PostalAddress", "addressLocality": "Alfama", "addressRegion": "Lisboa", "addressCountry": "PT"}}}
+            </script>
+            """
+        let stay = Reservations.find(inHTML: html)[0]
+        #expect(stay.placeName == "Garden Loft with Terrace")
+        #expect(stay.address == "Alfama, Lisboa, PT")
+        #expect(stay.phone == "+351 210 000 000")
+        #expect(stay.confirmation == "HMTEST1234")
+    }
+
     @Test func trainsEventsAndNothingWithoutData() {
         let html = """
             <script type="application/ld+json">[{"@type": "TrainReservation", "reservationFor": {"@type": "TrainTrip", "trainNumber": "ICE 707",
