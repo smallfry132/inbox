@@ -42,7 +42,7 @@ struct MessageView: View {
                         .font(.system(size: 13)).foregroundStyle(Ink.muted)
                 }
                 HStack(spacing: 10) {
-                    Avatar(initials: message.from.initials)
+                    Avatar(initials: message.from.initials, email: message.from.email)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(message.from.display).font(.system(size: 15, weight: .semibold))
                         // Hide My Email: the real sender iCloud vouched for; replies still go through the relay.
@@ -219,7 +219,7 @@ struct MessageView: View {
                     }
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
-                        Avatar(initials: m.from.initials, size: open ? 28 : 24)
+                        Avatar(initials: m.from.initials, email: m.from.email, size: open ? 28 : 24)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(m.from.display).font(.system(size: 14, weight: .semibold)).lineLimit(1)

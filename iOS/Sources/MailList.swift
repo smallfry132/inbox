@@ -244,7 +244,7 @@ struct MailRow: View {
         HStack(alignment: .top, spacing: 10) {
             // Unread: a dot and bold, never colour alone.
             Circle().fill(message.seen ? Color.clear : Ink.ink).frame(width: 8, height: 8).padding(.top, 16)
-            Avatar(initials: message.from.initials, mark: mark)
+            Avatar(initials: message.from.initials, email: message.from.email, mark: mark)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(message.from.display).font(.system(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)

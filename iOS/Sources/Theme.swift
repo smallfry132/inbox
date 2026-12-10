@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import InboxCore
 
 /// The blueprints' palette (i1–i14): greyscale, green the one accent, for verified, codes
 /// and "on". Each colour has its light and dark value.
@@ -30,11 +31,15 @@ extension Color {
     }
 }
 
-/// A sender's initials on a round tile, the account's mark on its corner when there are several.
+/// A sender's initials on a round tile, or their Gravatar picture when that's turned on;
+/// the account's mark on its corner when there are several.
 struct Avatar: View {
     let initials: String
+    /// The sender's address, for Gravatar.
+    var email: String? = nil
     var mark: String?
     var size: CGFloat = 40
+    @AppStorage("gravatar") private var gravatar = false
 
     var body: some View {
         Text(initials)
@@ -42,6 +47,14 @@ struct Avatar: View {
             .foregroundStyle(Ink.body)
             .frame(width: size, height: size)
             .background(Ink.chip, in: Circle())
+            .overlay {
+                // No picture there (Gravatar answers 404): the initials stay.
+                if gravatar, let url = email.flatMap({ Gravatar.url(for: $0, size: Int(size * 3)) }) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+                    } placeholder: { EmptyView() }
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if let mark {
                     Text(mark)

@@ -1053,3 +1053,5 @@
 "Drag to reorder." = "拖动以重新排序。";
 "Add a city, airport or zone" = "添加城市、机场或时区";
 "Your city in this time zone, e.g. Hamburg instead of Berlin" = "你在此时区的城市，例如汉堡而非柏林";
+"Pictures from Gravatar" = "来自 Gravatar 的头像";
+"Off: senders show their initials. On: Inbox asks Gravatar for each sender's picture, which sends Gravatar a hash of the sender's address, so Gravatar can tell who writes to you." = "关：发件人显示姓名缩写。开：Inbox 会向 Gravatar 请求每位发件人的头像，并发送其地址的哈希值，因此 Gravatar 能得知谁在给你写信。";

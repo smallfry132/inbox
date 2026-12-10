@@ -6,6 +6,7 @@ struct AccountsView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    @AppStorage("gravatar") private var gravatar = false
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
@@ -53,6 +54,13 @@ struct AccountsView: View {
                     Text("Codes".ui)
                 } footer: {
                     Text("Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS.".ui)
+                }
+                Section {
+                    Toggle("Pictures from Gravatar".ui, isOn: $gravatar).tint(.green)
+                } header: {
+                    Text("Sender pictures".ui)
+                } footer: {
+                    Text("Off: senders show their initials. On: Inbox asks Gravatar for each sender's picture, which sends Gravatar a hash of the sender's address, so Gravatar can tell who writes to you.".ui)
                 }
                 Section {
                     Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(.green)
