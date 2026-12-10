@@ -55,6 +55,13 @@ final class PhoneCalendar {
         didSet { if !demo { UserDefaults.standard.set(zones.joined(separator: ","), forKey: "calendarZones") } }
     }
 
+    /// Your own city in your zone (Hamburg rather than Berlin), an entry; nil: the zone's.
+    var home: String? = ProcessInfo.processInfo.arguments.contains("-demo") ? nil : UserDefaults.standard.string(forKey: "homeCity") {
+        didSet { if !demo { UserDefaults.standard.set(home, forKey: "homeCity") } }
+    }
+    /// Where you are now, as an entry.
+    var here: String { Zones.here(home: home) }
+
     init() {
         if demo { loadDemo(); allowed = true; asked = true; return }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in

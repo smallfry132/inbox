@@ -79,7 +79,7 @@ struct FolderView: View {
                         Button { restore(m) } label: {
                             Label(folder.role == .trash ? "Restore".ui : "Move to Inbox".ui, systemImage: "arrow.uturn.backward")
                         }
-                        .tint(Ink.ink)
+                        .tint(Ink.swipe)
                     }
                 }
                 // Swipe left in the Trash: gone for good, red.

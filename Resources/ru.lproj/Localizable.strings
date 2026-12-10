@@ -1046,3 +1046,10 @@
 "Reservation Number: %@" = "Номер бронирования: %@";
 "Telephone: %@" = "Телефон: %@";
 "Places" = "Места";
+"Change" = "Изменить";
+"Type your city" = "Введите свой город";
+"Your city" = "Ваш город";
+"this Mac" = "этот Mac";
+"Drag to reorder." = "Перетащите, чтобы изменить порядок.";
+"Add a city, airport or zone" = "Добавить город, аэропорт или пояс";
+"Your city in this time zone, e.g. Hamburg instead of Berlin" = "Ваш город в этом поясе, например Гамбург вместо Берлина";

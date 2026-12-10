@@ -172,6 +172,23 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Hamburg · HAM"].firstMatch.waitForExistence(timeout: 3), "Hamburg wasn't added with its code")
     }
 
+    /// Your own city: Hamburg instead of the zone's Berlin, on the first clock.
+    func testHomeCity() {
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
+        let home = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "this iPhone")).firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 5), "no home row")
+        home.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.typeText("HAM")
+        let hamburg = app.staticTexts["Hamburg"].firstMatch
+        XCTAssertTrue(hamburg.waitForExistence(timeout: 3), "HAM found no Hamburg")
+        hamburg.tap()
+        XCTAssertTrue(app.staticTexts["Hamburg · HAM"].firstMatch.waitForExistence(timeout: 3), "Hamburg isn't home")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Hamburg · HAM")).count, 1, "Hamburg was also added as another zone")
+    }
+
     /// A town without an airport comes from Apple Maps, with its zone (needs the network).
     func testTimeZoneForATownWithoutAirport() {
         app.buttons["Menu"].firstMatch.tap()

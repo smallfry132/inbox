@@ -18,7 +18,7 @@ struct RulesView: View {
                                 Text(Self.action(r)).font(.footnote).foregroundStyle(Ink.muted)
                             }
                             Spacer()
-                            Toggle("", isOn: Binding(get: { r.on }, set: { on in update(r.id) { $0.on = on } })).labelsHidden()
+                            Toggle("", isOn: Binding(get: { r.on }, set: { on in update(r.id) { $0.on = on } })).labelsHidden().tint(.green)
                         }
                     }
                     .buttonStyle(.plain)

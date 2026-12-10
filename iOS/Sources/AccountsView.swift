@@ -44,8 +44,8 @@ struct AccountsView: View {
                     Text("App passwords stay in this iPhone's keychain. Removing an account deletes its password and what Inbox keeps of it; nothing changes on the server.".ui)
                 }
                 Section {
-                    Toggle("Find codes in new mail".ui, isOn: $findCodes)
-                    Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes)
+                    Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(.green)
+                    Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes).tint(.green)
                     Button("Notification previews".ui) {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
@@ -55,14 +55,14 @@ struct AccountsView: View {
                     Text("Codes are found on this iPhone; nothing is sent anywhere. Whether notifications show on the locked screen is set in iOS.".ui)
                 }
                 Section {
-                    Toggle("Load images from the web".ui, isOn: $loadRemoteImages)
+                    Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(.green)
                 } header: {
                     Text("Opening mail".ui)
                 } footer: {
                     Text("Off: senders can't see when or where you open their mail. Each mail still has Load images.".ui)
                 }
                 Section {
-                    Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 }))
+                    Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 })).tint(.green)
                 } header: {
                     Text("Screener".ui)
                 } footer: {

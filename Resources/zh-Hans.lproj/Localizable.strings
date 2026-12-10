@@ -1046,3 +1046,10 @@
 "Reservation Number: %@" = "预订号：%@";
 "Telephone: %@" = "电话：%@";
 "Places" = "地点";
+"Change" = "更改";
+"Type your city" = "输入你的城市";
+"Your city" = "你的城市";
+"this Mac" = "此 Mac";
+"Drag to reorder." = "拖动以重新排序。";
+"Add a city, airport or zone" = "添加城市、机场或时区";
+"Your city in this time zone, e.g. Hamburg instead of Berlin" = "你在此时区的城市，例如汉堡而非柏林";

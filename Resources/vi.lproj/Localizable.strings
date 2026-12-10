@@ -1046,3 +1046,10 @@
 "Reservation Number: %@" = "Mã đặt chỗ: %@";
 "Telephone: %@" = "Điện thoại: %@";
 "Places" = "Địa điểm";
+"Change" = "Đổi";
+"Type your city" = "Nhập thành phố của bạn";
+"Your city" = "Thành phố của bạn";
+"this Mac" = "máy Mac này";
+"Drag to reorder." = "Kéo để sắp xếp lại.";
+"Add a city, airport or zone" = "Thêm thành phố, sân bay hoặc múi giờ";
+"Your city in this time zone, e.g. Hamburg instead of Berlin" = "Thành phố của bạn trong múi giờ này, ví dụ Hamburg thay vì Berlin";

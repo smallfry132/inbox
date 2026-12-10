@@ -1046,3 +1046,10 @@
 "Reservation Number: %@" = "Reservierungsnummer: %@";
 "Telephone: %@" = "Telefon: %@";
 "Places" = "Orte";
+"Change" = "Ändern";
+"Type your city" = "Deine Stadt eingeben";
+"Your city" = "Deine Stadt";
+"this Mac" = "dieser Mac";
+"Drag to reorder." = "Zum Umsortieren ziehen.";
+"Add a city, airport or zone" = "Stadt, Flughafen oder Zeitzone hinzufügen";
+"Your city in this time zone, e.g. Hamburg instead of Berlin" = "Deine Stadt in dieser Zeitzone, z. B. Hamburg statt Berlin";

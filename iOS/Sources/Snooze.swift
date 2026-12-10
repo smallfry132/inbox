@@ -83,7 +83,7 @@ struct SnoozedView: View {
                         Text(m.subject).font(.system(size: 15)).foregroundStyle(Ink.body).lineLimit(1)
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button { store.unsnooze(m) } label: { Label("Back Now".ui, systemImage: "tray.and.arrow.down") }.tint(Ink.ink)
+                        Button { store.unsnooze(m) } label: { Label("Back Now".ui, systemImage: "tray.and.arrow.down") }.tint(Ink.swipe)
                     }
                     .contextMenu { Button("Back Now".ui, systemImage: "tray.and.arrow.down") { store.unsnooze(m) } }
                 }

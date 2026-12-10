@@ -32,7 +32,7 @@ struct AddEventSheet: View {
                     card {
                         TextField("Title".ui, text: $title, axis: .vertical).font(.system(size: 17, weight: .semibold))
                         Divider().overlay(Ink.hairline)
-                        Toggle("All day".ui, isOn: $allDay.animation())
+                        Toggle("All day".ui, isOn: $allDay.animation()).tint(.green)
                         DatePicker("Starts".ui, selection: $start, displayedComponents: allDay ? .date : [.date, .hourAndMinute])
                             .onChange(of: start) { old, new in end = end.addingTimeInterval(new.timeIntervalSince(old)) }
                         if !allDay {
@@ -46,7 +46,7 @@ struct AddEventSheet: View {
                     }
                     if !allDay, !zoneRows.isEmpty {
                         card {
-                            row(Zones.city(.current) + " · " + "you".ui, Zones.time(start, in: .current), bold: true)
+                            row(Zones.name(calendar.here) + " · " + "you".ui, Zones.time(start, in: .current), bold: true)
                             ForEach(zoneRows, id: \.identifier) { z in
                                 Divider().overlay(Ink.hairline)
                                 row(Zones.city(z), Zones.time(start, in: z) + (Zones.night(start, in: z) ? " · " + "night".ui : ""))
@@ -61,7 +61,7 @@ struct AddEventSheet: View {
                             .tint(Ink.ink)
                             Divider().overlay(Ink.hairline)
                         }
-                        Toggle("Alert 15 minutes before".ui, isOn: $alert)
+                        Toggle("Alert 15 minutes before".ui, isOn: $alert).tint(.green)
                     }
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }

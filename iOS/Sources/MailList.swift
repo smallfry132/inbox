@@ -172,17 +172,17 @@ struct MailList: View {
     @ViewBuilder private func swipe(_ action: SwipeAction, _ m: MessageSummary) -> some View {
         switch action {
         case .archive:
-            Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.ink)
+            Button { store.archive(m) } label: { Label("Archive".ui, systemImage: "archivebox") }.tint(Ink.swipeGreen)
         case .delete:
             Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }.tint(.red)
         case .read:
             Button { store.toggleSeen(m) } label: {
                 Label(m.seen ? "Unread".ui : "Read".ui, systemImage: m.seen ? "envelope.badge" : "envelope.open")
             }
-            .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
+            .tint(Ink.swipe)
         case .snooze:
             Button { snoozing = m } label: { Label("Snooze".ui, systemImage: "moon.zzz") }
-                .tint(Color(light: 0xE4E4E4, dark: 0x3A3A3A))
+                .tint(Ink.swipe)
         case .none:
             EmptyView()
         }

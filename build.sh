@@ -25,6 +25,8 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/Mac
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # Licences and the privacy manifest go in the app, so every copy carries them.
 cp LICENSE THIRD_PARTY_NOTICES.md Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
+# Cities by airport, for the calendar's clocks (the iPhone ships the same list).
+cp iOS/Airports.tsv "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/en.lproj"
 
 # The icon: an Icon Composer file (Icon/Inbox.icon), so macOS draws its

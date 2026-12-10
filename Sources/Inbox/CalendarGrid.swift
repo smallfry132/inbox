@@ -49,6 +49,8 @@ struct CalendarMain: View {
             }
             .padding(.horizontal, 20).frame(height: Metrics.strip)
             Divider().overlay(Palette.hairline)
+            ZoneStrip(model: model)
+            Divider().overlay(Palette.hairline)
             // Each week or month is its own page: stepping slides it in from that side.
             Group {
                 switch mode {

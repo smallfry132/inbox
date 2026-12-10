@@ -14,7 +14,12 @@ enum Ink {
     static let chip = Color(light: 0xEFEFEF, dark: 0x2D2D2D)
     static let card = Color(light: 0xF6F6F6, dark: 0x1C1C1C)
     static let safe = Color(light: 0x14803D, dark: 0x4ADE80)
+    /// Swipe buttons carry white text in both modes, so they need a dark fill in both:
+    /// ink would be white on white in dark mode.
+    static let swipe = Color(light: 0x5C5C5C, dark: 0x636366)
+    static let swipeGreen = Color(light: 0x14803D, dark: 0x15803D)
 }
+
 
 extension Color {
     init(light: UInt32, dark: UInt32) {

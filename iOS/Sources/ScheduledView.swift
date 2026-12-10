@@ -52,7 +52,7 @@ struct ScheduledView: View {
                             .tint(.red)
                     }
                     .swipeActions(edge: .leading) {
-                        Button { store.sendNow(item.id) } label: { Label("Send Now".ui, systemImage: "paperplane") }.tint(Ink.ink)
+                        Button { store.sendNow(item.id) } label: { Label("Send Now".ui, systemImage: "paperplane") }.tint(Ink.swipe)
                     }
                     .contextMenu {
                         Button("Send Now".ui, systemImage: "paperplane") { store.sendNow(item.id) }

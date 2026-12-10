@@ -24,6 +24,17 @@ final class CalendarModel {
     static let days = 30
     private var watching = false
 
+    /// Other clocks shown beside yours, as entries ("Asia/Tokyo", "Europe/Berlin#Hamburg").
+    var zones: [String] = (UserDefaults.standard.string(forKey: "calendarZones") ?? "").split(separator: ",").map(String.init) {
+        didSet { UserDefaults.standard.set(zones.joined(separator: ","), forKey: "calendarZones") }
+    }
+    /// Your own city in your zone (Hamburg rather than Berlin); nil: the zone's.
+    var home: String? = UserDefaults.standard.string(forKey: "homeCity") {
+        didSet { UserDefaults.standard.set(home, forKey: "homeCity") }
+    }
+    /// Where you are now, as an entry.
+    var here: String { Zones.here(home: home) }
+
     func ask() async {
         allowed = (try? await events.requestFullAccessToEvents()) ?? false
         denied = !allowed
@@ -171,7 +182,7 @@ struct Agenda: View {
                         ForEach(days.keys.sorted(), id: \.self) { day in
                             Text(Self.dayTitle(day)).font(size: 12, weight: .semibold).foregroundStyle(Palette.muted)
                                 .padding(.top, 14).padding(.bottom, 2)
-                            ForEach(days[day] ?? [], id: \.occurrenceID) { EventRow(event: $0) }
+                            ForEach(days[day] ?? [], id: \.occurrenceID) { EventRow(event: $0, zones: model.zones) }
                         }
                     }
                     .padding(.horizontal, 20).padding(.bottom, 20)
@@ -189,6 +200,8 @@ struct Agenda: View {
 
 struct EventRow: View {
     let event: EKEvent
+    /// The other clocks, to show the event's time there too.
+    var zones: [String] = []
 
     var body: some View {
         let join = MeetingLink.find(in: event.url?.absoluteString, event.location, event.notes)
@@ -227,6 +240,8 @@ struct EventRow: View {
             if let zone = event.timeZone, zone.secondsFromGMT(for: event.startDate) != TimeZone.current.secondsFromGMT(for: event.startDate) {
                 parts.append(DateChips.written(event.startDate, in: zone))
             }
+            let others = Zones.others(event.startDate, zones)
+            if !others.isEmpty { parts.append(others) }
         }
         parts.append(event.calendar.title)
         if let place = event.location, !place.isEmpty, MeetingLink.find(in: place) == nil { parts.append(place) }
