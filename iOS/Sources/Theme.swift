@@ -40,6 +40,7 @@ struct Avatar: View {
     var mark: String?
     var size: CGFloat = 40
     @AppStorage("gravatar") private var gravatar = false
+    @AppStorage("websiteIcons") private var websiteIcons = false
 
     var body: some View {
         Text(initials)
@@ -47,6 +48,15 @@ struct Avatar: View {
             .foregroundStyle(Ink.body)
             .frame(width: size, height: size)
             .background(Ink.chip, in: Circle())
+            .overlay {
+                if websiteIcons, let site = email.flatMap(SenderSite.of), let icon = SiteIcons.shared.images[site] {
+                    Image(uiImage: icon).resizable().scaledToFill().frame(width: size, height: size)
+                        .background(Color.white).clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.08)))
+                }
+            }
+            .onAppear { if websiteIcons, let site = email.flatMap(SenderSite.of) { SiteIcons.shared.load(site) } }
+            .onChange(of: websiteIcons) { _, on in if on, let site = email.flatMap(SenderSite.of) { SiteIcons.shared.load(site) } }
             .overlay {
                 // No picture there (Gravatar answers 404): the initials stay.
                 if gravatar, let url = email.flatMap({ Gravatar.url(for: $0, size: Int(size * 3)) }) {
@@ -67,6 +77,22 @@ struct Avatar: View {
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// Companies' own icons (SiteIcon), fetched once per site and kept in Caches; the view redraws when one comes.
+@MainActor @Observable
+final class SiteIcons {
+    static let shared = SiteIcons()
+    private(set) var images: [String: UIImage] = [:]
+    @ObservationIgnored private var asked: Set<String> = []
+    static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Icons", isDirectory: true)
+
+    func load(_ site: String) {
+        guard asked.insert(site).inserted else { return }
+        Task {
+            if let data = await SiteIcon.fetch(site, folder: Self.folder), let image = UIImage(data: data) { images[site] = image }
+        }
     }
 }
 

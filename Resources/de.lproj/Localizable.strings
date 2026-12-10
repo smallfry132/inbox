@@ -1059,3 +1059,5 @@
 "Sends Gravatar a hash of each sender's address." = "Schickt Gravatar einen Hash der Adresse jedes Absenders.";
 "Off: senders can't see when you open their mail." = "Aus: Absender sehen nicht, wann du ihre Mail öffnest.";
 "A new sender's first mail waits until you decide." = "Die erste Mail neuer Absender wartet, bis du entscheidest.";
+"Icons come from the company's own website. Gravatar gets a hash of each sender's address." = "Icons kommen von der Website der Firma selbst. Gravatar bekommt einen Hash der Adresse jedes Absenders.";
+"Starred" = "Mit Stern";

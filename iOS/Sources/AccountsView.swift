@@ -7,6 +7,7 @@ struct AccountsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
     @AppStorage("gravatar") private var gravatar = false
+    @AppStorage("websiteIcons") private var websiteIcons = false
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
     @AppStorage("loadRemoteImages") private var loadRemoteImages = false
@@ -52,11 +53,12 @@ struct AccountsView: View {
                     Text("Codes".ui)
                 }
                 Section {
+                    Toggle("Website icons".ui, isOn: $websiteIcons).tint(.green)
                     Toggle("Pictures from Gravatar".ui, isOn: $gravatar).tint(.green)
                 } header: {
                     Text("Sender pictures".ui)
                 } footer: {
-                    Text("Sends Gravatar a hash of each sender's address.".ui)
+                    Text("Icons come from the company's own website. Gravatar gets a hash of each sender's address.".ui)
                 }
                 Section {
                     Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(.green)

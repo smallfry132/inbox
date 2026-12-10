@@ -1059,3 +1059,5 @@
 "Sends Gravatar a hash of each sender's address." = "Gửi cho Gravatar mã băm địa chỉ của từng người gửi.";
 "Off: senders can't see when you open their mail." = "Tắt: người gửi không thấy khi nào bạn mở thư.";
 "A new sender's first mail waits until you decide." = "Thư đầu tiên của người gửi mới sẽ chờ bạn quyết định.";
+"Icons come from the company's own website. Gravatar gets a hash of each sender's address." = "Biểu tượng lấy từ chính trang web của công ty. Gravatar nhận mã băm địa chỉ của từng người gửi.";
+"Starred" = "Có sao";

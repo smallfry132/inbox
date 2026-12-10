@@ -1059,3 +1059,5 @@
 "Sends Gravatar a hash of each sender's address." = "会向 Gravatar 发送每位发件人地址的哈希值。";
 "Off: senders can't see when you open their mail." = "关：发件人无法得知你何时打开邮件。";
 "A new sender's first mail waits until you decide." = "新发件人的第一封邮件会等你决定。";
+"Icons come from the company's own website. Gravatar gets a hash of each sender's address." = "图标来自公司自己的网站。Gravatar 会收到每位发件人地址的哈希值。";
+"Starred" = "已加星标";

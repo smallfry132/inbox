@@ -654,7 +654,8 @@ struct MessageList: View {
                     LazyVStack(spacing: 2) {
                         ForEach(store.visibleMessages) { m in
                             MessageRow(message: m, live: !store.multi && store.selectedMessage == m.id,
-                                       picked: store.multi && store.picked.contains(m.id), ticking: store.selecting, code: store.code(for: m),
+                                       picked: store.multi && store.picked.contains(m.id), ticking: store.selecting,
+                                       star: store.selecting ? nil : { store.toggleFlag(m) }, code: store.code(for: m),
                                        // Inside one account every mail is from it: no letter needed.
                                        mark: store.selectedAccount == nil && store.accounts.count > 1 ? (store.account(m.accountID)?.provider.mark ?? "?") : "", selection: selection,
                                        account: store.selectedAccount == nil && store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
@@ -708,6 +709,10 @@ struct MessageRow: View {
     var picked = false
     /// Select mode: a tick circle in front of every mail.
     var ticking = false
+    /// Stars or unstars the mail; nil while ticking.
+    var star: (() -> Void)? = nil
+    static let gold = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(red: 0.992, green: 0.839, blue: 0.388, alpha: 1) : NSColor(red: 0.957, green: 0.706, blue: 0, alpha: 1) })
     @Environment(\.colorScheme) private var scheme
     let code: String?
     let mark: String
@@ -738,12 +743,22 @@ struct MessageRow: View {
                         .foregroundStyle(message.seen ? Palette.ink.opacity(0.85) : Palette.ink)
                     Spacer(minLength: 4)
                     Text(Self.time(message.date)).font(size: 11.5).foregroundStyle(Palette.muted)
+                    // The star, as on the iPhone: gold when on; the outline only while the pointer is here.
+                    if let star {
+                        Button(action: star) {
+                            Image(systemName: message.flagged ? "star.fill" : "star").font(size: 12)
+                                .foregroundStyle(message.flagged ? Self.gold : Palette.muted)
+                                .frame(width: 18, height: 18).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(message.flagged || hovering ? 1 : 0)
+                        .help(message.flagged ? "Remove star" : "Star")
+                        .accessibilityLabel(message.flagged ? "Remove star" : "Star")
+                    } else if message.flagged {
+                        Image(systemName: "star.fill").font(size: 12).foregroundStyle(Self.gold).accessibilityLabel("Starred")
+                    }
                 }
                 HStack(spacing: 4) {
-                    if message.flagged {
-                        Image(systemName: "flag.fill").font(size: 9).foregroundStyle(Palette.unsafe)
-                            .accessibilityLabel("Flagged")
-                    }
                     Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                         .font(size: 12.5, weight: message.seen ? .regular : .medium)
                         .foregroundStyle(message.seen ? Palette.muted : Palette.ink)

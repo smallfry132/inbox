@@ -1059,3 +1059,5 @@
 "Sends Gravatar a hash of each sender's address." = "Отправляет в Gravatar хеш адреса каждого отправителя.";
 "Off: senders can't see when you open their mail." = "Выкл.: отправители не видят, когда вы открываете их письма.";
 "A new sender's first mail waits until you decide." = "Первое письмо нового отправителя ждёт вашего решения.";
+"Icons come from the company's own website. Gravatar gets a hash of each sender's address." = "Значки берутся с сайта самой компании. Gravatar получает хеш адреса каждого отправителя.";
+"Starred" = "Со звездой";

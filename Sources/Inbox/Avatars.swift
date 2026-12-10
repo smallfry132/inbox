@@ -45,35 +45,9 @@ final class Avatars {
         return found?.lazy.compactMap { $0.thumbnailImageData.flatMap(NSImage.init(data:)) }.first
     }
 
-    /// The site's own icon: apple-touch-icon, then favicon.ico, straight from
-    /// the site, no cookies, no third party. A miss is remembered for 30 days.
+    /// The site's own icon (SiteIcon: from the site itself, kept here).
     nonisolated static func siteIcon(_ site: String) async -> NSImage? {
-        let fm = FileManager.default
-        let file = iconFolder.appendingPathComponent(site + ".png"), miss = iconFolder.appendingPathComponent(site + ".none")
-        if let data = try? Data(contentsOf: file), let image = NSImage(data: data) { return image }
-        if let date = (try? fm.attributesOfItem(atPath: miss.path))?[.modificationDate] as? Date, date > Date().addingTimeInterval(-30 * 86_400) { return nil }
-        try? fm.createDirectory(at: iconFolder, withIntermediateDirectories: true)
-
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.httpShouldSetCookies = false
-        config.timeoutIntervalForRequest = 6
-        config.httpAdditionalHeaders = ["User-Agent": "Inbox"]
-        let session = URLSession(configuration: config)
-        defer { session.finishTasksAndInvalidate() }
-        for path in ["/apple-touch-icon.png", "/favicon.ico"] {
-            guard let url = URL(string: "https://\(site)\(path)"),
-                  let (data, response) = try? await session.data(from: url),
-                  (response as? HTTPURLResponse)?.statusCode == 200, data.count < 300_000,
-                  response.url?.scheme == "https",
-                  let image = NSImage(data: data), image.size.width >= 16,
-                  let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
-            else { continue }
-            try? png.write(to: file)
-            return image
-        }
-        fm.createFile(atPath: miss.path, contents: nil)
-        return nil
+        await SiteIcon.fetch(site, folder: iconFolder).flatMap(NSImage.init(data:))
     }
 }
 
