@@ -42,7 +42,10 @@ struct AddEventSheet: View {
                         Divider().overlay(Ink.hairline)
                         Toggle("All day".ui, isOn: $allDay.animation()).tint(.green)
                         DatePicker("Starts".ui, selection: $start, displayedComponents: allDay ? .date : [.date, .hourAndMinute])
-                            .onChange(of: start) { old, new in end = end.addingTimeInterval(new.timeIntervalSince(old)) }
+                            .onChange(of: start) { old, new in
+                                // Set by the typed sentence: its end is already right.
+                                if quick?.start != new { end = end.addingTimeInterval(new.timeIntervalSince(old)) }
+                            }
                         if !allDay {
                             DatePicker("Ends".ui, selection: $end, in: start..., displayedComponents: [.date, .hourAndMinute])
                         }

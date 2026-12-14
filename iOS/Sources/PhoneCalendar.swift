@@ -184,6 +184,29 @@ final class PhoneCalendar {
 
     func ekEvent(_ id: String) -> EKEvent? { demo ? nil : store.event(withIdentifier: id) }
 
+    /// The very occurrence shown (a repeating event's 3rd of March, not its first), to edit or delete.
+    func occurrence(_ e: Event) -> EKEvent? {
+        guard !demo, let id = e.id.split(separator: "|").first.map(String.init) else { return nil }
+        let found = store.events(matching: store.predicateForEvents(withStart: e.start.addingTimeInterval(-1), end: e.end.addingTimeInterval(1), calendars: nil))
+            .first { $0.calendarItemIdentifier == id && $0.startDate == e.start }
+        return found ?? store.event(withIdentifier: id)
+    }
+
+    /// `future`: this and every later one of a repeating event.
+    func delete(_ e: Event, future: Bool = false) throws {
+        if demo { demoEvents.removeAll { $0.id == e.id }; revision += 1; return }
+        guard let ek = occurrence(e) else { return }
+        try store.remove(ek, span: future ? .futureEvents : .thisEvent, commit: true)
+        revision += 1
+    }
+
+    /// A copy at the same time, in the same calendar, with the same alert.
+    func duplicate(_ e: Event) throws {
+        try add(title: e.title, start: e.start, end: e.end, allDay: e.allDay, zone: nil, calendar: e.calendarID,
+                alert: e.alarmMinutes != nil, from: nil, location: e.location)
+        revision += 1
+    }
+
     private static func make(_ e: EKEvent) -> Event {
         Event(id: e.calendarItemIdentifier + "|" + String(e.startDate.timeIntervalSince1970), title: e.title ?? "",
               start: e.startDate, end: e.endDate, allDay: e.isAllDay, calendar: e.calendar.title, calendarID: e.calendar.calendarIdentifier,

@@ -43,7 +43,10 @@ struct EventEditor: View {
             Form {
                 Toggle("All day", isOn: $allDay)
                 DatePicker("Starts", selection: $start, displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
-                    .onChange(of: start) { old, new in end = end.addingTimeInterval(new.timeIntervalSince(old)) }
+                    .onChange(of: start) { old, new in
+                                // Set by the typed sentence: its end is already right.
+                                if quick?.start != new { end = end.addingTimeInterval(new.timeIntervalSince(old)) }
+                            }
                 DatePicker("Ends", selection: $end, in: start..., displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
                 Picker("Repeat", selection: $repeats) { ForEach(Repeat.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 Picker("Alert", selection: $alert) {

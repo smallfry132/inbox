@@ -110,10 +110,12 @@ public enum QuickEntry {
         var out = QuickEvent(title: clean(s), start: nil, end: nil, allDay: false, location: location)
         guard day != nil || time != nil else { return out }
         if let time {
-            // A time without a day: today, or tomorrow once it's past.
+            // A time without a day: today, or tomorrow once it's past. A range still running ("19 bis 23 Uhr"
+            // typed at 20:00) stays today.
             var base = day ?? today
             var start = calendar.date(bySettingHour: time.h, minute: time.m, second: 0, of: base)!
-            if day == nil, start < now { base = calendar.date(byAdding: .day, value: 1, to: base)!; start = calendar.date(bySettingHour: time.h, minute: time.m, second: 0, of: base)! }
+            let running = endTime.flatMap { calendar.date(bySettingHour: $0.h, minute: $0.m, second: 0, of: base) }.map { $0 > now || $0 <= start } ?? false
+            if day == nil, start < now, !running { base = calendar.date(byAdding: .day, value: 1, to: base)!; start = calendar.date(bySettingHour: time.h, minute: time.m, second: 0, of: base)! }
             out.start = start
             if let endTime, var end = calendar.date(bySettingHour: endTime.h, minute: endTime.m, second: 0, of: base) {
                 if end <= start { end = calendar.date(byAdding: .day, value: 1, to: end)! } // "22-1 Uhr"

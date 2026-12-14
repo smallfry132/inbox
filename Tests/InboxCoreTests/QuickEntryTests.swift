@@ -56,6 +56,11 @@ import Testing
     @Test func aTimeAlreadyPastIsTomorrow() {
         #expect(parse("Laufen 8:00").start == at(12, 15, 8))
         #expect(parse("Laufen 18:00").start == at(12, 14, 18))
+        // A range still running stays today; one already over goes to tomorrow.
+        let evening = at(12, 14, 20)
+        #expect(QuickEntry.parse("Kino 19 Uhr bis 23 Uhr", now: evening, calendar: cal).start == at(12, 14, 19))
+        #expect(QuickEntry.parse("Party 19-1 Uhr", now: evening, calendar: cal).start == at(12, 14, 19))
+        #expect(QuickEntry.parse("Kino 9 bis 11 Uhr", now: evening, calendar: cal).start == at(12, 15, 9))
     }
 
     @Test func plainWordsStayTitle() {

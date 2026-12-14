@@ -1113,3 +1113,7 @@
 "Images loaded. 1 tracker kept out." = "Изображения загружены. 1 трекер заблокирован.";
 "Images loaded. %lld trackers kept out." = "Изображения загружены. Заблокировано трекеров: %lld.";
 "Load images. They're off, so the sender can't see that you opened this. Tracking pixels stay out even then." = "Загрузить изображения. Они выключены, чтобы отправитель не видел, что вы открыли письмо. Пиксели слежения не загружаются и тогда.";
+"Duplicate" = "Дублировать";
+"Duplicated" = "Дублировано";
+"Delete This Event Only" = "Удалить только это событие";
+"Delete All Future Events" = "Удалить все будущие события";

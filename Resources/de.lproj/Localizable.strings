@@ -1113,3 +1113,7 @@
 "Images loaded. 1 tracker kept out." = "Bilder geladen. 1 Tracker blieb draußen.";
 "Images loaded. %lld trackers kept out." = "Bilder geladen. %lld Tracker blieben draußen.";
 "Load images. They're off, so the sender can't see that you opened this. Tracking pixels stay out even then." = "Bilder laden. Sie sind aus, damit der Absender nicht sieht, dass du die Mail geöffnet hast. Tracking-Pixel bleiben auch dann draußen.";
+"Duplicate" = "Duplizieren";
+"Duplicated" = "Dupliziert";
+"Delete This Event Only" = "Nur diesen Termin löschen";
+"Delete All Future Events" = "Alle zukünftigen Termine löschen";

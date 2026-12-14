@@ -1113,3 +1113,7 @@
 "Images loaded. 1 tracker kept out." = "Đã tải ảnh. Đã chặn 1 trình theo dõi.";
 "Images loaded. %lld trackers kept out." = "Đã tải ảnh. Đã chặn %lld trình theo dõi.";
 "Load images. They're off, so the sender can't see that you opened this. Tracking pixels stay out even then." = "Tải ảnh. Ảnh đang tắt để người gửi không biết bạn đã mở thư. Pixel theo dõi vẫn bị chặn.";
+"Duplicate" = "Nhân bản";
+"Duplicated" = "Đã nhân bản";
+"Delete This Event Only" = "Chỉ xóa sự kiện này";
+"Delete All Future Events" = "Xóa mọi sự kiện tương lai";

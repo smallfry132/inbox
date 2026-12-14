@@ -254,6 +254,43 @@ final class PhoneShellUITests: XCTestCase {
         wait(for: [expectation(for: filled, evaluatedWith: body)], timeout: 3)
     }
 
+    /// Holding an event shows its actions; Delete (after asking) takes it away.
+    func testHoldEventForActions() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let field = app.textFields["Search events"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Dinner")
+        let card = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Dinner at Priya")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        card.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["Duplicate"].firstMatch.waitForExistence(timeout: 3), "no actions on hold")
+        XCTAssertTrue(app.buttons["Copy"].firstMatch.exists)
+        app.buttons["Delete Event"].firstMatch.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Delete Event")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete didn't ask")
+        confirm.tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 3), "the event is still there")
+    }
+
+    /// Pinch anywhere on the calendar: out from the week to the month, in (twice: names, dots) back to the week.
+    func testPinchBetweenWeekAndMonth() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
+        let page = app.scrollViews.firstMatch
+        // From wherever it was left: in until it's the week.
+        for _ in 0..<3 where days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.4, velocity: -1); sleep(1) }
+        XCTAssertEqual(days.count, 7, "pinching in didn't come back to the week")
+        page.pinch(withScale: 2.2, velocity: 1)
+        wait(for: [expectation(for: NSPredicate(format: "count >= 28"), evaluatedWith: days)], timeout: 3)
+        sleep(1)   // the month settles
+        // On the month itself, as fingers would: from names (if they were left on) to dots, then to the week.
+        days.element(boundBy: 10).pinch(withScale: 0.4, velocity: -1); sleep(1)
+        if days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.4, velocity: -1); sleep(1) }
+        wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
+    }
+
     /// Calendar search finds events by title.
     func testCalendarSearch() {
         app.buttons["Calendar"].firstMatch.tap()

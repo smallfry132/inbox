@@ -15,6 +15,13 @@ struct CalendarTab: View {
     @State private var adding = false
     @State private var showingCalendars = false
     @State private var showingZones = false
+    /// The month's row height while a pinch is on; see CalendarStrip.
+    @State private var pinch: Double?
+    /// Two fingers on the page: the strip's own swipe (which also opens and closes the month) keeps still.
+    @State private var pinching = false
+    /// This pinch already switched week and month: one step per pinch, as in Calendar.
+    @State private var switched = false
+    @AppStorage("monthRowHeight") private var rowHeight = 48.0
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
@@ -25,7 +32,7 @@ struct CalendarTab: View {
                     if bar {
                         header
                         // The week, or the month around it: pull down or tap the title for the month.
-                        CalendarStrip(day: $day, month: $month)
+                        CalendarStrip(day: $day, month: $month, pinch: $pinch, pinching: $pinching)
                     } else {
                         WeekStrip(day: $day)
                     }
@@ -45,11 +52,17 @@ struct CalendarTab: View {
                         ForEach(events) { e in
                             NavigationLink(value: e) { EventCard(event: e, highlighted: e.id == next) }
                                 .buttonStyle(.plain)
+                                .modifier(EventActions(event: e))
                         }
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
+                // Pinch anywhere, as in Calendar: out from the week to the month, then to the events' names;
+                // in from the names to dots, then back to the week. UIKit's pinch, on the page's scroll view, so
+                // fingers on the zone chips' own scroll view count too.
+                .background { if bar { PinchCatcher(changed: zoom, ended: settle) } }
             }
+
             .navigationTitle(bar ? "" : day.formatted(.dateTime.month(.wide)))
             .navigationBarTitleDisplayMode(bar ? .inline : .large)
             .navigationDestination(for: PhoneCalendar.Event.self) { EventDetail(event: $0) }
@@ -108,6 +121,32 @@ struct CalendarTab: View {
         .padding(.top, 4)
     }
 
+    /// The pinch as it goes: out from the week opens the month; in from the month's dots closes it to the
+    /// week (one switch per pinch); within the month, the rows follow the fingers from dots to names.
+    private func zoom(_ magnification: CGFloat) {
+        pinching = true
+        guard !switched else { return }
+        if !month, magnification > 1.2 {
+            switched = true
+            withAnimation(CalendarStrip.fold) { month = true }
+        } else if month, rowHeight <= 48, magnification < 0.8 {
+            switched = true
+            pinch = nil
+            withAnimation(CalendarStrip.fold) { month = false }
+        } else if month {
+            pinch = min(140, max(48, rowHeight * magnification))
+        }
+    }
+
+    /// Fingers up (or the pinch cancelled): the rows rest at dots or names.
+    private func settle() {
+        if let p = pinch { withAnimation(.snappy) { rowHeight = p < 60 ? 48 : max(70, p) } }
+        pinch = nil
+        switched = false
+        // After the strip's swipe has ended too, which this pinch also was.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false }
+    }
+
     /// Events a year back and a year ahead whose title, place or notes hold the search.
     private var results: some View {
         let q = store.calendarQuery.trimmingCharacters(in: .whitespaces)
@@ -126,6 +165,7 @@ struct CalendarTab: View {
                     .padding(.top, 6)
                 ForEach(events) { e in
                     NavigationLink(value: e) { EventCard(event: e, highlighted: false) }.buttonStyle(.plain)
+                        .modifier(EventActions(event: e))
                 }
             }
         }
@@ -213,7 +253,9 @@ struct CalendarStrip: View {
     /// The month's row height: pinch it open for the events' names, closed for dots, as in
     /// Calendar; remembered. 48 shows dots, from 70 the names, as many as fit.
     @AppStorage("monthRowHeight") private var rowHeight = 48.0
-    @State private var pinch: Double?
+    /// The height while a pinch is on (CalendarTab's, which pinches the whole page).
+    @Binding var pinch: Double?
+    @Binding var pinching: Bool
     private var cal: Calendar { Calendar.current }
     private var height: Double { pinch ?? rowHeight }
     private var names: Bool { month && height >= 70 }
@@ -263,18 +305,12 @@ struct CalendarStrip: View {
                 }
             }
         }
-        // Pinch the month: open for names, closed for dots.
-        .simultaneousGesture(MagnifyGesture()
-            .onChanged { g in if month { pinch = min(140, max(48, rowHeight * g.magnification)) } }
-            .onEnded { _ in
-                guard let p = pinch else { return }
-                withAnimation(.snappy) { rowHeight = p < 60 ? 48 : max(70, p); pinch = nil }
-            })
         .accessibilityAction(named: names ? "Show dots".ui : "Show event names".ui) {
             withAnimation(.snappy) { rowHeight = names ? 48 : 100 }
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 20).onEnded { g in
+            guard !pinching else { return }
             let dx = g.translation.width, dy = g.translation.height
             withAnimation(abs(dy) > abs(dx) ? Self.fold : .snappy) {
                 if abs(dy) > abs(dx) {
@@ -477,7 +513,7 @@ struct EventDetail: View {
         .toolbar {
             if !calendar.demo {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit".ui) { editing = calendar.ekEvent(String(event.id.split(separator: "|").first ?? "")) }
+                    Button("Edit".ui) { editing = calendar.occurrence(event) }
                 }
             }
         }
@@ -731,5 +767,115 @@ struct ZonesView: View {
     private var matches: [String] {
         // City, country ("Vietnam", "China"), zone name, in this language or English.
         TimeZone.knownTimeZoneIdentifiers.filter { !calendar.zones.contains($0) && ZoneCountries.matches($0, query) }.prefix(40).map { $0 }
+    }
+}
+
+/// Hold an event: Join, Edit, Duplicate, Copy, and Delete (red; a repeating one asks which).
+struct EventActions: ViewModifier {
+    @Environment(PhoneCalendar.self) private var calendar
+    @Environment(PhoneStore.self) private var store
+    let event: PhoneCalendar.Event
+    @State private var editing: EKEvent?
+    @State private var deleting = false
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                if let join = event.join {
+                    Button { UIApplication.shared.open(join) } label: {
+                        Label(String(format: "Join in %@".ui, EventDetail.service(join)), systemImage: "video")
+                    }
+                }
+                if !calendar.demo {
+                    Button { editing = calendar.occurrence(event) } label: { Label("Edit".ui, systemImage: "pencil") }
+                }
+                Button {
+                    do { try calendar.duplicate(event); store.notice = "Duplicated".ui } catch { store.notice = error.localizedDescription }
+                } label: { Label("Duplicate".ui, systemImage: "plus.square.on.square") }
+                Button {
+                    UIPasteboard.general.string = copyText
+                    store.notice = "Copied".ui
+                } label: { Label("Copy".ui, systemImage: "doc.on.doc") }
+                Divider()
+                Button(role: .destructive) { deleting = true } label: { Label("Delete Event".ui, systemImage: "trash") }
+            }
+            .confirmationDialog(event.title, isPresented: $deleting, titleVisibility: .visible) {
+                if event.repeats != nil {
+                    Button("Delete This Event Only".ui, role: .destructive) { delete(future: false) }
+                    Button("Delete All Future Events".ui, role: .destructive) { delete(future: true) }
+                } else {
+                    Button("Delete Event".ui, role: .destructive) { delete(future: false) }
+                }
+            }
+            .sheet(item: Binding(get: { editing.map(EventDetail.EditBox.init) }, set: { editing = $0?.event })) { box in
+                EventEditor(event: box.event, store: calendar.store).ignoresSafeArea()
+            }
+    }
+
+    private func delete(future: Bool) {
+        do { try calendar.delete(event, future: future) } catch { store.notice = error.localizedDescription }
+    }
+
+    /// "Dinner at Priya's · Sat 19 Dec, 19:00–22:00 · Harbour Street 4"
+    private var copyText: String {
+        let when = event.allDay ? event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            : event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + ", " + (event.start..<event.end).formatted(.interval.hour().minute())
+        return ([event.title, when] + [event.location].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+    }
+}
+
+/// A pinch anywhere in the scroll view it sits in, alongside every other gesture there (scrolling, a nested
+/// scroll view's pan, buttons): UIKit hands touches to recognizers on the views above the one touched.
+struct PinchCatcher: UIViewRepresentable {
+    var changed: (CGFloat) -> Void
+    var ended: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> Anchor {
+        let v = Anchor()
+        v.coordinator = context.coordinator
+        v.isUserInteractionEnabled = false
+        return v
+    }
+    func updateUIView(_ v: Anchor, context: Context) {
+        context.coordinator.changed = changed
+        context.coordinator.ended = ended
+    }
+    static func dismantleUIView(_ v: Anchor, coordinator: Coordinator) {
+        coordinator.pinch.view?.removeGestureRecognizer(coordinator.pinch)
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var changed: (CGFloat) -> Void = { _ in }
+        var ended: () -> Void = {}
+        let pinch = UIPinchGestureRecognizer()
+        override init() {
+            super.init()
+            pinch.addTarget(self, action: #selector(handle))
+            pinch.delegate = self
+            pinch.cancelsTouchesInView = false
+        }
+        @objc func handle(_ g: UIPinchGestureRecognizer) {
+            switch g.state {
+            case .changed: changed(g.scale)
+            case .ended, .cancelled, .failed: ended()
+            default: break
+            }
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+
+    /// Puts the pinch on the nearest scroll view above it once it's in a window.
+    final class Anchor: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let c = coordinator, window != nil else { return }
+            var v = superview
+            while let s = v, !(s is UIScrollView) { v = s.superview }
+            guard let host = v ?? superview, c.pinch.view !== host else { return }
+            c.pinch.view?.removeGestureRecognizer(c.pinch)
+            host.addGestureRecognizer(c.pinch)
+        }
     }
 }

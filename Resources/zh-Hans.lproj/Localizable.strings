@@ -1113,3 +1113,7 @@
 "Images loaded. 1 tracker kept out." = "图片已加载。已拦截 1 个追踪器。";
 "Images loaded. %lld trackers kept out." = "图片已加载。已拦截 %lld 个追踪器。";
 "Load images. They're off, so the sender can't see that you opened this. Tracking pixels stay out even then." = "加载图片。图片默认关闭，发件人无法得知你已打开此邮件。即使加载，追踪像素仍会被拦截。";
+"Duplicate" = "复制日程";
+"Duplicated" = "已复制日程";
+"Delete This Event Only" = "仅删除此日程";
+"Delete All Future Events" = "删除所有将来的日程";
