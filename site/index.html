@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inbox: mail, made light</title>
-<meta name="description" content="A fast, native mail app for Mac and iPhone. Codes ready to copy, scams called out, trackers kept out. Open source, no server.">
+<meta name="description" content="A fast mail app for Mac, iPhone, Windows and Linux. Codes ready to copy, scams called out, trackers kept out. Open source, no server.">
 <meta property="og:title" content="Inbox">
-<meta property="og:description" content="A fast, native mail app for Mac and iPhone. Open source, no server.">
+<meta property="og:description" content="A fast mail app for Mac, iPhone, Windows and Linux. Open source, no server.">
 <meta property="og:image" content="/img/shots/mac-code.jpg">
 <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
 <script>
@@ -365,8 +365,17 @@ h2 { font-size: clamp(38px, 5.6vw, 64px); font-weight: 750; line-height: 1.03; l
 .three p { margin: 8px 0 0; font-size: 16px; }
 .three .glyph { width: 44px; height: 44px; border-radius: 13px; background: var(--ground); display: grid; place-items: center; margin-bottom: 20px; color: var(--ink); font-size: 22px; }
 
+/* ── Windows and Linux ── */
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 52px; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border-radius: 14px; outline: 1px solid var(--line); outline-offset: -1px; box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+.shots figcaption { margin-top: 14px; font-size: 15px; text-align: left; }
+.desk-note { font-size: 14px; margin-top: 28px; }
+
 /* ── Download ── */
-.get { margin-top: 52px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+.get { margin-top: 52px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.get .src { grid-column: 1 / -1; }
+.get .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .get > div { background: var(--card); border-radius: 30px; padding: 40px; min-width: 0; }
 .get .mac-dl { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .get .src { display: flex; flex-direction: column; justify-content: center; }
@@ -400,7 +409,7 @@ footer p { margin: 14px 0 0; max-width: 760px; }
 @media (max-width: 900px) {
   .phonegrid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .phonestage { max-width: 300px; }
-  .three, .get { grid-template-columns: minmax(0, 1fr); }
+  .three, .get, .shots { grid-template-columns: minmax(0, 1fr); }
   section.wrap { padding-top: 100px; }
   footer.wrap { margin-top: 100px; }
   .get > div { padding: 30px 24px; }
@@ -472,12 +481,12 @@ footer p { margin: 14px 0 0; max-width: 760px; }
   <div class="hero wrap">
     <svg class="icon" role="img" aria-label="The Inbox app icon: an envelope"><use href="#env"/></svg>
     <h1>Mail, made light.</h1>
-    <p class="lede">A fast, native mail app for Mac and iPhone. Codes ready to copy, scams called out, trackers kept out.</p>
+    <p class="lede">A fast mail app for Mac, iPhone, Windows and Linux. Codes ready to copy, scams called out, trackers kept out.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/smallfry132/inbox/releases/latest/download/Inbox.dmg"><svg class="i" aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
-      <a class="btn secondary" href="https://github.com/smallfry132/inbox">Source code</a>
+      <a class="btn secondary" href="#desktop">Windows &amp; Linux</a>
     </div>
-    <p class="fine">Free and open source · macOS 14 or later</p>
+    <p class="fine">Free and open source · macOS 14 or later · Windows 10 and 11 · Linux</p>
   </div>
 
   <!-- The Mac app, built in HTML with made-up mail. It plays a short tour; click anything to take over. -->
@@ -565,12 +574,23 @@ footer p { margin: 14px 0 0; max-width: 760px; }
     </div>
   </section>
 
+  <section id="desktop" class="wrap">
+    <div class="kicker">On Windows and Linux</div>
+    <h2>The same Inbox,<br>on every desk.</h2>
+    <p class="sub">The same look and the same calm, written in Rust: sign-in codes, scam warnings, the Screener, snooze, Send Later, and your calendar over CalDAV.</p>
+    <div class="shots reveal">
+      <figure><img src="img/shots/desktop-mail.jpg" width="1400" height="898" loading="lazy" alt="Inbox on the desktop: all inboxes with a sign-in code ready to copy, and a mail whose date is found and ready for the calendar"><figcaption>A date in the mail, one click from your calendar.</figcaption></figure>
+      <figure><img src="img/shots/desktop-calendar.jpg" width="1400" height="898" loading="lazy" alt="The calendar on the desktop: calendars by account on the left, the month with today circled, and an event's details below"><figcaption>Your iCloud, Fastmail or own calendars, by month or what's next.</figcaption></figure>
+    </div>
+    <p class="desk-note fine">Made-up mail. Microsoft accounts sign in with Microsoft; iCloud, Gmail, Yahoo, Fastmail and your own server use an app password.</p>
+  </section>
+
   <section id="privacy" class="wrap">
     <div class="kicker">Privacy</div>
     <h2>There's no Inbox server.</h2>
     <div class="three reveal">
       <div><div class="glyph"><svg class="i"><use href="#lock"/></svg></div>
-        <h3>Straight to your mail.</h3><p>Your Mac and iPhone talk to your provider. Nothing in between.</p></div>
+        <h3>Straight to your mail.</h3><p>Your computer and phone talk to your provider. Nothing in between.</p></div>
       <div><div class="glyph"><svg class="i"><use href="#nosee"/></svg></div>
         <h3>No tracking.</h3><p>No account, no analytics, no ads. Ever.</p></div>
       <div><div class="glyph"><svg class="i"><use href="#code"/></svg></div>
@@ -589,12 +609,22 @@ footer p { margin: 14px 0 0; max-width: 760px; }
         <a class="btn primary" href="https://github.com/smallfry132/inbox/releases/latest/download/Inbox.dmg"><svg class="i" aria-hidden="true"><use href="#down"/></svg>Download Inbox.dmg</a>
         <p class="fine"><a href="https://github.com/smallfry132/inbox/releases">All versions</a> · updates itself once installed</p>
       </div>
+      <div class="mac-dl">
+        <svg class="logo" aria-hidden="true"><use href="#env"/></svg>
+        <h3>Windows and Linux</h3>
+        <p>Free · Windows 10 and 11 · 64-bit Linux</p>
+        <div class="row">
+          <a class="btn primary" href="https://github.com/smallfry132/inbox/releases/latest/download/Inbox-Setup.exe"><svg class="i" aria-hidden="true"><use href="#down"/></svg>Windows (.exe)</a>
+          <a class="btn secondary" href="https://github.com/smallfry132/inbox/releases/latest/download/Inbox-x86_64.AppImage">Linux (AppImage)</a>
+        </div>
+        <p class="fine"><a href="https://github.com/smallfry132/inbox/releases/latest/download/inbox-linux-x86_64.tar.gz">Linux .tar.gz</a> · <a href="https://github.com/smallfry132/inbox/releases">All versions</a></p>
+      </div>
       <div class="src">
         <h3>iPhone, or from source</h3>
-        <p>The iPhone app isn't in the App Store yet. Build it, or the Mac app, with Xcode 16:</p>
+        <p>The iPhone app isn't in the App Store yet. Build it, or the Mac app, with Xcode 16; the Windows and Linux app with Rust:</p>
 <pre><code>git clone https://github.com/smallfry132/inbox
-cd inbox && ./build.sh
-open build/Inbox.app</code></pre>
+cd inbox && ./build.sh && open build/Inbox.app   # Mac
+cd desktop && cargo run --release                # Windows, Linux</code></pre>
       </div>
     </div>
   </section>
@@ -605,7 +635,7 @@ open build/Inbox.app</code></pre>
     <span class="fbrand"><svg aria-hidden="true"><use href="#env"/></svg>Inbox</span>
     <span class="flinks"><a href="#download">Download</a><a href="https://github.com/smallfry132/inbox">GitHub</a><a href="https://github.com/smallfry132/inbox/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/smallfry132/inbox/blob/main/LICENSE">MIT licence</a></span>
   </div>
-  <p>The Mac and iPhone on this page are built in HTML and show made-up mail. This page uses no cookies, and no fonts or scripts from anyone else.</p>
+  <p>The Mac and iPhone on this page are built in HTML; all of it shows made-up mail. This page uses no cookies, and no fonts or scripts from anyone else.</p>
   <p>Gmail, iCloud, Outlook, Yahoo and Apple's product names are trademarks of their owners. Inbox names them only to say which accounts it works with and isn't affiliated with them.</p>
 </footer>
 
