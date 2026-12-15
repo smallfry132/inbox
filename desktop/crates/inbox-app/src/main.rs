@@ -13,6 +13,7 @@ use gpui_kit::Role as A11y;
 use inbox_core::account::Account;
 use compose::Compose;
 use inbox_core::outgoing::OutgoingMessage;
+use inbox_core::organize::screener::{Screener, Verdict};
 use inbox_core::{Address, MessageSummary, Provider, Role, reading};
 use inbox_mail::secrets::Keyring;
 use inbox_mail::{Action, Engine, Event};
@@ -49,6 +50,32 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("up", PreviousMail, context),
         KeyBinding::new("escape", CloseCard, context),
     ]);
+}
+
+/// What the list shows: a folder of every account (or the picked one), the Screener's waiting first
+/// mails, or the Feed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Place {
+    Folder(Role),
+    Screener,
+    Feed,
+}
+
+impl Place {
+    fn title(self) -> &'static str {
+        match self {
+            Place::Folder(r) => r.title(),
+            Place::Screener => "Screener",
+            Place::Feed => "Feed",
+        }
+    }
+    fn icon(self) -> &'static str {
+        match self {
+            Place::Folder(r) => r.icon(),
+            Place::Screener => "user-check",
+            Place::Feed => "newspaper",
+        }
+    }
 }
 
 /// An account's square in the sidebar.
@@ -92,7 +119,11 @@ struct Shell {
     /// The account square picked in the sidebar; None is All.
     account: Option<usize>,
     /// The folder shown: the inbox, or Sent, Archive, Junk, Trash of every account (or the picked one).
-    place: Role,
+    place: Place,
+    /// Who gets into the inbox (the Mac's Screener): your answers, the VIPs, since when.
+    screener: Screener,
+    /// Lowercased senders whose first mail waits, for the sidebar's count.
+    waiting: usize,
     messages: Vec<MessageSummary>,
     selected: Option<String>,
     search: Entity<InputState>,
@@ -143,7 +174,8 @@ impl Shell {
         let mut shell = Self {
             focus, pending_draft: None,
             settings: store::settings(), editing: None,
-            engine, events, accounts, squares: vec![], account: None, place: Role::Inbox, messages: vec![], selected: None, search,
+            engine, events, accounts, squares: vec![], account: None, place: Place::Folder(Role::Inbox),
+            screener: store::screener(), waiting: 0, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
             remote_allowed: Default::default(), codes: HashMap::new(), copied: None,
         };
@@ -151,6 +183,12 @@ impl Shell {
         shell.reload(cx);
         if shell.accounts.is_empty() && !store::demo() {
             shell.start_adding(window, cx);
+        }
+        // INBOX_DEMO_PLACE=screener|feed: that list at launch, for screenshots.
+        match std::env::var("INBOX_DEMO_PLACE").as_deref() {
+            Ok("screener") => shell.go(Place::Screener, cx),
+            Ok("feed") => shell.go(Place::Feed, cx),
+            _ => {}
         }
         // INBOX_DEMO_SELECT=<subject>: that mail open at launch, for screenshots (as on the Mac).
         if let Ok(subject) = std::env::var("INBOX_DEMO_SELECT")
@@ -444,21 +482,36 @@ impl Shell {
         let db = self.engine.db();
         let all = db.messages(5000).unwrap_or_default();
         // Each account's mailbox for the place: "INBOX", or what its server calls Sent, Archive…
+        let role = match self.place { Place::Folder(r) => r, _ => Role::Inbox };
         let boxes: HashMap<String, String> = db.folders().unwrap_or_default().into_iter()
-            .filter(|f| f.role == Some(self.place)).map(|f| (f.account, f.name)).collect();
+            .filter(|f| f.role == Some(role)).map(|f| (f.account, f.name)).collect();
+        // The Screener's view of each sender: who you've written to (Sent) and your own addresses are known.
+        let first_seen = db.sender_first_seen().unwrap_or_default();
+        let sent: std::collections::HashSet<String> = db.folders().unwrap_or_default().into_iter()
+            .filter(|f| f.role == Some(Role::Sent)).map(|f| format!("{}/{}", f.account, f.name)).collect();
+        let mut known: std::collections::HashSet<String> = self.accounts.iter().map(|a| a.email.to_lowercase()).collect();
+        for m in all.iter().filter(|m| sent.contains(&format!("{}/{}", m.account_id, m.mailbox))) {
+            known.extend(m.to.iter().map(|a| a.email.to_lowercase()));
+        }
+        let verdict = |m: &MessageSummary| self.screener.verdict(&m.from.email, first_seen.get(&m.from.email.to_lowercase()).copied(), &known);
         let found: Option<std::collections::HashSet<String>> =
             (!typed.trim().is_empty()).then(|| db.search(&typed, 500).unwrap_or_default().into_iter().collect());
         drop(db);
+        let waiting = all.iter().filter(|m| m.mailbox == "INBOX" && verdict(m).is_none())
+            .map(|m| m.from.email.to_lowercase()).collect::<std::collections::HashSet<_>>().len();
         let picked = self.account.and_then(|i| self.squares.get(i)).map(|s| s.id.clone());
         self.messages = all
             .into_iter()
             .filter(|m| match self.place {
-                Role::Inbox => m.mailbox == "INBOX",
-                _ => boxes.get(&m.account_id) == Some(&m.mailbox),
+                Place::Folder(Role::Inbox) => m.mailbox == "INBOX" && verdict(m) == Some(Verdict::Yes),
+                Place::Folder(_) => boxes.get(&m.account_id) == Some(&m.mailbox),
+                Place::Screener => m.mailbox == "INBOX" && verdict(m).is_none(),
+                Place::Feed => m.mailbox == "INBOX" && verdict(m) == Some(Verdict::Feed),
             })
             .filter(|m| picked.as_ref().is_none_or(|id| &m.account_id == id))
             .filter(|m| found.as_ref().is_none_or(|f| f.contains(&m.id())))
             .collect();
+        self.waiting = waiting;
         // Codes: from the subject and the kept text, on this computer (CodeDetector's rules).
         let db = self.engine.db();
         for m in &self.messages {
@@ -475,15 +528,44 @@ impl Shell {
     }
 
     /// A folder in the sidebar: shown from the store at once, fetched fresh from each account.
-    fn go(&mut self, place: Role, cx: &mut Context<Self>) {
+    fn go(&mut self, place: Place, cx: &mut Context<Self>) {
         self.place = place;
         self.selected = None;
-        if place != Role::Inbox && !store::demo() {
+        if let Place::Folder(role) = place && role != Role::Inbox && !store::demo() {
             for a in &self.accounts {
-                self.engine.refresh_folder(a.clone(), place);
+                self.engine.refresh_folder(a.clone(), role);
             }
         }
         self.reload(cx);
+    }
+
+    /// Your answer for a sender, kept; their mail moves to the inbox, the Feed, or out of sight.
+    fn screen(&mut self, email: &str, verdict: Verdict, cx: &mut Context<Self>) {
+        self.screener.verdicts.insert(email.to_lowercase(), verdict);
+        if let Err(e) = store::save_screener(&self.screener) {
+            self.notice = Some((format!("Couldn't keep that: {e}"), Instant::now() + Duration::from_secs(5)));
+        }
+        self.selected = None;
+        self.reload(cx);
+    }
+
+    /// The card over a new sender's first mail: Let In, Feed, Block.
+    fn screen_card(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let button = |id: &'static str, label: &'static str, primary: bool| {
+            div().id(id).role(A11y::Button).aria_label(label).h(px(30.)).px(px(14.)).rounded_full().flex().items_center()
+                .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
+                .text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).child(label)
+        };
+        let (a, b, c) = (m.from.email.clone(), m.from.email.clone(), m.from.email.clone());
+        div().flex().flex_col().gap(px(10.)).p(px(14.)).rounded(px(12.)).bg(p.wash)
+            .child(div().text_size(px(13.)).text_color(p.ink)
+                .child(format!("{} writes for the first time. Let them into your inbox?", m.from.display())))
+            .child(div().flex().gap(px(8.))
+                .child(button("screen-yes", "Let In", true).on_click(cx.listener(move |this, _, _, cx| this.screen(&a, Verdict::Yes, cx))))
+                .child(button("screen-feed", "Feed", false).on_click(cx.listener(move |this, _, _, cx| this.screen(&b, Verdict::Feed, cx))))
+                .child(button("screen-no", "Block", false).on_click(cx.listener(move |this, _, _, cx| this.screen(&c, Verdict::No, cx)))))
+            .child(div().text_size(px(11.5)).text_color(p.muted)
+                .child("Feed keeps their mail out of the inbox, in the Feed. Block hides it here. Screener and Feed are Inbox's own: other mail apps still show these mails."))
     }
 
     /// Copied, and cleared again after 90 s if it's still what's on the clipboard (as on the Mac).
@@ -661,7 +743,7 @@ impl Shell {
             square("add".into(), "+".into(), false).aria_label("Add an account").on_click(cx.listener(|this, _, window, cx| this.start_adding(window, cx))),
         );
         let place = self.place;
-        let folder = |role: Role, count: Option<usize>, cx: &mut Context<Self>| {
+        let folder = |role: Place, count: Option<usize>, cx: &mut Context<Self>| {
             let on = place == role;
             div().id(role.title()).role(A11y::Button).aria_label(if on { format!("{}, selected", role.title()) } else { role.title().to_string() })
                 .h(px(32.)).px(px(10.)).rounded(px(m::ROW_RADIUS)).flex().items_center().justify_between()
@@ -689,16 +771,17 @@ impl Shell {
             .child(div().h(px(m::STRIP)))
             .child(squares)
             .child(div().h(px(12.)))
-            .child(folder(Role::Inbox, (place == Role::Inbox).then_some(unread), cx))
-            .child(folder(Role::Sent, None, cx))
-            .child(folder(Role::Archive, None, cx))
-            .child(folder(Role::Drafts, None, cx))
-            .child(folder(Role::Junk, None, cx))
-            .child(folder(Role::Trash, None, cx))
+            .child(folder(Place::Folder(Role::Inbox), (place == Place::Folder(Role::Inbox)).then_some(unread), cx))
+            .child(folder(Place::Folder(Role::Sent), None, cx))
+            .child(folder(Place::Folder(Role::Archive), None, cx))
+            .child(folder(Place::Folder(Role::Drafts), None, cx))
+            .child(folder(Place::Folder(Role::Junk), None, cx))
+            .child(folder(Place::Folder(Role::Trash), None, cx))
             .child(div().my(px(10.)).mx(px(8.)).h(px(1.)).bg(p.hairline))
             .child(row("calendar", "Calendar", None, false))
             .child(row("paperclip", "Attachments", None, false))
-            .child(row("user-check", "Screener", None, false))
+            .child(folder(Place::Screener, Some(self.waiting), cx))
+            .children(self.screener.verdicts.values().any(|v| *v == Verdict::Feed).then(|| folder(Place::Feed, None, cx)))
             .child(div().flex_1())
             .child(div().min_h(px(40.)).px(px(10.)).py(px(8.)).flex().items_center().gap(px(8.)).text_size(px(11.)).text_color(p.muted)
                 .child(div().id("settings").role(A11y::Button).aria_label("Settings").child(symbol("settings-2", 14., p.muted))
@@ -709,9 +792,9 @@ impl Shell {
 
     fn list(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let title = match (self.place, self.account.and_then(|a| self.squares.get(a))) {
-            (Role::Inbox, None) => "All inboxes".to_string(),
+            (Place::Folder(Role::Inbox), None) => "All inboxes".to_string(),
             (place, None) => place.title().to_string(),
-            (Role::Inbox, Some(s)) => s.email.clone(),
+            (Place::Folder(Role::Inbox), Some(s)) => s.email.clone(),
             (place, Some(s)) => format!("{} · {}", place.title(), s.email),
         };
         let unread = self.messages.iter().filter(|m| !m.seen).count();
@@ -810,7 +893,7 @@ impl Shell {
         card.child(
             div().id("reader").size_full().overflow_y_scroll().px(px(24.)).py(px(28.)).flex().flex_col().gap(px(18.))
                 .child(div().flex().justify_end().gap(px(8.))
-                    .children((self.place == Role::Drafts && !store::demo()).then(|| {
+                    .children((self.place == Place::Folder(Role::Drafts) && !store::demo()).then(|| {
                         let m = s.clone();
                         div().id("continue-draft").role(A11y::Button).aria_label("Continue Writing").h(px(36.)).px(px(16.)).rounded_full()
                             .flex().items_center().bg(p.ink).text_color(p.ground).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD)
@@ -824,6 +907,7 @@ impl Shell {
                             }))
                     }))
                     .child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
+                .children((self.place == Place::Screener).then(|| self.screen_card(s, p, cx)))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
                     .child(avatar(&s.from.initials(), 34., p))

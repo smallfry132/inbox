@@ -2,6 +2,7 @@
 //! keyring) and the mail store. Demo mode (INBOX_DEMO=1) keeps everything in memory.
 
 use inbox_core::account::Account;
+use inbox_core::organize::screener::Screener;
 use inbox_core::{Provider, demo};
 use inbox_mail::{Body, MailDb};
 use std::path::PathBuf;
@@ -47,6 +48,43 @@ pub fn save_accounts(accounts: &[Account]) -> anyhow::Result<()> {
 /// A folder of its own for a draft's attachments, read back from the server.
 pub fn draft_files() -> PathBuf {
     data_folder().join("Drafts").join(format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()))
+}
+
+/// Your Yes, Feed and No for new senders, and the VIPs (the Mac's JSON). A first launch starts it now,
+/// so the mail already here counts as known and the Screener starts empty.
+pub fn screener() -> Screener {
+    if demo() {
+        // The made-up senders are known, the newsletter is in the Feed, and Jo writes for the first time.
+        let mut s = Screener::new(chrono::Utc::now() - chrono::Duration::days(30));
+        for m in demo::mails() {
+            let verdict = match m.summary.from.email.as_str() {
+                "jo@okafor.example" => continue,
+                "hello@fieldnotes.example" => inbox_core::organize::screener::Verdict::Feed,
+                _ => inbox_core::organize::screener::Verdict::Yes,
+            };
+            s.verdicts.insert(m.summary.from.email.to_lowercase(), verdict);
+        }
+        return s;
+    }
+    let path = folder().join("screener.json");
+    if let Some(kept) = std::fs::read(&path).ok().and_then(|d| serde_json::from_slice(&d).ok()) {
+        return kept;
+    }
+    let fresh = Screener::new(chrono::Utc::now());
+    let _ = save_screener(&fresh);
+    fresh
+}
+
+pub fn save_screener(screener: &Screener) -> anyhow::Result<()> {
+    if demo() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(folder())?;
+    let path = folder().join("screener.json");
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(screener)?)?;
+    std::fs::rename(tmp, path)?;
+    Ok(())
 }
 
 /// What the person chose in Settings (the Mac's General, Opening mail and Your name).

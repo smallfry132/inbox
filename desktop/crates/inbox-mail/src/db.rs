@@ -8,7 +8,7 @@ use inbox_core::outgoing::{OutboxItem, OutgoingMessage};
 use inbox_core::{Address, Folder, MessageSummary};
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// A mail's opened body as kept: its text, its HTML if any, its attachments' names.
@@ -125,6 +125,14 @@ impl MailDb {
         let Ok(uid) = uid.parse::<u32>() else { return Ok(None) };
         let mut st = self.conn.prepare(&format!("SELECT {SUMMARY} FROM message WHERE account = ? AND mailbox = ? AND uid = ?"))?;
         Ok(st.query_row(params![account, mailbox, uid as i64], summary).optional()?)
+    }
+
+    /// Lowercased sender → their oldest mail kept, for the Screener. The server's receive time where
+    /// known: a spammer writing "Date: 2000" isn't an old friend.
+    pub fn sender_first_seen(&self) -> Result<HashMap<String, DateTime<Utc>>> {
+        let mut st = self.conn.prepare("SELECT lower(from_email), min(COALESCE(received, date)) FROM message GROUP BY lower(from_email)")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, Option<String>>(0)?.unwrap_or_default(), r.get::<_, Option<f64>>(1)?.unwrap_or_default())))?;
+        Ok(rows.filter_map(|r| r.ok()).map(|(e, d)| (e, date(d))).collect())
     }
 
     pub fn count(&self, account: &str, mailbox: &str) -> Result<usize> {
@@ -513,6 +521,14 @@ mod tests {
         assert!(item.attempts == 1 && item.last_error.as_deref() == Some("busy") && !item.failed && item.send_after.timestamp() == 200);
         db.remove_account("me@x.com").unwrap();
         assert!(db.outbox().unwrap().is_empty());
+    }
+
+    #[test]
+    fn sender_first_seen_is_the_oldest_mail() {
+        let mut db = db();
+        db.upsert(&[message(1, "a", "Mara", "a", 50, false, "INBOX"), message(2, "b", "Mara", "a", 10, false, "INBOX")]).unwrap();
+        let seen = db.sender_first_seen().unwrap();
+        assert_eq!(seen["m@studio.se"].timestamp(), 1_800_000_010);
     }
 
     #[test]
