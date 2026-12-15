@@ -70,9 +70,10 @@ struct TranslateControls: View {
     private func already(_ language: String?) -> Bool { !target.isEmpty && MailLanguage.same(language ?? "", target) }
 
     var body: some View {
-        let language = MailLanguage.detect(text)
+        let language = store.scan("language", id, text, html) { MailLanguage.detect(text) }
         let offer = offered(language)
-        let remote = html.map { !alwaysLoad && !store.remoteAllowed.contains(id) && MailHTML.hasRemoteContent($0) } ?? false
+        let hasRemote = store.scan("remote", id, text, html) { html.map(MailHTML.hasRemoteContent) ?? false }
+        let remote = hasRemote && !alwaysLoad && !store.remoteAllowed.contains(id)
         HStack(spacing: 8) {
             if remote {
                 Button {

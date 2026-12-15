@@ -520,6 +520,20 @@ final class MailStore {
     @ObservationIgnored private var byRole: [String: Folder] = [:]
     /// Message id → its sign-in code (or none), so a redraw doesn't query and scan every row again.
     @ObservationIgnored private var codes: [String: String?] = [:]
+    /// What the reader found in a mail's body (bookings, renewals, dates, language, remote images), by mail,
+    /// body and day. The reader is redrawn often (the header folding as you scroll, hovering); scanning the
+    /// whole body again each time held up the main thread and made scrolling stutter.
+    @ObservationIgnored private var scans: [String: Any] = [:]
+
+    func scan<T>(_ kind: String, _ id: String, _ text: String, _ html: String?, _ work: () -> T) -> T {
+        let day = Int(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)
+        let key = "\(kind)|\(id)|\(text.utf8.count)|\(html?.utf8.count ?? -1)|\(day)"
+        if let known = scans[key], let value = known as? T { return value }
+        if scans.count > 2000 { scans.removeAll() }
+        let value = work()
+        scans[key] = value
+        return value
+    }
     /// Settings › Rules & VIPs › Screen new senders, read once per change, not per message.
     // The demo has no history of who you write to: every sender would wait in the Screener.
     private var screenOn = MailStore.demo ? false : UserDefaults.standard.object(forKey: "screenNewSenders") as? Bool ?? true

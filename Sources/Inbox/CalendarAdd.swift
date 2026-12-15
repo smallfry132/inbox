@@ -6,6 +6,7 @@ import InboxCore
 /// "2 dates in this mail": each found date as a chip, in your time, with
 /// the written time beside it when the mail named another zone.
 struct DateChips: View {
+    @Environment(MailStore.self) private var store
     let message: MessageSummary
     let text: String
     /// A newsletter or other mass mail: only dates with a time count there.
@@ -15,7 +16,7 @@ struct DateChips: View {
     @State private var adding: FoundDate?
 
     var body: some View {
-        let found = DateFinder.find(in: text, bulk: bulk).filter { d in except.map { !Calendar.current.isDate($0, inSameDayAs: d.start) } ?? true }
+        let found = store.scan(bulk ? "dates-bulk" : "dates", message.id, text, nil) { DateFinder.find(in: text, bulk: bulk) }.filter { d in except.map { !Calendar.current.isDate($0, inSameDayAs: d.start) } ?? true }
         if !found.isEmpty {
             HStack(spacing: 8) {
                 Image(systemName: "calendar").foregroundStyle(Palette.muted)
