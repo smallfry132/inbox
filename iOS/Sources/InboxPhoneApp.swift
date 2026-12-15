@@ -107,6 +107,7 @@ struct RootView: View {
             case "open", "message": store.opening = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
             case "compose": store.newMail()
             case "codes": store.showCodes = true
+            case "calendar": store.place = .calendar
             default: break
             }
         }

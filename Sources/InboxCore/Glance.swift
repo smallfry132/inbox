@@ -42,6 +42,10 @@ public struct Glance: Codable, Equatable, Sendable {
     public var mails: [Mail]
     public var code: Code?
     public var events: [Event]
+    /// The next two weeks' events not over yet, soonest first (the calendar widget's right half).
+    public var upcoming: [Event]?
+    /// The days of this month and next with something on them (its dots).
+    public var busyDays: [Date]?
 
     public static let keep = 8
     /// A code is only worth showing this long after it came.
@@ -68,6 +72,22 @@ public struct Glance: Codable, Equatable, Sendable {
     /// Events not over yet at `now`, all-day ones first.
     public func events(after now: Date) -> [Event] {
         events.filter { $0.end > now }.sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
+    }
+
+    /// A free day's word for the calendar widget, a different one from day to day: an SF Symbol, a line
+    /// and a smaller one (English; the widget translates).
+    public static func freeDay(_ day: Date, calendar: Calendar = .current) -> (symbol: String, title: String, line: String) {
+        let all: [(String, String, String)] = [
+            ("sun.max.fill", "Nothing planned today", "The day is yours."),
+            ("cup.and.saucer.fill", "A free day", "Time for a slow coffee."),
+            ("leaf.fill", "All clear", "Take a breath."),
+            ("figure.walk", "Nothing on today", "Maybe a walk?"),
+            ("book.fill", "Your day is free", "A good one for reading."),
+            ("moon.stars.fill", "All quiet", "Nothing on the calendar."),
+            ("sparkles", "No plans", "Room for something new."),
+        ]
+        let n = calendar.dateComponents([.day], from: Date(timeIntervalSinceReferenceDate: 0), to: calendar.startOfDay(for: day)).day ?? 0
+        return all[(n % all.count + all.count) % all.count]
     }
 
     /// Without the mail text: what the widgets get.

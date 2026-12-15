@@ -12,6 +12,7 @@ struct InboxWidgets: WidgetBundle {
         MailWidget()
         CodeWidget()
         #if os(iOS)
+        CalendarWidget()
         NewMailControl()
         #endif
     }
@@ -43,7 +44,8 @@ struct GlanceProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         let now = Date()
         let glance = Glance.load() ?? .empty
-        let later = ([glance.codeExpiry].compactMap { $0 } + glance.events.map(\.end))
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
+        let later = ([glance.codeExpiry, midnight].compactMap { $0 } + glance.events.map(\.end) + (glance.upcoming ?? []).map(\.end))
             .filter { $0 > now }.sorted().prefix(12)
         let entries = ([now] + later).map { GlanceEntry(date: $0, glance: glance) }
         completion(Timeline(entries: entries, policy: .atEnd))
@@ -270,6 +272,119 @@ struct NewMailControl: ControlWidget {
             }
         }
         .displayName("New Mail")
+    }
+}
+#endif
+
+// MARK: Calendar
+
+#if os(iOS)
+/// 4 × 2: the month on the left, what's next on the right; on a free day, a friendly word instead.
+struct CalendarWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "calendar", provider: GlanceProvider()) { entry in
+            CalendarWidgetView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Calendar".ui)
+        .description("This month, and what's next.".ui)
+        .supportedFamilies([.systemMedium])
+    }
+}
+
+struct CalendarWidgetView: View {
+    let entry: GlanceEntry
+    private var cal: Calendar { Calendar.current }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            month.frame(maxWidth: .infinity)
+            Rectangle().fill(.quaternary).frame(width: 1).padding(.vertical, 2)
+            agenda.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .widgetURL(URL(string: "inbox://calendar"))
+    }
+
+    // The month: today in green, a dot under each day with something on it.
+    private var month: some View {
+        let now = entry.date
+        let range = cal.dateInterval(of: .month, for: now)!
+        let first = cal.dateInterval(of: .weekOfMonth, for: range.start)!.start
+        let busy = Set((entry.glance.busyDays ?? []).map { cal.startOfDay(for: $0) })
+        let weeks = Int(ceil(range.end.timeIntervalSince(first) / (7 * 86_400)))
+        let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(now.formatted(.dateTime.month(.wide))).font(.system(size: 12, weight: .bold)).foregroundStyle(codeGreen)
+            Grid(horizontalSpacing: 0, verticalSpacing: 1) {
+                GridRow {
+                    ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
+                        Text(s).font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    }
+                }
+                ForEach(0..<weeks, id: \.self) { w in
+                    GridRow {
+                        ForEach(0..<7, id: \.self) { i in
+                            let d = cal.date(byAdding: .day, value: w * 7 + i, to: first)!
+                            dayCell(d, inMonth: range.contains(d), today: cal.isDate(d, inSameDayAs: now), busy: busy.contains(cal.startOfDay(for: d)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func dayCell(_ d: Date, inMonth: Bool, today: Bool, busy: Bool) -> some View {
+        VStack(spacing: 1) {
+            Text(d.formatted(.dateTime.day())).font(.system(size: 10, weight: today ? .bold : .medium).monospacedDigit())
+                .foregroundStyle(today ? Color.white : .primary)
+                .frame(width: 17, height: 15)
+                .background(today ? codeGreen : .clear, in: Capsule())
+            Circle().fill(busy && !today ? Color.secondary : .clear).frame(width: 3, height: 3)
+        }
+        .frame(maxWidth: .infinity)
+        .opacity(inMonth ? 1 : 0)
+    }
+
+    // What's next: today's events, or a friendly word on a free day, then the next thing ahead.
+    private var agenda: some View {
+        let now = entry.date
+        let ahead = (entry.glance.upcoming ?? entry.glance.events).filter { $0.end > now }
+        let today = ahead.filter { cal.isDate($0.start, inSameDayAs: now) || ($0.start < now && $0.end > now) }
+        return VStack(alignment: .leading, spacing: 6) {
+            if today.isEmpty {
+                let free = Glance.freeDay(now)
+                Image(systemName: free.symbol)
+                    .font(.system(size: 26, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(codeGreen)
+                Text(free.title.ui).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                Text(free.line.ui).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                if let next = ahead.first {
+                    Spacer(minLength: 0)
+                    Text(String(format: "Next: %@".ui, next.start.formatted(.dateTime.weekday(.abbreviated).day())))
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                    Text(next.title).font(.system(size: 11)).lineLimit(1).privacySensitive()
+                }
+            } else {
+                Text("Today".ui).font(.system(size: 12, weight: .bold)).foregroundStyle(codeGreen)
+                ForEach(today.prefix(3)) { e in row(e) }
+                if today.count > 3 {
+                    Text(String(format: "%lld more".ui, today.count - 3)).font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func row(_ e: Glance.Event) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 1.5).fill(codeGreen).frame(width: 3)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(e.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).privacySensitive()
+                Text(e.allDay ? "All day".ui : e.start.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 #endif
