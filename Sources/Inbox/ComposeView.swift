@@ -33,6 +33,8 @@ struct ComposeView: View {
     @State private var sendingAt: Date?
     /// Bcc stays folded until asked for (or already filled, as in a draft).
     @State private var showBcc = false
+    /// So does Cc: both are buttons at the end of the To row until asked for.
+    @State private var showCc = false
     /// A forward's attachments being fetched; Send waits for them.
     @State private var addingForwarded = false
     /// Closed (sent or cancelled): files that arrive after are deleted, not left behind.
@@ -95,16 +97,23 @@ struct ComposeView: View {
                     }
                 }
                 row("To") {
-                    TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("To")
-                }
-                row("Cc") {
-                    HStack {
-                        TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc")
+                    HStack(spacing: 12) {
+                        TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("To")
+                        if !showCc && cc.isEmpty {
+                            Button("Cc") { showCc = true; focus = .cc }
+                                .buttonStyle(.plain).font(size: 12).foregroundStyle(Palette.muted)
+                                .help("Add people who should get a copy".ui)
+                        }
                         if !showBcc && bcc.isEmpty {
                             Button("Bcc") { showBcc = true; focus = .bcc }
                                 .buttonStyle(.plain).font(size: 12).foregroundStyle(Palette.muted)
                                 .help("Add people the others won't see".ui)
                         }
+                    }
+                }
+                if showCc || !cc.isEmpty {
+                    row("Cc") {
+                        TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc")
                     }
                 }
                 if showBcc || !bcc.isEmpty {
