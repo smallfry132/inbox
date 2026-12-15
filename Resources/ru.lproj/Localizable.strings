@@ -1181,3 +1181,9 @@
 "The server didn't answer in time." = "Сервер не ответил вовремя.";
 "The server closed the connection." = "Сервер закрыл соединение.";
 "Couldn't open the draft: %@" = "Не удалось открыть черновик: %@";
+"Send without a subject?" = "Отправить без темы?";
+"Send Without Subject" = "Отправить без темы";
+"Add a Subject" = "Добавить тему";
+"A subject helps the others find and sort your mail." = "Тема помогает получателям найти и разобрать ваше письмо.";
+"Add people the others won't see" = "Добавить людей, которых не увидят другие";
+"Click: unread only. Hold: flagged and more" = "Нажатие: только непрочитанные. Удержание: помеченные и другое";

@@ -27,6 +27,12 @@ struct ComposeView: View {
     /// Everyone in your mail, best first, for the address suggestions.
     @State private var people: [Address] = []
     @State private var confirmNoReply = false
+    /// Sending with an empty subject asks once; `sendingAt` is the Send Later time it was asked for.
+    @State private var confirmNoSubject = false
+    @State private var noSubjectOK = false
+    @State private var sendingAt: Date?
+    /// Bcc stays folded until asked for (or already filled, as in a draft).
+    @State private var showBcc = false
     /// A forward's attachments being fetched; Send waits for them.
     @State private var addingForwarded = false
     /// Closed (sent or cancelled): files that arrive after are deleted, not left behind.
@@ -91,9 +97,20 @@ struct ComposeView: View {
                 row("To") {
                     TextField("Name <address>, …", text: $to).focused($focus, equals: .to).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("To")
                 }
-                row("Cc") { TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc") }
-                row("Bcc") {
-                    TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Bcc")
+                row("Cc") {
+                    HStack {
+                        TextField("", text: $cc).focused($focus, equals: .cc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Cc")
+                        if !showBcc && bcc.isEmpty {
+                            Button("Bcc") { showBcc = true; focus = .bcc }
+                                .buttonStyle(.plain).font(size: 12).foregroundStyle(Palette.muted)
+                                .help("Add people the others won't see".ui)
+                        }
+                    }
+                }
+                if showBcc || !bcc.isEmpty {
+                    row("Bcc") {
+                        TextField("Not shown to the others", text: $bcc).focused($focus, equals: .bcc).onKeyPress(.tab, action: takeSuggestion).accessibilityLabel("Bcc")
+                    }
                 }
                 if !suggestions.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -247,7 +264,7 @@ struct ComposeView: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Menu {
-                    ForEach(SendLater.choices(), id: \.title) { c in Button(c.title.ui) { send(at: c.date) } }
+                    ForEach(SendLater.choices(), id: \.title) { c in Button(c.title.ui) { attempt(at: c.date) } }
                     Divider()
                     Button("Choose a Time…") { choosing = true }
                 } label: { Text("Send Later") }
@@ -256,13 +273,19 @@ struct ComposeView: View {
                     VStack(alignment: .trailing, spacing: 10) {
                         DatePicker("Send at", selection: $later, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                             .datePickerStyle(.graphical).labelsHidden()
-                        Button("Schedule") { choosing = false; send(at: later) }.keyboardShortcut(.defaultAction)
+                        Button("Schedule") { choosing = false; attempt(at: later) }.keyboardShortcut(.defaultAction)
                     }
                     .padding(14)
                 }
-                Button("Send") { if noReply.isEmpty { send() } else { confirmNoReply = true } }
+                Button("Send") { attempt() }
                     .disabled(addingForwarded)
                     .keyboardShortcut(.return, modifiers: .command)
+                    .confirmationDialog("Send without a subject?".ui, isPresented: $confirmNoSubject) {
+                        Button("Send Without Subject".ui) { noSubjectOK = true; attempt(at: sendingAt) }
+                        Button("Add a Subject".ui, role: .cancel) { focus = .subject }
+                    } message: {
+                        Text("A subject helps the others find and sort your mail.".ui)
+                    }
                     .confirmationDialog("Send to an address that doesn't take replies?", isPresented: $confirmNoReply) {
                         Button("Send Anyway") { send() }
                         Button("Cancel", role: .cancel) {}
@@ -453,6 +476,18 @@ struct ComposeView: View {
         let now = current()
         guard isDraft || Draft.changed(now, from: start) else { return }
         store.keepDraft(Draft(account: sender.account, message: now))
+    }
+
+    /// Send (now or at `date`), first asking about what's easy to miss: no subject, then an address that takes no replies.
+    private func attempt(at date: Date? = nil) {
+        if !noSubjectOK, subject.trimmingCharacters(in: .whitespaces).isEmpty {
+            sendingAt = date
+            confirmNoSubject = true
+        } else if date == nil, !noReply.isEmpty {
+            confirmNoReply = true
+        } else {
+            send(at: date)
+        }
     }
 
     private func send(at date: Date? = nil) {

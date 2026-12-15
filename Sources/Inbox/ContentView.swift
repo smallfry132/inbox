@@ -658,12 +658,15 @@ struct MessageList: View {
                     } label: {
                         Image(systemName: store.query.unread || store.query.flagged
                               ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .font(size: 12).foregroundStyle(Palette.muted)
+                            .font(size: 12).foregroundStyle(store.query.unread || store.query.flagged ? Color.accentColor : Palette.muted)
+                    } primaryAction: {
+                        // One click: unread on or off, as in Apple Mail; hold for the other filters.
+                        store.toggle("is:unread")
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .help("Filter: unread, flagged")
+                    .help("Click: unread only. Hold: flagged and more".ui)
                     .accessibilityLabel("Filter")
                     .accessibilityValue(store.query.unread || store.query.flagged ? "On" : "Off")
                 }

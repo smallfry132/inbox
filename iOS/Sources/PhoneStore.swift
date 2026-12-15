@@ -945,6 +945,14 @@ final class PhoneStore {
 
     func me(_ account: Account) -> Address { Address(name: myName, email: account.email) }
 
+    /// Everyone to suggest in To, Cc and Bcc, best first: from the mail on this iPhone (as on the Mac).
+    func people() -> [Address] {
+        let sentBoxes = Set(accounts.compactMap { a in folder(.sent, of: a.id).map { "\(a.id)/\($0.name)" } })
+        let sent = messages.filter { sentBoxes.contains("\($0.accountID)/\($0.mailbox)") }
+        let received = messages.filter { !sentBoxes.contains("\($0.accountID)/\($0.mailbox)") }
+        return Recipients.ranked(sent: sent, received: received, own: Set(accounts.map { $0.email.lowercased() }))
+    }
+
     /// A new mail; to someone, from the account their mail came to.
     func newMail(to person: Address? = nil, from accountID: String? = nil) {
         guard let account = accounts.first(where: { $0.id == (accountID ?? selectedAccount) }) ?? accounts.first else { return }

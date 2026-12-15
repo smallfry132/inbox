@@ -1181,3 +1181,9 @@
 "The server didn't answer in time." = "Máy chủ không phản hồi kịp thời.";
 "The server closed the connection." = "Máy chủ đã đóng kết nối.";
 "Couldn't open the draft: %@" = "Không mở được bản nháp: %@";
+"Send without a subject?" = "Gửi mà không có tiêu đề?";
+"Send Without Subject" = "Gửi không tiêu đề";
+"Add a Subject" = "Thêm tiêu đề";
+"A subject helps the others find and sort your mail." = "Tiêu đề giúp người nhận tìm và sắp xếp thư của bạn.";
+"Add people the others won't see" = "Thêm người mà người khác không thấy";
+"Click: unread only. Hold: flagged and more" = "Bấm: chỉ thư chưa đọc. Giữ: thư gắn cờ và hơn nữa";

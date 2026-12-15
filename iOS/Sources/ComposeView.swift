@@ -26,6 +26,31 @@ struct ComposeView: View {
     @State private var later = Date().addingTimeInterval(3600)
     @FocusState private var field: Field?
     enum Field { case to, cc, bcc, subject, body }
+    /// Everyone in your mail, best first, for the address suggestions.
+    @State private var people: [Address] = []
+    /// Bcc stays folded until asked for (or already filled, as in a draft).
+    @State private var showBcc = false
+    /// Sending with an empty subject asks once; `sendingAt` is the Send Later time it was asked for.
+    @State private var confirmNoSubject = false
+    @State private var noSubjectOK = false
+    @State private var sendingAt: Date?
+
+    /// The address field being typed in, if any.
+    private var addressField: Binding<String>? {
+        switch field {
+        case .to: $to
+        case .cc: $cc
+        case .bcc: $bcc
+        default: nil
+        }
+    }
+
+    /// People matching what's typed in the focused address field.
+    private var suggestions: [Address] {
+        guard let typed = addressField?.wrappedValue else { return [] }
+        let already = Set(AddressList.parse(typed).map { $0.email.lowercased() })
+        return Recipients.matches(Recipients.typing(typed).word, in: people, excluding: already)
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,8 +63,36 @@ struct ComposeView: View {
                         }
                     }
                     row("To".ui, $to, .to)
-                    row("Cc".ui, $cc, .cc)
-                    row("Bcc".ui, $bcc, .bcc)
+                    HStack {
+                        row("Cc".ui, $cc, .cc)
+                        if !showBcc && bcc.isEmpty {
+                            Button("Bcc".ui) { showBcc = true; field = .bcc }
+                                .buttonStyle(.borderless).foregroundStyle(Ink.muted)
+                                .accessibilityHint("Add people the others won't see".ui)
+                        }
+                    }
+                    if showBcc || !bcc.isEmpty { row("Bcc".ui, $bcc, .bcc) }
+                    if !suggestions.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(suggestions, id: \.email) { p in
+                                    Button {
+                                        if let f = addressField { f.wrappedValue = Recipients.complete(f.wrappedValue, with: Self.typed(p)) }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(p.name.isEmpty ? p.email : p.name).font(.ui(size: 14, weight: .medium)).foregroundStyle(Ink.ink)
+                                            if !p.name.isEmpty { Text(p.email).font(.ui(size: 12)).foregroundStyle(Ink.muted) }
+                                        }
+                                        .padding(.horizontal, 12).padding(.vertical, 6)
+                                        .background(Ink.chip, in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(p.name.isEmpty ? p.email : "\(p.name), \(p.email)")
+                                }
+                            }
+                        }
+                        .accessibilityLabel("Suggested people".ui)
+                    }
                     TextField("Subject".ui, text: $subject).focused($field, equals: .subject)
                 }
                 if let files = start.message.attachments, !files.isEmpty {
@@ -86,7 +139,7 @@ struct ComposeView: View {
                     // Tap sends; hold for Send Later.
                     Menu {
                         ForEach(SendLater.choices(), id: \.title) { c in
-                            Button(c.title.ui) { send(at: c.date) }
+                            Button(c.title.ui) { attempt(at: c.date) }
                         }
                         Button("Choose a Time…".ui, systemImage: "calendar") { choosingTime = true }
                         Picker(selection: $followUp) {
@@ -98,11 +151,17 @@ struct ComposeView: View {
                         .pickerStyle(.menu)
                     } label: {
                         Label("Send".ui, systemImage: "arrow.up")
-                    } primaryAction: { send() }
+                    } primaryAction: { attempt() }
                     .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .onAppear(perform: fill)
+            .confirmationDialog("Send without a subject?".ui, isPresented: $confirmNoSubject, titleVisibility: .visible) {
+                Button("Send Without Subject".ui) { noSubjectOK = true; attempt(at: sendingAt) }
+                Button("Add a Subject".ui, role: .cancel) { field = .subject }
+            } message: {
+                Text("A subject helps the others find and sort your mail.".ui)
+            }
             // A swipe down would lose what's written: Cancel asks instead.
             .interactiveDismissDisabled(written)
             .sheet(isPresented: $choosingTime) {
@@ -123,7 +182,7 @@ struct ComposeView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { choosingTime = false } }
-                        ToolbarItem(placement: .confirmationAction) { Button("Schedule".ui) { choosingTime = false; send(at: later) } }
+                        ToolbarItem(placement: .confirmationAction) { Button("Schedule".ui) { choosingTime = false; attempt(at: later) } }
                     }
                 }
                 .presentationDetents([.large])
@@ -152,6 +211,7 @@ struct ComposeView: View {
         selection = TextSelection(insertionPoint: text.startIndex)
         // A reply starts in the text, above the quote; a new mail at To.
         field = m.to.isEmpty ? .to : .body
+        people = store.people()
     }
 
     static func typed(_ a: Address) -> String { a.name.isEmpty ? a.email : "\(a.name) <\(a.email)>" }
@@ -184,6 +244,16 @@ struct ComposeView: View {
             dismiss()
         } catch {
             self.error = String(format: "Couldn't save the draft: %@".ui, error.localizedDescription)
+        }
+    }
+
+    /// Send (now or at `date`), first asking once if the subject is empty.
+    private func attempt(at date: Date? = nil) {
+        if !noSubjectOK, subject.trimmingCharacters(in: .whitespaces).isEmpty {
+            sendingAt = date
+            confirmNoSubject = true
+        } else {
+            send(at: date)
         }
     }
 
