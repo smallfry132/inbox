@@ -34,6 +34,25 @@ final class FilmUITests: XCTestCase {
         sleep(1)
     }
 
+    /// The week unfolds into the month under a slow finger, and folds back.
+    func testFilmUnfold() {
+        app.buttons["Calendar"].firstMatch.tap()
+        sleep(2)
+        let strip = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026")).firstMatch
+        let start = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 220)), withVelocity: 120, thenHoldForDuration: 0.3)
+        sleep(2)
+        let again = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026")).element(boundBy: 10)
+        let from = again.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: 120, thenHoldForDuration: 0.3)
+        sleep(2)
+        // And by pinching, slowly.
+        app.scrollViews.firstMatch.pinch(withScale: 1.8, velocity: 0.4)
+        sleep(2)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026")).element(boundBy: 10).pinch(withScale: 0.5, velocity: -0.4)
+        sleep(2)
+    }
+
     /// Read a mail, pull past its end, and the next one comes up.
     func testFilmNext() {
         app.staticTexts["Studio visit on Thursday"].firstMatch.tap()

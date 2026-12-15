@@ -19,8 +19,8 @@ struct CalendarTab: View {
     @State private var pinch: Double?
     /// Two fingers on the page: the strip's own swipe (which also opens and closes the month) keeps still.
     @State private var pinching = false
-    /// This pinch already switched week and month: one step per pinch, as in Calendar.
-    @State private var switched = false
+    /// How far the month is open while a gesture or a fold is on: 0 the week, 1 the month (nil: at rest).
+    @State private var unfold: Double?
     @AppStorage("monthRowHeight") private var rowHeight = 48.0
     private var cal: Calendar { Calendar.current }
 
@@ -32,7 +32,7 @@ struct CalendarTab: View {
                     if bar {
                         header
                         // The week, or the month around it: pull down or tap the title for the month.
-                        CalendarStrip(day: $day, month: $month, pinch: $pinch, pinching: $pinching)
+                        CalendarStrip(day: $day, month: $month, pinch: $pinch, pinching: $pinching, unfold: $unfold)
                     } else {
                         WeekStrip(day: $day)
                     }
@@ -80,6 +80,8 @@ struct CalendarTab: View {
             .onAppear {
                 let args = ProcessInfo.processInfo.arguments
                 if args.contains("-month") { month = true }
+                // `-unfold 0.5`: the fold held halfway, to check its in-between layout.
+                if let i = args.firstIndex(of: "-unfold"), i + 1 < args.count { unfold = Double(args[i + 1]) }
                 if args.contains("-names") { UserDefaults.standard.set(100.0, forKey: "monthRowHeight") }
             }
             .sheet(isPresented: $adding) {
@@ -96,7 +98,7 @@ struct CalendarTab: View {
         let today = Date()
         let showsToday = cal.isDate(day, equalTo: today, toGranularity: month ? .month : .weekOfYear)
         return HStack(alignment: .firstTextBaseline) {
-            Button { withAnimation(CalendarStrip.fold) { month.toggle() } } label: {
+            Button { CalendarStrip.fold(to: !month, month: $month, unfold: $unfold) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(day.formatted(.dateTime.month(.wide))).font(.ui(size: 34, weight: .bold))
                     if !cal.isDate(day, equalTo: today, toGranularity: .year) {
@@ -128,14 +130,12 @@ struct CalendarTab: View {
     /// week (one switch per pinch); within the month, the rows follow the fingers from dots to names.
     private func zoom(_ magnification: CGFloat) {
         pinching = true
-        guard !switched else { return }
-        if !month, magnification > 1.2 {
-            switched = true
-            withAnimation(CalendarStrip.fold) { month = true }
-        } else if month, rowHeight <= 48, magnification < 0.8 {
-            switched = true
+        // Week ↔ month follows the fingers: open by 1.5×, closed by 0.6× (from the month's dots).
+        if !month, magnification > 1 || unfold != nil {
+            unfold = min(1, max(0, (magnification - 1) / 0.5))
+        } else if month, rowHeight <= 48, magnification < 1 || unfold != nil {
             pinch = nil
-            withAnimation(CalendarStrip.fold) { month = false }
+            unfold = min(1, max(0, 1 - (1 - magnification) / 0.4))
         } else if month {
             // Past the ends it gives less and less, then springs back: a boundary you can feel.
             let raw = min(rowHeight, Self.tallest) * magnification
@@ -153,6 +153,7 @@ struct CalendarTab: View {
 
     /// Fingers up (or the pinch cancelled): the rows rest at dots or names.
     private func settle() {
+        if let u = unfold { CalendarStrip.fold(to: u > 0.5, month: $month, unfold: $unfold) }
         if let p = pinch {
             // One transaction: the rows go from where the fingers left them to dots or names, on a spring.
             withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
@@ -162,7 +163,6 @@ struct CalendarTab: View {
         } else {
             pinch = nil
         }
-        switched = false
         // After the strip's swipe has ended too, which this pinch also was.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false }
     }
@@ -277,6 +277,7 @@ struct CalendarStrip: View {
     /// The height while a pinch is on (CalendarTab's, which pinches the whole page).
     @Binding var pinch: Double?
     @Binding var pinching: Bool
+    @Binding var unfold: Double?
     @AppStorage("calendarWeekends") private var weekends = true
     private var cal: Calendar { Calendar.current }
     /// A height saved before the cap (up to 140) shows at the cap.
@@ -286,6 +287,18 @@ struct CalendarStrip: View {
     private var detail: Double { min(1, max(0, (height - 48) / 32)) }
     /// Opening and closing the month: a soft spring, the weeks growing out of yours.
     static let fold = Animation.spring(duration: 0.45, bounce: 0.12)
+    /// 0 the week, 1 the month: where a gesture holds it, else where it rests.
+    private var progress: Double { unfold ?? (month ? 1 : 0) }
+
+    /// From wherever it is (mid-gesture or at rest) to the week or the month, on the fold's spring;
+    /// `month` changes once it's there, so the layout never jumps.
+    static func fold(to open: Bool, month: Binding<Bool>, unfold: Binding<Double?>) {
+        if unfold.wrappedValue == nil { unfold.wrappedValue = month.wrappedValue ? 1 : 0 }
+        withAnimation(fold) { unfold.wrappedValue = open ? 1 : 0 } completion: {
+            month.wrappedValue = open
+            unfold.wrappedValue = nil
+        }
+    }
 
     var body: some View {
         let range = cal.dateInterval(of: .month, for: day)!
@@ -300,36 +313,51 @@ struct CalendarStrip: View {
         let columns = (0..<7).filter { weekends || !cal.isDateInWeekend(cal.date(byAdding: .day, value: $0, to: first)!) }
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
             .enumerated().filter { columns.contains($0.offset) }.map(\.element)
-        VStack(spacing: month ? 2 : 0) {
-            if month {
+        let p = progress
+        let weekRow: CGFloat = 56
+        VStack(spacing: 2 * p) {
+            if p > 0 {
                 HStack(spacing: 0) {
                     ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
                         Text(s).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
                     }
                 }
+                .frame(height: 16 * p, alignment: .bottom).clipped().opacity(p)
                 .accessibilityHidden(true)
-                .transition(.opacity)
             }
             ForEach(weeks, id: \.self) { w in
-                if month || cal.isDate(w, inSameDayAs: current) {
-                    // Weeks above yours grow up out of it, weeks below grow down.
-                    let above = w < current
-                    HStack(spacing: month ? 0 : 6) {
+                let mine = cal.isDate(w, inSameDayAs: current)
+                if p > 0 || mine {
+                    let monthRow = HStack(spacing: 0) {
                         ForEach(columns, id: \.self) { i in
                             let d = cal.date(byAdding: .day, value: i, to: w)!
-                            if month {
-                                monthCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },
-                                          inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
-                            } else {
-                                cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
-                            }
+                            monthCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },
+                                      inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
                         }
                     }
-                    .overlay(alignment: .top) { if month { Rectangle().fill(Ink.hairline).frame(height: 1).opacity(detail) } }
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: above ? .bottom : .top))
-                            .combined(with: .offset(y: above ? 14 : -14)),
-                        removal: .opacity.combined(with: .scale(scale: 0.95, anchor: above ? .bottom : .top))))
+                    .overlay(alignment: .top) { Rectangle().fill(Ink.hairline).frame(height: 1).opacity(detail * p) }
+                    if mine {
+                        // Your week: its tiles fade into the month's numbers as the row settles to the month's height.
+                        ZStack(alignment: .top) {
+                            if p < 1 {
+                                HStack(spacing: 6) {
+                                    ForEach(columns, id: \.self) { i in
+                                        let d = cal.date(byAdding: .day, value: i, to: w)!
+                                        cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
+                                    }
+                                }
+                                .opacity(max(0, 1 - p / 0.45))   // gone before the month's numbers come
+                            }
+                            if p > 0 { monthRow.opacity(min(1, max(0, (p - 0.35) / 0.65))) }
+                        }
+                        .frame(height: weekRow + (height - weekRow) * p, alignment: .top)
+                    } else {
+                        // The other weeks grow out of yours: up above it, down below it.
+                        monthRow
+                            .frame(height: height * p, alignment: w < current ? .bottom : .top)
+                            .clipped()
+                            .opacity(p)
+                    }
                 }
             }
         }
@@ -337,24 +365,31 @@ struct CalendarStrip: View {
             withAnimation(.snappy) { rowHeight = names ? 48 : 100 }
         }
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 20).onEnded { g in
-            guard !pinching else { return }
-            let dx = g.translation.width, dy = g.translation.height
-            withAnimation(abs(dy) > abs(dx) ? Self.fold : .snappy) {
-                if abs(dy) > abs(dx) {
-                    if dy > 30 { month = true } else if dy < -30 { month = false }
-                } else {
-                    day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)!
-                }
+        // Before the page's scrolling: a swipe that starts on the strip folds the month, as in Calendar.
+        .highPriorityGesture(DragGesture(minimumDistance: 20)
+            .onChanged { g in
+                guard !pinching, abs(g.translation.height) > abs(g.translation.width) else { return }
+                unfold = min(1, max(0, (month ? 1 : 0) + g.translation.height / 160))
             }
-        })
+            .onEnded { g in
+                guard !pinching else { return }
+                let dx = g.translation.width, dy = g.translation.height
+                if abs(dy) > abs(dx) {
+                    // Where the swipe was heading, momentum included.
+                    let heading = (month ? 1 : 0) + g.predictedEndTranslation.height / 160
+                    Self.fold(to: heading > 0.5, month: $month, unfold: $unfold)
+                } else {
+                    unfold = nil
+                    withAnimation(.snappy) { day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)! }
+                }
+            })
         .accessibilityAction(named: month ? "Next month".ui : "Next week".ui) {
             day = cal.date(byAdding: month ? .month : .weekOfYear, value: 1, to: day)!
         }
         .accessibilityAction(named: month ? "Previous month".ui : "Previous week".ui) {
             day = cal.date(byAdding: month ? .month : .weekOfYear, value: -1, to: day)!
         }
-        .accessibilityAction(named: month ? "Show the week".ui : "Show the month".ui) { withAnimation(Self.fold) { month.toggle() } }
+        .accessibilityAction(named: month ? "Show the week".ui : "Show the month".ui) { Self.fold(to: !month, month: $month, unfold: $unfold) }
     }
 
     /// A day of the month at any row height: its number (shrinking as the row grows), a dot when it
@@ -406,6 +441,7 @@ struct CalendarStrip: View {
     }
 
     private func cell(_ d: Date, busy: Bool, inMonth: Bool) -> some View {
+        let month = false   // the week's tile; the month draws monthCell
         let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
         let number = on && month ? Ink.onInk : on ? Ink.onInk : today ? Ink.accent : (month && !inMonth ? Ink.muted : Ink.ink)
         return Button { withAnimation(.snappy) { day = d } } label: {
