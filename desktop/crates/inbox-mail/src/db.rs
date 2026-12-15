@@ -3,6 +3,7 @@
 
 use anyhow::Result;
 use chrono::{DateTime, TimeZone, Utc};
+use inbox_core::outgoing::OutboxItem;
 use inbox_core::{Address, Folder, MessageSummary};
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
@@ -224,6 +225,49 @@ impl MailDb {
             .optional()?)
     }
 
+    // Outbox: mail waiting to go, queued with a short delay for Undo, kept across quits, retried after failures.
+
+    pub fn enqueue(&self, item: &OutboxItem) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO outbox VALUES (?,?,?,?,?,?,?)",
+            params![item.id, item.account, serde_json::to_string(&item.message)?, seconds(item.send_after),
+                    item.attempts as i64, item.last_error, item.failed as i64],
+        )?;
+        Ok(())
+    }
+
+    pub fn outbox(&self) -> Result<Vec<OutboxItem>> {
+        let mut st = self.conn.prepare("SELECT id, account, message, send_after, attempts, last_error, failed FROM outbox ORDER BY send_after")?;
+        let rows = st.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, f64>(3)?,
+                r.get::<_, i64>(4)?, r.get::<_, Option<String>>(5)?, r.get::<_, i64>(6)?))
+        })?;
+        // A row that no longer reads as a message is skipped, not fatal (as on the Mac).
+        Ok(rows
+            .filter_map(|r| r.ok())
+            .filter_map(|(id, account, message, after, attempts, last_error, failed)| {
+                Some(OutboxItem {
+                    id, account, message: serde_json::from_str(&message).ok()?, send_after: date(after),
+                    attempts: attempts as u32, last_error, failed: failed != 0,
+                })
+            })
+            .collect())
+    }
+
+    pub fn remove_from_outbox(&self, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM outbox WHERE id = ?", [id])?;
+        Ok(())
+    }
+
+    /// A failed try: when to try again, or, if `permanent`, not until asked.
+    pub fn record_failure(&self, id: &str, error: &str, retry_at: DateTime<Utc>, permanent: bool) -> Result<()> {
+        self.conn.execute(
+            "UPDATE outbox SET attempts = attempts + 1, last_error = ?, send_after = ?, failed = ? WHERE id = ?",
+            params![error, seconds(retry_at), permanent as i64, id],
+        )?;
+        Ok(())
+    }
+
     // Search
 
     /// Ids ("account/mailbox/uid") of messages whose sender, subject or opened body match every
@@ -287,6 +331,7 @@ fn delete(conn: &Connection, account: &str, mailbox: &str, uid: i64) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use inbox_core::outgoing::OutgoingMessage;
 
     fn message(uid: u32, subject: &str, from: &str, account: &str, offset: i64, seen: bool, mailbox: &str) -> MessageSummary {
         MessageSummary {
@@ -404,6 +449,19 @@ mod tests {
         assert!(db.messages(10_000).unwrap()[0].flagged);
         db.remove(&left[0]).unwrap();
         assert!(db.messages(10_000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn queue_fail_and_remove() {
+        let mut db = db();
+        let msg = OutgoingMessage::new(Address::new("", "me@x.com"), vec![Address::new("", "a@b.de")], "s", "b");
+        db.enqueue(&OutboxItem::new("me@x.com", msg.clone(), Utc.timestamp_opt(100, 0).unwrap())).unwrap();
+        assert_eq!(db.outbox().unwrap()[0].message, msg);
+        db.record_failure(&msg.message_id, "busy", Utc.timestamp_opt(200, 0).unwrap(), false).unwrap();
+        let item = &db.outbox().unwrap()[0];
+        assert!(item.attempts == 1 && item.last_error.as_deref() == Some("busy") && !item.failed && item.send_after.timestamp() == 200);
+        db.remove_account("me@x.com").unwrap();
+        assert!(db.outbox().unwrap().is_empty());
     }
 
     #[test]

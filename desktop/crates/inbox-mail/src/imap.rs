@@ -17,7 +17,6 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use inbox_core::{Folder, MessageSummary, Role};
-use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
@@ -71,28 +70,22 @@ impl From<ParseFailure> for ImapError {
 impl ImapError {
     /// Whether an error refuses the account's sign-in for good (a wrong app password, an OAuth
     /// sign-in that ran out), so trying again would only get it locked; anything else may pass.
-    /// shortcut: only IMAP's refusal so far; SMTP's 535 and OAuth's signInAgain join when ported.
+    /// An OAuth failure only when the refresh token is dead (`invalid_grant`, `interaction_required`):
+    /// Exchange's passing token errors are tried again.
+    /// shortcut: SMTP's 535 (unless sending is turned off for the mailbox) joins when smtp.rs is ported.
     pub fn refuses_sign_in(error: &(dyn std::error::Error + 'static)) -> bool {
+        if let Some(f) = error.downcast_ref::<crate::oauth::Failure>() {
+            return f.sign_in_again;
+        }
+        // SMTP's 535 too, unless the mailbox has sending turned off: signing in again won't change that.
+        if let Some(crate::smtp::SmtpError::Rejected { code: 535, text }) = error.downcast_ref::<crate::smtp::SmtpError>() {
+            return !text.contains("SmtpClientAuthentication is disabled");
+        }
         matches!(error.downcast_ref::<ImapError>(), Some(ImapError::Refused(_)))
     }
 }
 
-/// How the connection is encrypted. There is deliberately no plain-text option: an app password
-/// must never cross the network readable.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ConnectionSecurity {
-    /// TLS from the first byte, usually port 993.
-    Tls,
-    /// A plain connection upgraded with STARTTLS before LOGIN, usually 143.
-    Starttls,
-}
-
-impl ConnectionSecurity {
-    pub fn default_port(self) -> u16 {
-        if self == ConnectionSecurity::Tls { 993 } else { 143 }
-    }
-}
+pub use inbox_core::account::ConnectionSecurity;
 
 pub type IoFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, ImapError>> + Send + 'a>>;
 

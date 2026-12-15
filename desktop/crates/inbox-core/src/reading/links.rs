@@ -2,6 +2,7 @@
 //! taken off (as Search does); and mailto: links for compose (port of Links.swift).
 
 use crate::message::Address;
+use crate::outgoing::parse_address_list;
 
 use super::is_newline;
 
@@ -102,55 +103,6 @@ fn percent_decoded(s: &str) -> Option<String> {
         }
     }
     String::from_utf8(out).ok()
-}
-
-/// "Mara <mara@x.se>, jo@y.de; Kenji" → addresses; what isn't one is kept as typed.
-/// Port of AddressList.parse (OutgoingMessage.swift), which compose will share.
-pub(crate) fn parse_address_list(typed: &str) -> Vec<Address> {
-    split_addresses(typed)
-        .iter()
-        .filter_map(|piece| {
-            let p = piece.trim();
-            if p.is_empty() {
-                return None;
-            }
-            if let (Some(open), Some(close)) = (p.rfind('<'), p.rfind('>'))
-                && open < close
-            {
-                let name = p[..open].trim_matches([' ', '"']);
-                return Some(Address::new(name, p[open + 1..close].trim()));
-            }
-            Some(Address::new("", p))
-        })
-        .collect()
-}
-
-/// Splits at , ; and line breaks, but not inside "…" or <…>, nor in a
-/// name before its address ("Doe, John <j@x.com>" stays one).
-fn split_addresses(s: &str) -> Vec<String> {
-    let (mut out, mut current, mut quoted, mut angle) = (Vec::new(), String::new(), false, false);
-    for ch in s.chars() {
-        if ch == '"' {
-            quoted = !quoted;
-        }
-        if !quoted {
-            if ch == '<' {
-                angle = true;
-            } else if ch == '>' {
-                angle = false;
-            }
-        }
-        if matches!(ch, ',' | ';' | '\n') && !quoted && !angle {
-            let name_only = !current.contains('@') && ch == ',';
-            if !name_only {
-                out.push(std::mem::take(&mut current));
-                continue;
-            }
-        }
-        current.push(ch);
-    }
-    out.push(current);
-    out
 }
 
 #[cfg(test)]

@@ -1,9 +1,12 @@
 //! Inbox's mail logic without a UI: the Rust port of `Sources/InboxCore`.
 
+pub mod account;
 pub mod code;
 pub mod demo;
 pub mod folder;
 pub mod message;
+pub mod mime;
+pub mod outgoing;
 pub mod provider;
 pub mod reading;
 

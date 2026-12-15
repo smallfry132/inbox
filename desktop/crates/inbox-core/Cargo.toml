@@ -9,6 +9,10 @@ publish.workspace = true
 serde.workspace = true
 chrono.workspace = true
 fancy-regex = "0.14"
+# Raw mail: MIME parts, charsets, encoded words.
+mail-parser = "1"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 serde_json.workspace = true
