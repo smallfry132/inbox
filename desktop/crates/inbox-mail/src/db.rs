@@ -3,7 +3,8 @@
 
 use anyhow::Result;
 use chrono::{DateTime, TimeZone, Utc};
-use inbox_core::outgoing::OutboxItem;
+use crate::mcp::Activity;
+use inbox_core::outgoing::{OutboxItem, OutgoingMessage};
 use inbox_core::{Address, Folder, MessageSummary};
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
@@ -52,10 +53,10 @@ fn summary(row: &Row) -> rusqlite::Result<MessageSummary> {
 
 impl MailDb {
     pub fn open(path: &str) -> Result<Self> {
-        if path != ":memory:" {
-            if let Some(dir) = Path::new(path).parent() {
-                std::fs::create_dir_all(dir)?;
-            }
+        if path != ":memory:"
+            && let Some(dir) = Path::new(path).parent()
+        {
+            std::fs::create_dir_all(dir)?;
         }
         let conn = Connection::open(path)?;
         conn.execute_batch(
@@ -79,6 +80,9 @@ impl MailDb {
               id TEXT PRIMARY KEY, account TEXT NOT NULL, message TEXT NOT NULL,
               send_after REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
               last_error TEXT, failed INTEGER NOT NULL DEFAULT 0);
+            -- Drafts an assistant left (`Inbox --mcp`, its own process) for the app to put in Drafts; and what it did.
+            CREATE TABLE IF NOT EXISTS assistant_draft (id TEXT PRIMARY KEY, account TEXT NOT NULL, message TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS assistant_log (date REAL NOT NULL, tool TEXT NOT NULL, about TEXT NOT NULL);
             -- A search row's rowid is its message's rowid, so it's found directly.
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
               account UNINDEXED, mailbox UNINDEXED, uid UNINDEXED, sender, subject, body,
@@ -112,6 +116,15 @@ impl MailDb {
     pub fn messages(&self, limit: usize) -> Result<Vec<MessageSummary>> {
         let mut st = self.conn.prepare(&format!("SELECT {SUMMARY} FROM message ORDER BY date DESC LIMIT ?"))?;
         Ok(st.query_map([limit as i64], summary)?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// One message by its id, "account/mailbox/uid" (a mailbox can have a / in its name).
+    pub fn message(&self, id: &str) -> Result<Option<MessageSummary>> {
+        let Some((account, rest)) = id.split_once('/') else { return Ok(None) };
+        let Some((mailbox, uid)) = rest.rsplit_once('/') else { return Ok(None) };
+        let Ok(uid) = uid.parse::<u32>() else { return Ok(None) };
+        let mut st = self.conn.prepare(&format!("SELECT {SUMMARY} FROM message WHERE account = ? AND mailbox = ? AND uid = ?"))?;
+        Ok(st.query_row(params![account, mailbox, uid as i64], summary).optional()?)
     }
 
     pub fn count(&self, account: &str, mailbox: &str) -> Result<usize> {
@@ -181,7 +194,7 @@ impl MailDb {
     /// Everything kept for an account: mail, folders, UIDVALIDITYs, unsent mail.
     pub fn remove_account(&mut self, account: &str) -> Result<()> {
         let tx = self.conn.transaction()?;
-        for table in ["message", "body", "search", "mailbox", "folder", "outbox"] {
+        for table in ["message", "body", "search", "mailbox", "folder", "outbox", "assistant_draft"] {
             tx.execute(&format!("DELETE FROM {table} WHERE account = ?"), [account])?;
         }
         tx.commit()?;
@@ -268,6 +281,45 @@ impl MailDb {
         Ok(())
     }
 
+    // AI assistants: drafts waiting for the app, and the log the person sees in Settings.
+
+    pub fn queue_assistant_draft(&self, account: &str, message: &OutgoingMessage) -> Result<()> {
+        self.conn.execute("INSERT OR REPLACE INTO assistant_draft VALUES (?,?,?)",
+                          params![message.message_id, account, serde_json::to_string(message)?])?;
+        Ok(())
+    }
+
+    /// (id, account, draft), oldest first.
+    pub fn assistant_drafts(&self) -> Result<Vec<(String, String, OutgoingMessage)>> {
+        let mut st = self.conn.prepare("SELECT id, account, message FROM assistant_draft ORDER BY rowid")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+        Ok(rows.filter_map(|r| r.ok()).filter_map(|(id, a, m)| Some((id, a, serde_json::from_str(&m).ok()?))).collect())
+    }
+
+    pub fn remove_assistant_draft(&self, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM assistant_draft WHERE id = ?", [id])?;
+        Ok(())
+    }
+
+    /// Kept to the newest 300, as on the Mac.
+    pub fn record_assistant(&self, tool: &str, about: &str) -> Result<()> {
+        self.conn.execute("INSERT INTO assistant_log VALUES (?,?,?)", params![seconds(Utc::now()), tool, about])?;
+        self.conn.execute("DELETE FROM assistant_log WHERE rowid NOT IN (SELECT rowid FROM assistant_log ORDER BY rowid DESC LIMIT 300)", [])?;
+        Ok(())
+    }
+
+    /// "What it did": newest first.
+    pub fn assistant_log(&self, limit: usize) -> Result<Vec<Activity>> {
+        let mut st = self.conn.prepare("SELECT date, tool, about FROM assistant_log ORDER BY rowid DESC LIMIT ?")?;
+        let rows = st.query_map([limit as i64], |r| Ok(Activity { date: date(r.get(0)?), tool: r.get(1)?, about: r.get(2)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn clear_assistant_log(&self) -> Result<()> {
+        self.conn.execute("DELETE FROM assistant_log", [])?;
+        Ok(())
+    }
+
     // Search
 
     /// Ids ("account/mailbox/uid") of messages whose sender, subject or opened body match every
@@ -331,7 +383,6 @@ fn delete(conn: &Connection, account: &str, mailbox: &str, uid: i64) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use inbox_core::outgoing::OutgoingMessage;
 
     fn message(uid: u32, subject: &str, from: &str, account: &str, offset: i64, seen: bool, mailbox: &str) -> MessageSummary {
         MessageSummary {
@@ -398,7 +449,7 @@ mod tests {
     fn bodies_round_trip() {
         let mut db = db();
         let one = m(7, "x");
-        db.upsert(&[one.clone()]).unwrap();
+        db.upsert(std::slice::from_ref(&one)).unwrap();
         let body = Body { text: "plain".into(), html: Some("<p>html</p>".into()), attachments: vec!["a.pdf".into()] };
         db.save_body(&body, &one).unwrap();
         assert_eq!(db.body(&one).unwrap(), Some(body));

@@ -61,17 +61,20 @@ pub struct Settings {
     pub undo_seconds: u64,
     /// Load images from the web in every mail (off: senders can't see when you opened it).
     pub web_images: bool,
+    /// Let AI assistants (MCP apps) search and read mail and leave drafts. Off unless turned on.
+    pub assistants: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { name: String::new(), signature: String::new(), undo_seconds: 5, web_images: false }
+        Settings { name: String::new(), signature: String::new(), undo_seconds: 5, web_images: false, assistants: false }
     }
 }
 
 pub fn settings() -> Settings {
     if demo() {
-        return Settings { name: "Alex Rivera".into(), ..Settings::default() };
+        // Made-up mail only, so the assistant interface is on here, to try it.
+        return Settings { name: "Alex Rivera".into(), assistants: true, ..Settings::default() };
     }
     std::fs::read(folder().join("settings.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
 }

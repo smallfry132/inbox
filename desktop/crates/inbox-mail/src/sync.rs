@@ -77,10 +77,15 @@ impl Engine {
         let shared = Arc::new(Shared { db: Mutex::new(db), secrets, events, accounts: Mutex::new(HashMap::new()) });
         // The outbox goes on its own: whatever is due, every couple of seconds, kept across quits.
         let outbox = shared.clone();
+        // So are drafts an assistant left (`Inbox --mcp`); after a failure, not again for a minute.
         runtime.spawn(async move {
+            let mut drafts_after = tokio::time::Instant::now();
             loop {
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 send_due(&outbox).await;
+                if tokio::time::Instant::now() >= drafts_after && !save_assistant_drafts(&outbox).await {
+                    drafts_after = tokio::time::Instant::now() + Duration::from_secs(60);
+                }
             }
         });
         Ok(Self { runtime, shared })
@@ -113,15 +118,7 @@ impl Engine {
         };
         let (account, shared) = (account.clone(), self.shared.clone());
         self.runtime.spawn(async move {
-            let done = async {
-                let raw = message.rfc822(Utc::now(), true).map_err(|p| -> Failure { p.to_string().into() })?;
-                let mut client = signed_in(&account, &shared).await?;
-                client.select(&drafts).await?;
-                client.save_draft(&raw, &message.message_id, &drafts).await?;
-                client.logout().await;
-                Ok::<(), Failure>(())
-            };
-            if let Err(e) = done.await {
+            if let Err(e) = put_draft(&account, &message, &drafts, &shared).await {
                 let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(format!("Couldn't save the draft: {e}")) });
             }
         });
@@ -411,6 +408,36 @@ async fn fetch_body(account: &Account, message: &MessageSummary, shared: &Shared
     let body = Body { text: read.text, html: read.html, attachments: read.attachments };
     db(shared).save_body(&body, message)?;
     Ok(())
+}
+
+async fn put_draft(account: &Account, message: &OutgoingMessage, drafts: &str, shared: &Shared) -> Result<(), Failure> {
+    let raw = message.rfc822(Utc::now(), true).map_err(|p| -> Failure { p.to_string().into() })?;
+    let mut client = signed_in(account, shared).await?;
+    client.select(drafts).await?;
+    client.save_draft(&raw, &message.message_id, drafts).await?;
+    client.logout().await;
+    Ok(())
+}
+
+/// Drafts an assistant queued, into their account's Drafts; each leaves the queue only once it's there.
+/// False when one couldn't be saved (it stays queued). Accounts not watched (yet) wait.
+async fn save_assistant_drafts(shared: &Shared) -> bool {
+    let Ok(queued) = db(shared).assistant_drafts() else { return true };
+    for (id, account, message) in queued {
+        let account = shared.accounts.lock().unwrap_or_else(|e| e.into_inner()).get(&account).cloned();
+        let Some(account) = account else { continue };
+        let folders = db(shared).folders().unwrap_or_default();
+        let Some(drafts) = folders.into_iter().find(|f| f.account == account.id() && f.role == Some(Role::Drafts)).map(|f| f.name) else {
+            continue;
+        };
+        if let Err(e) = put_draft(&account, &message, &drafts, shared).await {
+            let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(format!("Couldn't save the assistant's draft: {e}")) });
+            return false;
+        }
+        let _ = db(shared).remove_assistant_draft(&id);
+        let _ = shared.events.send(Event::Changed);
+    }
+    true
 }
 
 /// Every outbox mail that's due and not stopped, one by one.

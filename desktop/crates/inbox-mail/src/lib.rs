@@ -2,6 +2,7 @@
 
 pub mod db;
 pub mod imap;
+pub mod mcp;
 pub mod oauth;
 pub mod secrets;
 pub mod smtp;

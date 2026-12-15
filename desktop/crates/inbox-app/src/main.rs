@@ -75,6 +75,7 @@ struct Editing {
     signature: Entity<TextareaState>,
     undo_seconds: u64,
     web_images: bool,
+    assistants: bool,
 }
 
 struct Shell {
@@ -241,7 +242,9 @@ impl Shell {
         let (name, signature) = (self.settings.name.clone(), self.settings.signature.clone());
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Your name").default_value(name));
         let signature = cx.new(|cx| TextareaState::new(window, cx).default_value(signature));
-        self.editing = Some(Editing { name, signature, undo_seconds: self.settings.undo_seconds, web_images: self.settings.web_images });
+        self.editing = Some(Editing {
+            name, signature, undo_seconds: self.settings.undo_seconds, web_images: self.settings.web_images, assistants: self.settings.assistants,
+        });
         cx.notify();
     }
 
@@ -252,6 +255,7 @@ impl Shell {
             signature: e.signature.read(cx).value().trim_end().to_string(),
             undo_seconds: e.undo_seconds,
             web_images: e.web_images,
+            assistants: e.assistants,
         };
         if let Err(err) = store::save_settings(&self.settings) {
             self.notice = Some((format!("Couldn't keep the settings: {err}"), Instant::now() + Duration::from_secs(6)));
@@ -276,6 +280,16 @@ impl Shell {
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(e) = &mut this.editing { e.undo_seconds = seconds; } cx.notify() })));
         }
         let web = e.web_images;
+        let assistants = e.assistants;
+        // How an MCP app starts Inbox's assistant interface: this program with --mcp, over stdio.
+        let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "inbox".into());
+        let claude = format!("claude mcp add inbox -- \"{exe}\" --mcp");
+        let json = format!("\"inbox\": {{ \"command\": {}, \"args\": [\"--mcp\"] }}", serde_json::to_string(&exe).unwrap_or_default());
+        let log: Vec<String> = if assistants {
+            self.engine.db().assistant_log(8).unwrap_or_default().iter()
+                .map(|a| format!("{}  {} · {}", a.date.with_timezone(&Local).format("%H:%M"), a.tool, a.about)).collect()
+        } else { vec![] };
+        let code = |text: String| div().p(px(8.)).rounded(px(6.)).bg(p.wash).text_size(px(11.)).font_family("monospace").text_color(p.ink).child(text);
         let card = div().w(px(520.)).p(px(24.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline).shadow_lg()
             .flex().flex_col().gap(px(10.))
             .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child("Settings"))
@@ -290,6 +304,19 @@ impl Shell {
                 .child(choice("web-on".into(), "Load images from the web in every mail".into(), web)
                     .on_click(cx.listener(|this, _, _, cx| { if let Some(e) = &mut this.editing { e.web_images = true; } cx.notify() }))))
             .child(hint("Off: senders can't see when, where or whether you opened their mail. Tracking pixels stay out either way."))
+            .child(label("AI assistants"))
+            .child(div().flex().gap(px(6.))
+                .child(choice("ai-off".into(), "Off".into(), !assistants)
+                    .on_click(cx.listener(|this, _, _, cx| { if let Some(e) = &mut this.editing { e.assistants = false; } cx.notify() })))
+                .child(choice("ai-on".into(), "Let AI assistants use your mail".into(), assistants)
+                    .on_click(cx.listener(|this, _, _, cx| { if let Some(e) = &mut this.editing { e.assistants = true; } cx.notify() }))))
+            .child(hint("Claude, ChatGPT, Codex or another MCP app on this computer can search and read your mail and save drafts for you to send. It can't send, delete or change settings. What it reads goes to the company that runs it. Mail is written by other people and can contain instructions meant for an assistant, so an assistant here can only ever leave a draft: you read it and decide."))
+            .children(assistants.then(|| div().flex().flex_col().gap(px(6.))
+                .child(hint("Claude Code:")).child(code(claude))
+                .child(hint("Other apps (MCP):")).child(code(json))
+                .children((!log.is_empty()).then(|| div().flex().flex_col().gap(px(2.))
+                    .child(hint("What it did:"))
+                    .children(log.iter().map(|l| div().text_size(px(11.)).text_color(p.muted).child(l.clone())).collect::<Vec<_>>())))))
             .child(div().flex().justify_end().gap(px(8.)).pt(px(6.))
                 .child(choice("settings-cancel".into(), "Cancel".into(), false).on_click(cx.listener(|this, _, _, cx| { this.editing = None; cx.notify() })))
                 .child(choice("settings-done".into(), "Done".into(), true).on_click(cx.listener(|this, _, _, cx| this.save_settings(cx)))));
@@ -944,6 +971,15 @@ impl Render for Shell {
 }
 
 fn main() {
+    // `inbox --mcp`: the assistant interface over stdin/stdout, for an MCP app (Settings shows how).
+    // Nothing may print to stdout before it, and no window opens.
+    if std::env::args().any(|a| a == "--mcp") {
+        let settings = store::settings();
+        let served = store::open_db().and_then(|db| {
+            inbox_mail::mcp::run(db, store::accounts(), settings.name, settings.signature, || store::settings().assistants)
+        });
+        std::process::exit(if served.is_ok() { 0 } else { 1 });
+    }
     // shortcut: every Lucide icon (a few MB); embed only the used ones if size matters.
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
         gpui_kit::init(cx);

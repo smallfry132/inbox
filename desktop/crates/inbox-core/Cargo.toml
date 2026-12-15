@@ -13,6 +13,9 @@ fancy-regex = "0.14"
 mail-parser = "1"
 base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }
-
-[dev-dependencies]
+# Time zones by name (Foundation's TimeZone), and the system's own.
+chrono-tz = "0.10"
+iana-time-zone = "0.1"
+# Schema.org bookings in mails are JSON-LD.
 serde_json.workspace = true
+
