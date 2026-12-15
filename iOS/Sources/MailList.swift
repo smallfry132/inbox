@@ -26,6 +26,7 @@ struct MailList: View {
         let _ = store.previewRevision
         // A selection only while choosing: with one, a tap picks the row instead of opening it.
         List {
+          Group {
             // On iPad the sidebar picks the account.
             if selection == nil, store.accounts.count > 1 {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
@@ -98,8 +99,13 @@ struct MailList: View {
                 Text(store.refreshing ? "Checking for mail…".ui : !store.query.isEmpty ? "Nothing found.".ui : store.unreadOnly ? "No unread mail.".ui : "No mail.".ui)
                     .foregroundStyle(Ink.muted).frame(maxWidth: .infinity).padding(.top, 40).listRowSeparator(.hidden)
             }
+          }
+          // The theme's ground under every row (a chosen one, on the iPad, keeps its own).
+          .listRowBackground(Ink.ground)
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Ink.ground)
         // Scrolling puts the search's keyboard away (a tap anywhere does too: KeyboardDismisser).
         .scrollDismissesKeyboard(.immediately)
         .sensoryFeedback(.selection, trigger: selecting) { _, now in now }
@@ -172,7 +178,7 @@ struct MailList: View {
                     Button { withAnimation(.snappy) { store.unreadOnly = false } } label: {
                         Label("Unread Only".ui, systemImage: "line.3.horizontal.decrease")
                     }
-                    .buttonStyle(.glassProminent).tint(.green)
+                    .buttonStyle(.glassProminent).tint(Ink.accent)
                     .accessibilityValue("On".ui)
                 } else {
                     Button { withAnimation(.snappy) { store.unreadOnly = true } } label: {
@@ -333,7 +339,7 @@ struct MailRow: View {
                 if let code {
                     HStack(spacing: 8) {
                         Text(Self.spaced(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).tracking(0.9)
-                            .foregroundStyle(Ink.safe)
+                            .foregroundStyle(Ink.accent)
                         Button {
                             copy(code)
                             copied = true

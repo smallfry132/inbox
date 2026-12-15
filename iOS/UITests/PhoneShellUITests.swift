@@ -291,6 +291,20 @@ final class PhoneShellUITests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
     }
 
+    /// A theme is chosen in Settings and stays chosen; Graphite again at the end.
+    func testChooseTheme() {
+        app.buttons["Menu"].firstMatch.tap()
+        let settings = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 3))
+        settings.tap()
+        let midnight = app.buttons["Midnight"].firstMatch
+        XCTAssertTrue(midnight.waitForExistence(timeout: 3), "no themes in Settings")
+        midnight.tap()
+        XCTAssertTrue(midnight.isSelected, "Midnight isn't marked chosen")
+        app.buttons["Graphite"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Graphite"].firstMatch.isSelected)
+    }
+
     /// An account's colour is chosen in its settings, and Reset brings the palette's back.
     func testAccountColour() {
         app.buttons["Menu"].firstMatch.tap()

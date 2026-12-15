@@ -73,7 +73,7 @@ struct PlaceSwitch: View {
                 if toCalendar {
                     VStack(spacing: -2) {
                         Text(Date().formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                            .font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.safe)
+                            .font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.accent)
                         Text(Date().formatted(.dateTime.day())).font(.system(size: 20, weight: .semibold).monospacedDigit())
                             .foregroundStyle(Ink.ink)
                     }
@@ -137,7 +137,7 @@ struct SearchField: View {
                 Button { withAnimation(.snappy) { unreadOnly.wrappedValue.toggle() } } label: {
                     Image(systemName: unreadOnly.wrappedValue ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                         .font(.system(size: 20))
-                        .foregroundStyle(unreadOnly.wrappedValue ? Color.green : Ink.muted)
+                        .foregroundStyle(unreadOnly.wrappedValue ? Ink.accent : Ink.muted)
                         .frame(width: 32, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

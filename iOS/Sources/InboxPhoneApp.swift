@@ -12,8 +12,9 @@ struct InboxPhoneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // Greyscale with green for meaning (i1–i14): no system blue on buttons and links.
+            // The theme's ink on buttons and links: no system blue.
             RootView().environment(store).environment(calendar).tint(Ink.ink)
+                .background(Ink.ground)
                 // The widgets and the Watch follow the inbox.
                 .onAppear { GlanceLink.shared.calendar = calendar; GlanceLink.shared.publish() }
                 .onChange(of: store.messages) { GlanceLink.shared.publish() }

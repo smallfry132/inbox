@@ -21,6 +21,14 @@ struct AccountsView: View {
         NavigationStack {
             List {
                 Section {
+                    ThemePicker()
+                        .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                } header: {
+                    Text("Theme".ui)
+                } footer: {
+                    Text("Each theme has a light and a dark look, following your iPhone. Verified stays green in every one.".ui)
+                }
+                Section {
                     TextField("Your name".ui, text: Binding(get: { store.myName }, set: { store.myName = $0 }))
                         .textContentType(.name)
                 } header: {
@@ -48,8 +56,8 @@ struct AccountsView: View {
                     Text("Passwords stay in this iPhone's keychain.".ui)
                 }
                 Section {
-                    Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(.green)
-                    Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes).tint(.green)
+                    Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(Ink.accent)
+                    Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes).tint(Ink.accent)
                     Button("Notification previews".ui) {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
@@ -57,8 +65,8 @@ struct AccountsView: View {
                     Text("Codes".ui)
                 }
                 Section {
-                    Toggle("Website icons".ui, isOn: $websiteIcons).tint(.green)
-                    Toggle("From Contacts".ui, isOn: $fromContacts).tint(.green)
+                    Toggle("Website icons".ui, isOn: $websiteIcons).tint(Ink.accent)
+                    Toggle("From Contacts".ui, isOn: $fromContacts).tint(Ink.accent)
                         .onChange(of: fromContacts) { _, on in
                             guard on else { return }
                             Task {
@@ -71,14 +79,14 @@ struct AccountsView: View {
                     Text("Contact photos stay on this iPhone. Icons come from the company's own website.".ui)
                 }
                 Section {
-                    Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(.green)
+                    Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(Ink.accent)
                 } header: {
                     Text("Opening mail".ui)
                 } footer: {
                     Text("Off: senders can't see when you open their mail.".ui)
                 }
                 Section {
-                    Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 })).tint(.green)
+                    Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 })).tint(Ink.accent)
                 } header: {
                     Text("Screener".ui)
                 } footer: {
@@ -355,6 +363,41 @@ struct AccountDetail: View {
             found = try Breaches.parse(data)
         } catch {
             failed = String(format: "Couldn't check: %@".ui, error.localizedDescription)
+        }
+    }
+}
+
+/// The themes side by side, each drawn in its own colours: ground, a card, its accent.
+struct ThemePicker: View {
+    @Bindable private var themes = ThemeStore.shared
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(AppTheme.allCases) { t in
+                let p = t.palette
+                let on = themes.theme == t
+                Button { withAnimation(.smooth(duration: 0.35)) { themes.theme = t } } label: {
+                    VStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(light: p.card.light, dark: p.card.dark))
+                                .frame(height: 22)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(Color(light: p.ink.light, dark: p.ink.dark).opacity(0.7)).frame(width: 26, height: 4).padding(.leading, 6)
+                                }
+                            Capsule().fill(Color(light: p.accent.light, dark: p.accent.dark)).frame(width: 30, height: 8)
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                        .background(Color(light: p.ground.light, dark: p.ground.dark), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(on ? Ink.ink : Ink.hairline, lineWidth: on ? 2 : 1))
+                        Text(t.name.ui).font(.system(size: 12, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ink.ink : Ink.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.name.ui)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
     }
 }

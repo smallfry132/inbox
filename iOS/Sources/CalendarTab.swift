@@ -64,6 +64,7 @@ struct CalendarTab: View {
                 // fingers on the zone chips' own scroll view count too.
                 .background { if bar { PinchCatcher(changed: zoom, ended: settle) } }
             }
+            .background(Ink.ground.ignoresSafeArea())
 
             .navigationTitle(bar ? "" : day.formatted(.dateTime.month(.wide)))
             .navigationBarTitleDisplayMode(bar ? .inline : .large)
@@ -239,7 +240,7 @@ struct WeekStrip: View {
                     VStack(spacing: 3) {
                         Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 11)).foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
                         Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : Ink.ink)
+                            .foregroundStyle(on ? Ink.onInk : today ? Ink.accent : Ink.ink)
                         Circle().fill(busy.contains(d) ? (on ? Ink.onInk : Ink.muted) : .clear).frame(width: 4, height: 4)
                     }
                     .frame(maxWidth: .infinity).frame(height: 56)
@@ -364,7 +365,7 @@ struct CalendarStrip: View {
             VStack(spacing: 2) {
                 Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
                     .scaleEffect(1 - 0.18 * t)
-                    .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : inMonth ? Ink.ink : Ink.muted)
+                    .foregroundStyle(on ? Ink.onInk : today ? Ink.accent : inMonth ? Ink.ink : Ink.muted)
                     .frame(width: circle, height: circle)
                     .background(on ? Ink.ink : .clear, in: Circle())
                 ZStack(alignment: .top) {
@@ -401,7 +402,7 @@ struct CalendarStrip: View {
 
     private func cell(_ d: Date, busy: Bool, inMonth: Bool) -> some View {
         let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
-        let number = on && month ? Ink.onInk : on ? Ink.onInk : today ? Ink.safe : (month && !inMonth ? Ink.muted : Ink.ink)
+        let number = on && month ? Ink.onInk : on ? Ink.onInk : today ? Ink.accent : (month && !inMonth ? Ink.muted : Ink.ink)
         return Button { withAnimation(.snappy) { day = d } } label: {
             VStack(spacing: 3) {
                 if !month {

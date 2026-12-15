@@ -225,6 +225,7 @@ struct MessageView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: pull >= Self.pullToNext) { _, now in now && next != nil }
+        .background(Ink.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
         .toolbar(.hidden, for: .tabBar)

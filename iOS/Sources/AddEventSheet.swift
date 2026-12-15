@@ -40,7 +40,7 @@ struct AddEventSheet: View {
                             QuickLine(quick: quick).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         Divider().overlay(Ink.hairline)
-                        Toggle("All day".ui, isOn: $allDay.animation()).tint(.green)
+                        Toggle("All day".ui, isOn: $allDay.animation()).tint(Ink.accent)
                         DatePicker("Starts".ui, selection: $start, displayedComponents: allDay ? .date : [.date, .hourAndMinute])
                             .onChange(of: start) { old, new in
                                 // Set by the typed sentence: its end is already right.
@@ -72,7 +72,7 @@ struct AddEventSheet: View {
                             .tint(Ink.ink)
                             Divider().overlay(Ink.hairline)
                         }
-                        Toggle("Alert 15 minutes before".ui, isOn: $alert).tint(.green)
+                        Toggle("Alert 15 minutes before".ui, isOn: $alert).tint(Ink.accent)
                         Divider().overlay(Ink.hairline)
                         TextField("Location".ui, text: $location)
                     }
@@ -163,7 +163,7 @@ struct CodesTab: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(m.from.display).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
-                            Text(code).font(.system(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(Ink.safe)
+                            Text(code).font(.system(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(Ink.accent)
                             Text(m.date.formatted(.relative(presentation: .named))).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
                         }
                         Spacer()

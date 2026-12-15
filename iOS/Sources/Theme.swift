@@ -3,25 +3,86 @@ import UIKit
 import InboxCore
 import Contacts
 
-/// The blueprints' palette (i1–i14): greyscale, green the one accent, for verified, codes
-/// and "on". Each colour has its light and dark value.
+/// The palette: the chosen theme's (Settings › Theme), each colour with its light and dark value.
+/// Read through ThemeStore, so every view that uses a colour redraws when the theme changes.
+@MainActor
 enum Ink {
-    static let ground = Color(light: 0xFFFFFF, dark: 0x000000)
-    static let frame = Color(light: 0xF3F3F3, dark: 0x000000)
-    static let ink = Color(light: 0x171717, dark: 0xEDEDED)
-    static let onInk = Color(light: 0xFFFFFF, dark: 0x171717)
-    static let body = Color(light: 0x4A4A4A, dark: 0xBDBDBD)
-    static let muted = Color(light: 0x6B6B6B, dark: 0x949494)
-    static let hairline = Color(light: 0xEFEFEF, dark: 0x1F1F1F)
-    static let chip = Color(light: 0xEFEFEF, dark: 0x2D2D2D)
-    static let card = Color(light: 0xF6F6F6, dark: 0x1C1C1C)
+    static var ground: Color { tone(\.ground) }
+    static var frame: Color { tone(\.frame) }
+    static var ink: Color { tone(\.ink) }
+    static var onInk: Color { tone(\.onInk) }
+    static var body: Color { tone(\.body) }
+    static var muted: Color { tone(\.muted) }
+    static var hairline: Color { tone(\.hairline) }
+    static var chip: Color { tone(\.chip) }
+    static var card: Color { tone(\.card) }
+    /// The theme's accent: codes, switches, today, what's chosen.
+    static var accent: Color { tone(\.accent) }
+    /// Verified, no leak: green in every theme, because there it means safe.
     static let safe = Color(light: 0x14803D, dark: 0x4ADE80)
+
+    private static func tone(_ k: KeyPath<AppTheme.Palette, AppTheme.Pair>) -> Color {
+        let p = ThemeStore.shared.theme.palette[keyPath: k]
+        return Color(light: p.light, dark: p.dark)
+    }
     /// Swipe buttons carry white text in both modes, so they need a dark fill in both:
     /// ink would be white on white in dark mode.
     static let swipe = Color(light: 0x5C5C5C, dark: 0x636366)
     static let swipeGreen = Color(light: 0x14803D, dark: 0x15803D)
 }
 
+
+/// The colour themes, each in light and dark: Graphite is Inbox's own greyscale with green.
+enum AppTheme: String, CaseIterable, Identifiable {
+    case graphite, midnight, sand, forest
+    var id: String { rawValue }
+
+    struct Pair { let light: UInt32; let dark: UInt32 }
+    struct Palette {
+        let ground, frame, ink, onInk, body, muted, hairline, chip, card, accent: Pair
+    }
+
+    /// English; the views translate it.
+    var name: String {
+        switch self {
+        case .graphite: "Graphite"
+        case .midnight: "Midnight"
+        case .sand: "Sand"
+        case .forest: "Forest"
+        }
+    }
+
+    var palette: Palette {
+        func p(_ l: UInt32, _ d: UInt32) -> Pair { Pair(light: l, dark: d) }
+        switch self {
+        case .graphite:
+            return Palette(ground: p(0xFFFFFF, 0x000000), frame: p(0xF3F3F3, 0x000000), ink: p(0x171717, 0xEDEDED), onInk: p(0xFFFFFF, 0x171717),
+                           body: p(0x4A4A4A, 0xBDBDBD), muted: p(0x6B6B6B, 0x949494), hairline: p(0xEFEFEF, 0x1F1F1F),
+                           chip: p(0xEFEFEF, 0x2D2D2D), card: p(0xF6F6F6, 0x1C1C1C), accent: p(0x14803D, 0x4ADE80))
+        case .midnight:
+            return Palette(ground: p(0xF3F6FB, 0x0A1020), frame: p(0xE8EEF6, 0x0A1020), ink: p(0x0F172A, 0xE6EDF7), onInk: p(0xFFFFFF, 0x0A1020),
+                           body: p(0x334155, 0xB4C0D3), muted: p(0x5B6B82, 0x8391A7), hairline: p(0xE2E8F0, 0x18223A),
+                           chip: p(0xE2E9F3, 0x1E2A44), card: p(0xFFFFFF, 0x121B30), accent: p(0x0E7490, 0x22D3EE))
+        case .sand:
+            return Palette(ground: p(0xFAF6EF, 0x17130F), frame: p(0xF2EBDF, 0x17130F), ink: p(0x2B2118, 0xF3EADF), onInk: p(0xFFFDF8, 0x17130F),
+                           body: p(0x5A4A3A, 0xCDBFAE), muted: p(0x7E6B57, 0x9C8C79), hairline: p(0xEBE2D2, 0x2A231C),
+                           chip: p(0xEDE3D3, 0x342C23), card: p(0xFFFDF8, 0x221D17), accent: p(0xC2410C, 0xFB923C))
+        case .forest:
+            return Palette(ground: p(0xF3F7F2, 0x0B130E), frame: p(0xE7EFE5, 0x0B130E), ink: p(0x14231A, 0xE4EEE6), onInk: p(0xFFFFFF, 0x0B130E),
+                           body: p(0x3B5243, 0xB5C7BA), muted: p(0x5F7666, 0x85988A), hairline: p(0xDCE6D9, 0x18251D),
+                           chip: p(0xE0EADC, 0x1D2C22), card: p(0xFFFFFF, 0x132019), accent: p(0x4D7C0F, 0xA3E635))
+        }
+    }
+}
+
+/// The chosen theme; views that read a colour (through Ink) redraw when it changes.
+@Observable @MainActor
+final class ThemeStore {
+    static let shared = ThemeStore()
+    var theme: AppTheme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .graphite {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+    }
+}
 
 extension Color {
     init(light: UInt32, dark: UInt32) {
@@ -75,7 +136,7 @@ struct Avatar: View {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy))
                         .foregroundStyle(.white).opacity(ticked ? 1 : 0)
                         .frame(width: 20, height: 20)
-                        .background(ticked ? Color.green : Ink.ground, in: Circle())
+                        .background(ticked ? Ink.accent : Ink.ground, in: Circle())
                         .overlay(Circle().strokeBorder(ticked ? Ink.ground : Ink.muted, lineWidth: 1.5))
                         .offset(x: 3, y: 3)
                         .animation(.snappy(duration: 0.18), value: ticked)

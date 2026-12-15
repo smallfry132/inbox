@@ -40,7 +40,7 @@ struct ScheduledView: View {
                     Button { store.undo(item.id); dismiss() } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.sendAfter.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute()))
-                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.safe)
+                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.accent)
                             Text(item.message.to.first?.display ?? item.message.recipients.first ?? "")
                                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
                             Text(item.message.subject.isEmpty ? "(no subject)".ui : item.message.subject)
