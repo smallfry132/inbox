@@ -24,6 +24,33 @@ use std::time::{Duration, Instant};
 
 
 
+actions!(inbox, [NewMail, Reply, ReplyAll, Forward, DeleteMail, ArchiveMail, FlagMail, ToggleUnread, NextMail, PreviousMail, CloseCard]);
+
+/// The Mac's shortcuts: Cmd on a Mac, Ctrl on Windows and Linux.
+fn bind_keys(cx: &mut App) {
+    let context = Some("Inbox");
+    // KeyBinding::new doesn't resolve GPUI's "secondary-" without the OS, so the modifier is spelled out.
+    macro_rules! with_mod {
+        ($keys:literal) => {
+            if cfg!(target_os = "macos") { concat!("cmd-", $keys) } else { concat!("ctrl-", $keys) }
+        };
+    }
+    cx.bind_keys([
+        KeyBinding::new(with_mod!("n"), NewMail, context),
+        KeyBinding::new(with_mod!("r"), Reply, context),
+        KeyBinding::new(with_mod!("shift-r"), ReplyAll, context),
+        KeyBinding::new(with_mod!("shift-f"), Forward, context),
+        KeyBinding::new(with_mod!("backspace"), DeleteMail, context),
+        KeyBinding::new("delete", DeleteMail, context),
+        KeyBinding::new(with_mod!("alt-a"), ArchiveMail, context),
+        KeyBinding::new(with_mod!("shift-l"), FlagMail, context),
+        KeyBinding::new(with_mod!("shift-u"), ToggleUnread, context),
+        KeyBinding::new("down", NextMail, context),
+        KeyBinding::new("up", PreviousMail, context),
+        KeyBinding::new("escape", CloseCard, context),
+    ]);
+}
+
 /// An account's square in the sidebar.
 struct Square {
     id: String,
@@ -51,6 +78,8 @@ struct Editing {
 }
 
 struct Shell {
+    /// The window's focus when no field has it: where the shortcuts listen.
+    focus: FocusHandle,
     settings: store::Settings,
     editing: Option<Editing>,
     engine: Engine,
@@ -106,7 +135,10 @@ impl Shell {
             }
         })
         .detach();
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         let mut shell = Self {
+            focus,
             settings: store::settings(), editing: None,
             engine, events, accounts, squares: vec![], account: None, place: Role::Inbox, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
@@ -392,6 +424,23 @@ impl Shell {
         cx.notify();
     }
 
+    /// The open mail, for the shortcuts.
+    fn current(&self) -> Option<MessageSummary> {
+        self.selected.as_ref().and_then(|id| self.messages.iter().find(|m| &m.id() == id)).cloned()
+    }
+
+    /// ↑ ↓: the mail above or below the open one (the first, if none is open).
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        let at = self.selected.as_ref().and_then(|id| self.messages.iter().position(|m| &m.id() == id));
+        let next = match at {
+            None => 0,
+            Some(i) => (i as isize + by).clamp(0, self.messages.len() as isize - 1) as usize,
+        };
+        if let Some(m) = self.messages.get(next) {
+            self.select(m.id(), cx);
+        }
+    }
+
     fn select(&mut self, id: String, cx: &mut Context<Self>) {
         let Some(m) = self.messages.iter().find(|m| m.id() == id).cloned() else { return };
         self.selected = Some(id);
@@ -618,7 +667,7 @@ impl Shell {
         div().id(SharedString::from(id)).role(A11y::Button).aria_label(spoken).px(px(10.)).py(px(9.)).rounded(px(m::ROW_RADIUS)).flex().gap(px(10.))
             .bg(if on { p.wash } else { transparent_black() })
             .hover(|s| s.bg(p.hover))
-            .on_click(cx.listener(move |this, _, _, cx| this.select(pick.clone(), cx)))
+            .on_click(cx.listener(move |this, _, window, cx| { window.focus(&this.focus, cx); this.select(pick.clone(), cx) }))
             // Unread: a dot in the margin.
             .child(div().w(px(6.)).pt(px(14.)).child(div().size(px(6.)).rounded_full().bg(if mail.seen { transparent_black() } else { p.ink })))
             .child(avatar(&mail.from.initials(), 34., p))
@@ -771,6 +820,26 @@ impl Render for Shell {
             )
         });
         div().size_full().relative().bg(p.frame).flex().p(px(m::CARD_GAP)).pl(px(0.)).gap(px(m::CARD_GAP))
+            .key_context("Inbox")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &NewMail, window, cx| this.new_mail(window, cx)))
+            .on_action(cx.listener(|this, _: &Reply, window, cx| if let Some(m) = this.current() { this.answer(&m, 0, window, cx) }))
+            .on_action(cx.listener(|this, _: &ReplyAll, window, cx| if let Some(m) = this.current() { this.answer(&m, 1, window, cx) }))
+            .on_action(cx.listener(|this, _: &Forward, window, cx| if let Some(m) = this.current() { this.answer(&m, 2, window, cx) }))
+            .on_action(cx.listener(|this, _: &DeleteMail, _, cx| if let Some(m) = this.current() { this.act_on(&m, Action::Delete, cx) }))
+            .on_action(cx.listener(|this, _: &ArchiveMail, _, cx| if let Some(m) = this.current() { this.act_on(&m, Action::Archive, cx) }))
+            .on_action(cx.listener(|this, _: &FlagMail, _, cx| if let Some(m) = this.current() { this.act_on(&m, Action::Flag(!m.flagged), cx) }))
+            .on_action(cx.listener(|this, _: &ToggleUnread, _, cx| if let Some(m) = this.current() { this.act_on(&m, Action::Seen(!m.seen), cx) }))
+            .on_action(cx.listener(|this, _: &NextMail, _, cx| this.step(1, cx)))
+            .on_action(cx.listener(|this, _: &PreviousMail, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(|this, _: &CloseCard, window, cx| {
+                // The open card goes; adding the first account can't be closed (there'd be nothing to show).
+                if this.compose.take().is_none() && this.editing.take().is_none() && !this.accounts.is_empty() {
+                    this.adding = None;
+                }
+                window.focus(&this.focus, cx);
+                cx.notify();
+            }))
             .child(self.sidebar(p, cx))
             .child(self.list(p, cx))
             .child(self.reader(p, cx))
@@ -785,6 +854,7 @@ fn main() {
     // shortcut: every Lucide icon (a few MB); embed only the used ones if size matters.
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
         gpui_kit::init(cx);
+        bind_keys(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1280.), px(820.)), cx))),
             titlebar: Some(TitlebarOptions {
