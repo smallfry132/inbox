@@ -270,6 +270,12 @@ struct Sidebar: View {
     @AppStorage("showCalendar") private var showCalendar = true
     private var commandKey = CommandKey.shared
     @Environment(\.accessibilityReduceMotion) private var reduce
+    /// Spelled out: Swift before 6.3 makes the memberwise one private (commandKey is private).
+    init(addingAccount: Binding<Bool>, showingOutbox: Binding<Bool>, compact: Bool = false) {
+        _addingAccount = addingAccount
+        _showingOutbox = showingOutbox
+        self.compact = compact
+    }
 
     var body: some View {
         if compact { strip } else { column }
