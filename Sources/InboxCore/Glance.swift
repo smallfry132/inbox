@@ -74,6 +74,19 @@ public struct Glance: Codable, Equatable, Sendable {
         events.filter { $0.end > now }.sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
     }
 
+    /// Every day an event touches (start of day), from its start up to its end.
+    public static func daysTouched(_ events: [(start: Date, end: Date)], calendar: Calendar = .current) -> [Date] {
+        var busy = Set<Date>()
+        for e in events {
+            var d = calendar.startOfDay(for: e.start)
+            repeat {
+                busy.insert(d)
+                d = calendar.date(byAdding: .day, value: 1, to: d)!
+            } while d < e.end
+        }
+        return busy.sorted()
+    }
+
     /// A free day's word for the calendar widget, a different one from day to day: an SF Symbol, a line
     /// and a smaller one (English; the widget translates).
     public static func freeDay(_ day: Date, calendar: Calendar = .current) -> (symbol: String, title: String, line: String) {

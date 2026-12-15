@@ -51,16 +51,8 @@ final class GlanceLink: NSObject {
             glance.upcoming = ahead.prefix(8).map { Glance.Event(id: $0.id, title: $0.title, start: $0.start, end: $0.end, allDay: $0.allDay) }
             // Every day an event touches, this month and next (a month's grid shows a few of the next).
             let month = cal.dateInterval(of: .month, for: now)!
-            var busy = Set<Date>()
-            for e in calendar.events(from: month.start, to: cal.date(byAdding: .month, value: 1, to: month.end)!) {
-                var d = cal.startOfDay(for: e.start)
-                while d < e.end || d == cal.startOfDay(for: e.start) {
-                    busy.insert(d)
-                    guard let next = cal.date(byAdding: .day, value: 1, to: d), next < e.end else { break }
-                    d = next
-                }
-            }
-            glance.busyDays = busy.sorted()
+            glance.busyDays = Glance.daysTouched(calendar.events(from: month.start, to: cal.date(byAdding: .month, value: 1, to: month.end)!)
+                .map { ($0.start, $0.end) })
         }
         return glance
     }

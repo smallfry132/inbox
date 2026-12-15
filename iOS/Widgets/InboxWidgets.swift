@@ -1,6 +1,9 @@
 import WidgetKit
 import SwiftUI
 import AppIntents
+#if os(iOS)
+import EventKit
+#endif
 
 /// The Home Screen, Lock Screen and Control Center pieces on iPhone and iPad, and the watch
 /// face's complications: one file for both widget extensions. They only read `Glance`, which
@@ -9,11 +12,16 @@ import AppIntents
 @main
 struct InboxWidgets: WidgetBundle {
     var body: some Widget {
+        // The mail and code widgets read what the app shares through the App Group, which a free team can't sign.
+        #if !FREE_TEAM
         MailWidget()
         CodeWidget()
+        #endif
         #if os(iOS)
         CalendarWidget()
+        #if !FREE_TEAM
         NewMailControl()
+        #endif
         #endif
     }
 }
@@ -282,12 +290,47 @@ struct NewMailControl: ControlWidget {
 /// 4 × 2: the month on the left, what's next on the right; on a free day, a friendly word instead.
 struct CalendarWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "calendar", provider: GlanceProvider()) { entry in
+        StaticConfiguration(kind: "calendar", provider: CalendarProvider()) { entry in
             CalendarWidgetView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Calendar".ui)
         .description("This month, and what's next.".ui)
         .supportedFamilies([.systemMedium])
+    }
+}
+
+/// The calendar widget reads Calendar itself (with the access the app was given): fresh whenever
+/// iOS asks, even when Inbox hasn't been open; what the app shared fills in otherwise.
+struct CalendarProvider: TimelineProvider {
+    func placeholder(in context: Context) -> GlanceEntry { GlanceEntry(date: Date(), glance: .sample) }
+
+    func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
+        completion(context.isPreview ? GlanceEntry(date: Date(), glance: .sample) : entry(Date()))
+    }
+
+    /// Now, each event's end, and midnight, when today moves on.
+    func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
+        let now = Date()
+        let first = entry(now)
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
+        let later = ([midnight] + (first.glance.upcoming ?? []).map(\.end)).filter { $0 > now }.sorted().prefix(12)
+        completion(Timeline(entries: [first] + later.map { entry($0) }, policy: .atEnd))
+    }
+
+    private func entry(_ now: Date) -> GlanceEntry {
+        var g = Glance.load() ?? .empty
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return GlanceEntry(date: now, glance: g) }
+        let store = EKEventStore(), cal = Calendar.current
+        let day = cal.startOfDay(for: now)
+        let ahead = store.events(matching: store.predicateForEvents(withStart: now, end: day.addingTimeInterval(15 * 86_400), calendars: nil))
+            .filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }
+        g.upcoming = ahead.prefix(8).map {
+            Glance.Event(id: $0.calendarItemIdentifier, title: $0.title ?? "", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay)
+        }
+        let month = cal.dateInterval(of: .month, for: now)!
+        let span = store.events(matching: store.predicateForEvents(withStart: month.start, end: cal.date(byAdding: .month, value: 1, to: month.end)!, calendars: nil))
+        g.busyDays = Glance.daysTouched(span.map { ($0.startDate, $0.endDate) })
+        return GlanceEntry(date: now, glance: g)
     }
 }
 
