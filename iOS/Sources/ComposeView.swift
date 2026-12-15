@@ -30,6 +30,7 @@ struct ComposeView: View {
     var body: some View {
         NavigationStack {
             Form {
+              Group {
                 Section {
                     if store.accounts.count > 1 {
                         Picker("From".ui, selection: $account) {
@@ -63,7 +64,11 @@ struct ComposeView: View {
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .navigationTitle(subject.isEmpty ? "New Message".ui : subject)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -103,12 +108,17 @@ struct ComposeView: View {
             .sheet(isPresented: $choosingTime) {
                 NavigationStack {
                     Form {
+                      Group {
                         DatePicker("Send at".ui, selection: $later, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                             .datePickerStyle(.graphical)
                         Section {} footer: {
                             Text("There's no Inbox server, so this iPhone sends it: on time when iOS lets Inbox run, otherwise you get a reminder to open Inbox.".ui)
                         }
+                                          }
+                      .listRowBackground(Ink.card)
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(Ink.ground)
                     .navigationTitle("Send Later".ui)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

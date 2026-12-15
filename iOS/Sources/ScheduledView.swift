@@ -36,6 +36,7 @@ struct ScheduledView: View {
     var body: some View {
         NavigationStack {
             List {
+              Group {
                 ForEach(store.scheduled, id: \.id) { item in
                     Button { store.undo(item.id); dismiss() } label: {
                         VStack(alignment: .leading, spacing: 3) {
@@ -60,7 +61,11 @@ struct ScheduledView: View {
                         Button("Delete".ui, systemImage: "trash", role: .destructive) { store.cancelScheduled(item.id) }
                     }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .overlay {
                 if store.scheduled.isEmpty {
                     ContentUnavailableView("Nothing scheduled".ui, systemImage: "clock")

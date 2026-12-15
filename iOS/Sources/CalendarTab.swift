@@ -641,6 +641,7 @@ struct CalendarsView: View {
         @Bindable var calendar = calendar
         NavigationStack {
             List {
+              Group {
                 ForEach(calendar.groups) { g in
                     Section(g.title) {
                         ForEach(g.calendars) { c in
@@ -672,7 +673,11 @@ struct CalendarsView: View {
                         }
                     }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .navigationTitle("Calendars".ui)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
@@ -696,6 +701,7 @@ struct ZonesView: View {
     var body: some View {
         NavigationStack {
             List {
+              Group {
                 Section {
                     // Your city: Berlin by the zone, Hamburg if you say so.
                     Button { pickingHome = true; query = ""; searching = true } label: {
@@ -765,7 +771,11 @@ struct ZonesView: View {
                         }
                     }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .environment(\.editMode, .constant(editing ? .active : .inactive))
             .searchable(text: $query, isPresented: $searching, prompt: pickingHome ? "Your city".ui : "City, airport or zone".ui)
             // Leaving the search ends picking home too.

@@ -29,6 +29,7 @@ struct AccountsView: View {
     var body: some View {
         NavigationStack {
             List {
+              Group {
                 Section {
                     ThemePicker()
                         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
@@ -176,7 +177,11 @@ struct AccountsView: View {
                 } header: {
                     Text("About".ui)
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .navigationTitle("Settings".ui)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
             .sheet(isPresented: $adding) { AddAccountView() }
@@ -217,6 +222,7 @@ struct AddAccountView: View {
     var body: some View {
         NavigationStack {
             Form {
+              Group {
                 Section {
                     TextField("you@example.com", text: $email)
                         .textContentType(.emailAddress).keyboardType(.emailAddress)
@@ -260,7 +266,11 @@ struct AddAccountView: View {
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .navigationTitle("Add an account".ui)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -322,6 +332,7 @@ struct AccountDetail: View {
 
     var body: some View {
         Form {
+          Group {
             Section {
                 // The palette's colours a tap away; any other in the picker.
                 HStack(spacing: 10) {
@@ -388,7 +399,11 @@ struct AccountDetail: View {
             } footer: {
                 Text("Whether an address appears in known data leaks, and what leaked with it. Checked only when you ask.".ui)
             }
+                  }
+          .listRowBackground(Ink.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(Ink.ground)
         .navigationTitle(account.email)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { signature = UserDefaults.standard.string(forKey: "signature.\(account.id)") ?? "" }

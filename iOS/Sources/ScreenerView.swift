@@ -33,6 +33,7 @@ struct ScreenerView: View {
     var body: some View {
         NavigationStack {
             List {
+              Group {
                 ForEach(store.waiting) { m in
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -48,7 +49,11 @@ struct ScreenerView: View {
                     }
                     .padding(.vertical, 6)
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .overlay { if store.waiting.isEmpty { ContentUnavailableView("Nobody waiting".ui, systemImage: "person.crop.circle.badge.checkmark") } }
             .navigationTitle("New senders".ui)
             .navigationBarTitleDisplayMode(.inline)

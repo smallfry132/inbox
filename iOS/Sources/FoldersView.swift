@@ -10,6 +10,7 @@ struct FoldersView: View {
     var body: some View {
         NavigationStack {
             List {
+              Group {
                 ForEach(store.accounts) { a in
                     let mine = store.folderList(of: a.id)
                     if !mine.isEmpty {
@@ -25,7 +26,11 @@ struct FoldersView: View {
                         }
                     }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .overlay {
                 if store.accounts.allSatisfy({ store.folderList(of: $0.id).isEmpty }) {
                     ContentUnavailableView("No folders yet".ui, systemImage: "folder",
@@ -64,6 +69,7 @@ struct FolderView: View {
 
     var body: some View {
         List {
+          Group {
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
             ForEach(mail) { m in
                 NavigationLink {
@@ -92,7 +98,11 @@ struct FolderView: View {
                     }
                 }
             }
+                  }
+          .listRowBackground(Ink.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(Ink.ground)
         .listStyle(.plain)
         .overlay {
             if loading { ProgressView() }

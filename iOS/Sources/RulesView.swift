@@ -9,6 +9,7 @@ struct RulesView: View {
 
     var body: some View {
         List {
+          Group {
             Section {
                 ForEach(store.rules) { r in
                     Button { editing = r } label: {
@@ -34,7 +35,11 @@ struct RulesView: View {
             } footer: {
                 Text("From the top, the first rule that matches a new mail in the inbox decides. Rules here run on this iPhone; the Mac keeps its own.".ui)
             }
+                  }
+          .listRowBackground(Ink.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(Ink.ground)
         .navigationTitle("Rules".ui)
         .toolbar { if !store.rules.isEmpty { EditButton() } }
         .sheet(item: $editing) { r in RuleEditor(rule: r) { saved in update(r.id) { $0 = saved } } }
@@ -71,6 +76,7 @@ struct RuleEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+              Group {
                 Section("When".ui) {
                     Picker("Field".ui, selection: $rule.field) {
                         Text("Sender".ui).tag(MailRule.Field.from)
@@ -91,7 +97,11 @@ struct RuleEditor: View {
                         }
                     }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .tint(Ink.ink)
             .navigationTitle("Rule".ui)
             .navigationBarTitleDisplayMode(.inline)

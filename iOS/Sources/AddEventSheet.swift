@@ -159,6 +159,7 @@ struct CodesTab: View {
             let recent = store.messages.filter { $0.mailbox == "INBOX" && $0.date > Date().addingTimeInterval(-7 * 86_400) }
                 .compactMap { m in store.code(for: m).map { (m, $0) } }
             List {
+              Group {
                 ForEach(recent, id: \.0.id) { m, code in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -174,7 +175,11 @@ struct CodesTab: View {
                     }
                     .padding(.vertical, 4)
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .listStyle(.plain)
             .overlay {
                 if recent.isEmpty {

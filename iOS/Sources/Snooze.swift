@@ -20,9 +20,14 @@ struct SnoozeChooser: ViewModifier {
             .sheet(item: $choosingTime) { m in
                 NavigationStack {
                     Form {
+                      Group {
                         DatePicker("Until".ui, selection: $until, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                             .datePickerStyle(.graphical)
+                                          }
+                      .listRowBackground(Ink.card)
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(Ink.ground)
                     .navigationTitle("Snooze".ui)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -73,6 +78,7 @@ struct SnoozedView: View {
     var body: some View {
         NavigationStack {
             List {
+              Group {
                 ForEach(store.snoozedMail) { m in
                     VStack(alignment: .leading, spacing: 3) {
                         if let when = store.snoozed[m.id] {
@@ -87,7 +93,11 @@ struct SnoozedView: View {
                     }
                     .contextMenu { Button("Back Now".ui, systemImage: "tray.and.arrow.down") { store.unsnooze(m) } }
                 }
+                          }
+              .listRowBackground(Ink.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
             .overlay { if store.snoozedMail.isEmpty { ContentUnavailableView("Nothing snoozed".ui, systemImage: "moon.zzz") } }
             .navigationTitle("Snoozed".ui)
             .navigationBarTitleDisplayMode(.inline)
