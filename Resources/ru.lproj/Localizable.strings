@@ -1156,3 +1156,14 @@
 "Your next flight or train, from your mail." = "Ваш следующий рейс или поезд из почты.";
 "in %lld days" = "через %lld дн.";
 "No trip ahead" = "Поездок нет";
+"Automatic" = "Автоматически";
+"Light" = "Светлое";
+"Dark" = "Тёмное";
+"Delete the mail after copying its code" = "Удалять письмо после копирования кода";
+"Translate automatically" = "Переводить автоматически";
+"Find dates in mail" = "Находить даты в письмах";
+"Answer invitations here" = "Отвечать на приглашения здесь";
+"%lld s" = "%lld с";
+"A sent mail waits this long in the Outbox, so you can take it back." = "Отправленное письмо ждёт столько в исходящих, чтобы его можно было вернуть.";
+"Keep mail on this iPhone" = "Хранить письма на этом iPhone";
+"Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "Старые письма удаляются с iPhone, но остаются на сервере. Помеченные остаются.";

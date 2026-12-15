@@ -12,6 +12,8 @@ struct TranslateBar: View {
     @Binding var translated: String?
     @Binding var showing: Bool
     @AppStorage("translateTarget") private var target = ""
+    /// Settings › Opening mail: mail not in your languages translates as it opens.
+    @AppStorage("autoTranslate") private var auto = false
     @State private var working = false
     @State private var failed: String?
     @State private var request = 0
@@ -66,6 +68,7 @@ struct TranslateBar: View {
                 .buttonStyle(.plain)
                 if let failed { Text(failed).font(.system(size: 12.5)).foregroundStyle(.red) }
             }
+            .onAppear { if auto, !already, translated == nil, !working { start() } }
             .modifier(TranslateTask(source: language, target: target, pieces: pieces, request: request) { result in
                 working = false
                 switch result {

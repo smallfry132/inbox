@@ -227,11 +227,12 @@ struct CalendarTab: View {
 struct WeekStrip: View {
     @Environment(PhoneCalendar.self) private var calendar
     @Binding var day: Date
+    @AppStorage("calendarWeekends") private var weekends = true
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
         let start = cal.dateInterval(of: .weekOfYear, for: day)!.start
-        let days = (0..<7).map { cal.date(byAdding: .day, value: $0, to: start)! }
+        let days = (0..<7).map { cal.date(byAdding: .day, value: $0, to: start)! }.filter { weekends || !cal.isDateInWeekend($0) }
         let busy = calendar.days(with: calendar.events(from: start, to: cal.date(byAdding: .day, value: 7, to: start)!))
         HStack(spacing: 6) {
             ForEach(days, id: \.self) { d in
@@ -276,6 +277,7 @@ struct CalendarStrip: View {
     /// The height while a pinch is on (CalendarTab's, which pinches the whole page).
     @Binding var pinch: Double?
     @Binding var pinching: Bool
+    @AppStorage("calendarWeekends") private var weekends = true
     private var cal: Calendar { Calendar.current }
     /// A height saved before the cap (up to 140) shows at the cap.
     private var height: Double { pinch ?? min(rowHeight, CalendarTab.tallest) }
@@ -294,7 +296,10 @@ struct CalendarStrip: View {
         let current = cal.dateInterval(of: .weekOfYear, for: day)!.start
         let shown = calendar.events(from: first, to: cal.date(byAdding: .day, value: 7, to: last)!)
         let busy = calendar.days(with: shown)
+        // Settings › Calendar › Show weekends off: the weekend columns go, in every week.
+        let columns = (0..<7).filter { weekends || !cal.isDateInWeekend(cal.date(byAdding: .day, value: $0, to: first)!) }
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
+            .enumerated().filter { columns.contains($0.offset) }.map(\.element)
         VStack(spacing: month ? 2 : 0) {
             if month {
                 HStack(spacing: 0) {
@@ -310,7 +315,7 @@ struct CalendarStrip: View {
                     // Weeks above yours grow up out of it, weeks below grow down.
                     let above = w < current
                     HStack(spacing: month ? 0 : 6) {
-                        ForEach(0..<7, id: \.self) { i in
+                        ForEach(columns, id: \.self) { i in
                             let d = cal.date(byAdding: .day, value: i, to: w)!
                             if month {
                                 monthCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },

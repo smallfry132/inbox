@@ -26,6 +26,9 @@ disabled_rules:
   # Mail text goes through MIME.string (charset, cut-off UTF-8, mislabelled Latin-1). What's left is
   # protocol lines and atoms, where reading as UTF-8 and never failing is the point.
   - optional_data_string_conversion
+  # Every try! is a constant pattern or an in-memory database (checked Dec 2026): a typo fails the tests at
+  # first use, and no mail's data can make one throw.
+  - force_try
 
 line_length:
   warning: 200
@@ -47,6 +50,4 @@ cyclomatic_complexity:
   warning: 25
   error: 50
 
-# Kept, as hints: force_try (most are constant regexes, fine; a few deserve a look), force_cast,
-# optional_data_string_conversion and the rest of the defaults.
-force_try: warning
+# Kept, as hints: force_cast and the rest of the defaults.

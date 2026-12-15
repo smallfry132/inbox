@@ -25,6 +25,8 @@ struct MessageView: View {
     @State private var webHeight: CGFloat = 200
     /// Settings › Opening mail; or "Load images" for this one mail.
     @AppStorage("loadRemoteImages") private var remoteAlways = false
+    @AppStorage("findDates") private var findDates = true
+    @AppStorage("answerInvites") private var answerInvites = true
     @State private var remoteHere = false
     /// i8 · A date found in the mail, being added to the calendar.
     @State private var adding: AddEventSheet.Proposal?
@@ -128,14 +130,14 @@ struct MessageView: View {
                 let renewal = store.bodies[message.id].flatMap { Renewals.find(in: $0.text) }
                 if let renewal { renewalCard(renewal) }
                 // The same day as the renewal: its card says it already.
-                if let body = store.bodies[message.id], let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil).first,
+                if findDates, let body = store.bodies[message.id], let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil).first,
                    renewal.map({ !Calendar.current.isDate($0.date, inSameDayAs: found.start) }) ?? true {
                     dateCard(found)
                 }
                 if store.isDraft(message) {
                     PrimaryButton(title: "Continue Writing".ui, height: 48) { store.continueDraft(message) }
                 }
-                if let ics = store.bodies[message.id]?.calendar, let invite = Invitation(ics) {
+                if answerInvites, let ics = store.bodies[message.id]?.calendar, let invite = Invitation(ics) {
                     InvitationCard(invite: invite, message: message) { adding = $0 }
                 }
                 if let body = store.bodies[message.id] {
@@ -454,7 +456,7 @@ struct MessageView: View {
             Text(MailRow.spaced(code)).font(.system(size: 40, weight: .semibold, design: .monospaced)).tracking(4)
                 .textSelection(.enabled)
             PrimaryButton(title: copied ? "Copied".ui : "Copy code".ui) {
-                store.copy(code)
+                store.copyCode(code, from: message)
                 copied = true
             }
             Text("Leaves the clipboard after 90 seconds.".ui).font(.system(size: 12)).foregroundStyle(Ink.muted)

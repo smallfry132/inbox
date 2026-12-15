@@ -10,11 +10,14 @@ struct InboxPhoneApp: App {
     @Environment(\.scenePhase) private var phase
     nonisolated static let refreshTask = "io.github.smallfry132.inbox.refresh"
 
+    /// Settings › Look: system, light or dark.
+    @AppStorage("appearance") private var appearance = "system"
     var body: some Scene {
         WindowGroup {
             // The theme's ink on buttons and links: no system blue.
             RootView().environment(store).environment(calendar).tint(Ink.ink)
                 .background(Ink.ground)
+                .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 // The widgets and the Watch follow the inbox.
                 .onAppear { GlanceLink.shared.calendar = calendar; GlanceLink.shared.publish() }
                 .onChange(of: store.messages) { GlanceLink.shared.publish() }

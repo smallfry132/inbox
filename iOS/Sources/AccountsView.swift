@@ -16,6 +16,15 @@ struct AccountsView: View {
     @AppStorage("swipeLeft2") private var left2 = SwipeAction.delete
     @AppStorage("swipeRight") private var right = SwipeAction.snooze
     @AppStorage("swipeRight2") private var right2 = SwipeAction.read
+    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("textScale") private var textScale = 1.0
+    @AppStorage("deleteAfterCopy") private var deleteAfterCopy = false
+    @AppStorage("autoTranslate") private var autoTranslate = false
+    @AppStorage("findDates") private var findDates = true
+    @AppStorage("answerInvites") private var answerInvites = true
+    @AppStorage("undoSendSeconds") private var undoSeconds = 5.0
+    @AppStorage("calendarWeekends") private var weekends = true
+    @AppStorage("keepMail") private var keepMail = PhoneStore.Keep.year.rawValue
 
     var body: some View {
         NavigationStack {
@@ -23,6 +32,21 @@ struct AccountsView: View {
                 Section {
                     ThemePicker()
                         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                    Picker("Appearance".ui, selection: $appearance) {
+                        Text("Automatic".ui).tag("system"); Text("Light".ui).tag("light"); Text("Dark".ui).tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Text size".ui)
+                            Spacer()
+                            Text(textScale.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Ink.muted).monospacedDigit()
+                        }
+                        Slider(value: $textScale, in: 0.85...1.3, step: 0.05) {
+                            Text("Text size".ui)
+                        } minimumValueLabel: { Image(systemName: "textformat.size.smaller") } maximumValueLabel: { Image(systemName: "textformat.size.larger") }
+                        .tint(Ink.accent)
+                    }
                 } header: {
                     Text("Theme".ui)
                 } footer: {
@@ -58,6 +82,7 @@ struct AccountsView: View {
                 Section {
                     Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(Ink.accent)
                     Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes).tint(Ink.accent)
+                    Toggle("Delete the mail after copying its code".ui, isOn: $deleteAfterCopy).disabled(!findCodes).tint(Ink.accent)
                     Button("Notification previews".ui) {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
@@ -80,6 +105,9 @@ struct AccountsView: View {
                 }
                 Section {
                     Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(Ink.accent)
+                    Toggle("Translate automatically".ui, isOn: $autoTranslate).tint(Ink.accent)
+                    Toggle("Find dates in mail".ui, isOn: $findDates).tint(Ink.accent)
+                    Toggle("Answer invitations here".ui, isOn: $answerInvites).tint(Ink.accent)
                 } header: {
                     Text("Opening mail".ui)
                 } footer: {
@@ -114,6 +142,32 @@ struct AccountsView: View {
                     .pickerStyle(.segmented)
                 } header: {
                     Text("Lines per mail".ui)
+                }
+                Section {
+                    Picker("Undo send".ui, selection: $undoSeconds) {
+                        Text("Off".ui).tag(0.0)
+                        ForEach([5.0, 10, 20, 30], id: \.self) { Text(String(format: "%lld s".ui, Int($0))).tag($0) }
+                    }
+                    .tint(Ink.muted)
+                } header: {
+                    Text("Sending".ui)
+                } footer: {
+                    Text("A sent mail waits this long in the Outbox, so you can take it back.".ui)
+                }
+                Section {
+                    Toggle("Show weekends".ui, isOn: $weekends).tint(Ink.accent)
+                } header: {
+                    Text("Calendar".ui)
+                }
+                Section {
+                    Picker("Keep mail on this iPhone".ui, selection: $keepMail) {
+                        ForEach(PhoneStore.Keep.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .tint(Ink.muted)
+                } header: {
+                    Text("Your data".ui)
+                } footer: {
+                    Text("Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here.".ui)
                 }
                 Section {
                     Link("Privacy".ui, destination: URL(string: "https://github.com/smallfry132/inbox/blob/main/PRIVACY.md")!)

@@ -1156,3 +1156,14 @@
 "Your next flight or train, from your mail." = "邮件中的下一班航班或火车。";
 "in %lld days" = "%lld 天后";
 "No trip ahead" = "暂无出行";
+"Automatic" = "自动";
+"Light" = "浅色";
+"Dark" = "深色";
+"Delete the mail after copying its code" = "复制验证码后删除邮件";
+"Translate automatically" = "自动翻译";
+"Find dates in mail" = "识别邮件中的日期";
+"Answer invitations here" = "在此回复邀请";
+"%lld s" = "%lld 秒";
+"A sent mail waits this long in the Outbox, so you can take it back." = "已发送的邮件会在发件箱中等待这么久，以便撤回。";
+"Keep mail on this iPhone" = "在此 iPhone 上保留邮件";
+"Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "较旧的邮件会从此 iPhone 移除，但仍保留在邮件服务器上。已加星标的邮件保留。";

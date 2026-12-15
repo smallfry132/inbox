@@ -453,6 +453,35 @@ final class PhoneStore {
     }
 
     /// Copied as concealed, gone from the clipboard after 90 seconds, as on the Mac.
+    /// Settings › Your data: how far back mail is kept on this iPhone, as on the Mac.
+    enum Keep: String, CaseIterable, Identifiable {
+        case threeMonths = "3m", year = "1y", everything = "all"
+        var id: String { rawValue }
+        var title: String {
+            switch self { case .threeMonths: "3 months".ui; case .year: "1 year".ui; case .everything: "Everything".ui }
+        }
+        var cutoff: Date? {
+            switch self {
+            case .threeMonths: Calendar.current.date(byAdding: .month, value: -3, to: Date())
+            case .year: Calendar.current.date(byAdding: .year, value: -1, to: Date())
+            case .everything: nil
+            }
+        }
+        static var chosen: Keep { Keep(rawValue: UserDefaults.standard.string(forKey: "keepMail") ?? "") ?? .year }
+    }
+
+    /// A code copied from a mail; with Settings › Codes › Delete after copying, the mail goes to Trash
+    /// a little later, so the code can be pasted first.
+    func copyCode(_ code: String, from m: MessageSummary) {
+        copy(code)
+        guard UserDefaults.standard.bool(forKey: "deleteAfterCopy") else { return }
+        notice = "Code copied. The mail goes to Trash in 20 seconds.".ui
+        Task {
+            try? await Task.sleep(for: .seconds(20))
+            if let still = messages.first(where: { $0.id == m.id }) { delete(still) }
+        }
+    }
+
     func copy(_ code: String) {
         UIPasteboard.general.setItems([[UTType.plainText.identifier: code.replacingOccurrences(of: " ", with: "")]],
                                       options: [.expirationDate: Date().addingTimeInterval(90), .localOnly: true])
@@ -530,6 +559,8 @@ final class PhoneStore {
             let first = db.count(account: account.id) == 0
             let known = Set(messages.filter { $0.accountID == account.id }.map(\.id))
             let fetched = try await Self.fetch(account, password: password, count: first ? 200 : 50)
+            // Settings › Your data: older mail leaves this iPhone (starred and snoozed stay).
+            if let cutoff = Keep.chosen.cutoff { db.prune(before: cutoff, keeping: Set(snoozed.keys)) }
             if let listed = fetched.folders {
                 db.saveFolders(listed, account: account.id)
                 folders = db.folders()
@@ -843,7 +874,8 @@ final class PhoneStore {
 
     /// Mail waiting to go: a few seconds to undo, then retried while the app is open.
     private(set) var outbox: [OutboxItem] = []
-    static let undoSeconds: TimeInterval = 5
+    /// Settings › Sending: how long a sent mail waits so it can be taken back (0: goes at once).
+    static var undoSeconds: TimeInterval { UserDefaults.standard.object(forKey: "undoSendSeconds") as? Double ?? 5 }
     private var sender: Task<Void, Never>?
     private var sending: Set<String> = []
 

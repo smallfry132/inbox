@@ -1156,3 +1156,14 @@
 "Your next flight or train, from your mail." = "Chuyến bay hoặc tàu tiếp theo, từ thư của bạn.";
 "in %lld days" = "còn %lld ngày";
 "No trip ahead" = "Không có chuyến đi";
+"Automatic" = "Tự động";
+"Light" = "Sáng";
+"Dark" = "Tối";
+"Delete the mail after copying its code" = "Xóa thư sau khi sao chép mã";
+"Translate automatically" = "Tự động dịch";
+"Find dates in mail" = "Tìm ngày trong thư";
+"Answer invitations here" = "Trả lời lời mời tại đây";
+"%lld s" = "%lld giây";
+"A sent mail waits this long in the Outbox, so you can take it back." = "Thư đã gửi chờ trong Hộp thư đi trong khoảng này để bạn có thể lấy lại.";
+"Keep mail on this iPhone" = "Giữ thư trên iPhone này";
+"Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "Thư cũ hơn sẽ rời iPhone; vẫn còn trên máy chủ thư. Thư gắn sao vẫn ở đây.";

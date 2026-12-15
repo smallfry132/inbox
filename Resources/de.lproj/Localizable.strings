@@ -1156,3 +1156,14 @@
 "Your next flight or train, from your mail." = "Dein nächster Flug oder Zug, aus deinen Mails.";
 "in %lld days" = "in %lld Tagen";
 "No trip ahead" = "Keine Reise geplant";
+"Automatic" = "Automatisch";
+"Light" = "Hell";
+"Dark" = "Dunkel";
+"Delete the mail after copying its code" = "Mail nach dem Kopieren des Codes löschen";
+"Translate automatically" = "Automatisch übersetzen";
+"Find dates in mail" = "Termine in Mails erkennen";
+"Answer invitations here" = "Einladungen hier beantworten";
+"%lld s" = "%lld s";
+"A sent mail waits this long in the Outbox, so you can take it back." = "Eine gesendete Mail wartet so lange im Postausgang, damit du sie zurückholen kannst.";
+"Keep mail on this iPhone" = "Mails auf diesem iPhone behalten";
+"Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "Ältere Mails verlassen dieses iPhone; sie bleiben auf deinem Mailserver. Markierte bleiben hier.";

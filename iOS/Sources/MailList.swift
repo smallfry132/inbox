@@ -50,7 +50,7 @@ struct MailList: View {
             ForEach(store.visible) { m in
                 let row = MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
                                   markColor: store.accountColor(m.accountID),
-                                  code: store.code(for: m), preview: store.preview(m), copy: { store.copy($0) },
+                                  code: store.code(for: m), preview: store.preview(m), copy: { store.copyCode($0, from: m) },
                                   star: selecting ? nil : { store.toggleFlagged(m) }, checked: selecting ? picked.contains(m.id) : nil,
                                   // The picture, as in Gmail: a tap starts choosing, with this mail picked.
                                   pick: selecting ? nil : { withAnimation(.snappy) { store.selecting = true; picked = [m.id] } })
