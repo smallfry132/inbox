@@ -336,6 +336,8 @@ struct CalendarProvider: TimelineProvider {
 
 struct CalendarWidgetView: View {
     let entry: GlanceEntry
+    /// Tinted or clear Home Screens make every colour white: today then gets a ring instead of a green fill.
+    @Environment(\.widgetRenderingMode) private var mode
     private var cal: Calendar { Calendar.current }
 
     var body: some View {
@@ -377,10 +379,12 @@ struct CalendarWidgetView: View {
 
     private func dayCell(_ d: Date, inMonth: Bool, today: Bool, busy: Bool) -> some View {
         VStack(spacing: 1) {
+            let filled = today && mode == .fullColor
             Text(d.formatted(.dateTime.day())).font(.system(size: 10, weight: today ? .bold : .medium).monospacedDigit())
-                .foregroundStyle(today ? Color.white : .primary)
+                .foregroundStyle(filled ? Color.white : .primary)
                 .frame(width: 17, height: 15)
-                .background(today ? codeGreen : .clear, in: Capsule())
+                .background(filled ? codeGreen : .clear, in: Capsule())
+                .overlay { if today, !filled { Capsule().strokeBorder(.primary, lineWidth: 1.2) } }
             Circle().fill(busy && !today ? Color.secondary : .clear).frame(width: 3, height: 3)
         }
         .frame(maxWidth: .infinity)

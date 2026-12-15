@@ -41,9 +41,9 @@ enum PhoneNotifier {
 
     static func mail(_ m: MessageSummary, account: String) {
         let content = UNMutableNotificationContent()
-        content.title = m.from.display
-        content.subtitle = account
-        content.body = m.subject.isEmpty ? "(no subject)".ui : m.subject
+        // One line for who and which account (iOS cuts it with "…"); at most about three for what.
+        content.title = account.isEmpty ? m.from.display : m.from.display + " · " + account
+        content.body = m.subject.isEmpty ? "(no subject)".ui : MailPreview.text(m.subject, limit: 100)
         content.categoryIdentifier = mailCategory
         content.userInfo = ["id": m.id]
         content.sound = .default
