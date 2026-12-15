@@ -17,8 +17,8 @@ V="${1:?Usage: scripts/release.sh <version> [notes]}"
 NOTES="${2:-}"
 [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version like 0.12.0, please." >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit or set aside the changes first." >&2; exit 1; }
-[ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "Release from main." >&2; exit 1; }
-git fetch -q origin && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "main isn't the same as origin/main." >&2; exit 1; }
+# Any checkout (a worktree too) whose HEAD is exactly origin/main; it pushes to main.
+git fetch -q origin && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "This checkout isn't the same as origin/main." >&2; exit 1; }
 if gh release view "v$V" >/dev/null 2>&1; then echo "v$V exists already." >&2; exit 1; fi
 
 SPARKLE=.build/artifacts/sparkle/Sparkle/bin
