@@ -1186,5 +1186,11 @@
 "Add a Subject" = "添加主题";
 "A subject helps the others find and sort your mail." = "主题能帮助收件人查找和整理你的邮件。";
 "Add people the others won't see" = "添加其他人看不到的收件人";
+"Load Images in This Mail" = "载入此邮件中的图片";
+"Always Load Images from %@" = "始终载入来自 %@ 的图片";
+"Images from %@ load by themselves now. Tracking pixels stay out." = "来自 %@ 的图片现在会自动载入。跟踪像素仍被拦截。";
+"Load images once, or always from this sender" = "载入一次图片，或始终载入此发件人的图片";
+"Stop Loading Images from %@" = "停止载入来自 %@ 的图片";
+"Images from %@ load by themselves" = "来自 %@ 的图片会自动载入";
 "Add people who should get a copy" = "添加接收副本的人";
 "Click: unread only. Hold: flagged and more" = "单击：仅未读。按住：已标记等更多";

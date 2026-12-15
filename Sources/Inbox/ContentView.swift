@@ -1235,7 +1235,7 @@ struct MailHTMLBody: View {
     @State private var height: CGFloat = 40
 
     var body: some View {
-        let allowed = alwaysLoad || store.remoteAllowed.contains(id)
+        let allowed = alwaysLoad || store.imagesAllowed(id)
         // The rest of the reader, scrolling itself: WebKit paints only what shows, however long the mail.
         HTMLView(html: html, allowRemote: allowed, height: $height, scrollY: scrollY, scrollRoom: scrollRoom)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

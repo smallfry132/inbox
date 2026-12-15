@@ -1186,5 +1186,11 @@
 "Add a Subject" = "Thêm tiêu đề";
 "A subject helps the others find and sort your mail." = "Tiêu đề giúp người nhận tìm và sắp xếp thư của bạn.";
 "Add people the others won't see" = "Thêm người mà người khác không thấy";
+"Load Images in This Mail" = "Tải ảnh trong thư này";
+"Always Load Images from %@" = "Luôn tải ảnh từ %@";
+"Images from %@ load by themselves now. Tracking pixels stay out." = "Ảnh từ %@ giờ tự tải. Pixel theo dõi vẫn bị chặn.";
+"Load images once, or always from this sender" = "Tải ảnh một lần, hoặc luôn từ người gửi này";
+"Stop Loading Images from %@" = "Ngừng tải ảnh từ %@";
+"Images from %@ load by themselves" = "Ảnh từ %@ tự tải";
 "Add people who should get a copy" = "Thêm người nhận bản sao";
 "Click: unread only. Hold: flagged and more" = "Bấm: chỉ thư chưa đọc. Giữ: thư gắn cờ và hơn nữa";

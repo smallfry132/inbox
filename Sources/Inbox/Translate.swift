@@ -66,6 +66,13 @@ struct TranslateControls: View {
         return target.isEmpty ? MailLanguage.isForeign(language!) : true
     }
 
+    /// This mail's images, once.
+    private func loadImages() {
+        store.remoteAllowed.insert(id)
+        let kept = html.map { Trackers.remove(from: $0).removed } ?? 0
+        if kept > 0 { store.notice = String(format: kept == 1 ? "Images loaded. 1 tracker kept out.".ui : "Images loaded. %lld trackers kept out.".ui, kept) }
+    }
+
     /// Already in the language picked: nothing to translate.
     private func already(_ language: String?) -> Bool { !target.isEmpty && MailLanguage.same(language ?? "", target) }
 
@@ -73,20 +80,46 @@ struct TranslateControls: View {
         let language = store.scan("language", id, text, html) { MailLanguage.detect(text) }
         let offer = offered(language)
         let hasRemote = store.scan("remote", id, text, html) { html.map(MailHTML.hasRemoteContent) ?? false }
-        let remote = hasRemote && !alwaysLoad && !store.remoteAllowed.contains(id)
+        let sender = store.message(id).map { store.realSender($0) }
+        let bySender = sender.map { store.imageSenders.contains($0.lowercased()) } ?? false
+        let remote = hasRemote && !alwaysLoad && !store.imagesAllowed(id)
         HStack(spacing: 8) {
             if remote {
-                Button {
-                    store.remoteAllowed.insert(id)
-                    let kept = html.map { Trackers.remove(from: $0).removed } ?? 0
-                    if kept > 0 { store.notice = String(format: kept == 1 ? "Images loaded. 1 tracker kept out.".ui : "Images loaded. %lld trackers kept out.".ui, kept) }
-                } label: {
-                    Image(systemName: "photo").font(size: 13).frame(width: 30, height: 28).contentShape(Rectangle())
+                HStack(spacing: 0) {
+                    Button { loadImages() } label: {
+                        Image(systemName: "photo").font(size: 13).frame(width: 30, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Load images. They're off, so the sender can't see that you opened this. Tracking pixels stay out even then.".ui)
+                    .accessibilityLabel("Load images")
+                    if let sender {
+                        Menu {
+                            Button("Load Images in This Mail".ui) { loadImages() }
+                            Button(String(format: "Always Load Images from %@".ui, sender)) {
+                                store.loadImages(from: sender)
+                                store.notice = String(format: "Images from %@ load by themselves now. Tracking pixels stay out.".ui, sender)
+                            }
+                        } label: {
+                            Image(systemName: "chevron.down").font(size: 9, weight: .bold).foregroundStyle(Palette.muted)
+                        }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .frame(width: 22, height: 28)
+                        .help("Load images once, or always from this sender".ui)
+                    }
                 }
-                .buttonStyle(.plain)
                 .background(Palette.wash, in: Capsule())
-                .help("Load images. They're off, so the sender can't see that you opened this. Tracking pixels stay out even then.".ui)
-                .accessibilityLabel("Load images")
+            } else if hasRemote, bySender, !alwaysLoad, let sender {
+                // Loaded because the sender is always allowed: the way back.
+                Menu {
+                    Button(String(format: "Stop Loading Images from %@".ui, sender)) { store.loadImages(from: sender, false) }
+                } label: {
+                    Image(systemName: "photo.fill").font(size: 13)
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .frame(width: 30, height: 28)
+                .background(Palette.wash, in: Capsule())
+                .help(String(format: "Images from %@ load by themselves".ui, sender))
+                .accessibilityLabel(String(format: "Images from %@ load by themselves".ui, sender))
             }
             if #available(macOS 15.0, *), offer, let language { translateButton(language) }
         }

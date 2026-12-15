@@ -1349,6 +1349,19 @@ final class MailStore {
         }
     }
 
+    /// Senders whose mail loads its images by itself ("Always Load Images from …"). Tracking pixels stay out.
+    private(set) var imageSenders: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "imageSenders") ?? [])
+
+    func loadImages(from email: String, _ on: Bool = true) {
+        if on { imageSenders.insert(email.lowercased()) } else { imageSenders.remove(email.lowercased()) }
+        UserDefaults.standard.set(Array(imageSenders), forKey: "imageSenders")
+    }
+
+    /// This mail's images may load: asked for once, or its sender is always allowed.
+    func imagesAllowed(_ id: String) -> Bool {
+        remoteAllowed.contains(id) || (!imageSenders.isEmpty && message(id).map { imageSenders.contains(realSender($0).lowercased()) } == true)
+    }
+
     /// Senders you said are genuine: no phishing warning for them again.
     private(set) var genuine: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "genuineSenders") ?? [])
 
