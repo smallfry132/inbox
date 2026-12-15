@@ -5,3 +5,4 @@ build/
 *.xcodeproj/xcuserdata/
 # Made by xcodegen from iOS/project.yml.
 iOS/Inbox.xcodeproj/
+desktop/target/

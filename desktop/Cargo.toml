@@ -1,0 +1,18 @@
+# Inbox for Windows and Linux: the Mac app's look and behaviour, in Rust.
+# inbox-core is the port of Sources/InboxCore (no UI); inbox-app is the window, built with GPUI (gpui-kit).
+[workspace]
+resolver = "3"
+members = ["crates/inbox-core", "crates/inbox-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+inbox-core = { path = "crates/inbox-core" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
