@@ -9,6 +9,7 @@ pub mod meeting_link;
 pub mod rules;
 pub mod screener;
 pub mod send_later;
+pub mod snooze;
 
 pub use focus::FocusProfile;
 pub use rules::{MailRule, RuleAction, RuleField};

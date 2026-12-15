@@ -60,6 +60,7 @@ enum Place {
     Folder(Role),
     Screener,
     Feed,
+    Snoozed,
 }
 
 impl Place {
@@ -68,6 +69,7 @@ impl Place {
             Place::Folder(r) => r.title(),
             Place::Screener => "Screener",
             Place::Feed => "Feed",
+            Place::Snoozed => "Snoozed",
         }
     }
     fn icon(self) -> &'static str {
@@ -75,6 +77,7 @@ impl Place {
             Place::Folder(r) => r.icon(),
             Place::Screener => "user-check",
             Place::Feed => "newspaper",
+            Place::Snoozed => "moon",
         }
     }
 }
@@ -131,6 +134,11 @@ struct Shell {
     screener: Screener,
     /// Lowercased senders whose first mail waits, for the sidebar's count.
     waiting: usize,
+    /// Snoozed mails and when they come back; mails back from snooze and when they came (on top).
+    snoozed: store::Times,
+    resurfaced: store::Times,
+    /// The snooze choices shown under the reader's buttons.
+    snooze_open: bool,
     messages: Vec<MessageSummary>,
     selected: Option<String>,
     search: Entity<InputState>,
@@ -182,7 +190,8 @@ impl Shell {
             focus, pending_draft: None,
             settings: store::settings(), editing: None,
             engine, events, accounts, squares: vec![], account: None, place: Place::Folder(Role::Inbox),
-            screener: store::screener(), waiting: 0, messages: vec![], selected: None, search,
+            screener: store::screener(), waiting: 0,
+            snoozed: store::times("snoozed"), resurfaced: store::times("resurfaced"), snooze_open: false, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
             remote_allowed: Default::default(), codes: HashMap::new(), copied: None,
         };
@@ -197,6 +206,7 @@ impl Shell {
             Ok("screener") => shell.go(Place::Screener, cx),
             Ok("feed") => shell.go(Place::Feed, cx),
             Ok("settings") => shell.open_settings(window, cx),
+            Ok("snooze") => shell.snooze_open = true,
             _ => {}
         }
         // INBOX_DEMO_SELECT=<subject>: that mail open at launch, for screenshots (as on the Mac).
@@ -271,6 +281,19 @@ impl Shell {
                     self.notice = Some((format!("Couldn't send \"{subject}\": {text} {then}"), Instant::now() + Duration::from_secs(10)));
                 }
             }
+        }
+        // Snoozed mails whose time has come are back, on top.
+        let now_utc = chrono::Utc::now();
+        let due: Vec<String> = self.snoozed.iter().filter(|(_, until)| **until <= now_utc).map(|(id, _)| id.clone()).collect();
+        if !due.is_empty() {
+            for id in &due {
+                self.snoozed.remove(id);
+                self.resurfaced.insert(id.clone(), now_utc);
+            }
+            let _ = store::save_times("snoozed", &self.snoozed);
+            let _ = store::save_times("resurfaced", &self.resurfaced);
+            self.notice = Some((format!("{} back from snooze", if due.len() == 1 { "A mail is".to_string() } else { format!("{} mails are", due.len()) }), Instant::now() + Duration::from_secs(5)));
+            changed = true;
         }
         // Notices and Undo leave on their own.
         let now = Instant::now();
@@ -581,6 +604,8 @@ impl Shell {
         self.messages = all
             .into_iter()
             .filter(|m| match self.place {
+                Place::Snoozed => self.snoozed.contains_key(&m.id()),
+                _ if self.snoozed.contains_key(&m.id()) => false,
                 Place::Folder(Role::Inbox) => m.mailbox == "INBOX" && verdict(m) == Some(Verdict::Yes),
                 Place::Folder(_) => boxes.get(&m.account_id) == Some(&m.mailbox),
                 Place::Screener => m.mailbox == "INBOX" && verdict(m).is_none(),
@@ -590,6 +615,11 @@ impl Shell {
             .filter(|m| found.as_ref().is_none_or(|f| f.contains(&m.id())))
             .collect();
         self.waiting = waiting;
+        // Back from snooze: on top, as if it had just come.
+        if !self.resurfaced.is_empty() {
+            let resurfaced = &self.resurfaced;
+            self.messages.sort_by(|a, b| resurfaced.get(&b.id()).unwrap_or(&b.date).cmp(resurfaced.get(&a.id()).unwrap_or(&a.date)));
+        }
         // Codes: from the subject and the kept text, on this computer (CodeDetector's rules).
         let db = self.engine.db();
         for m in &self.messages {
@@ -615,6 +645,47 @@ impl Shell {
             }
         }
         self.reload(cx);
+    }
+
+    /// Away until `until`, then back on top; None: back now (Unsnooze).
+    fn snooze(&mut self, m: &MessageSummary, until: Option<chrono::DateTime<chrono::Utc>>, cx: &mut Context<Self>) {
+        self.snooze_open = false;
+        match until {
+            Some(until) => {
+                self.snoozed.insert(m.id(), until);
+                self.resurfaced.remove(&m.id());
+                let at = self.messages.iter().position(|x| x.id() == m.id());
+                self.selected = at.and_then(|i| self.messages.get(i + 1).or_else(|| i.checked_sub(1).and_then(|j| self.messages.get(j)))).map(|x| x.id());
+                self.notice = Some((format!("Snoozed until {}", until.with_timezone(&Local).format("%a %e %b, %H:%M")), Instant::now() + Duration::from_secs(4)));
+            }
+            None => {
+                self.snoozed.remove(&m.id());
+                self.resurfaced.insert(m.id(), chrono::Utc::now());
+            }
+        }
+        let _ = store::save_times("snoozed", &self.snoozed);
+        let _ = store::save_times("resurfaced", &self.resurfaced);
+        self.reload(cx);
+    }
+
+    /// The snooze choices as a row of chips; Unsnooze for a snoozed mail.
+    fn snooze_row(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut row = div().flex().flex_wrap().justify_end().gap(px(6.));
+        if self.snoozed.contains_key(&m.id()) {
+            let one = m.clone();
+            row = row.child(div().id("unsnooze").role(A11y::Button).aria_label("Unsnooze").h(px(28.)).px(px(12.)).rounded_full()
+                .flex().items_center().bg(p.ink).text_color(p.ground).text_size(px(12.)).child("Unsnooze")
+                .on_click(cx.listener(move |this, _, _, cx| this.snooze(&one, None, cx))));
+        }
+        for (i, choice) in inbox_core::organize::snooze::choices(Local::now()).into_iter().enumerate() {
+            let when = choice.date.with_timezone(&Local).format("%a %H:%M").to_string();
+            let one = m.clone();
+            row = row.child(div().id(SharedString::from(format!("snooze-{i}"))).role(A11y::Button).aria_label(format!("{}, {when}", choice.title))
+                .h(px(28.)).px(px(12.)).rounded_full().flex().items_center().gap(px(6.)).bg(p.wash).text_size(px(12.)).text_color(p.ink)
+                .child(choice.title).child(div().text_color(p.muted).child(when))
+                .on_click(cx.listener(move |this, _, _, cx| this.snooze(&one, Some(choice.date), cx))));
+        }
+        row
     }
 
     /// Your answer for a sender, kept; their mail moves to the inbox, the Feed, or out of sight.
@@ -818,6 +889,7 @@ impl Shell {
                 .hover(|s| s.bg(p.hover)).child(symbol(icon, 15., p.muted))
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
         };
+        let snoozed = self.snoozed.contains_key(&m.id());
         let (flag, unread) = (m.flagged, m.seen);
         let one = m.clone();
         let two = m.clone();
@@ -830,6 +902,8 @@ impl Shell {
                 .on_click(cx.listener(move |this, _, _, cx| this.act_on(&three, Action::Flag(!flag), cx))))
             .child(door("unread", if unread { "mail" } else { "mail-open" }, if unread { "Mark as Unread" } else { "Mark as Read" })
                 .on_click(cx.listener(move |this, _, _, cx| this.act_on(&four, Action::Seen(!unread), cx))))
+            .child(door("snooze", "moon", if snoozed { "Snoozed: change or unsnooze" } else { "Snooze: hide it until later" })
+                .on_click(cx.listener(|this, _, _, cx| { this.snooze_open = !this.snooze_open; cx.notify() })))
     }
 
     fn start_adding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -941,6 +1015,7 @@ impl Shell {
             .child(row("paperclip", "Attachments", None, false))
             .child(folder(Place::Screener, Some(self.waiting), cx))
             .children(self.screener.verdicts.values().any(|v| *v == Verdict::Feed).then(|| folder(Place::Feed, None, cx)))
+            .children((!self.snoozed.is_empty()).then(|| folder(Place::Snoozed, Some(self.snoozed.len()), cx)))
             .child(div().flex_1())
             .child(div().min_h(px(40.)).px(px(10.)).py(px(8.)).flex().items_center().gap(px(8.)).text_size(px(11.)).text_color(p.muted)
                 .child(div().id("settings").role(A11y::Button).aria_label("Settings").child(symbol("settings-2", 14., p.muted))
@@ -1066,6 +1141,7 @@ impl Shell {
                             }))
                     }))
                     .child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
+                .children(self.snooze_open.then(|| self.snooze_row(s, p, cx)))
                 .children((self.place == Place::Screener).then(|| self.screen_card(s, p, cx)))
                 .children(body.as_ref().and_then(|b| self.invitation_card(s, b, p, cx).or_else(|| self.date_card(s, b, p, cx))))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))

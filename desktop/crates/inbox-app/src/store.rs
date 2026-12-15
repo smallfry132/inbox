@@ -108,6 +108,28 @@ pub fn save_rules(rules: &[MailRule]) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Snoozed mails (id → when they come back) and the ones that came back (id → when), as on the Mac.
+pub type Times = std::collections::HashMap<String, chrono::DateTime<chrono::Utc>>;
+
+pub fn times(name: &str) -> Times {
+    if demo() {
+        return Times::new();
+    }
+    std::fs::read(folder().join(format!("{name}.json"))).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+}
+
+pub fn save_times(name: &str, times: &Times) -> anyhow::Result<()> {
+    if demo() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(folder())?;
+    let path = folder().join(format!("{name}.json"));
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(times)?)?;
+    std::fs::rename(tmp, path)?;
+    Ok(())
+}
+
 /// What the person chose in Settings (the Mac's General, Opening mail and Your name).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
