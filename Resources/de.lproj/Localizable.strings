@@ -1180,3 +1180,4 @@
 "That was a different address. Sign in again with this account's address." = "Das war eine andere Adresse. Melde dich erneut mit der Adresse dieses Kontos an.";
 "The server didn't answer in time." = "Der Server hat nicht rechtzeitig geantwortet.";
 "The server closed the connection." = "Der Server hat die Verbindung geschlossen.";
+"Couldn't open the draft: %@" = "Der Entwurf ließ sich nicht öffnen: %@";

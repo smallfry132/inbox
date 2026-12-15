@@ -205,13 +205,27 @@ final class PhoneStore {
     }
 
     /// A draft from Drafts back into writing, keeping its Message-ID so sending it removes the draft.
+    /// The whole draft, as written on any device: CC, BCC, attachments and what it answers come along,
+    /// so saving it again (same Message-ID) replaces the server's copy without losing any of it.
     func continueDraft(_ m: MessageSummary) {
         guard let account = account(m.accountID) else { return }
-        let text = bodies[m.id]?.text ?? ""
-        let message = OutgoingMessage(from: me(account), to: m.to, subject: m.subject, body: text,
-                                      inReplyTo: m.inReplyTo, messageID: m.messageID.isEmpty ? nil : m.messageID)
-        continuedDrafts.insert(message.messageID)
-        composing = Compose(account: account.id, message: message, sign: false)
+        if demo {
+            let message = OutgoingMessage(from: me(account), to: m.to, subject: m.subject, body: bodies[m.id]?.text ?? "",
+                                          inReplyTo: m.inReplyTo, messageID: m.messageID.isEmpty ? nil : m.messageID)
+            composing = Compose(account: account.id, message: message, sign: false)
+            return
+        }
+        Task {
+            do {
+                let raw = try await onServer(m) { try await $0.fetchRaw(uid: m.uid, whole: true) }
+                var (message, names) = Draft.fromServer(raw, sender: me(account))
+                var files: [URL] = []
+                for name in names { files.append(try await attachment(name, of: m)) }
+                message.attachments = files.isEmpty ? nil : files
+                continuedDrafts.insert(message.messageID)
+                composing = Compose(account: account.id, message: message, sign: false)
+            } catch { notice = String(format: "Couldn't open the draft: %@".ui, error.localizedDescription) }
+        }
     }
 
     /// After sending a continued draft: its copy in Drafts goes.

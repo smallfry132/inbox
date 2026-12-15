@@ -56,4 +56,26 @@ import Testing
         #expect(server.written.contains("A4 UID EXPUNGE 7"))
         #expect(server.written.contains(#"A5 APPEND "Drafts" (\Seen \Draft) {24}"#))
     }
+
+    @Test func draftFromAnotherDeviceComesBackWhole() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("plan-\(UUID().uuidString).txt")
+        try Data("the plan".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        var written = OutgoingMessage(from: me, to: [Address(name: "Haruto", email: "haruto@example.com")],
+                                      cc: [Address(name: "", email: "kenji@example.com")], bcc: [Address(name: "", email: "boss@example.com")],
+                                      subject: "Grüße zum Termin", body: "Hallo,\nbis Mittwoch.",
+                                      inReplyTo: "<a@example.com>", references: ["<root@example.com>", "<a@example.com>"])
+        written.attachments = [file]
+        let back = Draft.fromServer(try written.rfc822(draft: true), sender: Address(name: "Fallback", email: "me@example.com"))
+        #expect(back.message.messageID == written.messageID)
+        #expect(back.message.to == written.to)
+        #expect(back.message.cc.map(\.email) == ["kenji@example.com"])
+        #expect(back.message.bcc.map(\.email) == ["boss@example.com"])
+        #expect(back.message.subject == "Grüße zum Termin")
+        #expect(back.message.body.contains("bis Mittwoch."))
+        #expect(back.message.inReplyTo == "<a@example.com>")
+        #expect(back.message.references == ["<root@example.com>", "<a@example.com>"])
+        #expect(back.message.from == me)
+        #expect(back.attachments == [file.lastPathComponent])
+    }
 }

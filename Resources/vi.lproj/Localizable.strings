@@ -1180,3 +1180,4 @@
 "That was a different address. Sign in again with this account's address." = "Đó là một địa chỉ khác. Hãy đăng nhập lại bằng địa chỉ của tài khoản này.";
 "The server didn't answer in time." = "Máy chủ không phản hồi kịp thời.";
 "The server closed the connection." = "Máy chủ đã đóng kết nối.";
+"Couldn't open the draft: %@" = "Không mở được bản nháp: %@";

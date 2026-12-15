@@ -30,4 +30,21 @@ public struct Draft: Codable, Identifiable, Equatable, Sendable {
         now.to != start.to || now.cc != start.cc || now.bcc != start.bcc || now.subject != start.subject
             || now.body != start.body || (now.attachments ?? []) != (start.attachments ?? [])
     }
+
+    /// A draft written on another device (its raw mail from the Drafts folder), to go on writing here:
+    /// To, Cc, Bcc, subject, text, what it answers, and its own Message-ID, so saving replaces it on
+    /// the server instead of adding a second copy. Its attachments are named; the caller keeps their files.
+    public static func fromServer(_ raw: Data, sender: Address) -> (message: OutgoingMessage, attachments: [String]) {
+        func header(_ name: String) -> String { EncodedWords.decode(MailAuth.headers(raw, named: name).first ?? "") }
+        func ids(_ name: String) -> [String] { header(name).split(whereSeparator: \.isWhitespace).map(String.init) }
+        let body = MIME.body(of: raw)
+        var from = AddressList.parse(header("from")).first ?? sender
+        if from.name.isEmpty { from.name = sender.name }
+        let own = header("message-id").trimmingCharacters(in: .whitespaces)
+        let message = OutgoingMessage(from: from, to: AddressList.parse(header("to")), cc: AddressList.parse(header("cc")),
+                                      bcc: AddressList.parse(header("bcc")), subject: header("subject"), body: body.text,
+                                      inReplyTo: ids("in-reply-to").first, references: ids("references"),
+                                      messageID: own.isEmpty ? nil : own)
+        return (message, body.attachments)
+    }
 }

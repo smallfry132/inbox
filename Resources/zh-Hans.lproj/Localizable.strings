@@ -1180,3 +1180,4 @@
 "That was a different address. Sign in again with this account's address." = "这是另一个地址。请使用此账户的地址重新登录。";
 "The server didn't answer in time." = "服务器未及时响应。";
 "The server closed the connection." = "服务器关闭了连接。";
+"Couldn't open the draft: %@" = "无法打开草稿：%@";

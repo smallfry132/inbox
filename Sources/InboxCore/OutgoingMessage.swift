@@ -73,6 +73,8 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
         h.append("From: \(Self.header(from))")
         if !to.isEmpty { h.append("To: \(to.map(Self.header).joined(separator: ", "))") }
         if !cc.isEmpty { h.append("Cc: \(cc.map(Self.header).joined(separator: ", "))") }
+        // Only in the draft kept in your own Drafts folder, so another device finds it; never in what's sent.
+        if draft, !bcc.isEmpty { h.append("Bcc: \(bcc.map(Self.header).joined(separator: ", "))") }
         h.append("Subject: \(Self.encodedSubject(subject))")
         h.append("Date: \(Self.dateFormatter.string(from: date))")
         h.append("Message-ID: \(Self.clean(messageID))")

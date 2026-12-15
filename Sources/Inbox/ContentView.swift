@@ -876,6 +876,7 @@ struct MessageView: View {
     @State private var translation = TranslationState()
     /// The reader's visible height: a long HTML mail is at most this tall and scrolls inside.
     @State private var readerHeight: CGFloat = 0
+    @State private var mailScrolls = false
     @Environment(MailStore.self) private var store
     @AppStorage("findDates") private var findDates = true
     @AppStorage("answerInvites") private var answerInvites = true
@@ -942,6 +943,10 @@ struct MessageView: View {
                         }
                         .modifier(GlassCapsule())
                         HStack(spacing: 0) {
+                        if store.isDraft(m) {
+                            Door(icon: "square.and.pencil", help: "Continue Writing") { store.continueDraft(m) }
+                                .keyboardShortcut("e", modifiers: .command)
+                        }
                         Door(icon: "arrowshape.turn.up.left", help: "Reply") { answer(m, .reply) }
                             .keyboardShortcut("r", modifiers: .command)
                         Door(icon: "arrowshape.turn.up.left.2", help: "Reply All") { answer(m, .replyAll) }
@@ -1094,6 +1099,9 @@ struct MessageView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { readerHeight = $0 }
             .environment(\.readerHeight, readerHeight)
+            // A long HTML mail scrolls inside with its own bar; the reader's would sit on top of it.
+            .onPreferenceChange(MailScrollsInside.self) { mailScrolls = $0 }
+            .scrollIndicators(mailScrolls ? .never : .automatic)
         } else {
             Text("No message selected")
                 .font(size: 13).foregroundStyle(Palette.muted)
@@ -1142,6 +1150,7 @@ struct MailHTMLBody: View {
             // At most as tall as the reader: a longer mail scrolls inside (see HTMLView).
             HTMLView(html: html, allowRemote: allowed, height: $height)
                 .frame(height: readerHeight > 0 ? min(height, max(200, readerHeight - 40)) : height)
+                .preference(key: MailScrollsInside.self, value: readerHeight > 0 && height > max(200, readerHeight - 40))
                 .padding(Self.edgeToEdge ? 0 : 16)
                 .background(.white, in: RoundedRectangle(cornerRadius: Self.edgeToEdge ? 0 : 10, style: .continuous))
                 // Out over the reader's 24-pt margins.
@@ -1652,4 +1661,10 @@ final class TracklessScroller: NSScroller {
             scroll.verticalScroller = scroller
         }
     }
+}
+
+/// Whether the open mail is taller than the reader and scrolls inside its own view.
+struct MailScrollsInside: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }

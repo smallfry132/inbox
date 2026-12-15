@@ -358,6 +358,36 @@ final class MailStore {
         composing = ComposeRequest(account: draft.account, message: draft.message, sign: false)
     }
 
+    func isDraft(_ m: MessageSummary) -> Bool { folder(.drafts, of: m.accountID)?.name == m.mailbox }
+
+    /// A mail in Drafts, written here or on another device, opened to go on writing with all of it:
+    /// CC, BCC, attachments, what it answers. It becomes this Mac's draft at once, so saving replaces
+    /// the server's copy (same Message-ID) and sending removes it.
+    func continueDraft(_ m: MessageSummary) {
+        if let mine = drafts.first(where: { $0.id == m.messageID }) { openDraft(mine); return }
+        guard let account = account(m.accountID) else { return }
+        Task {
+            do {
+                let raw = try await wholeMail(m)
+                // shortcut: a draft without a Message-ID gets a new one, so its old copy stays in Drafts; rare, upgrade if seen.
+                var (message, names) = Draft.fromServer(raw, sender: me(account))
+                var files: [URL] = []
+                for name in names {
+                    guard let data = MIME.attachment(named: name, in: raw) else { continue }
+                    let folder = Self.outgoingFiles.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let file = folder.appendingPathComponent(MIME.safeFileName(name))
+                    try data.write(to: file, options: .atomic)
+                    files.append(file)
+                }
+                message.attachments = files.isEmpty ? nil : files
+                let draft = Draft(account: account.id, message: message)
+                keepDraft(draft)
+                openDraft(draft)
+            } catch { notice = String(format: "Couldn't open the draft: %@".ui, error.localizedDescription) }
+        }
+    }
+
     /// ⌘Y: the open mail's attachments. One PDF in Inbox's viewer; otherwise all of them in Quick Look.
     func previewAttachments() {
         guard let id = selectedMessage, let m = message(id), let names = bodies[id]?.attachments, !names.isEmpty else { return }
