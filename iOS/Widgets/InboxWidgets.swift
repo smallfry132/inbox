@@ -325,13 +325,21 @@ struct CalendarProvider: TimelineProvider {
         let ahead = store.events(matching: store.predicateForEvents(withStart: now, end: day.addingTimeInterval(15 * 86_400), calendars: nil))
             .filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }
         g.upcoming = ahead.prefix(8).map {
-            Glance.Event(id: $0.calendarItemIdentifier, title: $0.title ?? "", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay)
+            Glance.Event(id: $0.calendarItemIdentifier, title: $0.title ?? "", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay,
+                         color: hex($0.calendar.cgColor))
         }
         let month = cal.dateInterval(of: .month, for: now)!
         let span = store.events(matching: store.predicateForEvents(withStart: month.start, end: cal.date(byAdding: .month, value: 1, to: month.end)!, calendars: nil))
         g.busyDays = Glance.daysTouched(span.map { ($0.startDate, $0.endDate) })
         return GlanceEntry(date: now, glance: g)
     }
+}
+
+/// A calendar's colour as 0xRRGGBB.
+private func hex(_ c: CGColor?) -> UInt32? {
+    guard let c = c?.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil),
+          let p = c.components, p.count >= 3 else { return nil }
+    return UInt32(max(0, min(1, p[0])) * 255) << 16 | UInt32(max(0, min(1, p[1])) * 255) << 8 | UInt32(max(0, min(1, p[2])) * 255)
 }
 
 struct CalendarWidgetView: View {
@@ -387,57 +395,68 @@ struct CalendarWidgetView: View {
         .opacity(inMonth ? 1 : 0)
     }
 
-    // What's next: today's events; on a free day a friendly word with its picture, then the next thing ahead.
+    // What's next: today's events as cards in their calendar's colour; on a free day a picture in its
+    // circle, a friendly word, and the next thing ahead in a capsule.
     private var agenda: some View {
         let now = entry.date
         let ahead = (entry.glance.upcoming ?? entry.glance.events).filter { $0.end > now }
         let today = ahead.filter { cal.isDate($0.start, inSameDayAs: now) || ($0.start < now && $0.end > now) }
-        return VStack(alignment: .leading, spacing: 6) {
+        return Group {
             if today.isEmpty {
                 let free = Glance.freeDay(now)
-                HStack(spacing: 8) {
-                    Image(systemName: free.symbol)
-                        .font(.system(size: 22))
-                        .symbolRenderingMode(.multicolor)
-                        .foregroundStyle(accent)
-                        .widgetAccentable()
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(free.title.ui).font(.system(size: 13, weight: .bold)).lineLimit(2)
-                        Text(free.line.ui).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                let tint = mode == .fullColor ? (Self.tints[free.symbol] ?? codeGreen) : Color.primary
+                VStack(spacing: 5) {
+                    ZStack {
+                        Circle().fill(tint.opacity(mode == .fullColor ? 0.22 : 0.15)).frame(width: 50, height: 50)
+                        Image(systemName: free.symbol).font(.system(size: 23, weight: .semibold)).foregroundStyle(tint)
+                    }
+                    Text(free.title.ui).font(.system(size: 12.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(free.line.ui).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    if let next = ahead.first {
+                        Text(String(format: "Next · %@".ui, nextLabel(next, now: now)))
+                            .font(.system(size: 9.5, weight: .semibold)).lineLimit(1)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(.primary.opacity(0.12), in: Capsule())
+                            .padding(.top, 2)
                     }
                 }
-                if let next = ahead.first {
-                    Spacer(minLength: 0)
-                    Text(dayLabel(next.start, now: now)).font(.system(size: 8.5, weight: .bold)).tracking(0.5).foregroundStyle(.secondary)
-                    row(next)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Text("Today".ui.uppercased()).font(.system(size: 10, weight: .bold)).tracking(0.6).foregroundStyle(accent)
-                ForEach(today.prefix(3)) { e in row(e) }
-                if today.count > 3 {
-                    Text(String(format: "%lld more".ui, today.count - 3)).font(.system(size: 10)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(today.prefix(3)) { e in card(e) }
+                    if today.count > 3 {
+                        Text(String(format: "%lld more".ui, today.count - 3)).font(.system(size: 10)).foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    /// "TOMORROW", else the weekday and day: "WED 17".
-    private func dayLabel(_ d: Date, now: Date) -> String {
-        if cal.isDate(d, inSameDayAs: cal.date(byAdding: .day, value: 1, to: now)!) { return "Tomorrow".ui.uppercased() }
-        return d.formatted(.dateTime.weekday(.abbreviated).day()).uppercased()
+    /// Each free day's picture in its own colour.
+    static let tints: [String: Color] = [
+        "sun.max.fill": .yellow, "cup.and.saucer.fill": .brown, "leaf.fill": .green, "figure.walk": .orange,
+        "book.fill": .indigo, "moon.stars.fill": .purple, "sparkles": .pink,
+    ]
+
+    /// "Tomorrow 10:00", else "Wed 10:00"; all day: just the day.
+    private func nextLabel(_ e: Glance.Event, now: Date) -> String {
+        let day = cal.isDate(e.start, inSameDayAs: cal.date(byAdding: .day, value: 1, to: now)!) ? "Tomorrow".ui
+            : e.start.formatted(.dateTime.weekday(.abbreviated))
+        return e.allDay ? day : day + " " + e.start.formatted(date: .omitted, time: .shortened)
     }
 
-    private func row(_ e: Glance.Event) -> some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 1.5).fill(accent).frame(width: 3)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(e.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).privacySensitive()
-                Text(e.allDay ? "All day".ui : (e.start..<e.end).formatted(.interval.hour().minute()))
-                    .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
-            }
+    private func card(_ e: Glance.Event) -> some View {
+        let color = mode == .fullColor ? e.color.map { Color(red: Double(($0 >> 16) & 0xFF) / 255, green: Double(($0 >> 8) & 0xFF) / 255,
+                                                             blue: Double($0 & 0xFF) / 255) } ?? codeGreen : Color.primary
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(e.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).privacySensitive()
+            Text(e.allDay ? "All day".ui : e.start.formatted(date: .omitted, time: .shortened))
+                .font(.system(size: 9.5)).foregroundStyle(.secondary)
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 7).padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(mode == .fullColor ? 0.3 : 0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 #endif

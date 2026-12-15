@@ -32,8 +32,10 @@ public struct Glance: Codable, Equatable, Sendable {
         public var start: Date
         public var end: Date
         public var allDay: Bool
-        public init(id: String, title: String, start: Date, end: Date, allDay: Bool) {
-            self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay
+        /// The calendar's colour, 0xRRGGBB.
+        public var color: UInt32?
+        public init(id: String, title: String, start: Date, end: Date, allDay: Bool, color: UInt32? = nil) {
+            self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.color = color
         }
     }
 
