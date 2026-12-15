@@ -880,6 +880,9 @@ struct MessageView: View {
     @Environment(MailStore.self) private var store
     /// How far an HTML mail is scrolled (points), which folds the header; its open height.
     @State private var mailScrollY: CGFloat = 0
+    /// How far the mail can scroll, and that room as it was with the header open.
+    @State private var mailRoom: CGFloat = 0
+    @State private var roomWhenOpen: CGFloat = 0
     @State private var detailsHeight: CGFloat = 0
     @State private var showThread = false
     @AppStorage("findDates") private var findDates = true
@@ -939,7 +942,10 @@ struct MessageView: View {
     /// Attachments stay reachable in a row at the bottom, the earlier mails of the thread behind a button.
     private func htmlReader(_ m: MessageSummary, body: MIME.Body, html: String) -> some View {
         // How far the header has folded: 0 open, 1 gone (after 140 pt of the mail's scroll).
-        let fold = min(1, max(0, mailScrollY / 140))
+        // Folding only for a mail clearly longer than what folding frees: a short one would fit once
+        // folded, its scroll would shrink under the finger and the header stop halfway, cut off.
+        let foldable = roomWhenOpen > detailsHeight + 60
+        let fold = foldable ? min(1, max(0, mailScrollY / 140)) : 0
         let thread = store.conversation(of: m).filter { $0.id != m.id }
         return VStack(alignment: .leading, spacing: 12 * (1 - fold) + 6) {
             actions(m)
@@ -953,6 +959,7 @@ struct MessageView: View {
             TranslatableBody(id: m.id, html: html, state: translation) { MailHTMLBody(id: m.id, html: html) }
                 .frame(maxHeight: .infinity)
                 .environment(\.mailScrollY, $mailScrollY)
+                .environment(\.mailScrollRoom, $mailRoom)
             if !body.attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) { attachments(m, body: body) }
@@ -975,7 +982,9 @@ struct MessageView: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         // A new mail starts with its header open.
-        .onChange(of: m.id) { mailScrollY = 0; showThread = false }
+        .onChange(of: m.id) { mailScrollY = 0; mailRoom = 0; roomWhenOpen = 0; showThread = false }
+        // Measured with the header open (images arriving make it grow).
+        .onChange(of: mailRoom) { _, room in if fold == 0 { roomWhenOpen = room } }
     }
 
     /// The mail's buttons: archive, delete, flag, read, VIP, move, snooze, remind; reply, reply all, forward.
@@ -1206,6 +1215,7 @@ struct MailHTMLBody: View {
     @AppStorage("loadRemoteImages") private var alwaysLoad = false
     /// Where the reader wants the mail's scroll position (it folds the header with it).
     @Environment(\.mailScrollY) private var scrollY
+    @Environment(\.mailScrollRoom) private var scrollRoom
     let id: String
     let html: String
     @State private var height: CGFloat = 40
@@ -1213,7 +1223,7 @@ struct MailHTMLBody: View {
     var body: some View {
         let allowed = alwaysLoad || store.remoteAllowed.contains(id)
         // The rest of the reader, scrolling itself: WebKit paints only what shows, however long the mail.
-        HTMLView(html: html, allowRemote: allowed, height: $height, scrollY: scrollY)
+        HTMLView(html: html, allowRemote: allowed, height: $height, scrollY: scrollY, scrollRoom: scrollRoom)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.white)
             // Out over the reader's 24-pt margins.
@@ -1225,6 +1235,7 @@ struct MailHTMLBody: View {
 extension EnvironmentValues {
     /// The open HTML mail's scroll position, for the reader's folding header.
     @Entry var mailScrollY: Binding<CGFloat>? = nil
+    @Entry var mailScrollRoom: Binding<CGFloat>? = nil
 }
 
 

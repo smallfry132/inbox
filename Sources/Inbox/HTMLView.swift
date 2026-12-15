@@ -12,10 +12,12 @@ struct HTMLView: NSViewRepresentable {
     @Binding var height: CGFloat
     /// The page's scroll position in points, for the reader's folding header.
     var scrollY: Binding<CGFloat>? = nil
+    /// How much further it could scroll from the top (points): whether the header is worth folding.
+    var scrollRoom: Binding<CGFloat>? = nil
     /// Settings › Look › Text size: mail zooms with the rest of Inbox.
     @AppStorage("textScale") private var textScale = 1.0
 
-    func makeCoordinator() -> Coordinator { Coordinator(height: $height, scrollY: scrollY) }
+    func makeCoordinator() -> Coordinator { Coordinator(height: $height, scrollY: scrollY, scrollRoom: scrollRoom) }
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -53,8 +55,13 @@ struct HTMLView: NSViewRepresentable {
     /// Where the mail is scrolled, as it scrolls (the reader folds its header with it).
     static let scrollReport = """
     (function () {
-      function post() { window.webkit.messageHandlers.inboxScroll.postMessage([window.scrollY]); }
+      function post() {
+        var room = document.documentElement.scrollHeight - window.innerHeight;
+        window.webkit.messageHandlers.inboxScroll.postMessage([window.scrollY, Math.max(0, room)]);
+      }
       window.addEventListener('scroll', post, { passive: true });
+      window.addEventListener('resize', post);
+      window.addEventListener('load', post);
       post();
     })()
     """
@@ -66,11 +73,16 @@ struct HTMLView: NSViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let pair = message.body as? [NSNumber], pair.count >= 1 else { return }
-            scrollY?.wrappedValue = CGFloat(truncating: pair[0]) * (view?.pageZoom ?? 1)
+            let zoom = view?.pageZoom ?? 1
+            scrollY?.wrappedValue = CGFloat(truncating: pair[0]) * zoom
+            if pair.count >= 2 { scrollRoom?.wrappedValue = CGFloat(truncating: pair[1]) * zoom }
         }
 
         var scrollY: Binding<CGFloat>?
-        init(height: Binding<CGFloat>, scrollY: Binding<CGFloat>?) { _height = height; self.scrollY = scrollY }
+        var scrollRoom: Binding<CGFloat>?
+        init(height: Binding<CGFloat>, scrollY: Binding<CGFloat>?, scrollRoom: Binding<CGFloat>?) {
+            _height = height; self.scrollY = scrollY; self.scrollRoom = scrollRoom
+        }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             // The document itself loads; anything the reader clicks goes to the browser.
