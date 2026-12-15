@@ -162,8 +162,42 @@ final class PassThroughWebView: WKWebView {
         if widthChanged { onWidthChange?() }
     }
 
+    /// Which side the current trackpad gesture began on; it scrolls itself, smoothly, with its bounce.
+    private var gestureOn: Bool?   // true: the mail, false: the reader
+
     override func scrollWheel(with event: NSEvent) {
-        if mailTakes(event) { super.scrollWheel(with: event) } else { nextResponder?.scrollWheel(with: event) }
+        let mail = mailTakes(event)
+        // A new gesture, or a mouse wheel's step (no phases): whoever it reaches scrolls itself.
+        if event.phase == .began || event.phase == .mayBegin || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
+            gestureOn = mail
+        }
+        if gestureOn == nil || gestureOn == mail {
+            if mail { super.scrollWheel(with: event) } else { nextResponder?.scrollWheel(with: event) }
+            return
+        }
+        // The gesture crossed over (the mail reached its end, or its top came back): the other side never
+        // saw it begin and would ignore the rest of it, which hung the scroll at both ends. Inbox moves
+        // that side itself for the rest of this gesture, momentum included.
+        let points = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 10)
+        if mail { scrollMail(by: points) } else { scrollReader(by: points) }
+    }
+
+    /// The mail by `points` (positive: towards its top), in the page's CSS pixels.
+    private func scrollMail(by points: CGFloat) {
+        let css = points / max(pageZoom, 0.01)
+        inner.y = min(max(inner.y - css, 0), inner.max)
+        evaluateJavaScript("window.scrollTo(0, \(Double(inner.y)))", completionHandler: nil)
+    }
+
+    /// The reader around the mail by `points` (positive: towards its top).
+    private func scrollReader(by points: CGFloat) {
+        guard let scroll = enclosingScrollView, let document = scroll.documentView else { return }
+        let clip = scroll.contentView
+        var origin = clip.bounds.origin
+        let end = max(document.frame.height - clip.bounds.height, 0)
+        origin.y = min(max(clip.isFlipped ? origin.y - points : origin.y + points, 0), end)
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
     }
 
     /// Whether this step of the scroll belongs to the mail rather than the reader (ScrollHandoff).
