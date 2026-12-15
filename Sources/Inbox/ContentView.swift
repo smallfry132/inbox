@@ -877,10 +877,11 @@ struct CodeChip: View {
 struct MessageView: View {
     /// The open mail's translation: its buttons sit in the header, its text below.
     @State private var translation = TranslationState()
-    /// The reader's visible height: a long HTML mail is at most this tall and scrolls inside.
-    @State private var readerHeight: CGFloat = 0
-    @State private var mailScrolls = false
     @Environment(MailStore.self) private var store
+    /// How far an HTML mail is scrolled (points), which folds the header; its open height.
+    @State private var mailScrollY: CGFloat = 0
+    @State private var detailsHeight: CGFloat = 0
+    @State private var showThread = false
     @AppStorage("findDates") private var findDates = true
     @AppStorage("answerInvites") private var answerInvites = true
 
@@ -899,8 +900,86 @@ struct MessageView: View {
         if store.multi {
             PickedPane()
         } else if let id = store.selectedMessage, let m = store.message(id) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+            if let body = store.bodies[m.id], let html = body.html {
+                htmlReader(m, body: body, html: html)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        actions(m).padding(.top, -20)
+                        subject(m, size: 20)
+                        details(m)
+                        if let body = store.bodies[m.id] {
+                            let thread = store.conversation(of: m).filter { $0.id != m.id }
+                            TranslatableBody(id: m.id, html: body.html, state: translation) {
+                                PlainBody(text: body.text, stripQuotes: !thread.isEmpty)
+                                    .frame(maxWidth: 680, alignment: .leading)
+                            }
+                            attachments(m, body: body)
+                            if !thread.isEmpty { Conversation(messages: thread) }
+                        } else {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: MailHTMLBody.edgeToEdge ? .infinity : 640, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 36)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        } else {
+            Text("No message selected")
+                .font(size: 13).foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// An HTML mail: the actions stay at the top; under them the header shrinks as the mail scrolls
+    /// (the subject smaller, the sender, Verified, Translate and the cards fading out), and the mail
+    /// scrolls itself in the rest, natively. One scroll area: nothing hands the wheel over.
+    /// Attachments stay reachable in a row at the bottom, the earlier mails of the thread behind a button.
+    private func htmlReader(_ m: MessageSummary, body: MIME.Body, html: String) -> some View {
+        // How far the header has folded: 0 open, 1 gone (after 140 pt of the mail's scroll).
+        let fold = min(1, max(0, mailScrollY / 140))
+        let thread = store.conversation(of: m).filter { $0.id != m.id }
+        return VStack(alignment: .leading, spacing: 12 * (1 - fold) + 6) {
+            actions(m)
+            subject(m, size: 20 - 5 * fold)
+            details(m)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if fold == 0 { detailsHeight = $0 } }
+                .frame(height: fold == 0 ? nil : detailsHeight * (1 - fold), alignment: .top)
+                .clipped()
+                .opacity(Double(1 - fold))
+                .accessibilityHidden(fold >= 1)
+            TranslatableBody(id: m.id, html: html, state: translation) { MailHTMLBody(id: m.id, html: html) }
+                .frame(maxHeight: .infinity)
+                .environment(\.mailScrollY, $mailScrollY)
+            if !body.attachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { attachments(m, body: body) }
+                }
+                .frame(height: 34)
+            }
+            if !thread.isEmpty {
+                Button { showThread.toggle() } label: {
+                    Label(String(format: showThread ? "Hide earlier mails".ui : "%lld earlier mails in this conversation".ui, thread.count),
+                          systemImage: "text.bubble")
+                        .font(size: 12)
+                }
+                .buttonStyle(.plain).foregroundStyle(Palette.muted)
+                if showThread {
+                    ScrollView { Conversation(messages: thread) }.frame(maxHeight: 260)
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        // A new mail starts with its header open.
+        .onChange(of: m.id) { mailScrollY = 0; showThread = false }
+    }
+
+    /// The mail's buttons: archive, delete, flag, read, VIP, move, snooze, remind; reply, reply all, forward.
+    @ViewBuilder private func actions(_ m: MessageSummary) -> some View {
                     HStack(spacing: 10) {
                         Spacer()
                         HStack(spacing: 0) {
@@ -959,10 +1038,19 @@ struct MessageView: View {
                         }
                         .modifier(GlassCapsule())
                     }
-                    .padding(.top, -20)
-                    Text(m.subject.isEmpty ? "(no subject)" : m.subject)
-                        .font(size: 20, weight: .semibold)
-                        .textSelection(.enabled)
+    }
+
+    private func subject(_ m: MessageSummary, size: CGFloat) -> some View {
+        Text(m.subject.isEmpty ? "(no subject)" : m.subject)
+            .font(size: size, weight: .semibold)
+            .lineLimit(size < 18 ? 1 : nil)
+            .textSelection(.enabled)
+    }
+
+    /// Sender, Verified, Translate, and the cards about the mail (scam signs, snooze, Screener, dates,
+    /// invitations, bookings, the code).
+    @ViewBuilder private func details(_ m: MessageSummary) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
                     // Top-aligned: Verified level with the sender's name, the mail's buttons under it.
                     HStack(alignment: .top, spacing: 12) {
                         Avatar(person: m.from, size: 34)
@@ -1040,16 +1128,11 @@ struct MessageView: View {
                         .padding(18)
                         .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    if let body = store.bodies[m.id] {
-                        let thread = store.conversation(of: m).filter { $0.id != m.id }
-                        TranslatableBody(id: m.id, html: body.html, state: translation) {
-                            if let html = body.html {
-                                MailHTMLBody(id: m.id, html: html)
-                            } else {
-                                PlainBody(text: body.text, stripQuotes: !thread.isEmpty)
-                                    .frame(maxWidth: 680, alignment: .leading)
-                            }
-                        }
+        }
+    }
+
+    /// The attachments as buttons: Quick Look, its app, Finder; Sign and Reply; Add to Wallet.
+    @ViewBuilder private func attachments(_ m: MessageSummary, body: MIME.Body) -> some View {
                         ForEach(body.attachments, id: \.self) { name in
                             // Click: Quick Look. ⌥-click: its own app.
                             Button { store.openAttachment(name, of: m, NSEvent.modifierFlags.contains(.option) ? .open : .preview) } label: {
@@ -1090,26 +1173,6 @@ struct MessageView: View {
                                 .help("AirDrop it to your iPhone: Wallet there asks to add it")
                             }
                         }
-                        if !thread.isEmpty { Conversation(messages: thread) }
-                    } else {
-                        ProgressView().controlSize(.small)
-                    }
-                }
-                .frame(maxWidth: MailHTMLBody.edgeToEdge ? .infinity : 640, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 36)
-                .frame(maxWidth: .infinity)
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { readerHeight = $0 }
-            .environment(\.readerHeight, readerHeight)
-            // A long HTML mail scrolls inside with its own bar; the reader's would sit on top of it.
-            .onPreferenceChange(MailScrollsInside.self) { mailScrolls = $0 }
-            .scrollIndicators(mailScrolls ? .never : .automatic)
-        } else {
-            Text("No message selected")
-                .font(size: 13).foregroundStyle(Palette.muted)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
     }
 }
 
@@ -1141,26 +1204,27 @@ struct MailHTMLBody: View {
     static let edgeToEdge = true
     @Environment(MailStore.self) private var store
     @AppStorage("loadRemoteImages") private var alwaysLoad = false
+    /// Where the reader wants the mail's scroll position (it folds the header with it).
+    @Environment(\.mailScrollY) private var scrollY
     let id: String
     let html: String
     @State private var height: CGFloat = 40
-    @Environment(\.readerHeight) private var readerHeight
 
     var body: some View {
         let allowed = alwaysLoad || store.remoteAllowed.contains(id)
-        VStack(alignment: .leading, spacing: 10) {
-            // Load images sits above, next to Translate (TranslatableBody).
-            // At most as tall as the reader: a longer mail scrolls inside (see HTMLView).
-            HTMLView(html: html, allowRemote: allowed, height: $height)
-                .frame(height: readerHeight > 0 ? min(height, max(200, readerHeight - 40)) : height)
-                .preference(key: MailScrollsInside.self, value: readerHeight > 0 && height > max(200, readerHeight - 40))
-                .padding(Self.edgeToEdge ? 0 : 16)
-                .background(.white, in: RoundedRectangle(cornerRadius: Self.edgeToEdge ? 0 : 10, style: .continuous))
-                // Out over the reader's 24-pt margins.
-                .padding(.horizontal, Self.edgeToEdge ? -24 : 0)
-        }
-        .id(id)
+        // The rest of the reader, scrolling itself: WebKit paints only what shows, however long the mail.
+        HTMLView(html: html, allowRemote: allowed, height: $height, scrollY: scrollY)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.white)
+            // Out over the reader's 24-pt margins.
+            .padding(.horizontal, Self.edgeToEdge ? -24 : 0)
+            .id(id)
     }
+}
+
+extension EnvironmentValues {
+    /// The open HTML mail's scroll position, for the reader's folding header.
+    @Entry var mailScrollY: Binding<CGFloat>? = nil
 }
 
 
@@ -1666,8 +1730,3 @@ final class TracklessScroller: NSScroller {
     }
 }
 
-/// Whether the open mail is taller than the reader and scrolls inside its own view.
-struct MailScrollsInside: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
