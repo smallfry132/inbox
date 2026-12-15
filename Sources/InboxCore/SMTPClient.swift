@@ -13,6 +13,9 @@ public enum SMTPError: LocalizedError, Equatable {
         case .closed: return "The outgoing mail server closed the connection."
         case .timedOut: return "The outgoing mail server didn't answer in time."
         case .rejected(let code, let text):
+            if text.contains("SmtpClientAuthentication is disabled") {
+                return "Sending is turned off for this Microsoft 365 mailbox. Its administrator can turn on SMTP AUTH for it."
+            }
             if code == 535 || code == 534 { return "The app password wasn't accepted for sending." }
             return "The outgoing mail server said: \(code) \(text)"
         case .recipientRefused(let who, let text): return "\(who) was refused: \(text)"
@@ -35,15 +38,18 @@ public actor SMTPClient {
     private let host: String
     private let port: Int
     private let security: ConnectionSecurity
+    /// Signs in with an access token (XOAUTH2) instead of a password.
+    private let oauth: Bool
     private var transport: IMAPTransport?
     private var buffer = Data()
     private var extensions: Set<String> = []
     private let timeout: TimeInterval = 30
 
-    public init(host: String, port: Int, security: ConnectionSecurity) {
+    public init(host: String, port: Int, security: ConnectionSecurity, oauth: Bool = false) {
         self.host = host
         self.port = port
         self.security = security
+        self.oauth = oauth
     }
 
     struct Reply { let code: Int; let text: String }
@@ -78,9 +84,14 @@ public actor SMTPClient {
 
     private var authMethods: Set<String> = []
 
-    /// AUTH PLAIN, or AUTH LOGIN for the servers that only know that one.
+    /// AUTH PLAIN, or AUTH LOGIN for the servers that only know that one;
+    /// XOAUTH2 with the access token for an OAuth account.
     public func login(user: String, password: String) async throws {
-        if authMethods.contains("PLAIN") || !authMethods.contains("LOGIN") {
+        if oauth {
+            var reply = try await say("AUTH XOAUTH2 \(IMAPClient.xoauth2(user: user, token: password))")
+            if reply.code == 334 { reply = try await say("") }  // the reason, as a challenge; answered empty, it ends
+            try expect(reply, 235)
+        } else if authMethods.contains("PLAIN") || !authMethods.contains("LOGIN") {
             let token = Data("\0\(user)\0\(password)".utf8).base64EncodedString()
             try expect(try await say("AUTH PLAIN \(token)"), 235)
         } else {

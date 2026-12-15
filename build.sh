@@ -59,6 +59,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>© 2026 Inbox contributors. MIT licensed.</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>InboxMicrosoftClientID</key><string>${INBOX_MICROSOFT_CLIENT_ID:-}</string>
   <key>SUFeedURL</key><string>https://inbox-rosy-nine.vercel.app/appcast.xml</string>
   <key>SUPublicEDKey</key><string>+6HxFlkqiZGF3WNnqk82tlo+mLMf2A7YVgAvyNw9NG0=</string>
   <key>SUEnableAutomaticChecks</key><true/>
@@ -90,5 +91,5 @@ IDENTITY="${INBOX_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/d
 # Sparkle's helpers first (its XPC services and Autoupdate), then the app around them.
 codesign --force --deep --sign "${IDENTITY:--}" "$APP/Contents/Frameworks/Sparkle.framework" >/dev/null
 codesign --force --sign "${IDENTITY:--}" "$APP" >/dev/null
-if [ -n "$IDENTITY" ]; then HOW="with a stable identity"; else HOW="ad hoc"; fi
+if [ -n "$IDENTITY" ] && [ "$IDENTITY" != "-" ]; then HOW="with a stable identity"; else HOW="ad hoc"; fi
 echo "Built $APP ($VERSION), signed $HOW"

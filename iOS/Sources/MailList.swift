@@ -44,7 +44,7 @@ struct MailList: View {
                 ScheduledRow().listRowSeparatorTint(Ink.hairline)
             }
             ForEach(Array(store.errors.keys.sorted()), id: \.self) { id in
-                Label("\(id): \(store.errors[id] ?? "")", systemImage: "exclamationmark.triangle")
+                Label("\(id): \((store.errors[id] ?? "").ui)", systemImage: "exclamationmark.triangle")
                     .font(.footnote).foregroundStyle(.red)
             }
             ForEach(store.visible) { m in

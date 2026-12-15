@@ -1171,3 +1171,12 @@
 "Attachment: %@" = "Tệp đính kèm: %@";
 "The same four as on the iPhone, each with a light and a dark look" = "Bốn chủ đề như trên iPhone, đều có sáng và tối";
 "Edit…" = "Sửa…";
+"Signed in with %@" = "Đã đăng nhập bằng %@";
+"Sign in with %@" = "Đăng nhập bằng %@";
+"The app password wasn't accepted. Make a new one and paste it here." = "Mật khẩu ứng dụng không được chấp nhận. Hãy tạo mật khẩu mới và dán vào đây.";
+"Microsoft signed you in, but this account has no mailbox Inbox can reach. Sign in with the account that has the mailbox, or try again in a minute." = "Microsoft đã đăng nhập cho bạn, nhưng tài khoản này không có hộp thư mà Inbox truy cập được. Hãy đăng nhập bằng tài khoản có hộp thư, hoặc thử lại sau một phút.";
+"This sign-in has run out or was withdrawn. Sign in again to go on." = "Phiên đăng nhập này đã hết hạn hoặc bị thu hồi. Hãy đăng nhập lại để tiếp tục.";
+"Sign in again" = "Đăng nhập lại";
+"That was a different address. Sign in again with this account's address." = "Đó là một địa chỉ khác. Hãy đăng nhập lại bằng địa chỉ của tài khoản này.";
+"The server didn't answer in time." = "Máy chủ không phản hồi kịp thời.";
+"The server closed the connection." = "Máy chủ đã đóng kết nối.";

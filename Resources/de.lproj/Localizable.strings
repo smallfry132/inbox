@@ -1171,3 +1171,12 @@
 "Attachment: %@" = "Anhang: %@";
 "The same four as on the iPhone, each with a light and a dark look" = "Dieselben vier wie auf dem iPhone, jedes hell und dunkel";
 "Edit…" = "Bearbeiten …";
+"Signed in with %@" = "Angemeldet mit %@";
+"Sign in with %@" = "Mit %@ anmelden";
+"The app password wasn't accepted. Make a new one and paste it here." = "Das App-Passwort wurde nicht angenommen. Erstelle ein neues und füge es hier ein.";
+"Microsoft signed you in, but this account has no mailbox Inbox can reach. Sign in with the account that has the mailbox, or try again in a minute." = "Microsoft hat dich angemeldet, aber dieses Konto hat kein Postfach, das Inbox erreichen kann. Melde dich mit dem Konto an, zu dem das Postfach gehört, oder versuche es in einer Minute erneut.";
+"This sign-in has run out or was withdrawn. Sign in again to go on." = "Diese Anmeldung ist abgelaufen oder wurde widerrufen. Melde dich erneut an, um weiterzumachen.";
+"Sign in again" = "Erneut anmelden";
+"That was a different address. Sign in again with this account's address." = "Das war eine andere Adresse. Melde dich erneut mit der Adresse dieses Kontos an.";
+"The server didn't answer in time." = "Der Server hat nicht rechtzeitig geantwortet.";
+"The server closed the connection." = "Der Server hat die Verbindung geschlossen.";

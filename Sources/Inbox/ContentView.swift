@@ -397,7 +397,7 @@ struct Sidebar: View {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.unsafe)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(a.provider.name).font(size: 12, weight: .semibold)
-                            Text(store.errors[a.id] ?? "").font(size: 11).foregroundStyle(Palette.muted)
+                            Text((store.errors[a.id] ?? "").ui).font(size: 11).foregroundStyle(Palette.muted)
                         }
                     }
                     .padding(8)
@@ -721,7 +721,7 @@ struct MessageList: View {
             }
             .overlay {
                 if store.visibleMessages.isEmpty {
-                    Text(store.refreshing ? "Checking for mail…" : "Nothing here.")
+                    Text(store.fetching ? "Checking for mail…" : "Nothing here.")
                         .font(size: 12.5).foregroundStyle(Palette.muted)
                 }
             }

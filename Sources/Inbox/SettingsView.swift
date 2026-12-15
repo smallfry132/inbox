@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import AuthenticationServices
 import EventKit
 import Contacts
 import UserNotifications
@@ -392,9 +393,35 @@ struct GeneralPane: View {
 }
 
 struct AccountsPane: View {
+    /// The provider's page again, for the same address; the account and its mail stay as they are.
+    private func signInAgain(_ a: Account, with oauth: OAuth) async {
+        signingIn = a.id
+        signInErrors[a.id] = nil
+        defer { signingIn = nil }
+        do {
+            let signedIn = try await oauth.signIn(address: a.email) {
+                try await webAuthenticationSession.authenticate(using: $0, callbackURLScheme: OAuth.callbackScheme, preferredBrowserSession: .shared)
+            }
+            try await store.signInAgain(a, refreshToken: OAuth.refreshToken(for: a, from: signedIn))
+        } catch ASWebAuthenticationSessionError.canceledLogin {
+        } catch {
+            signInErrors[a.id] = error.localizedDescription
+        }
+    }
+
+    /// How the account signs in: with its provider's sign-in, or an app password.
+    private func signIn(_ a: Account) -> String {
+        guard let oauth = OAuth.all.first(where: { $0.id == a.oauth }) else { return "App password".ui }
+        return String(format: "Signed in with %@".ui, oauth.name)
+    }
+
     @Environment(MailStore.self) private var store
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var adding = false
     @State private var removing: Account?
+    /// Signing in again: the account on the provider's page, and what went wrong per account.
+    @State private var signingIn: String?
+    @State private var signInErrors: [String: String] = [:]
 
     var body: some View {
         SettingGroup(title: "Your accounts",
@@ -404,10 +431,10 @@ struct AccountsPane: View {
                     Mark(text: a.provider.mark, size: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.email).font(size: 13)
-                        Text("\(a.provider.name) · \(a.imapHost):\(a.imapPort) · \(a.security == .tls ? "SSL/TLS" : "STARTTLS")")
+                        Text(verbatim: "\(a.provider.name) · \(signIn(a)) · \(a.imapHost):\(a.imapPort) · \(a.security == .tls ? "SSL/TLS" : "STARTTLS")")
                             .font(size: 11.5).foregroundStyle(Palette.muted)
-                        if let error = store.errors[a.id] {
-                            Text(error).font(size: 11.5).foregroundStyle(Palette.unsafe)
+                        if let error = signInErrors[a.id] ?? store.errors[a.id] {
+                            Text(error.ui).font(size: 11.5).foregroundStyle(Palette.unsafe)
                         } else {
                             Text(store.live.contains(a.id) ? "Live" : "Working").font(size: 11.5).foregroundStyle(Palette.safe)
                         }
@@ -415,6 +442,9 @@ struct AccountsPane: View {
                     Spacer()
                     if let url = a.provider.appPasswordURL, store.errors[a.id] != nil {
                         Link("New app password", destination: url).font(size: 12)
+                    }
+                    if let oauth = OAuth.all.first(where: { $0.id == a.oauth }), store.refusals.refused.contains(a.id) {
+                        Button("Sign in again") { Task { await signInAgain(a, with: oauth) } }.disabled(signingIn != nil)
                     }
                     ColorPicker("Colour", selection: Binding(get: { store.accountColor(a.id) }, set: { store.setAccountColor(a.id, $0) }),
                                 supportsOpacity: false)
@@ -1069,7 +1099,7 @@ struct DataPane: View {
                            detail: store.syncing ? "Syncing…" : store.lastSync.map { "Synced \($0.formatted(date: .omitted, time: .shortened)) · searchable offline" }
                                ?? "Mail this recent is searchable offline", top: false) {
                     Picker("Keep on this Mac", selection: $keep) {
-                        ForEach(MailStore.Keep.allCases) { Text($0.title).tag($0.rawValue) }
+                        ForEach(MailStore.Keep.allCases) { Text($0.title.ui).tag($0.rawValue) }
                     }
                     .labelsHidden().fixedSize()
                 }

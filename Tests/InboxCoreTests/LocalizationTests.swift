@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import InboxCore
 
 /// Resources/<lang>.lproj/Localizable.strings: each loads, all have the same
 /// keys, and each value keeps its key's %@ and %lld (a lost or extra one
@@ -33,6 +34,15 @@ import Testing
         for (key, value) in t {
             #expect(Self.placeholders(value) == Self.placeholders(key), "\(lang): \(key)")
             #expect(!value.isEmpty, "\(lang): \(key)")
+        }
+    }
+
+    /// Account warnings are shown through the table, so the fixed ones need a line in it.
+    @Test(arguments: languages) func accountWarningsAreTranslated(_ lang: String) throws {
+        let t = try Self.table(lang)
+        let fixed = [IMAPError.closed, .timedOut, .rejected("NO [AUTHENTICATIONFAILED] x"), .rejected("NO User is authenticated but not connected.")]
+        for text in fixed.map(\.localizedDescription) + ["This sign-in has run out or was withdrawn. Sign in again to go on.", "That was a different address. Sign in again with this account's address.", "Sign in again", "No app password in the keychain."] {
+            #expect(t[text] != nil, "\(lang): \(text)")
         }
     }
 

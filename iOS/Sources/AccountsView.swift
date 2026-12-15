@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import InboxCore
 
@@ -64,13 +65,7 @@ struct AccountsView: View {
                         NavigationLink {
                             AccountDetail(account: a)
                         } label: {
-                            HStack(spacing: 12) {
-                                Circle().fill(store.accountColor(a.id)).frame(width: 12, height: 12)
-                                VStack(alignment: .leading) {
-                                    Text(a.email)
-                                    Text(a.provider.name).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
+                            AccountRow(account: a)
                         }
                     }
                     .onDelete { offsets in for i in offsets { store.remove(store.accounts[i]) } }
@@ -196,10 +191,56 @@ struct AccountsView: View {
     }
 }
 
-/// An address and an app password: the provider is found from the address.
+/// An account in Settings; once its provider's sign-in has run out, why, and Sign in again.
+struct AccountRow: View {
+    @Environment(PhoneStore.self) private var store
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    let account: Account
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Circle().fill(store.accountColor(account.id)).frame(width: 12, height: 12).padding(.top, 5)
+            VStack(alignment: .leading) {
+                Text(account.email)
+                Text(account.provider.name).font(.footnote).foregroundStyle(.secondary)
+                rest
+            }
+        }
+    }
+
+    @ViewBuilder private var rest: some View {
+        if let oauth = OAuth.all.first(where: { $0.id == account.oauth }), store.refusals.refused.contains(account.id) {
+            if let text = error ?? store.errors[account.id] { Text(text.ui).font(.footnote).foregroundStyle(.red) }
+            Button("Sign in again".ui) { Task { await signInAgain(with: oauth) } }
+                .buttonStyle(.borderless).disabled(working)
+        }
+    }
+
+    /// The provider's page again, for the same address; the account and its mail stay as they are.
+    private func signInAgain(with oauth: OAuth) async {
+        working = true
+        error = nil
+        defer { working = false }
+        do {
+            let signedIn = try await oauth.signIn(address: account.email) {
+                try await webAuthenticationSession.authenticate(using: $0, callbackURLScheme: OAuth.callbackScheme, preferredBrowserSession: .shared)
+            }
+            try await store.signInAgain(account, refreshToken: OAuth.refreshToken(for: account, from: signedIn))
+        } catch ASWebAuthenticationSessionError.canceledLogin {
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// An address and an app password: the provider is found from the address. Where the provider
+/// has its own sign-in (Outlook.com, Microsoft 365 by its MX), that takes the password's place.
 struct AddAccountView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var email = ""
     @State private var password = ""
     @State private var working = false
@@ -218,6 +259,9 @@ struct AddAccountView: View {
 
     private var provider: Provider? { Provider.detect(email) }
     private var isCustom: Bool { provider?.id == "custom" }
+    /// A provider's own sign-in found from the domain's mail servers (Microsoft 365 on a company domain).
+    @State private var foundOAuth: OAuth?
+    private var oauth: OAuth? { provider.flatMap { OAuth.forProvider($0.id) } ?? (isCustom ? foundOAuth : nil) }
 
     var body: some View {
         NavigationStack {
@@ -228,9 +272,23 @@ struct AddAccountView: View {
                         .textContentType(.emailAddress).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onChange(of: email) { _, _ in guess() }
-                    SecureField(isCustom ? "Password or app password".ui : "App password".ui, text: $password).textContentType(.password)
+                        .task(id: isCustom ? email.split(separator: "@").last.map(String.init) : nil) {
+                            foundOAuth = nil
+                            guard isCustom, let domain = email.split(separator: "@").last.map(String.init), domain.contains(".") else { return }
+                            try? await Task.sleep(for: .milliseconds(400))  // not on every key typed
+                            guard !Task.isCancelled else { return }
+                            let found = OAuth.forMX(await MX.hosts(domain))
+                            if !Task.isCancelled { foundOAuth = found }
+                        }
+                    if let oauth {
+                        // No password at all: the provider's own sign-in instead of the field.
+                        Button(String(format: "Sign in with %@".ui, oauth.name)) { Task { await signIn(with: oauth) } }
+                            .disabled(working)
+                    } else {
+                        SecureField(isCustom ? "Password or app password".ui : "App password".ui, text: $password).textContentType(.password)
+                    }
                 } footer: {
-                    if let provider {
+                    if let provider, oauth == nil {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(isCustom ? "Your own server: check the settings below. Use an app password if your server offers them.".ui : provider.appPasswordHelp)
                             if let url = provider.appPasswordURL {
@@ -239,7 +297,7 @@ struct AddAccountView: View {
                         }
                     }
                 }
-                if provider != nil {
+                if provider != nil, oauth == nil {
                     Section {
                         DisclosureGroup("Server settings".ui, isExpanded: $showServer) {
                             LabeledContent("IMAP server".ui) {
@@ -277,7 +335,7 @@ struct AddAccountView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if working { ProgressView() } else {
-                        Button("Add".ui) { add() }.disabled(provider == nil || password.isEmpty || host.isEmpty)
+                        Button("Add".ui) { add() }.disabled(provider == nil || oauth != nil || password.isEmpty || host.isEmpty)
                     }
                 }
             }
@@ -293,6 +351,23 @@ struct AddAccountView: View {
             smtpPort = String(provider.smtpPort)
         }
         if isCustom { showServer = true }
+    }
+
+    /// The provider's page over the app; what comes back is the account and a refresh token.
+    private func signIn(with oauth: OAuth) async {
+        working = true
+        error = nil
+        defer { working = false }
+        do {
+            let (account, refreshToken) = try await oauth.signIn(address: email) {
+                try await webAuthenticationSession.authenticate(using: $0, callbackURLScheme: OAuth.callbackScheme, preferredBrowserSession: .shared)
+            }
+            try await store.add(account, password: refreshToken)
+            dismiss()
+        } catch ASWebAuthenticationSessionError.canceledLogin {
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func add() {

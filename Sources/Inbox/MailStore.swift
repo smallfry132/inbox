@@ -590,20 +590,46 @@ final class MailStore {
     // MARK: Accounts
 
     /// Signs in once to check the password, then keeps the account.
+    /// For an OAuth account the password is its refresh token.
     func addAccount(_ account: Account, password: String) async throws {
-        let client = account.client()
-        try await client.connect()
-        try await client.login(user: account.username, password: password)
-        await client.logout()
-        try Keychain.save(password, for: account.id)
-        passwords[account.id] = password
+        try await checkAndKeep(account, password: password)
         accounts.removeAll { $0.id == account.id }
         accounts.append(account)
         save()
-        await refresh(account)
+        // Added again: a watcher still running has the old Account.
+        watchers.removeValue(forKey: account.id)?.cancel()
+        live.remove(account.id)
+        // The sign-in works; the first sync (21 s for 500 mails at Outlook) goes on without the sheet.
+        Task {
+            await refresh(account)
+            startWatching()
+            // Then the rest of what "Keep on this Mac" holds, in the background.
+            Task { await syncEverything() }
+            // Now there's mail to tell about: macOS asks (once) whether Inbox may.
+            _ = await Notifier.ask()
+        }
+    }
+
+    /// An OAuth account whose sign-in ran out, signed in again as the same address: the new refresh
+    /// token takes the old one's place and sync starts again. Its mail stays.
+    func signInAgain(_ account: Account, refreshToken: String) async throws {
+        await OAuth.forget(account.id)
+        try await checkAndKeep(account, password: refreshToken)
+        errors[account.id] = nil
         startWatching()
-        // Now there's mail to tell about: macOS asks (once) whether Inbox may.
-        _ = await Notifier.ask()
+        Task { await refresh(account) }
+    }
+
+    /// Signs in once to check the password (for OAuth the refresh token), then keeps it.
+    private func checkAndKeep(_ account: Account, password: String) async throws {
+        let client = account.client()
+        try await client.connect()
+        let secret = account.oauth == nil ? password : try await OAuth.accessToken(for: account, refreshToken: password)
+        try await client.login(user: account.username, password: secret)
+        await client.logout()
+        try Keychain.save(password, for: account.id)
+        passwords[account.id] = Task { password }
+        refusals.signedIn(account.id)
     }
 
     /// Settings › Your data: every account and its keychain item, the mail
@@ -628,6 +654,8 @@ final class MailStore {
         watchers.removeValue(forKey: id)?.cancel()
         live.remove(id)
         Keychain.delete(for: id)
+        // Again once forgotten: a token refresh finishing before then may have saved a rotated one.
+        Task { await OAuth.forget(id); Keychain.delete(for: id) }
         passwords[id] = nil
         accounts.removeAll { $0.id == id }
         db.removeAccount(id)
@@ -642,15 +670,40 @@ final class MailStore {
 
     /// App passwords, read from the keychain once per session and off the
     /// main thread: if macOS asks whether Inbox may read them, the window
-    /// keeps working while it waits for an answer.
-    private var passwords: [String: String] = [:]
+    /// keeps working while it waits for an answer. The read itself is kept, so
+    /// callers arriving meanwhile wait for it instead of asking again, and a
+    /// refused or missing item isn't asked for on every connection.
+    private var passwords: [String: Task<String?, Never>] = [:]
 
-    private func password(_ account: String) async -> String? {
-        if let known = passwords[account] { return known }
-        let read = await Task.detached { Keychain.password(for: account) }.value
-        if let read { passwords[account] = read }
-        return read
+    /// For an OAuth account: a fresh access token, from the refresh token in the keychain.
+    /// Throws when that refresh fails.
+    private func secret(_ id: String) async throws -> String? {
+        let read = passwords[id] ?? Task.detached { Keychain.password(for: id) }
+        passwords[id] = read
+        guard let secret = await read.value else { return nil }
+        // Removed: nothing, not its refresh token as a password.
+        guard let account = accounts.first(where: { $0.id == id }) else { return nil }
+        guard account.oauth != nil else { return secret }
+        return try await OAuth.accessToken(for: account, refreshToken: secret)
     }
+
+    private func password(_ id: String) async -> String? { try? await secret(id) }
+
+    /// Which sign-ins failed, and whether for good: `refused` OAuth accounts show Sign in again.
+    private(set) var refusals = SignInRefusals()
+
+    /// Whether a failed sign-in is for good, so nothing should try again until the account signs in
+    /// again. A refused OAuth token is dropped first, and the fresh one gets a try.
+    private func refusedForGood(_ account: Account, _ error: Error, token: String?) async -> Bool {
+        switch refusals.judge(account, error, token: token ?? "") {
+        case .passing: return false
+        case .retry: await OAuth.dropAccessToken(account.id, token: token ?? ""); return false
+        case .forGood: return true
+        }
+    }
+
+    /// What the account says once its sign-in is refused for good.
+    private func refusal(_ account: Account, _ error: Error) -> String { SignInRefusals.text(account, error) }
 
     private func save() {
         guard !Self.demo else { return }
@@ -693,37 +746,47 @@ final class MailStore {
         inFlight[key] = nil
     }
     /// Mailbox key → asked again while running.
-    @ObservationIgnored private var inFlight: [String: Bool] = [:]
+    private var inFlight: [String: Bool] = [:]
+    /// Any mailbox being fetched, e.g. a new account's first fill: an empty list then says so.
+    var fetching: Bool { refreshing || !inFlight.isEmpty }
 
     private func refreshOnce(_ account: Account, mailbox: String) async {
-        guard let password = await password(account.id) else {
-            errors[account.id] = "No app password in the keychain."
-            return
-        }
+        var used: String?
         do {
+            guard let password = try await secret(account.id) else {
+                errors[account.id] = "No app password in the keychain."
+                log.error("refresh \(account.providerID, privacy: .public): no password")
+                return
+            }
+            used = password
             let started = Date()
             let known = Set(messages.filter { $0.accountID == account.id && $0.mailbox == mailbox }.map(\.id))
             let first = db.count(account: account.id, mailbox: mailbox) == 0
-            let fetched = try await Self.fetchList(account, password: password, mailbox: mailbox,
-                                                   count: first ? (mailbox == "INBOX" ? 500 : 200) : 50, listFolders: mailbox == "INBOX")
-            log.info("refresh \(account.providerID, privacy: .public): \(fetched.list.count) in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s")
-            errors[account.id] = nil
-            if let validity = fetched.uidValidity, db.resetIfChanged(account: account.id, mailbox: mailbox, uidValidity: validity) {
-                log.info("uidvalidity changed for a mailbox: cache reset")
-                bodies = bodies.filter { !$0.key.hasPrefix("\(account.id)/\(mailbox)/") }
+            // The first fill comes in growing pages, newest first, so the list fills at once and never looks stuck.
+            let pages = first ? (mailbox == "INBOX" ? [50, 200, 500] : [50, 200]) : [50]
+            try await Self.fetchList(account, password: password, mailbox: mailbox, pages: pages, listFolders: mailbox == "INBOX") { fetched in
+                // Removed meanwhile: its mail stays gone.
+                guard self.account(account.id) != nil else { return }
+                log.info("refresh \(account.providerID, privacy: .public): \(fetched.list.count) in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s")
+                errors[account.id] = nil
+                refusals.signedIn(account.id)
+                if let validity = fetched.uidValidity, db.resetIfChanged(account: account.id, mailbox: mailbox, uidValidity: validity) {
+                    log.info("uidvalidity changed for a mailbox: cache reset")
+                    bodies = bodies.filter { !$0.key.hasPrefix("\(account.id)/\(mailbox)/") }
+                }
+                let list = fetched.list.filter { !takingOut.contains($0.id) && !justTouched($0.id) }
+                db.upsert(list)
+                // The window fetched runs from its lowest UID to the newest; what's
+                // missing inside it was deleted or moved on the server.
+                let gone = db.deleteMissing(account: account.id, mailbox: mailbox, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
+                log.info("refresh merge: \(fetched.list.count) fetched, \(gone) gone, first \(first)")
+                if let listed = fetched.folders {
+                    db.saveFolders(listed, account: account.id)
+                    folders = db.folders()
+                }
+                reloadMessages()
+                updateSearch()
             }
-            let list = fetched.list.filter { !takingOut.contains($0.id) && !justTouched($0.id) }
-            db.upsert(list)
-            // The window fetched runs from its lowest UID to the newest; what's
-            // missing inside it was deleted or moved on the server.
-            let gone = db.deleteMissing(account: account.id, mailbox: mailbox, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
-            log.info("refresh merge: \(fetched.list.count) fetched, \(gone) gone, first \(first)")
-            if let listed = fetched.folders {
-                db.saveFolders(listed, account: account.id)
-                folders = db.folders()
-            }
-            reloadMessages()
-            updateSearch()
             lastRefresh = Date()
             if mailbox == "INBOX" {
                 let news = Announce.news(known: known, now: messages.filter { $0.accountID == account.id && $0.mailbox == "INBOX" })
@@ -731,7 +794,11 @@ final class MailStore {
                 if !unsorted.isEmpty { Task { await announce(unsorted) } }
             }
         } catch {
-            errors[account.id] = error.localizedDescription
+            let forGood = await refusedForGood(account, error, token: used)
+            log.error("refresh \(account.providerID, privacy: .public): \(OAuth.loggable(error), privacy: .public)\(forGood ? " (sign-in refused)" : "") \(String(describing: error), privacy: .private)")
+            // A dropped OAuth token: again at once, with a fresh one.
+            if !forGood, IMAPError.refusesSignIn(error) { inFlight["\(account.id)/\(mailbox)"] = true; return }
+            errors[account.id] = forGood ? refusal(account, error) : error.localizedDescription
         }
     }
 
@@ -811,17 +878,27 @@ final class MailStore {
         Island.shared.delete = { [weak self] item in self?.delete(id: item.messageID) }
     }
 
-    nonisolated private static func fetchList(_ account: Account, password: String, mailbox: String, count: Int, listFolders: Bool) async throws
-        -> (list: [MessageSummary], uidValidity: UInt32?, folders: [Folder]?) {
+    /// The newest `pages.last` mails, in growing pages on one connection:
+    /// `merge` gets everything so far after each page, the folders with the first.
+    nonisolated private static func fetchList(_ account: Account, password: String, mailbox: String, pages: [Int], listFolders: Bool,
+                                              merge: @MainActor (_ fetched: (list: [MessageSummary], uidValidity: UInt32?, folders: [Folder]?)) -> Void) async throws {
         let client = account.client()
-        try await client.connect()
-        try await client.login(user: account.username, password: password)
-        let folders = listFolders ? try await client.folders(account: account.id) : nil
-        let total = try await client.select(mailbox)
-        let list = try await client.fetchRecent(count: count, total: total, accountID: account.id)
-        let validity = await client.uidValidity
-        await client.logout()
-        return (list, validity, folders)
+        do {
+            try await client.connect()
+            try await client.login(user: account.username, password: password)
+            let folders = listFolders ? try await client.folders(account: account.id) : nil
+            let total = try await client.select(mailbox)
+            let validity = await client.uidValidity
+            var first = true
+            try await client.fetchRecent(pages: pages, total: total, accountID: account.id) { list in
+                await merge((list, validity, first ? folders : nil))
+                first = false
+            }
+            await client.logout()
+        } catch {
+            await client.close()
+            throw error
+        }
     }
 
     // MARK: Archive, delete, flag, move
@@ -1038,33 +1115,43 @@ final class MailStore {
 
     /// Keeps a connection open in IDLE and fetches the list whenever the
     /// server reports a change. Servers without IDLE are asked every 2
-    /// minutes instead. Dropped connections come back after 5 s, doubling
-    /// up to 5 minutes; a refused password stops it, so a wrong one isn't
-    /// tried over and over until the provider locks the account.
+    /// minutes instead. Dropped connections, refused commands and a server's
+    /// bad moment come back after 5 s, doubling up to 5 minutes; only a sign-in
+    /// refused for good stops it, so a wrong password isn't tried over and over
+    /// until the provider locks the account.
     private func watch(_ account: Account) async {
         var backoff: Double = 5
         log.info("watch \(account.providerID, privacy: .public): start")
         while !Task.isCancelled {
-            guard let password = await password(account.id) else {
-                log.error("watch \(account.providerID, privacy: .public): no password")
-                return
-            }
             let client = account.client()
+            var used: String?
             do {
+                guard let password = try await secret(account.id) else {
+                    log.error("watch \(account.providerID, privacy: .public): no password")
+                    if !Task.isCancelled { watchers[account.id] = nil }
+                    return
+                }
+                used = password
                 try await client.connect()
                 try await client.login(user: account.username, password: password)
+                refusals.signedIn(account.id)
                 if try await client.capabilities().contains("IDLE") {
                     _ = try await client.select()
                     live.insert(account.id)
                     log.info("watch \(account.providerID, privacy: .public): idling")
+                    // Back after a failure: what came meanwhile, and a stale warning goes.
+                    if backoff > 5 { Task { await self.refresh(account) } }
                     backoff = 5
-                    while !Task.isCancelled {
-                        if try await client.idle() {
-                            log.info("watch \(account.providerID, privacy: .public): change")
-                            await refresh(account)
-                            await prefetchCodes()
+                    // Stopped (account removed, sleep): drop the connection now, not when IDLE next answers.
+                    try await withTaskCancellationHandler {
+                        while !Task.isCancelled {
+                            if try await client.idle() {
+                                log.info("watch \(account.providerID, privacy: .public): change")
+                                await refresh(account)
+                                await prefetchCodes()
+                            }
                         }
-                    }
+                    } onCancel: { Task { await client.close() } }
                 } else {
                     await client.logout()
                     while !Task.isCancelled {
@@ -1075,14 +1162,18 @@ final class MailStore {
                 }
             } catch is CancellationError {
                 log.info("watch \(account.providerID, privacy: .public): stopped")
-            } catch IMAPError.rejected(let said) {
-                errors[account.id] = IMAPError.rejected(said).localizedDescription
-                live.remove(account.id)
-                await client.close()
-                return
             } catch {
+                if await refusedForGood(account, error, token: used) {
+                    log.error("watch \(account.providerID, privacy: .public): sign-in refused, stopped: \(OAuth.loggable(error), privacy: .public) \(String(describing: error), privacy: .private)")
+                    errors[account.id] = refusal(account, error)
+                    live.remove(account.id)
+                    await client.close()
+                    // Adding the account again starts a new watcher.
+                    if !Task.isCancelled { watchers[account.id] = nil }
+                    return
+                }
                 // Dropped or timed out: try again shortly.
-                log.error("watch \(account.providerID, privacy: .public): \(String(describing: error), privacy: .public); retry in \(backoff)s")
+                log.error("watch \(account.providerID, privacy: .public): \(OAuth.loggable(error), privacy: .public); retry in \(backoff)s \(String(describing: error), privacy: .private)")
             }
             live.remove(account.id)
             await client.close()
@@ -1526,11 +1617,14 @@ final class MailStore {
     /// doubling up to 30 minutes.
     private func deliver(_ item: OutboxItem) async {
         defer { sending.remove(item.id); outbox = db.outbox() }
-        guard let account = account(item.account), let password = await password(account.id) else {
-            db.recordFailure(item.id, error: "The account or its app password is gone.", retryAt: Date(), permanent: true)
-            return
-        }
+        var used: String?
         do {
+            // An OAuth token refresh that fails (offline, the provider's bad moment) throws: tried again later.
+            guard let account = account(item.account), let password = try await secret(account.id) else {
+                db.recordFailure(item.id, error: "The account or its app password is gone.", retryAt: Date(), permanent: true)
+                return
+            }
+            used = password
             let raw = try item.message.rfc822()
             let smtp = account.smtpClient()
             try await smtp.connect()
@@ -1542,10 +1636,18 @@ final class MailStore {
             log.info("sent via \(account.providerID, privacy: .public)")
             if !account.serverKeepsSentCopy { await fileInSent(raw, account: account, password: password) }
         } catch {
-            let permanent = (error as? SMTPError)?.isPermanent ?? (error is OutgoingMessage.Problem)
+            var permanent = (error as? SMTPError)?.isPermanent ?? (error is OutgoingMessage.Problem)
+            var text = error.localizedDescription
+            if let account = account(item.account), account.oauth != nil, IMAPError.refusesSignIn(error) {
+                // A stale access token is dropped and the mail goes again at once; only a sign-in refused for good stops it.
+                guard await refusedForGood(account, error, token: used) else { await deliver(item); return }
+                permanent = true
+                text = refusal(account, error)
+                errors[account.id] = text
+            }
             let wait = min(30 * pow(2, Double(item.attempts)), 1800)
-            db.recordFailure(item.id, error: error.localizedDescription, retryAt: Date().addingTimeInterval(wait), permanent: permanent)
-            log.error("send failed: \(String(describing: error), privacy: .public)")
+            db.recordFailure(item.id, error: text, retryAt: Date().addingTimeInterval(wait), permanent: permanent)
+            log.error("send failed: \(OAuth.loggable(error), privacy: .public) \(String(describing: error), privacy: .private)")
         }
     }
 
@@ -1703,9 +1805,18 @@ final class MailStore {
     /// that's missing comes in, mail deleted elsewhere goes, read and
     /// flags follow other devices. Then older than "keep" leaves the Mac.
     func syncEverything() async {
-        guard !syncing else { return }
+        // Asked while one runs (a new account, a changed "keep"): once more after.
+        guard !syncing else { syncAgain = true; return }
         syncing = true
         defer { syncing = false; lastSync = Date() }
+        repeat {
+            syncAgain = false
+            await syncOnce()
+        } while syncAgain
+    }
+    @ObservationIgnored private var syncAgain = false
+
+    private func syncOnce() async {
         let cutoff = Keep.chosen.cutoff
         for account in accounts {
             guard let password = await password(account.id) else { continue }
@@ -1741,6 +1852,8 @@ final class MailStore {
         // Read before asking the server: mail arriving meanwhile isn't taken for deleted.
         var known = db.uids(account: account.id, mailbox: mailbox)
         _ = try await client.select(mailbox)
+        // Removed meanwhile: its mail stays gone.
+        guard self.account(account.id) != nil else { return }
         if let validity = await client.uidValidity, db.resetIfChanged(account: account.id, mailbox: mailbox, uidValidity: validity) {
             known = []
         }
@@ -1749,8 +1862,13 @@ final class MailStore {
         db.remove(account: account.id, mailbox: mailbox, uids: gone)
         let wanted = cutoff == nil ? onServer : Set(try await client.uids(since: cutoff))
         let missing = wanted.subtracting(known).sorted(by: >)
-        if !missing.isEmpty {
-            db.upsert(try await client.summaries(uids: missing, accountID: account.id).filter { !takingOut.contains($0.id) })
+        // Newest first, a page at a time, so the list grows while it runs.
+        for start in stride(from: 0, to: missing.count, by: 500) {
+            let page = Array(missing[start..<min(start + 500, missing.count)])
+            let summaries = try await client.summaries(uids: page, accountID: account.id)
+            guard self.account(account.id) != nil else { return }
+            db.upsert(summaries.filter { !takingOut.contains($0.id) })
+            reloadMessages()
         }
         if let lowest = known.subtracting(gone).min() {
             let flags = try await client.flags(from: lowest).filter { !justTouched("\(account.id)/\(mailbox)/\($0.key)") }

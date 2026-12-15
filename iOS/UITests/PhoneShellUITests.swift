@@ -53,6 +53,20 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings didn't open")
     }
 
+    /// A Microsoft account whose sign-in ran out shows why and Sign in again in Settings, in German too.
+    func testExpiredSignInShowsSignInAgain() {
+        for (language, button) in [("en", "Sign in again"), ("de", "Erneut anmelden")] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-expired", "-AppleLanguages", "(\(language))"]
+            app.launch()
+            app.buttons.matching(NSPredicate(format: "label IN %@", ["Menu", "Menü"])).firstMatch.tap()
+            app.buttons.matching(NSPredicate(format: "label IN %@", ["Settings", "Einstellungen"])).firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["you@outlook.com"].waitForExistence(timeout: 5), "no Outlook account")
+            XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 3), "\(language): no \(button)")
+            XCTAssertEqual(app.buttons.matching(identifier: button).count, 1, "only the expired account asks")
+        }
+    }
+
     /// The search's keyboard goes away with a tap on the list.
     func testTapOutsideSearchHidesTheKeyboard() {
         let search = app.textFields["Search"].firstMatch
@@ -488,5 +502,42 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 3), "no confirmation")
         confirm.tap()
         XCTAssertTrue(app.staticTexts["Nothing here"].firstMatch.waitForExistence(timeout: 3), "the Trash wasn't emptied")
+    }
+}
+
+/// Sign in with Microsoft: an Outlook.com address gets Microsoft's own page instead of a password.
+/// Goes to login.microsoftonline.com, so only with TEST_RUNNER_INBOX_NETWORK_TESTS=1; signs nobody in.
+@MainActor
+final class MicrosoftSignInUITests: XCTestCase {
+    func testOutlookAddressOpensMicrosoftsSignIn() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["INBOX_NETWORK_TESTS"] == "1", "needs the network")
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons["Settings"].firstMatch.tap()
+        let add = app.buttons["Add an account"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let address = app.textFields["you@example.com"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        address.tap()
+        address.typeText("someone@outlook.com")
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists, "the password field is still there")
+        let signIn = app.buttons["Sign in with Microsoft"].firstMatch
+        XCTAssertTrue(signIn.waitForExistence(timeout: 3))
+        signIn.tap()
+        // iOS asks first whether Inbox may use the site to sign in.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Continue"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "no sign-in prompt")
+        allow.tap()
+        // Microsoft's page, with the address already filled in (login_hint).
+        let bar = app.buttons.matching(identifier: "URL").firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), "no sign-in page")
+        XCTAssertTrue((bar.value as? String ?? "").contains("login."), "not Microsoft's sign-in: \(bar.value ?? "")")
+        let hint = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@",
+                                                                                       "someone@outlook.com", "someone@outlook.com")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 90), "the page doesn't show the address")
     }
 }

@@ -1171,3 +1171,12 @@
 "Attachment: %@" = "附件：%@";
 "The same four as on the iPhone, each with a light and a dark look" = "与 iPhone 相同的四个主题，各有浅色和深色";
 "Edit…" = "编辑…";
+"Signed in with %@" = "已通过 %@ 登录";
+"Sign in with %@" = "使用 %@ 登录";
+"The app password wasn't accepted. Make a new one and paste it here." = "App 专用密码未被接受。请新建一个并粘贴到这里。";
+"Microsoft signed you in, but this account has no mailbox Inbox can reach. Sign in with the account that has the mailbox, or try again in a minute." = "Microsoft 已让你登录，但此账户没有 Inbox 可访问的邮箱。请使用拥有该邮箱的账户登录，或一分钟后再试。";
+"This sign-in has run out or was withdrawn. Sign in again to go on." = "此登录已过期或已被撤销。请重新登录以继续。";
+"Sign in again" = "重新登录";
+"That was a different address. Sign in again with this account's address." = "这是另一个地址。请使用此账户的地址重新登录。";
+"The server didn't answer in time." = "服务器未及时响应。";
+"The server closed the connection." = "服务器关闭了连接。";

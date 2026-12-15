@@ -38,7 +38,8 @@ public struct Folder: Codable, Hashable, Sendable, Identifiable {
 
     public init(account: String, name: String, delimiter: String?, attributes: [String]) {
         self.account = account
-        self.name = name
+        // INBOX is case-blind (RFC 3501); Exchange lists it as "Inbox", but its mail is kept as "INBOX".
+        self.name = name.uppercased() == "INBOX" ? "INBOX" : name
         let last = delimiter.flatMap { name.components(separatedBy: $0).last } ?? name
         display = ModifiedUTF7.decode(last)
         role = Self.role(name: name, attributes: attributes.map { $0.lowercased() })

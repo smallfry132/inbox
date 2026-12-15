@@ -192,7 +192,7 @@ final class PhoneStore {
     /// Into the account's Drafts folder on the server, replacing an earlier copy of the same draft.
     func saveDraft(_ message: OutgoingMessage, account id: String) async throws {
         if demo { return }
-        guard let account = account(id), let password = Keychain.password(for: id), let drafts = folder(.drafts, of: id)?.name else {
+        guard let account = account(id), let password = await password(account), let drafts = folder(.drafts, of: id)?.name else {
             throw IMAPError.badInput("This account has no Drafts folder.".ui)
         }
         let raw = try message.rfc822(draft: true)
@@ -515,21 +515,56 @@ final class PhoneStore {
     // MARK: Accounts
 
     /// Signs in once to check the password, then keeps the account and its password (keychain).
+    /// For an OAuth account the password is its refresh token.
     func add(_ account: Account, password: String) async throws {
-        let client = account.client()
-        try await client.connect()
-        try await client.login(user: account.username, password: password)
-        await client.logout()
-        try Keychain.save(password, for: account.id)
+        try await checkAndKeep(account, password: password)
         accounts.removeAll { $0.id == account.id }
         accounts.append(account)
         save()
-        await refresh(account)
-        await PhoneNotifier.ask()
+        // The sign-in works; the first sync goes on without the sheet, as on the Mac.
+        Task {
+            await refresh(account)
+            await PhoneNotifier.ask()
+        }
     }
+
+    /// An OAuth account whose sign-in ran out, signed in again as the same address: the new refresh
+    /// token takes the old one's place and sync starts again. Its mail stays.
+    func signInAgain(_ account: Account, refreshToken: String) async throws {
+        await OAuth.forget(account.id)
+        try await checkAndKeep(account, password: refreshToken)
+        errors[account.id] = nil
+        Task { await refresh(account) }
+    }
+
+    /// Signs in once to check the password (for OAuth the refresh token), then keeps it.
+    private func checkAndKeep(_ account: Account, password: String) async throws {
+        let client = account.client()
+        try await client.connect()
+        let secret = account.oauth == nil ? password : try await OAuth.accessToken(for: account, refreshToken: password)
+        try await client.login(user: account.username, password: secret)
+        await client.logout()
+        try Keychain.save(password, for: account.id)
+        refusals.signedIn(account.id)
+    }
+
+    /// Which sign-ins failed, and whether for good, as on the Mac: `refused` OAuth accounts show Sign in again.
+    private(set) var refusals = SignInRefusals()
+
+    /// What IMAP and SMTP sign in with: the keychain's password, or for an OAuth account a fresh
+    /// access token from the refresh token there. Throws when that refresh fails.
+    private func secret(_ account: Account) async throws -> String? {
+        let secret = Keychain.password(for: account.id)
+        guard let secret, account.oauth != nil else { return secret }
+        return try await OAuth.accessToken(for: account, refreshToken: secret)
+    }
+
+    private func password(_ account: Account) async -> String? { try? await secret(account) }
 
     func remove(_ account: Account) {
         Keychain.delete(for: account.id)
+        // Again once forgotten: a token refresh finishing before then may have saved a rotated one.
+        Task { await OAuth.forget(account.id); Keychain.delete(for: account.id) }
         db.removeAccount(account.id)
         accounts.removeAll { $0.id == account.id }
         if selectedAccount == account.id { selectedAccount = nil }
@@ -551,14 +586,18 @@ final class PhoneStore {
 
     /// The newest mail of an account's inbox: 200 the first time, then the latest 50, as on the Mac.
     func refresh(_ account: Account) async {
-        guard let password = Keychain.password(for: account.id) else {
-            errors[account.id] = "No password in the keychain."
-            return
-        }
+        var used: String?
         do {
+            guard let password = try await secret(account) else {
+                errors[account.id] = "No password in the keychain."
+                return
+            }
+            used = password
             let first = db.count(account: account.id) == 0
             let known = Set(messages.filter { $0.accountID == account.id }.map(\.id))
             let fetched = try await Self.fetch(account, password: password, count: first ? 200 : 50)
+            // Removed meanwhile: its mail stays gone.
+            guard self.account(account.id) != nil else { return }
             // Settings › Your data: older mail leaves this iPhone (starred and snoozed stay).
             if let cutoff = Keep.chosen.cutoff { db.prune(before: cutoff, keeping: Set(snoozed.keys)) }
             if let listed = fetched.folders {
@@ -571,6 +610,7 @@ final class PhoneStore {
             db.upsert(fetched.list)
             _ = db.deleteMissing(account: account.id, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
             errors[account.id] = nil
+            refusals.signedIn(account.id)
             reload()
             // New since the last look, unread, recent: a notification each (none on a first sync).
             let news = Announce.news(known: known, now: messages.filter { $0.accountID == account.id })
@@ -579,7 +619,12 @@ final class PhoneStore {
             if !unsorted.isEmpty { await announce(unsorted, account: account, password: password) }
             await prefetchBodies(account, password: password)
         } catch {
-            errors[account.id] = error.localizedDescription
+            switch refusals.judge(account, error, token: used ?? "") {
+            // A dropped OAuth token: again at once, with a fresh one; a fresh one refused is for good.
+            case .retry: await OAuth.dropAccessToken(account.id, token: used ?? ""); await refresh(account)
+            case .forGood: errors[account.id] = SignInRefusals.text(account, error)
+            case .passing: errors[account.id] = error.localizedDescription
+            }
         }
     }
 
@@ -661,7 +706,7 @@ final class PhoneStore {
     /// A folder emptied for good (the Trash): what's in it can't come back.
     func empty(_ folder: Folder) async throws {
         if demo { demoTrash.removeAll { $0.accountID == folder.account }; return }
-        guard let account = account(folder.account), let password = Keychain.password(for: account.id) else {
+        guard let account = account(folder.account), let password = await password(account) else {
             throw IMAPError.badInput("The account or its password is gone.")
         }
         let client = account.client()
@@ -684,7 +729,7 @@ final class PhoneStore {
             default: return []
             }
         }
-        guard let account = account(folder.account), let password = Keychain.password(for: account.id) else {
+        guard let account = account(folder.account), let password = await password(account) else {
             throw IMAPError.badInput("The account or its password is gone.")
         }
         let client = account.client()
@@ -982,11 +1027,14 @@ final class PhoneStore {
         defer { sending.remove(item.id) }
         if demo { outbox.removeAll { $0.id == item.id }; return }
         defer { outbox = db.outbox() }
-        guard let account = account(item.account), let password = Keychain.password(for: account.id) else {
-            db.recordFailure(item.id, error: "The account or its password is gone.", retryAt: Date(), permanent: true)
-            return
-        }
+        var used: String?
         do {
+            // An OAuth token refresh that fails (offline, the provider's bad moment) throws: tried again later.
+            guard let account = account(item.account), let password = try await secret(account) else {
+                db.recordFailure(item.id, error: "The account or its password is gone.", retryAt: Date(), permanent: true)
+                return
+            }
+            used = password
             let raw = try item.message.rfc822()
             let smtp = account.smtpClient()
             try await smtp.connect()
@@ -1004,9 +1052,21 @@ final class PhoneStore {
                 await client.logout()
             }
         } catch {
-            let permanent = (error as? SMTPError)?.isPermanent ?? (error is OutgoingMessage.Problem)
+            var permanent = (error as? SMTPError)?.isPermanent ?? (error is OutgoingMessage.Problem)
+            var text = error.localizedDescription
+            if let account = account(item.account), account.oauth != nil, IMAPError.refusesSignIn(error) {
+                // A stale access token is dropped and the mail goes again at once; only a sign-in refused for good stops it.
+                if refusals.judge(account, error, token: used ?? "") == .retry {
+                    await OAuth.dropAccessToken(account.id, token: used ?? "")
+                    await deliver(item)
+                    return
+                }
+                permanent = true
+                text = SignInRefusals.text(account, error)
+                errors[account.id] = text
+            }
             let wait = min(30 * pow(2, Double(item.attempts)), 1800)
-            db.recordFailure(item.id, error: error.localizedDescription, retryAt: Date().addingTimeInterval(wait), permanent: permanent)
+            db.recordFailure(item.id, error: text, retryAt: Date().addingTimeInterval(wait), permanent: permanent)
         }
     }
 
@@ -1026,6 +1086,13 @@ final class PhoneStore {
             [Folder(account: a.id, name: "INBOX", delimiter: "/", attributes: []),
              Folder(account: a.id, name: "Archive", delimiter: "/", attributes: ["\\Archive"]),
              Folder(account: a.id, name: "Trash", delimiter: "/", attributes: ["\\Trash"])]
+        }
+        // `-expired`: a Microsoft account whose sign-in ran out, to show Sign in again.
+        if ProcessInfo.processInfo.arguments.contains("-expired") {
+            let outlook = Account(email: "you@outlook.com", provider: .outlook, smtpHost: "smtp.office365.com", smtpPort: 587, oauth: OAuth.microsoft.id)
+            accounts.append(outlook)
+            refusals.refused.insert(outlook.id)
+            errors[outlook.id] = SignInRefusals.text(outlook, IMAPError.refused("NO AUTHENTICATE failed."))
         }
         let now = Date()
         func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
@@ -1109,7 +1176,7 @@ final class PhoneStore {
     }
 
     private func onServer<T: Sendable>(_ m: MessageSummary, _ work: @escaping @Sendable (IMAPClient) async throws -> T) async throws -> T {
-        guard let account = account(m.accountID), let password = Keychain.password(for: account.id) else {
+        guard let account = account(m.accountID), let password = await password(account) else {
             throw IMAPError.badInput("The account or its password is gone.")
         }
         let client = account.client()

@@ -1171,3 +1171,12 @@
 "Attachment: %@" = "Вложение: %@";
 "The same four as on the iPhone, each with a light and a dark look" = "Те же четыре, что на iPhone, светлые и тёмные";
 "Edit…" = "Изменить…";
+"Signed in with %@" = "Вход через %@";
+"Sign in with %@" = "Войти через %@";
+"The app password wasn't accepted. Make a new one and paste it here." = "Пароль приложения не принят. Создайте новый и вставьте его сюда.";
+"Microsoft signed you in, but this account has no mailbox Inbox can reach. Sign in with the account that has the mailbox, or try again in a minute." = "Microsoft выполнил вход, но у этой учётной записи нет почтового ящика, доступного Inbox. Войдите с учётной записью, которой принадлежит ящик, или повторите попытку через минуту.";
+"This sign-in has run out or was withdrawn. Sign in again to go on." = "Срок действия входа истёк, или он был отозван. Войдите снова, чтобы продолжить.";
+"Sign in again" = "Войти снова";
+"That was a different address. Sign in again with this account's address." = "Это был другой адрес. Войдите снова с адресом этой учётной записи.";
+"The server didn't answer in time." = "Сервер не ответил вовремя.";
+"The server closed the connection." = "Сервер закрыл соединение.";

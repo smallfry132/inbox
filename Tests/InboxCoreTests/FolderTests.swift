@@ -81,3 +81,12 @@ import Testing
         #expect(server.written == [#"A1 UID STORE 5 +FLAGS.SILENT (\Flagged)"#, #"A2 UID STORE 5 -FLAGS.SILENT (\Flagged)"#])
     }
 }
+
+@Suite struct ExchangeInboxTests {
+    /// Exchange lists "Inbox"; mail is fetched and kept as "INBOX". Told apart, the inbox showed nothing.
+    @Test func inboxIsOneNameWhateverTheCase() {
+        let f = Folder(account: "me@outlook.com", name: "Inbox", delimiter: "/", attributes: ["\\HasNoChildren"])
+        #expect(f.role == .inbox && f.name == "INBOX")
+        #expect(Folder(account: "a", name: "Inbox/Receipts", delimiter: "/", attributes: []).name == "Inbox/Receipts")
+    }
+}

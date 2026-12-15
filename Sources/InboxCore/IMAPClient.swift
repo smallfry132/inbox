@@ -4,20 +4,34 @@ public enum IMAPError: LocalizedError, Equatable {
     case closed
     case timedOut
     case rejected(String)
+    /// A NO to the sign-in itself (wrong password, dead token), not a server's bad moment.
+    case refused(String)
     case badInput(String)
 
     public var errorDescription: String? {
         switch self {
         case .closed: return "The server closed the connection."
         case .timedOut: return "The server didn't answer in time."
-        case .rejected(let said):
+        case .rejected(let said), .refused(let said):
             let lower = said.lowercased()
             if lower.contains("authenticationfailed") || lower.contains("invalid credentials") || lower.contains("login failed") {
                 return "The app password wasn't accepted. Make a new one and paste it here."
             }
+            if lower.contains("authenticated but not connected") {
+                return "Microsoft signed you in, but this account has no mailbox Inbox can reach. Sign in with the account that has the mailbox, or try again in a minute."
+            }
             return "The server said: \(said)"
         case .badInput(let what): return what
         }
+    }
+
+    /// Whether an error refuses the account's sign-in for good (a wrong app password, an OAuth
+    /// sign-in that ran out), so trying again would only get it locked; anything else may pass.
+    public static func refusesSignIn(_ error: Error) -> Bool {
+        if case IMAPError.refused = error { return true }
+        // SMTP's 535 too, unless the mailbox has sending turned off: signing in again won't change that.
+        if case SMTPError.rejected(535, let text) = error { return !text.contains("SmtpClientAuthentication is disabled") }
+        return (error as? OAuth.Failure)?.signInAgain == true
     }
 }
 
@@ -48,15 +62,18 @@ public actor IMAPClient {
     private let host: String
     private let port: Int
     private let security: ConnectionSecurity
+    /// Signs in with an access token (XOAUTH2) instead of a password.
+    private let oauth: Bool
     private var transport: IMAPTransport?
     private var buffer = Data()
     private var tagCounter = 0
     private let timeout: TimeInterval = 30
 
-    public init(host: String, port: Int, security: ConnectionSecurity = .tls) {
+    public init(host: String, port: Int, security: ConnectionSecurity = .tls, oauth: Bool = false) {
         self.host = host
         self.port = port
         self.security = security
+        self.oauth = oauth
     }
 
     // MARK: Session
@@ -90,8 +107,21 @@ public actor IMAPClient {
         }
     }
 
+    /// The password, or for an OAuth account its access token.
+    /// A refusal throws `refused`, unless the server says it's passing (RFC 5530 UNAVAILABLE, or
+    /// Exchange's "authenticated but not connected", which it says now and then and not again).
     public func login(user: String, password: String) async throws {
-        _ = try await command("LOGIN \(try Self.quote(user)) \(try Self.quote(password))")
+        do {
+            if oauth {
+                _ = try await command("AUTHENTICATE XOAUTH2 \(Self.xoauth2(user: user, token: password))")
+            } else {
+                _ = try await command("LOGIN \(try Self.quote(user)) \(try Self.quote(password))")
+            }
+        } catch IMAPError.rejected(let said) {
+            let lower = said.lowercased()
+            if lower.contains("[unavailable]") || lower.contains("authenticated but not connected") { throw IMAPError.rejected(said) }
+            throw IMAPError.refused(said)
+        }
     }
 
     public func capabilities() async throws -> Set<String> {
@@ -141,6 +171,17 @@ public actor IMAPClient {
             guard nodes.count >= 4, nodes[2].text?.uppercased() == "FETCH" else { return nil }
             return MessageSummary(accountID: accountID, mailbox: selected, fetch: nodes[3].items)
         }.sorted { $0.date > $1.date }
+    }
+
+    /// The newest `pages.last` mails in growing pages, newest first: `each`
+    /// gets everything so far after every page, so a list can fill at once.
+    public func fetchRecent(pages: [Int], total: Int, accountID: String, each: ([MessageSummary]) async -> Void) async throws {
+        var list: [MessageSummary] = []
+        for (i, size) in pages.enumerated() where i == 0 || min(size, total) > list.count {
+            // The next page is the older mail just below what's already fetched.
+            list += try await fetchRecent(count: size - list.count, total: total - list.count, accountID: accountID)
+            await each(list)
+        }
     }
 
     // MARK: Full sync
@@ -361,10 +402,12 @@ public actor IMAPClient {
 
     /// Waits in IDLE (RFC 2177) until the selected mailbox changes (new mail,
     /// a deletion, a flag) or `duration` passes, then ends IDLE. Returns
-    /// whether anything changed. Servers drop an IDLE after 30 minutes, so
-    /// callers re-enter it every 25. Checks for cancellation once a minute
-    /// at most, so a watcher stopped on sleep ends promptly.
-    public func idle(for duration: TimeInterval = 25 * 60, poll: TimeInterval = 60) async throws -> Bool {
+    /// whether anything changed. Callers re-enter it on the same connection:
+    /// every 9 minutes (RFC 2177 asks for under 29), so a connection dropped
+    /// without a word is found out then. It waits in one read and DONE goes out
+    /// while that read waits: a URLSession stream is dead after a read times
+    /// out. `poll` only for tests. A watcher that stops closes the connection to end it.
+    public func idle(for duration: TimeInterval = 9 * 60, poll: TimeInterval? = nil) async throws -> Bool {
         guard let transport else { throw IMAPError.closed }
         tagCounter += 1
         let tag = "A\(tagCounter)"
@@ -380,25 +423,38 @@ public actor IMAPClient {
         }
 
         let deadline = Date().addingTimeInterval(duration)
-        while !changed, deadline.timeIntervalSinceNow > 0 {
+        idling = tag
+        let timer = Task { try await Task.sleep(for: .seconds(duration)); try await done(tag) }
+        defer { timer.cancel(); idling = nil }
+        if changed { try await done(tag) }
+        while true {
             try Task.checkCancellation()
+            let response: Data
             do {
-                let response = try await readResponse(timeout: min(poll, max(deadline.timeIntervalSinceNow, 0.05)))
-                if Self.isChange(String(decoding: response.prefix(200), as: UTF8.self)) { changed = true }
-            } catch IMAPError.timedOut {
+                // Long enough for DONE's answer: the read itself mustn't time out.
+                response = try await readResponse(timeout: min(poll ?? .infinity, max(deadline.timeIntervalSinceNow, 0) + timeout))
+            } catch IMAPError.timedOut where deadline.timeIntervalSinceNow > -timeout {
                 continue
             }
-        }
-
-        try await transport.write(Data("DONE\r\n".utf8))
-        while true {
-            let line = String(decoding: try await readResponse().prefix(200), as: UTF8.self)
+            let line = String(decoding: response.prefix(200), as: UTF8.self)
             if line.hasPrefix(tag + " ") {
                 if line.dropFirst(tag.count + 1).uppercased().hasPrefix("OK") { return changed }
                 throw IMAPError.rejected(String(line.dropFirst(tag.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines))
             }
-            if Self.isChange(line) { changed = true }
+            if Self.isChange(line) {
+                changed = true
+                try await done(tag)
+            }
         }
+    }
+
+    /// The IDLE waiting for its DONE, if any: DONE goes out once, at its time or on a change.
+    private var idling: String?
+
+    private func done(_ tag: String) async throws {
+        guard idling == tag, let transport else { return }
+        idling = nil
+        try await transport.write(Data("DONE\r\n".utf8))
     }
 
     /// `* 12 EXISTS`, `* 3 EXPUNGE`, `* 4 FETCH (FLAGS …)`: the mailbox moved.
@@ -438,7 +494,9 @@ public actor IMAPClient {
                 throw IMAPError.rejected(String(status).trimmingCharacters(in: .whitespacesAndNewlines))
             }
             if line.hasPrefix("*") { untagged.append(response) }
-            // "+ " continuation requests never come: Inbox sends no literals.
+            // Inbox sends no literals; a "+" is a refused XOAUTH2 explaining itself, and an
+            // empty answer lets the server end it with NO.
+            if line.hasPrefix("+") { try await transport.write(Data("\r\n".utf8)) }
         }
     }
 
