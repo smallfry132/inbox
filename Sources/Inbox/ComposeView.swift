@@ -311,9 +311,9 @@ struct ComposeView: View {
         .onAppear {
             fill()
             start = current()
-            store.flushDraft = { saveDraft() }
+            store.flushDrafts[request.id] = { saveDraft() }
         }
-        .onDisappear { store.flushDraft = nil }
+        .onDisappear { store.flushDrafts[request.id] = nil }
         .task(id: typed) {
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { saveDraft() }
@@ -511,6 +511,24 @@ struct ComposeView: View {
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// The window a mail is written in. One restored after a relaunch has nothing to show (its draft is in
+/// Drafts, saved as it was written), so it closes.
+struct ComposeWindow: View {
+    @Environment(MailStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let id: UUID?
+
+    var body: some View {
+        if let id, let request = store.composeWindows[id] {
+            ComposeView(request: request)
+                .navigationTitle(request.message.subject.isEmpty ? "New Message".ui : request.message.subject)
+                .onDisappear { store.composeWindows[id] = nil }
+        } else {
+            Color.clear.frame(width: 1, height: 1).onAppear { dismiss() }
         }
     }
 }

@@ -34,7 +34,7 @@ enum QuitGuard {
     /// only a PDF being signed would be lost. Any other sheet (Attachments, Outbox…) just closes.
     private static func confirm() -> Bool {
         let store = Live.store
-        store?.flushDraft?()
+        store?.flushDrafts.values.forEach { $0() }
         guard !sheets.isEmpty else { return true }
         let signing = store?.signing != nil || NSApp.windows.contains { $0.attachedSheet != nil && $0.title.lowercased().hasSuffix(".pdf") }
         guard signing else { return true }

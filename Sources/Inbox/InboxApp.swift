@@ -35,6 +35,13 @@ struct InboxApp: App {
             SettingsView().environment(store)
         }
 
+        // A mail being written, in its own window beside the inbox.
+        WindowGroup("New Message", id: "compose", for: UUID.self) { $id in
+            ComposeWindow(id: id).environment(store)
+        }
+        .windowToolbarStyle(.unifiedCompact)
+        .defaultSize(width: 720, height: 620)
+
         // PDF attachments, in Inbox's own viewer.
         WindowGroup("PDF", id: "pdf", for: PDFFile.self) { $file in
             if let file { PDFViewerView(file: file).environment(store) }

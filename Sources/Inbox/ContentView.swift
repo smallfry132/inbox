@@ -111,7 +111,8 @@ struct WindowExtras: ViewModifier {
                              message: nil, title0: i.title, end: i.end, location: i.location)
             }
             .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
-            .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
+            // A mail to write opens in its own window; this one stays free.
+            .modifier(OpensComposeWindows())
             .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }
             .overlay(alignment: .bottom) { UndoToast() }
             .overlay(alignment: .bottom) { NoticeToast() }
@@ -1755,3 +1756,18 @@ final class TracklessScroller: NSScroller {
     }
 }
 
+
+/// Hands `store.composing` on to a window of its own (as Apple Mail), so the inbox stays usable.
+struct OpensComposeWindows: ViewModifier {
+    @Environment(MailStore.self) private var store
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onChange(of: store.composing?.id) { _, id in
+            guard id != nil, let request = store.composing else { return }
+            store.composeWindows[request.id] = request
+            store.composing = nil
+            openWindow(id: "compose", value: request.id)
+        }
+    }
+}

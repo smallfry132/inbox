@@ -305,7 +305,8 @@ final class MailStore {
     /// Mail being written, newest first: kept on this Mac as typed, copied to each account's Drafts folder.
     private(set) var drafts: [Draft] = MailStore.loadDrafts()
     /// The open compose window's "save now", for quitting between keystrokes and the next save.
-    @ObservationIgnored var flushDraft: (() -> Void)?
+    /// Each open compose window's "save to Drafts now", for quitting.
+    @ObservationIgnored var flushDrafts: [UUID: () -> Void] = [:]
     var showingDrafts = false
     @ObservationIgnored private var draftUploads: [String: Task<Void, Never>] = [:]
 
@@ -1234,6 +1235,9 @@ final class MailStore {
     private(set) var sending: Set<String> = []
     /// The compose window, when one is open.
     var composing: ComposeRequest?
+    /// Mails being written, each in its own window (as Apple Mail), so the inbox stays usable beside them.
+    /// `composing` is how everything asks for one; the main window hands it on to a window here.
+    @ObservationIgnored var composeWindows: [UUID: ComposeRequest] = [:]
     private var sender: Task<Void, Never>?
 
     /// Seconds a sent mail waits in the Outbox, so Undo can take it back.
