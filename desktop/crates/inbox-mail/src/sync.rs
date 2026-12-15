@@ -421,7 +421,7 @@ async fn fetch_body(account: &Account, message: &MessageSummary, shared: &Shared
     let raw = client.fetch_raw(message.uid, false).await?;
     client.logout().await;
     let read = inbox_core::mime::body(&raw);
-    let body = Body { text: read.text, html: read.html, attachments: read.attachments };
+    let body = Body { text: read.text, html: read.html, attachments: read.attachments, calendar: read.calendar };
     db(shared).save_body(&body, message)?;
     Ok(())
 }

@@ -159,7 +159,7 @@ pub fn open_db() -> anyhow::Result<MailDb> {
     let mails = demo::mails();
     db.upsert(&mails.iter().map(|m| m.summary.clone()).collect::<Vec<_>>())?;
     for m in &mails {
-        db.save_body(&Body { text: m.body.clone(), html: m.html.clone(), attachments: vec![] }, &m.summary)?;
+        db.save_body(&Body { text: m.body.clone(), html: m.html.clone(), attachments: vec![], calendar: m.calendar.clone() }, &m.summary)?;
     }
     Ok(db)
 }

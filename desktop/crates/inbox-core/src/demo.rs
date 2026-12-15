@@ -10,6 +10,8 @@ pub struct DemoMail {
     pub body: String,
     /// The HTML version, for the newsletter.
     pub html: Option<String>,
+    /// An invitation's iCalendar, for the design review.
+    pub calendar: Option<String>,
 }
 
 pub struct DemoAccount {
@@ -48,6 +50,7 @@ pub fn mails() -> Vec<DemoMail> {
         },
         body: body.into(),
         html: None,
+        calendar: None,
     };
     let mut all = vec![
         mail(GMAIL, 1, "GitHub", "noreply@github.example", "[GitHub] Your sign-in code", 2, false, false,
@@ -70,6 +73,16 @@ pub fn mails() -> Vec<DemoMail> {
     // The newsletter comes as HTML too, with a picture from the web (blocked until asked) and a tracking pixel.
     if let Some(news) = all.iter_mut().find(|m| m.summary.uid == 6) {
         news.html = Some(NEWSLETTER.into());
+    }
+    // The design review comes as an invitation for tomorrow at 15:00 UTC, to answer.
+    if let Some(review) = all.iter_mut().find(|m| m.summary.uid == 8) {
+        let start = (now + Duration::days(1)).format("%Y%m%dT150000Z");
+        let end = (now + Duration::days(1)).format("%Y%m%dT160000Z");
+        review.calendar = Some(format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:design-review@design.example\r\n\
+             DTSTART:{start}\r\nDTEND:{end}\r\nSUMMARY:Design review\r\nORGANIZER;CN=Kenji Watanabe:mailto:kenji@design.example\r\n\
+             ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:alexrivera.mail@gmail.example\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        ));
     }
     all
 }
