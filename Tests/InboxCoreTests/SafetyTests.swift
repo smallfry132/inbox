@@ -67,3 +67,33 @@ import Foundation
         #expect(!signs.contains { $0.contains("Read more") })
     }
 }
+
+/// A brand's name counts only from the brand's own domains (Christoph's trusted-domains list), not from
+/// any domain that has the name in it.
+@Suite struct TrustedDomainTests {
+    func flagged(_ name: String, _ email: String) -> Bool {
+        !Phishing.check(from: Address(name: name, email: email), html: nil, text: "").isEmpty
+    }
+
+    @Test func theBrandsOwnDomains() {
+        #expect(!flagged("Instagram", "security@mail.instagram.com"))
+        #expect(!flagged("Instagram", "notification@facebookmail.com"))
+        #expect(!flagged("PayPal", "service@paypal.de"))
+        #expect(!flagged("Amazon.co.uk", "order-update@amazon.co.uk"))
+        #expect(!flagged("Microsoft account team", "account-security-noreply@accountprotection.microsoft.com"))
+        #expect(!flagged("Sparkasse Hannover", "info@sparkasse-hannover.de"))
+        #expect(!flagged("Volksbank Mittelhessen", "service@volksbank-mittelhessen.de"))
+        #expect(!flagged("Revolut", "no-reply_at_revolut_com_ab12cd@privaterelay.appleid.com"))
+        // Found on a real inbox: a short name with a subdomain, the same behind Hide My Email, and another Microsoft domain.
+        #expect(!flagged("o2", "service@info.o2.de"))
+        #expect(!flagged("DPD", "noreply_at_info_dpd_de_x1y2@privaterelay.appleid.com"))
+        #expect(!flagged("Microsoft Rewards", "microsoftrewards@email.microsoftrewards.com"))
+    }
+
+    @Test func aDomainThatOnlyHasTheNameInIt() {
+        #expect(flagged("Instagram", "no-reply@instagram-help.com"))
+        #expect(flagged("PayPal Security", "service@paypal-secure.net"))
+        #expect(flagged("Apple Support", "support@apple-id-verify.com"))
+        #expect(flagged("Netflix", "billing@netflix.account-update.com"))
+    }
+}

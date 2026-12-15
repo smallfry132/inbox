@@ -22,30 +22,59 @@ const BRANDS: &[&str] = &[
     "tchibo", "adac", "rossmann", "otto", "zalando", "temu", "shein",
 ];
 
-/// Where a brand really sends from, besides a domain with its own name in it.
-fn home(brand: &str) -> Option<&'static [&'static str]> {
-    Some(match brand {
-        "dhl" => &["deutschepost", "dhl"],
-        "volksbank" => &["vr.de", "vrbank", "volksbank", "vr-"],
+/// Where a brand really sends from: its own name as the domain (instagram.com, paypal.de, amazon.co.uk),
+/// or these other domains of its own, written as the domain's name ("facebookmail") or whole ("live.com").
+/// A domain that only has the name in it (instagram-help.com, paypal-secure.net) is not the brand's.
+/// As the Mac's Phishing.home.
+fn home(brand: &str) -> &'static [&'static str] {
+    match brand {
+        "dhl" => &["dhl", "deutschepost"],
+        "o2" => &["o2online", "o2", "telefonica"],
         "telekom" => &["telekom", "t-online"],
-        "microsoft" => &["microsoft", "office", "live.com", "outlook", "xbox"],
+        "microsoft" => &["microsoft", "office", "office365", "live.com", "outlook", "xbox", "microsoftonline", "microsoftrewards",
+                         "microsoftstore", "msn", "bing", "skype"],
         "outlook" => &["microsoft", "outlook", "live.com"],
-        "apple" | "icloud" => &["apple", "icloud"],
-        "google" => &["google", "gmail", "youtube"],
-        "gmail" => &["google"],
-        "instagram" => &["instagram", "facebookmail", "meta"],
-        "facebook" => &["facebook", "facebookmail", "meta"],
+        "apple" => &["apple", "icloud", "itunes"],
+        "icloud" => &["apple", "icloud"],
+        "google" => &["google", "gmail", "googlemail", "youtube"],
+        "gmail" => &["google", "gmail", "googlemail"],
+        "instagram" | "facebook" => &["instagram", "facebook", "facebookmail", "meta", "fb"],
         "whatsapp" => &["whatsapp", "facebookmail", "meta"],
+        "deutsche bank" => &["deutsche-bank", "db"],
+        "ing" => &["ing", "ing-diba"],
+        "volksbank" => &["vr", "volksbank", "vrbank"],
         "finanzamt" => &["elster", "finanzamt"],
-        "elster" => &["elster"],
-        "o2" => &["o2online", "o2.", "telefonica"],
-        "aldi" => &["aldi"],
+        "dropbox" => &["dropbox", "dropboxmail"],
         "media markt" => &["mediamarkt"],
-        "saturn" => &["saturn.de", "mediamarkt"],
-        "ing" => &["ing.de", "ing.com", "ing-diba", "ing."],
-        "ups" => &["ups.com", "ups."],
-        _ => return None,
-    })
+        "saturn" => &["saturn", "mediamarkt"],
+        "temu" => &["temu", "temuemail"],
+        "shein" => &["shein", "sheinemail"],
+        _ => &[],
+    }
+}
+
+/// Brands with a domain per region or branch: sparkasse-hannover.de, volksbank-mittelhessen.de, aldi-sued.de.
+fn branches(brand: &str) -> &'static [&'static str] {
+    match brand {
+        "sparkasse" => &["sparkasse-", "ksk-", "spk-"],
+        "volksbank" => &["volksbank-", "vrbank-", "vr-"],
+        "aldi" => &["aldi-"],
+        _ => &[],
+    }
+}
+
+/// `site` (a registrable domain, as `site()` gives it) is one of the brand's own.
+fn sends_from(brand: &str, site: &str) -> bool {
+    let labels: Vec<&str> = site.split('.').collect();
+    // The domain's name: its first label (paypal.de, amazon.co.uk), or the one before the ending when
+    // site() kept a subdomain because the name is short (info.o2.de).
+    let mut names = vec![labels[0]];
+    if labels.len() >= 3 {
+        names.push(labels[labels.len() - 2]);
+    }
+    let joined = brand.replace(' ', "");
+    let own = |n: &str| n == joined || home(brand).contains(&n);
+    names.iter().any(|n| own(n)) || home(brand).contains(&site) || branches(brand).iter().any(|b| names.iter().any(|n| n.starts_with(b)))
 }
 
 /// Two or three letters ("ups", "o2", "ing"): a sign only as the name's first word, not inside a sentence-like name.
@@ -82,20 +111,11 @@ pub fn check(from: &Address, html: Option<&str>) -> Vec<String> {
     }
     // "PayPal Security" <x@elsewhere.example>
     let email = from.email.to_lowercase();
-    // Hide My Email relays write the real sender before "_at_": no-reply_at_revolut_com_…@icloud.com.
-    let relayed = email.split("_at_").nth(1).map(|r| r.replace('_', ".")).unwrap_or_default();
+    // Hide My Email: no-reply_at_revolut_com_abc@privaterelay.appleid.com came from revolut.com.
+    let relay: Vec<&str> = email.split("_at_").nth(1).and_then(|r| r.split('@').next()).map(|r| r.split('_').collect()).unwrap_or_default();
     for brand in BRANDS.iter().filter(|b| wears(b, &name)) {
-        let joined = brand.replace(' ', "");
-        let own = [joined.as_str()];
-        let homes = home(brand).unwrap_or(&own);
-        let at_home = homes.iter().any(|h| {
-            sender_site.contains(h)
-                || email.contains(&format!("@{h}"))
-                || email.contains(&format!(".{h}"))
-                || relayed.starts_with(h)
-                || relayed.contains(&format!(".{h}"))
-        });
-        if !at_home && !sender_site.contains(&joined) && !relayed.starts_with(&joined) {
+        let relayed = (2..=4).any(|n| relay.len() >= n && sends_from(brand, &site(&format!("x@{}", relay[..n].join(".")))));
+        if !sends_from(brand, &sender_site) && !relayed {
             signs.push(format!(
                 "It's signed \u{201C}{}\u{201D}, but comes from {sender_site}, not from {}.",
                 from.name,
@@ -217,5 +237,34 @@ mod tests {
         assert!(signs.iter().any(|s| s.contains("192.168.1.4")));
         assert!(!signs.iter().any(|s| s.contains("deals"))); // same site behind a subdomain is fine
         assert!(!signs.iter().any(|s| s.contains("Read more")));
+    }
+
+    /// A brand's name counts only from the brand's own domains, not from any domain with the name in it.
+    #[test]
+    fn trusted_domains_only() {
+        let flagged = |name: &str, email: &str| {
+            !check(&Address { name: name.into(), email: email.into() }, None).is_empty()
+        };
+        for (n, e) in [
+            ("Instagram", "security@mail.instagram.com"),
+            ("Instagram", "notification@facebookmail.com"),
+            ("PayPal", "service@paypal.de"),
+            ("Amazon.co.uk", "order-update@amazon.co.uk"),
+            ("Sparkasse Hannover", "info@sparkasse-hannover.de"),
+            ("o2", "service@info.o2.de"),
+            ("Microsoft Rewards", "microsoftrewards@email.microsoftrewards.com"),
+            ("Revolut", "no-reply_at_revolut_com_ab12cd@privaterelay.appleid.com"),
+            ("DPD", "noreply_at_info_dpd_de_x1y2@privaterelay.appleid.com"),
+        ] {
+            assert!(!flagged(n, e), "{n} <{e}> is the brand's own");
+        }
+        for (n, e) in [
+            ("Instagram", "no-reply@instagram-help.com"),
+            ("PayPal Security", "service@paypal-secure.net"),
+            ("Apple Support", "support@apple-id-verify.com"),
+            ("Netflix", "billing@netflix.account-update.com"),
+        ] {
+            assert!(flagged(n, e), "{n} <{e}> only has the name in it");
+        }
     }
 }

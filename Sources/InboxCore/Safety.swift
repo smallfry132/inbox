@@ -42,15 +42,41 @@ public enum Phishing {
                          "lidl", "aldi", "rewe", "edeka", "kaufland", "ikea", "mediamarkt", "media markt", "saturn",
                          "tchibo", "adac", "rossmann", "otto", "zalando", "temu", "shein"]
 
-    /// Where a brand really sends from, besides a domain with its own name in it.
+    /// Where a brand really sends from: its own name as the domain (instagram.com, paypal.de, amazon.co.uk),
+    /// or these other domains of its own, written as the domain's name ("facebookmail") or whole ("live.com").
+    /// A domain that only has the name in it (instagram-help.com, paypal-secure.net) is not the brand's.
     static let home: [String: [String]] = [
-        "dhl": ["deutschepost", "dhl"], "volksbank": ["vr.de", "vrbank", "volksbank", "vr-"], "telekom": ["telekom", "t-online"],
-        "microsoft": ["microsoft", "office", "live.com", "outlook", "xbox"], "outlook": ["microsoft", "outlook", "live.com"],
-        "apple": ["apple", "icloud"], "icloud": ["apple", "icloud"], "google": ["google", "gmail", "youtube"], "gmail": ["google"],
-        "instagram": ["instagram", "facebookmail", "meta"], "facebook": ["facebook", "facebookmail", "meta"],
-        "whatsapp": ["whatsapp", "facebookmail", "meta"], "finanzamt": ["elster", "finanzamt"], "elster": ["elster"],
-        "o2": ["o2online", "o2.", "telefonica"], "aldi": ["aldi"], "media markt": ["mediamarkt"], "saturn": ["saturn.de", "mediamarkt"], "ing": ["ing.de", "ing.com", "ing-diba", "ing."], "ups": ["ups.com", "ups."],
+        "dhl": ["dhl", "deutschepost"], "dpd": ["dpd"], "ups": ["ups"], "fedex": ["fedex"],
+        "telekom": ["telekom", "t-online"], "vodafone": ["vodafone"], "o2": ["o2online", "o2", "telefonica"],
+        "microsoft": ["microsoft", "office", "office365", "live.com", "outlook", "xbox", "microsoftonline", "microsoftrewards",
+                      "microsoftstore", "msn", "bing", "skype"],
+        "outlook": ["microsoft", "outlook", "live.com"],
+        "apple": ["apple", "icloud", "itunes"], "icloud": ["apple", "icloud"],
+        "google": ["google", "gmail", "googlemail", "youtube"], "gmail": ["google", "gmail", "googlemail"],
+        "instagram": ["instagram", "facebookmail", "meta", "fb"], "facebook": ["facebook", "facebookmail", "meta", "fb"],
+        "whatsapp": ["whatsapp", "facebookmail", "meta"], "linkedin": ["linkedin"],
+        "deutsche bank": ["deutsche-bank", "db"], "ing": ["ing", "ing-diba"], "volksbank": ["vr", "volksbank", "vrbank"],
+        "finanzamt": ["elster", "finanzamt"], "elster": ["elster"],
+        "dropbox": ["dropbox", "dropboxmail"], "docusign": ["docusign"], "netflix": ["netflix"],
+        "aldi": ["aldi"], "media markt": ["mediamarkt"], "saturn": ["saturn", "mediamarkt"],
+        "temu": ["temu", "temuemail"], "shein": ["shein", "sheinemail"],
     ]
+
+    /// Brands with a domain per region or branch: sparkasse-hannover.de, volksbank-mittelhessen.de, aldi-sued.de.
+    static let branches: [String: [String]] = [
+        "sparkasse": ["sparkasse-", "ksk-", "spk-"], "volksbank": ["volksbank-", "vrbank-", "vr-"], "aldi": ["aldi-"],
+    ]
+
+    /// `site` (a registrable domain, as Leaks.site gives it) is one of the brand's own.
+    static func sendsFrom(_ brand: String, site: String) -> Bool {
+        let labels = site.split(separator: ".").map(String.init)
+        // The domain's name: its first label (paypal.de, amazon.co.uk), or the one before the ending when
+        // Leaks.site kept a subdomain because the name is short (info.o2.de).
+        let names = Set([labels.first, labels.count >= 3 ? labels[labels.count - 2] : nil].compactMap { $0 })
+        let own = (home[brand] ?? []) + [brand.replacingOccurrences(of: " ", with: "")]
+        return !names.isDisjoint(with: own) || own.contains(site)
+            || (branches[brand] ?? []).contains { b in names.contains { $0.hasPrefix(b) } }
+    }
 
     /// Two or three letters ("ups", "o2", "ing"): a sign only as the name's first word, not inside a sentence-like name.
     static func wears(_ brand: String, _ name: String) -> Bool {
@@ -70,13 +96,12 @@ public enum Phishing {
         }
         // "PayPal Security" <x@elsewhere.example>
         for brand in brands where wears(brand, name) {
-            let joined = brand.replacingOccurrences(of: " ", with: "")
             let email = from.email.lowercased()
-            // Hide My Email relays write the real sender before "_at_": no-reply_at_revolut_com_…@icloud.com.
-            let relayed = email.components(separatedBy: "_at_").dropFirst().first.map { $0.replacingOccurrences(of: "_", with: ".") } ?? ""
-            let homes = home[brand] ?? [joined]
-            if !homes.contains(where: { senderSite.contains($0) || email.contains("@" + $0) || email.contains("." + $0) || relayed.hasPrefix($0) || relayed.contains("." + $0) })
-                && !senderSite.contains(joined) && !relayed.hasPrefix(joined) {
+            // Hide My Email: no-reply_at_revolut_com_abc@privaterelay.appleid.com came from revolut.com.
+            let relay = email.components(separatedBy: "_at_").dropFirst().first?.split(separator: "@").first?
+                .split(separator: "_").map(String.init) ?? []
+            let relayed = [2, 3, 4].contains { n in relay.count >= n && sendsFrom(brand, site: Leaks.site("x@" + relay.prefix(n).joined(separator: "."))) }
+            if !sendsFrom(brand, site: senderSite) && !relayed {
                 signs.append("It's signed \u{201C}\(from.name)\u{201D}, but comes from \(senderSite), not from \(brand.capitalized).")
                 break
             }
