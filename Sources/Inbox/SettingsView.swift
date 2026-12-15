@@ -927,6 +927,9 @@ struct LookPane: View {
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 .onChange(of: appearance) { _, new in Appearance(rawValue: new)?.apply() }
             }
+            SettingRow(icon: "paintpalette", title: "Theme", detail: "The same four as on the iPhone, each with a light and a dark look") {
+                MacThemePicker()
+            }
             SettingRow(icon: "textformat.size", title: "Text size", detail: "Every text in Inbox, mail included") {
                 Picker("Text size", selection: $textScale) {
                     ForEach(TextSize.choices, id: \.scale) { Text($0.name.ui).tag($0.scale) }
@@ -1197,5 +1200,41 @@ struct LicencesSheet: View {
         }
         .padding(20)
         .frame(width: 620, height: 520)
+    }
+}
+
+/// The themes side by side, each drawn in its own colours: its ground, a card, its accent.
+struct MacThemePicker: View {
+    @Bindable private var themes = ThemeStore.shared
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(AppTheme.allCases) { t in
+                let p = t.palette
+                let on = themes.theme == t
+                Button { withAnimation(.smooth(duration: 0.3)) { themes.theme = t } } label: {
+                    VStack(spacing: 4) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            RoundedRectangle(cornerRadius: 4).fill(color(p.card)).frame(height: 12)
+                            Capsule().fill(color(p.accent)).frame(width: 20, height: 5)
+                        }
+                        .padding(6).frame(width: 58, height: 40, alignment: .topLeading)
+                        .background(color(p.ground), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(on ? Palette.ink : Palette.hairline, lineWidth: on ? 2 : 1))
+                        Text(t.name.ui).font(size: 10.5, weight: on ? .semibold : .regular).foregroundStyle(on ? Palette.ink : Palette.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.name.ui)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+
+    private func color(_ p: AppTheme.Pair) -> Color {
+        Color(nsColor: NSColor(name: nil) { a in
+            let v = a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? p.dark : p.light
+            return NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        })
     }
 }

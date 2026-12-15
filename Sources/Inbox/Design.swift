@@ -1,21 +1,64 @@
 import SwiftUI
+import InboxCore
 import AppKit
 
 // Tokens lifted from Search's Design.swift (MIT, © 2026 Office Commun; see
 // THIRD_PARTY_NOTICES.md). Every colour is a light/dark pair resolved against
 // the window's appearance. One change: muted text is 0.42 instead of 0.55,
 // so secondary text passes WCAG AA on white.
+/// The chosen theme (Settings › Appearance); views that read a colour redraw when it changes.
+@Observable @MainActor
+final class ThemeStore {
+    static let shared = ThemeStore()
+    var theme: AppTheme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .graphite {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+    }
+}
+
+@MainActor
 enum Palette {
-    static let ground = pair(1.0, 0.11)
-    static let ink = pair(0.09, 0.93)
-    // With Increase Contrast on: quiet text darker, lines and fills you can see.
-    static let muted = pair(0.42, 0.58, contrast: (0.28, 0.78))
-    static let faint = pair(0.83, 0.32, contrast: (0.60, 0.50))
-    static let hairline = pair(0.91, 0.20, contrast: (0.55, 0.55))
-    static let wash = pair(0.937, 0.175, contrast: (0.86, 0.26))
-    static let hover = pair(0.965, 0.15)
-    static let frame = pair(0.955, 0.075)
-    static let tile = pair(0.965, 0.14)
+    // Graphite: Inbox's own greys, with Increase Contrast's darker quiet text and visible lines and fills.
+    private static let gGround = pair(1.0, 0.11)
+    private static let gInk = pair(0.09, 0.93)
+    private static let gMuted = pair(0.42, 0.58, contrast: (0.28, 0.78))
+    private static let gFaint = pair(0.83, 0.32, contrast: (0.60, 0.50))
+    private static let gHairline = pair(0.91, 0.20, contrast: (0.55, 0.55))
+    private static let gWash = pair(0.937, 0.175, contrast: (0.86, 0.26))
+    private static let gHover = pair(0.965, 0.15)
+    private static let gFrame = pair(0.955, 0.075)
+    private static let gTile = pair(0.965, 0.14)
+
+    // The other themes: the iPhone's tones, as the Mac's surfaces (cards on a frame).
+    static var ground: Color { themed(gGround) { $0.card } }
+    static var ink: Color { themed(gInk) { $0.ink } }
+    static var muted: Color { themed(gMuted) { $0.muted } }
+    static var faint: Color { themed(gFaint) { mix($0.muted, $0.card) } }
+    static var hairline: Color { themed(gHairline) { $0.hairline } }
+    static var wash: Color { themed(gWash) { $0.chip } }
+    static var hover: Color { themed(gHover) { mix($0.chip, $0.card) } }
+    static var frame: Color { themed(gFrame) { $0.ground } }
+    static var tile: Color { themed(gTile) { $0.chip } }
+
+    private static func themed(_ graphite: Color, _ pick: (AppTheme.Palette) -> AppTheme.Pair) -> Color {
+        let theme = ThemeStore.shared.theme
+        guard theme != .graphite else { return graphite }
+        let p = pick(theme.palette)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let v = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? p.dark : p.light
+            return NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        })
+    }
+
+    /// Halfway between two tones.
+    private static func mix(_ a: AppTheme.Pair, _ b: AppTheme.Pair) -> AppTheme.Pair {
+        func m(_ x: UInt32, _ y: UInt32) -> UInt32 {
+            (0..<3).reduce(0) { r, i in
+                let s = UInt32(16 - 8 * i)
+                return r | ((((x >> s) & 0xFF) + ((y >> s) & 0xFF)) / 2) << s
+            }
+        }
+        return AppTheme.Pair(light: m(a.light, b.light), dark: m(a.dark, b.dark))
+    }
     static let safe = tint(light: (0.05, 0.44, 0.20), dark: (0.29, 0.87, 0.50))
     static let unsafe = tint(light: (0.71, 0.33, 0.04), dark: (0.98, 0.75, 0.14))
 

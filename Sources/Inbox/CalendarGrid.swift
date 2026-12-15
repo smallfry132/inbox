@@ -315,6 +315,7 @@ struct WeekGrid: View {
         .onHover { inside in withAnimation(Motion.quick(reduce)) { hovered = inside ? e.occurrenceID : (hovered == e.occurrenceID ? nil : hovered) } }
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
+        .modifier(EventMenu(event: e))
         .accessibilityLabel("\(line), \(e.startDate.formatted(date: .abbreviated, time: e.isAllDay ? .omitted : .shortened)), \(e.calendar.title)")
     }
 
@@ -418,6 +419,7 @@ struct MonthGrid: View {
         .opacity(inMonth ? 1 : 0.7)
         .transition(.opacity)
         .anchorPreference(key: SelectedEventFrame.self, value: .bounds) { on ? $0 : nil }
+        .modifier(EventMenu(event: e))
         .accessibilityLabel("\(e.title ?? ""), \(e.isAllDay ? "all day".ui : e.startDate.formatted(date: .omitted, time: .shortened)), \(e.calendar.title)")
     }
 }

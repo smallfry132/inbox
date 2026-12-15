@@ -1169,3 +1169,5 @@
 "Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "较旧的邮件会从此 iPhone 移除，但仍保留在邮件服务器上。已加星标的邮件保留。";
 "%@ account" = "%@ 账户";
 "Attachment: %@" = "附件：%@";
+"The same four as on the iPhone, each with a light and a dark look" = "与 iPhone 相同的四个主题，各有浅色和深色";
+"Edit…" = "编辑…";

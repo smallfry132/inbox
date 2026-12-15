@@ -229,6 +229,7 @@ struct EventRow: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+        .modifier(EventMenu(event: event))
     }
 
     private var detail: String {

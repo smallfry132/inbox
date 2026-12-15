@@ -1169,3 +1169,5 @@
 "Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "Старые письма удаляются с iPhone, но остаются на сервере. Помеченные остаются.";
 "%@ account" = "Аккаунт %@";
 "Attachment: %@" = "Вложение: %@";
+"The same four as on the iPhone, each with a light and a dark look" = "Те же четыре, что на iPhone, светлые и тёмные";
+"Edit…" = "Изменить…";

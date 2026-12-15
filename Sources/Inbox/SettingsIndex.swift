@@ -62,6 +62,7 @@ extension SettingsView.Pane {
         (.look, "Website icons", "A company's own icon, fetched once from its site (not for Gmail, iCloud and other mail providers' addresses), then kept here"),
         (.look, "Fetched icons", "Kept in Inbox's cache"),
         (.look, "Appearance", ""),
+        (.look, "Theme", "The same four as on the iPhone, each with a light and a dark look"),
         (.look, "Text size", "Every text in Inbox, mail included"),
         (.look, "Lines per mail", "In the list: sender, subject and the mail's first lines"),
         (.privacy, "Opening mail", ""),
