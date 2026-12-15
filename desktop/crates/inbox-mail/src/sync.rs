@@ -9,6 +9,7 @@ use crate::secrets::SecretStore;
 use crate::smtp::SmtpClient;
 use chrono::Utc;
 use inbox_core::account::Account;
+use inbox_core::organize::rules::{MailRule, RuleAction, first_match};
 use inbox_core::outgoing::{OutboxItem, OutgoingMessage};
 use inbox_core::{MessageSummary, Role};
 use std::collections::{HashMap, HashSet};
@@ -36,6 +37,8 @@ pub enum Event {
     SendFailed { subject: String, text: String, retrying: bool },
     /// An attachment saved where asked, to open.
     Saved(std::path::PathBuf),
+    /// A rule said this sender's mail belongs in the Feed (the window keeps the Screener).
+    RuleFeed(String),
     /// A draft from the server, read whole, to go on writing.
     Draft { account: String, message: OutgoingMessage },
 }
@@ -56,6 +59,8 @@ struct Shared {
     events: Sender<Event>,
     /// The accounts being watched, by id: what the outbox sends from.
     accounts: Mutex<HashMap<String, Account>>,
+    /// Your rules (Settings), applied to new mail as it comes.
+    rules: Mutex<Vec<MailRule>>,
 }
 
 pub struct Engine {
@@ -74,7 +79,7 @@ const IDLE_FOR: Duration = Duration::from_secs(9 * 60);
 impl Engine {
     pub fn new(db: MailDb, secrets: Arc<dyn SecretStore>, events: Sender<Event>) -> std::io::Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().thread_name("inbox-sync").build()?;
-        let shared = Arc::new(Shared { db: Mutex::new(db), secrets, events, accounts: Mutex::new(HashMap::new()) });
+        let shared = Arc::new(Shared { db: Mutex::new(db), secrets, events, accounts: Mutex::new(HashMap::new()), rules: Mutex::new(vec![]) });
         // The outbox goes on its own: whatever is due, every couple of seconds, kept across quits.
         let outbox = shared.clone();
         // So are drafts an assistant left (`Inbox --mcp`); after a failure, not again for a minute.
@@ -94,6 +99,11 @@ impl Engine {
     /// The store, for the window to read the list and kept bodies.
     pub fn db(&self) -> MutexGuard<'_, MailDb> {
         self.shared.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The rules to apply to mail that comes from now on.
+    pub fn set_rules(&self, rules: Vec<MailRule>) {
+        *self.shared.rules.lock().unwrap_or_else(|e| e.into_inner()) = rules;
     }
 
     /// Starts keeping this account's inbox; runs until the app quits or the sign-in is refused.
@@ -381,6 +391,7 @@ async fn session(account: &Account, shared: &Shared) -> Result<(), Failure> {
             db(shared).reset_if_changed(&id, "INBOX", validity)?;
         }
         let first = db(shared).count(&id, "INBOX")? == 0;
+        let had = db(shared).uids(&id, "INBOX")?;
         let fetched = client.fetch_recent(if first { FIRST_FILL } else { REFILL }, total, &id).await?;
         {
             let mut store = db(shared);
@@ -392,6 +403,11 @@ async fn session(account: &Account, shared: &Shared) -> Result<(), Failure> {
             } else if total == 0 {
                 store.delete_missing(&id, "INBOX", 0, &HashSet::new())?;
             }
+        }
+        // Rules act on mail that's new since the last look; a first fill is left as it is.
+        if !first {
+            let new: Vec<&MessageSummary> = fetched.iter().filter(|m| !had.contains(&m.uid)).collect();
+            apply_rules(&mut client, account, &new, shared).await;
         }
         let _ = shared.events.send(Event::Changed);
         client.idle(IDLE_FOR, None).await?;
@@ -528,5 +544,38 @@ mod tests {
         assert_eq!(super::free_name(&dir, "plan.pdf"), dir.join("plan 3.pdf"));
         assert_eq!(super::free_name(&dir, "README"), dir.join("README"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The first rule that matches each new mail, done on the selected INBOX connection. A Move to a folder
+/// the account doesn't have does nothing (as on the Mac); a failure is shown, the mail stays.
+async fn apply_rules(client: &mut ImapClient, account: &Account, new: &[&MessageSummary], shared: &Shared) {
+    let rules = shared.rules.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if rules.is_empty() || new.is_empty() {
+        return;
+    }
+    let folders: Vec<inbox_core::Folder> =
+        db(shared).folders().unwrap_or_default().into_iter().filter(|f| f.account == account.id()).collect();
+    for m in new {
+        let Some(rule) = first_match(&rules, m) else { continue };
+        let done = match rule.action {
+            RuleAction::MarkRead if !m.seen => client.mark_seen(m.uid, true).await.map(|_| db(shared).set_seen(m, true).ok()),
+            RuleAction::MarkRead => continue,
+            RuleAction::Feed => {
+                let _ = shared.events.send(Event::RuleFeed(m.from.email.clone()));
+                continue;
+            }
+            RuleAction::Archive | RuleAction::Move => {
+                let target = match rule.action {
+                    RuleAction::Archive => folders.iter().find(|f| f.role == Some(Role::Archive)),
+                    _ => folders.iter().find(|f| rule.folder.as_deref().is_some_and(|name| f.display.eq_ignore_ascii_case(name))),
+                };
+                let Some(target) = target else { continue };
+                client.move_to(m.uid, &target.name).await.map(|_| db(shared).remove(m).ok())
+            }
+        };
+        if let Err(e) = done {
+            let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(format!("A rule couldn't act: {e}")) });
+        }
     }
 }

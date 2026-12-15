@@ -127,6 +127,12 @@ impl MailDb {
         Ok(st.query_row(params![account, mailbox, uid as i64], summary).optional()?)
     }
 
+    /// The UIDs kept for a mailbox: what a fetch already had, so what's new can be told apart.
+    pub fn uids(&self, account: &str, mailbox: &str) -> Result<HashSet<u32>> {
+        let mut st = self.conn.prepare("SELECT uid FROM message WHERE account = ? AND mailbox = ?")?;
+        Ok(st.query_map(params![account, mailbox], |r| r.get::<_, i64>(0))?.filter_map(|u| u.ok()).map(|u| u as u32).collect())
+    }
+
     /// Lowercased sender → their oldest mail kept, for the Screener. The server's receive time where
     /// known: a spammer writing "Date: 2000" isn't an old friend.
     pub fn sender_first_seen(&self) -> Result<HashMap<String, DateTime<Utc>>> {

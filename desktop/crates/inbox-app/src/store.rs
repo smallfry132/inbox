@@ -2,6 +2,7 @@
 //! keyring) and the mail store. Demo mode (INBOX_DEMO=1) keeps everything in memory.
 
 use inbox_core::account::Account;
+use inbox_core::organize::rules::{MailRule, RuleAction, RuleField};
 use inbox_core::organize::screener::Screener;
 use inbox_core::{Provider, demo};
 use inbox_mail::{Body, MailDb};
@@ -83,6 +84,26 @@ pub fn save_screener(screener: &Screener) -> anyhow::Result<()> {
     let path = folder().join("screener.json");
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_vec_pretty(screener)?)?;
+    std::fs::rename(tmp, path)?;
+    Ok(())
+}
+
+/// Your rules, in order (the Mac's JSON); the first that matches a new mail acts.
+pub fn rules() -> Vec<MailRule> {
+    if demo() {
+        return vec![MailRule::new(RuleField::From, "github", RuleAction::MarkRead, None)];
+    }
+    std::fs::read(folder().join("rules.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+}
+
+pub fn save_rules(rules: &[MailRule]) -> anyhow::Result<()> {
+    if demo() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(folder())?;
+    let path = folder().join("rules.json");
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(rules)?)?;
     std::fs::rename(tmp, path)?;
     Ok(())
 }

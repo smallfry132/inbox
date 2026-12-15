@@ -13,6 +13,7 @@ use gpui_kit::Role as A11y;
 use inbox_core::account::Account;
 use compose::Compose;
 use inbox_core::outgoing::OutgoingMessage;
+use inbox_core::organize::rules::{MailRule, RuleAction, RuleField};
 use inbox_core::organize::screener::{Screener, Verdict};
 use inbox_core::{Address, MessageSummary, Provider, Role, reading};
 use inbox_mail::secrets::Keyring;
@@ -103,6 +104,12 @@ struct Editing {
     undo_seconds: u64,
     web_images: bool,
     assistants: bool,
+    rules: Vec<MailRule>,
+    /// The rule being added: which field, what it contains, what to do (and where to, for Move).
+    rule_field: RuleField,
+    rule_action: RuleAction,
+    rule_text: Entity<InputState>,
+    rule_folder: Entity<InputState>,
 }
 
 struct Shell {
@@ -180,6 +187,7 @@ impl Shell {
             remote_allowed: Default::default(), codes: HashMap::new(), copied: None,
         };
         shell.refresh_squares();
+        shell.engine.set_rules(store::rules());
         shell.reload(cx);
         if shell.accounts.is_empty() && !store::demo() {
             shell.start_adding(window, cx);
@@ -188,6 +196,7 @@ impl Shell {
         match std::env::var("INBOX_DEMO_PLACE").as_deref() {
             Ok("screener") => shell.go(Place::Screener, cx),
             Ok("feed") => shell.go(Place::Feed, cx),
+            Ok("settings") => shell.open_settings(window, cx),
             _ => {}
         }
         // INBOX_DEMO_SELECT=<subject>: that mail open at launch, for screenshots (as on the Mac).
@@ -248,6 +257,10 @@ impl Shell {
                     // Opened as the system would open it from a folder.
                     cx.open_with_system(&file);
                 }
+                Event::RuleFeed(email) => {
+                    self.screener.verdicts.insert(email.to_lowercase(), Verdict::Feed);
+                    let _ = store::save_screener(&self.screener);
+                }
                 Event::Draft { account, message } => {
                     if let Some(index) = self.accounts.iter().position(|a| a.id() == account) {
                         self.pending_draft = Some((index, message));
@@ -280,8 +293,11 @@ impl Shell {
         let (name, signature) = (self.settings.name.clone(), self.settings.signature.clone());
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Your name").default_value(name));
         let signature = cx.new(|cx| TextareaState::new(window, cx).default_value(signature));
+        let rule_text = cx.new(|cx| InputState::new(window, cx).placeholder("contains…"));
+        let rule_folder = cx.new(|cx| InputState::new(window, cx).placeholder("Folder"));
         self.editing = Some(Editing {
             name, signature, undo_seconds: self.settings.undo_seconds, web_images: self.settings.web_images, assistants: self.settings.assistants,
+            rules: store::rules(), rule_field: RuleField::From, rule_action: RuleAction::Archive, rule_text, rule_folder,
         });
         cx.notify();
     }
@@ -295,6 +311,10 @@ impl Shell {
             web_images: e.web_images,
             assistants: e.assistants,
         };
+        if let Err(err) = store::save_rules(&e.rules) {
+            self.notice = Some((format!("Couldn't keep the rules: {err}"), Instant::now() + Duration::from_secs(6)));
+        }
+        self.engine.set_rules(e.rules.clone());
         if let Err(err) = store::save_settings(&self.settings) {
             self.notice = Some((format!("Couldn't keep the settings: {err}"), Instant::now() + Duration::from_secs(6)));
         }
@@ -328,13 +348,52 @@ impl Shell {
                 .map(|a| format!("{}  {} · {}", a.date.with_timezone(&Local).format("%H:%M"), a.tool, a.about)).collect()
         } else { vec![] };
         let code = |text: String| div().p(px(8.)).rounded(px(6.)).bg(p.wash).text_size(px(11.)).font_family("monospace").text_color(p.ink).child(text);
-        let card = div().w(px(520.)).p(px(24.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline).shadow_lg()
+        // Taller than a small window: the card scrolls.
+        let card = div().id("settings-card").w(px(560.)).max_h(px(740.)).overflow_y_scroll()
+            .p(px(24.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline).shadow_lg()
             .flex().flex_col().gap(px(10.))
             .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child("Settings"))
             .child(label("Your name")).child(Input::new(&e.name)).child(hint("Shown with your address when you send."))
             .child(label("Signature")).child(div().h(px(90.)).child(Textarea::new(&e.signature).h_full()))
             .child(hint("Under a new mail, and above the quote in a reply."))
             .child(label("Undo Send")).child(undo)
+            .child(label("Rules"))
+            .child(hint("New mail, as it comes: the first rule that matches acts."))
+            .children(e.rules.iter().enumerate().map(|(i, rule)| {
+                let text = rule.describe();
+                div().flex().items_center().justify_between().gap(px(8.)).text_size(px(12.5)).text_color(p.ink)
+                    .child(text.clone())
+                    .child(div().id(SharedString::from(format!("rule-remove-{i}"))).role(A11y::Button).aria_label(format!("Remove rule: {text}"))
+                        .px(px(8.)).text_color(p.muted).child("×")
+                        .on_click(cx.listener(move |this, _, _, cx| { if let Some(e) = &mut this.editing && i < e.rules.len() { e.rules.remove(i); } cx.notify() })))
+            }).collect::<Vec<_>>())
+            .child({
+                let (field, action) = (e.rule_field, e.rule_action);
+                let mut add = div().flex().flex_wrap().items_center().gap(px(6.));
+                for (f, name) in [(RuleField::From, "From"), (RuleField::Subject, "Subject")] {
+                    add = add.child(choice(SharedString::from(format!("rule-field-{name}")), name.into(), field == f)
+                        .on_click(cx.listener(move |this, _, _, cx| { if let Some(e) = &mut this.editing { e.rule_field = f; } cx.notify() })));
+                }
+                add = add.child(div().w(px(140.)).child(Input::new(&e.rule_text).small()));
+                for (a, name) in [(RuleAction::Archive, "Archive"), (RuleAction::MarkRead, "Mark Read"), (RuleAction::Move, "Move to"), (RuleAction::Feed, "Feed")] {
+                    add = add.child(choice(SharedString::from(format!("rule-action-{name}")), name.into(), action == a)
+                        .on_click(cx.listener(move |this, _, _, cx| { if let Some(e) = &mut this.editing { e.rule_action = a; } cx.notify() })));
+                }
+                if action == RuleAction::Move {
+                    add = add.child(div().w(px(120.)).child(Input::new(&e.rule_folder).small()));
+                }
+                add.child(choice("rule-add".into(), "Add".into(), false).on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(e) = &mut this.editing {
+                        let text = e.rule_text.read(cx).value().trim().to_string();
+                        let folder = e.rule_folder.read(cx).value().trim().to_string();
+                        if !text.is_empty() && (e.rule_action != RuleAction::Move || !folder.is_empty()) {
+                            let folder = (e.rule_action == RuleAction::Move).then_some(folder);
+                            e.rules.push(MailRule::new(e.rule_field, text, e.rule_action, folder));
+                        }
+                    }
+                    cx.notify()
+                })))
+            })
             .child(label("Opening mail"))
             .child(div().flex().gap(px(6.))
                 .child(choice("web-off".into(), "Ask for each mail".into(), !web)
