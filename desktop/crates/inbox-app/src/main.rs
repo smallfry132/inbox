@@ -1,54 +1,244 @@
-//! Inbox for Windows and Linux: the Mac's three columns (sidebar, list, reader) on its frame.
+//! Inbox for Windows and Linux: the Mac's three columns (sidebar, list, reader) on its frame,
+//! filled from the mail store the sync engine keeps.
 
 mod palette;
+mod store;
 
 use chrono::Local;
-use gpui_kit::component::Icon;
+use gpui_kit::component::{Icon, Sizable};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
-use inbox_core::demo::{self, DemoAccount, DemoMail};
+use inbox_core::account::Account;
+use inbox_core::{MessageSummary, Provider};
+use inbox_mail::secrets::Keyring;
+use inbox_mail::{Engine, Event};
 use palette::{Palette, metrics as m};
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+use std::time::Duration;
+
+/// An account's square in the sidebar.
+struct Square {
+    id: String,
+    mark: String,
+    email: String,
+}
+
+/// Adding an account: the address first, then Microsoft's sign-in or an app password.
+struct Adding {
+    email: Entity<InputState>,
+    password: Entity<InputState>,
+    /// Set once the address is known: which provider, and whether it signs in with Microsoft.
+    provider: Option<Provider>,
+    waiting: bool,
+    error: Option<String>,
+    _subscriptions: Vec<Subscription>,
+}
 
 struct Shell {
-    accounts: Vec<DemoAccount>,
-    mails: Vec<DemoMail>,
+    engine: Engine,
+    events: Receiver<Event>,
+    accounts: Vec<Account>,
+    squares: Vec<Square>,
     /// The account square picked in the sidebar; None is All.
     account: Option<usize>,
-    selected: Option<usize>,
+    messages: Vec<MessageSummary>,
+    selected: Option<String>,
+    search: Entity<InputState>,
+    /// Accounts that don't work right now, and why (the sidebar's footer says so).
+    problems: HashMap<String, String>,
+    adding: Option<Adding>,
 }
 
 impl Shell {
-    fn new() -> Self {
-        Self { accounts: demo::accounts(), mails: demo::mails(), account: None, selected: Some(1) }
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> anyhow::Result<Self> {
+        let (tx, events) = std::sync::mpsc::channel();
+        let engine = Engine::new(store::open_db()?, Arc::new(Keyring), tx)?;
+        let accounts = store::accounts();
+        for a in &accounts {
+            engine.watch(a.clone());
+        }
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        cx.subscribe(&search, |this: &mut Self, _, e: &InputEvent, cx| {
+            if matches!(e, InputEvent::Change) {
+                this.reload(cx);
+            }
+        })
+        .detach();
+        // The engine works on its own threads; its news is picked up here, a few times a second.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(250)).await;
+                if this.update(cx, |this, cx| this.drain(cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        let mut shell = Self {
+            engine, events, accounts, squares: vec![], account: None, messages: vec![], selected: None, search,
+            problems: HashMap::new(), adding: None,
+        };
+        shell.refresh_squares();
+        shell.reload(cx);
+        if shell.accounts.is_empty() && !store::demo() {
+            shell.start_adding(window, cx);
+        }
+        Ok(shell)
     }
 
-    fn visible(&self) -> Vec<usize> {
-        (0..self.mails.len())
-            .filter(|&i| self.account.is_none_or(|a| self.mails[i].summary.account_id == self.accounts[a].id))
-            .collect()
+    fn refresh_squares(&mut self) {
+        self.squares = if store::demo() {
+            inbox_core::demo::accounts().into_iter().map(|a| Square { id: a.id.into(), mark: a.mark.into(), email: a.email.into() }).collect()
+        } else {
+            self.accounts.iter().map(|a| Square {
+                id: a.id().to_string(),
+                mark: a.provider().map(|p| p.mark).unwrap_or_else(|| a.email.chars().take(1).collect::<String>().to_uppercase()),
+                email: a.email.clone(),
+            }).collect()
+        };
+    }
+
+    fn drain(&mut self, cx: &mut Context<Self>) {
+        let mut changed = false;
+        while let Ok(event) = self.events.try_recv() {
+            changed = true;
+            match event {
+                Event::Changed => {}
+                Event::Status { account, problem } => {
+                    match problem {
+                        Some(p) => self.problems.insert(account, p),
+                        None => self.problems.remove(&account),
+                    };
+                }
+                Event::SignInAgain { account } => {
+                    self.problems.insert(account, "Sign in again: the password or sign-in was refused.".into());
+                }
+                Event::Added(account) => {
+                    self.accounts.retain(|a| a.id() != account.id());
+                    self.accounts.push(account.clone());
+                    let _ = store::save_accounts(&self.accounts);
+                    self.engine.watch(account);
+                    self.refresh_squares();
+                    self.adding = None;
+                }
+                Event::AddFailed(text) => {
+                    if let Some(a) = &mut self.adding {
+                        a.waiting = false;
+                        a.error = Some(text);
+                    }
+                }
+            }
+        }
+        if changed {
+            self.reload(cx);
+        }
+    }
+
+    /// The list from the store: every account or the picked one, matching the search if any.
+    fn reload(&mut self, cx: &mut Context<Self>) {
+        let typed = self.search.read(cx).value().to_string();
+        let db = self.engine.db();
+        let all = db.messages(5000).unwrap_or_default();
+        let found: Option<std::collections::HashSet<String>> =
+            (!typed.trim().is_empty()).then(|| db.search(&typed, 500).unwrap_or_default().into_iter().collect());
+        drop(db);
+        let picked = self.account.and_then(|i| self.squares.get(i)).map(|s| s.id.clone());
+        self.messages = all
+            .into_iter()
+            .filter(|m| m.mailbox == "INBOX" || store::demo())
+            .filter(|m| picked.as_ref().is_none_or(|id| &m.account_id == id))
+            .filter(|m| found.as_ref().is_none_or(|f| f.contains(&m.id())))
+            .collect();
+        cx.notify();
+    }
+
+    fn select(&mut self, id: String, cx: &mut Context<Self>) {
+        let Some(m) = self.messages.iter().find(|m| m.id() == id).cloned() else { return };
+        self.selected = Some(id);
+        // shortcut: read here only; the server learns it when Inbox marks it read there (next step).
+        let _ = self.engine.db().set_seen(&m, true);
+        if let Some(a) = self.accounts.iter().find(|a| a.id() == m.account_id) {
+            self.engine.open(a.clone(), m);
+        }
+        self.reload(cx);
+    }
+
+    fn start_adding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let email = cx.new(|cx| InputState::new(window, cx).placeholder("you@example.com"));
+        let password = cx.new(|cx| InputState::new(window, cx).placeholder("App password").masked(true));
+        let watch = cx.subscribe(&email, |this: &mut Self, state, e: &InputEvent, cx| {
+            if matches!(e, InputEvent::Change) {
+                let typed = state.read(cx).value().to_string();
+                if let Some(a) = &mut this.adding {
+                    a.provider = Provider::detect(&typed);
+                    a.error = None;
+                }
+                cx.notify();
+            }
+        });
+        email.update(cx, |s, cx| s.focus(window, cx));
+        self.adding = Some(Adding { email, password, provider: None, waiting: false, error: None, _subscriptions: vec![watch] });
+        cx.notify();
+    }
+
+    fn sign_in(&mut self, cx: &mut Context<Self>) {
+        let Some(adding) = &mut self.adding else { return };
+        let address = adding.email.read(cx).value().trim().to_string();
+        let Some(provider) = Provider::detect(&address) else {
+            adding.error = Some("That doesn't look like a mail address.".into());
+            cx.notify();
+            return;
+        };
+        adding.waiting = true;
+        adding.error = None;
+        if provider.id == "outlook" {
+            self.engine.add_microsoft(address);
+        } else {
+            let password = adding.password.read(cx).value().replace(' ', "");
+            if password.is_empty() {
+                adding.waiting = false;
+                adding.error = Some("Enter the app password.".into());
+            } else {
+                self.engine.add_with_password(Account::new(&address, &provider, ""), password);
+            }
+        }
+        cx.notify();
     }
 
     fn sidebar(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let unread = self.visible().iter().filter(|&&i| !self.mails[i].summary.seen).count();
-        let square = |id: &'static str, label: String, on: bool| {
+        let unread = self.messages.iter().filter(|m| !m.seen).count();
+        let square = |id: SharedString, label: String, on: bool| {
             div().id(id).size(px(m::PIN)).rounded(px(8.)).flex().items_center().justify_center()
                 .bg(if on { p.faint } else { p.wash }).text_color(p.ink).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD)
                 .child(label)
         };
-        let mut squares = div().flex().gap(px(6.)).child(
-            square("all", "All".into(), self.account.is_none()).on_click(cx.listener(|this, _, _, cx| { this.account = None; cx.notify() })),
+        let mut squares = div().flex().flex_wrap().gap(px(6.)).child(
+            square("all".into(), "All".into(), self.account.is_none())
+                .on_click(cx.listener(|this, _, _, cx| { this.account = None; this.reload(cx) })),
         );
-        for (i, a) in self.accounts.iter().enumerate() {
-            let ids = ["acc0", "acc1", "acc2", "acc3"];
+        for (i, s) in self.squares.iter().enumerate() {
             squares = squares.child(
-                square(ids[i.min(3)], a.mark.into(), self.account == Some(i))
-                    .on_click(cx.listener(move |this, _, _, cx| { this.account = Some(i); this.selected = None; cx.notify() })),
+                square(SharedString::from(format!("acc-{}", s.id)), s.mark.clone(), self.account == Some(i))
+                    .on_click(cx.listener(move |this, _, _, cx| { this.account = Some(i); this.selected = None; this.reload(cx) })),
             );
         }
+        squares = squares.child(
+            square("add".into(), "+".into(), false).on_click(cx.listener(|this, _, window, cx| this.start_adding(window, cx))),
+        );
         let row = |icon: &'static str, label: &'static str, count: Option<usize>, on: bool| {
             div().h(px(32.)).px(px(10.)).rounded(px(m::ROW_RADIUS)).flex().items_center().justify_between()
                 .bg(if on { p.wash } else { transparent_black() }).text_color(if on { p.ink } else { p.muted }).text_size(px(13.))
                 .child(div().flex().items_center().gap(px(10.)).child(symbol(icon, 15., if on { p.ink } else { p.muted })).child(label))
                 .children(count.filter(|c| *c > 0).map(|c| div().text_size(px(11.)).text_color(p.muted).child(c.to_string())))
+        };
+        let footer = match (self.squares.len(), self.problems.values().next()) {
+            (0, _) => "No accounts yet".to_string(),
+            (_, Some(problem)) => problem.clone(),
+            (n, None) if store::demo() => format!("{n} accounts · demo"),
+            (1, None) => "1 account · live".into(),
+            (n, None) => format!("{n} accounts · live"),
         };
         div().w(px(m::SIDE)).h_full().flex().flex_col().px(px(10.))
             // The window's lights sit in the top band, as on the Mac.
@@ -65,24 +255,24 @@ impl Shell {
             .child(row("paperclip", "Attachments", None, false))
             .child(row("user-check", "Screener", None, false))
             .child(div().flex_1())
-            .child(div().h(px(40.)).px(px(10.)).flex().items_center().text_size(px(11.)).text_color(p.muted)
-                .child(format!("{} accounts · demo", self.accounts.len())))
+            .child(div().min_h(px(40.)).px(px(10.)).py(px(8.)).flex().items_center().text_size(px(11.)).text_color(p.muted).child(footer))
     }
 
     fn list(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let shown = self.visible();
-        let title = match self.account { None => "All inboxes".to_string(), Some(a) => self.accounts[a].email.to_string() };
-        let unread = shown.iter().filter(|&&i| !self.mails[i].summary.seen).count();
+        let title = match self.account.and_then(|a| self.squares.get(a)) { None => "All inboxes".to_string(), Some(s) => s.email.clone() };
+        let unread = self.messages.iter().filter(|m| !m.seen).count();
         let header = div().h(px(m::STRIP)).px(px(16.)).flex().items_center().gap(px(10.))
-            .child(div().flex().flex_col().min_w(px(0.))
+            .child(div().flex().flex_col().min_w(px(0.)).flex_1()
                 .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).whitespace_nowrap().overflow_hidden().text_ellipsis().child(title))
                 .child(div().text_size(px(11.)).text_color(p.muted).child(format!("{unread} unread"))))
-            .child(div().flex_1())
-            .child(div().h(px(28.)).w(px(150.)).px(px(10.)).rounded_full().bg(p.wash).flex().items_center().gap(px(6.))
-                .text_size(px(12.)).text_color(p.muted).child(symbol("search", 12., p.muted)).child("Search"));
+            .child(div().w(px(160.)).child(Input::new(&self.search).small().prefix(symbol("search", 12., p.muted))));
         let mut rows = div().id("rows").flex_1().overflow_y_scroll().px(px(8.)).py(px(4.)).flex().flex_col().gap(px(2.));
-        for i in shown {
-            rows = rows.child(self.row(i, p, cx));
+        for mail in &self.messages {
+            rows = rows.child(self.row(mail, p, cx));
+        }
+        if self.messages.is_empty() {
+            let text = if self.squares.is_empty() { "Add an account to see your mail." } else { "Nothing here." };
+            rows = rows.child(div().p(px(24.)).text_size(px(13.)).text_color(p.muted).child(text));
         }
         div().w(px(m::LIST)).h_full().flex().flex_col().bg(p.ground).rounded(px(m::CARD_RADIUS))
             .border_1().border_color(p.hairline).overflow_hidden()
@@ -91,23 +281,20 @@ impl Shell {
             .child(rows)
     }
 
-    fn row(&self, i: usize, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let mail = &self.mails[i].summary;
-        let on = self.selected == Some(i);
-        let preview: String = self.mails[i].body.split_whitespace().collect::<Vec<_>>().join(" ");
+    fn row(&self, mail: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let id = mail.id();
+        let on = self.selected.as_deref() == Some(id.as_str());
+        let preview = self.engine.db().body(mail).ok().flatten().map(|b| inbox_core::reading::preview::text(&b.text, 200)).unwrap_or_default();
         let when = {
             let local = mail.date.with_timezone(&Local);
             if local.date_naive() == Local::now().date_naive() { local.format("%H:%M").to_string() } else { local.format("%a").to_string() }
         };
         let bold = if mail.seen { FontWeight::NORMAL } else { FontWeight::SEMIBOLD };
-        div().id(("row", i)).px(px(10.)).py(px(9.)).rounded(px(m::ROW_RADIUS)).flex().gap(px(10.))
+        let pick = id.clone();
+        div().id(SharedString::from(id)).px(px(10.)).py(px(9.)).rounded(px(m::ROW_RADIUS)).flex().gap(px(10.))
             .bg(if on { p.wash } else { transparent_black() })
             .hover(|s| s.bg(p.hover))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.selected = Some(i);
-                this.mails[i].summary.seen = true;
-                cx.notify();
-            }))
+            .on_click(cx.listener(move |this, _, _, cx| this.select(pick.clone(), cx)))
             // Unread: a dot in the margin.
             .child(div().w(px(6.)).pt(px(14.)).child(div().size(px(6.)).rounded_full().bg(if mail.seen { transparent_black() } else { p.ink })))
             .child(avatar(&mail.from.initials(), 34., p))
@@ -117,17 +304,22 @@ impl Shell {
                         .child(mail.from.display().to_string()))
                     .child(div().text_size(px(11.)).text_color(p.muted).child(when)))
                 .child(div().text_size(px(12.)).font_weight(bold).text_color(p.ink).whitespace_nowrap().overflow_hidden().text_ellipsis()
-                    .child(mail.subject.clone()))
+                    .child(if mail.subject.is_empty() { "(no subject)".to_string() } else { mail.subject.clone() }))
                 .child(div().text_size(px(12.)).text_color(p.muted).whitespace_nowrap().overflow_hidden().text_ellipsis().child(preview)))
     }
 
     fn reader(&self, p: Palette) -> impl IntoElement {
         let card = div().flex_1().h_full().bg(p.ground).rounded(px(m::CARD_RADIUS)).border_1().border_color(p.hairline).overflow_hidden();
-        let Some(i) = self.selected else {
+        let Some(s) = self.selected.as_ref().and_then(|id| self.messages.iter().find(|m| &m.id() == id)) else {
             return card.flex().items_center().justify_center().text_color(p.muted).text_size(px(13.)).child("No message selected");
         };
-        let mail = &self.mails[i];
-        let s = &mail.summary;
+        let body = self.engine.db().body(s).ok().flatten();
+        // HTML mail shown as its text for now; the web view for it comes next.
+        let text = match &body {
+            None => "Loading…".to_string(),
+            Some(b) if b.text.trim().is_empty() => b.html.as_deref().map(inbox_core::mime::strip_html).unwrap_or_default(),
+            Some(b) => b.text.clone(),
+        };
         let when = s.date.with_timezone(&Local).format("%e %b %Y at %H:%M").to_string();
         card.child(
             div().id("reader").size_full().overflow_y_scroll().px(px(24.)).py(px(28.)).flex().flex_col().gap(px(18.))
@@ -140,8 +332,50 @@ impl Shell {
                         .child(div().text_size(px(11.5)).text_color(p.muted)
                             .child(format!("To {}", s.to.iter().map(|a| a.email.as_str()).collect::<Vec<_>>().join(", "))))))
                 .child(div().max_w(px(640.)).text_size(px(14.)).line_height(px(22.)).text_color(p.ink)
-                    .children(mail.body.split('\n').map(|line| div().min_h(px(22.)).child(line.to_string())))),
+                    .children(text.lines().map(|line| div().min_h(px(22.)).child(line.to_string())).collect::<Vec<_>>())),
         )
+    }
+
+    /// The account card over the window: address, then the sign-in that provider takes.
+    fn adding_card(&self, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let a = self.adding.as_ref()?;
+        let microsoft = a.provider.as_ref().is_some_and(|p| p.id == "outlook");
+        let button = |id: &'static str, label: String, primary: bool| {
+            div().id(id).h(px(32.)).px(px(16.)).rounded(px(8.)).flex().items_center().justify_center()
+                .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
+                .text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(label)
+        };
+        let action = if a.waiting {
+            if microsoft { "Waiting for Microsoft in your browser…" } else { "Signing in…" }.to_string()
+        } else if microsoft {
+            "Sign in with Microsoft".into()
+        } else {
+            "Add Account".into()
+        };
+        let mut card = div().w(px(420.)).p(px(24.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline)
+            .shadow_lg().flex().flex_col().gap(px(14.))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child("Add an account"))
+            .child(Input::new(&a.email));
+        if let Some(provider) = a.provider.as_ref().filter(|_| !microsoft) {
+            card = card.child(Input::new(&a.password))
+                .child(div().text_size(px(12.)).text_color(p.muted).child(provider.app_password_help.clone()));
+        } else if microsoft {
+            card = card.child(div().text_size(px(12.)).text_color(p.muted)
+                .child("Microsoft's page opens in your browser. Inbox gets a sign-in for your mail only; your password stays with Microsoft."));
+        }
+        if let Some(error) = &a.error {
+            card = card.child(div().text_size(px(12.)).text_color(red()).child(error.clone()));
+        }
+        let cancel = (!self.accounts.is_empty()).then(|| {
+            button("cancel", "Cancel".into(), false).on_click(cx.listener(|this, _, _, cx| { this.adding = None; cx.notify() }))
+        });
+        card = card.child(div().flex().justify_end().gap(px(8.)).children(cancel)
+            .child(button("go", action, true).on_click(cx.listener(|this, _, _, cx| {
+                if !this.adding.as_ref().is_some_and(|a| a.waiting) {
+                    this.sign_in(cx);
+                }
+            }))));
+        Some(div().absolute().size_full().flex().items_center().justify_center().bg(hsla(0., 0., 0., 0.35)).child(card).into_any_element())
     }
 }
 
@@ -159,10 +393,12 @@ fn avatar(initials: &str, size: f32, p: Palette) -> Div {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
-        div().size_full().bg(p.frame).flex().p(px(m::CARD_GAP)).pl(px(0.)).gap(px(m::CARD_GAP))
+        let card = self.adding_card(p, cx);
+        div().size_full().relative().bg(p.frame).flex().p(px(m::CARD_GAP)).pl(px(0.)).gap(px(m::CARD_GAP))
             .child(self.sidebar(p, cx))
             .child(self.list(p, cx))
             .child(self.reader(p))
+            .children(card)
     }
 }
 
@@ -180,10 +416,15 @@ fn main() {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, |window, cx| {
-            // Light and dark follow the system, as on the Mac.
-            let view = cx.new(|_| Shell::new());
-            window.observe_window_appearance(|window, _| window.refresh()).detach();
-            view
+            // Light and dark follow the system, as on the Mac: our palette and gpui-kit's controls (search, fields).
+            gpui_kit::component::Theme::sync_system_appearance(Some(window), cx);
+            window
+                .observe_window_appearance(|window, cx| {
+                    gpui_kit::component::Theme::sync_system_appearance(Some(window), cx);
+                    window.refresh();
+                })
+                .detach();
+            cx.new(|cx| Shell::new(window, cx).expect("Inbox couldn't open its mail store"))
         })
         .detach_and_log_err(cx);
     });

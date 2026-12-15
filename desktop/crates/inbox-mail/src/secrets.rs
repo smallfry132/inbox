@@ -1,6 +1,6 @@
 //! Passwords and refresh tokens in the system's keyring (port of `Keychain` in Account.swift):
 //! Windows' Credential Manager, the Secret Service on Linux, the login keychain on a Mac (for
-//! development). One item per account, under the service "Inbox" and the account's id.
+//! development). One item per account, under the service `Keyring::SERVICE` and the account's id.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, Once};
@@ -17,8 +17,9 @@ pub trait SecretStore: Send + Sync {
 pub struct Keyring;
 
 impl Keyring {
-    /// The Mac app's service name, so a Mac in development finds the same items.
-    pub const SERVICE: &str = "Inbox";
+    /// "Inbox" on Windows and Linux. On a Mac, where this build is only developed, the Mac app's
+    /// keychain items are "Inbox"; this build must never read or overwrite them.
+    pub const SERVICE: &str = if cfg!(target_os = "macos") { "Inbox Desktop" } else { "Inbox" };
 
     fn entry(account: &str) -> anyhow::Result<keyring_core::Entry> {
         static STORE: Once = Once::new();

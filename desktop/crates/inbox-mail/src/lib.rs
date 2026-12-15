@@ -5,5 +5,7 @@ pub mod imap;
 pub mod oauth;
 pub mod secrets;
 pub mod smtp;
+pub mod sync;
 
 pub use db::{Body, MailDb};
+pub use sync::{Engine, Event};
