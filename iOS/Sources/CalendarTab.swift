@@ -56,7 +56,9 @@ struct CalendarTab: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 24)
+                .padding(.horizontal, 16)
+                // Room after the last event, as after a mail's end: it can scroll up clear of the bar.
+                .padding(.bottom, bar ? 120 : 24)
                 // Pinch anywhere, as in Calendar: out from the week to the month, then to the events' names;
                 // in from the names to dots, then back to the week. UIKit's pinch, on the page's scroll view, so
                 // fingers on the zone chips' own scroll view count too.
@@ -134,14 +136,31 @@ struct CalendarTab: View {
             pinch = nil
             withAnimation(CalendarStrip.fold) { month = false }
         } else if month {
-            pinch = min(140, max(48, rowHeight * magnification))
+            // Past the ends it gives less and less, then springs back: a boundary you can feel.
+            let raw = min(rowHeight, Self.tallest) * magnification
+            pinch = raw < 48 ? 48 - Self.rubber(48 - raw) : raw > Self.tallest ? Self.tallest + Self.rubber(raw - Self.tallest) : raw
         }
+    }
+
+    /// The month's tallest rows: four names a day, and the whole month (six weeks) still on screen.
+    static let tallest = 100.0
+
+    /// Apple's rubber band: the further past the end, the less it follows.
+    static func rubber(_ over: Double, dimension: Double = 120, c: Double = 0.55) -> Double {
+        over * dimension * c / (dimension + c * over)
     }
 
     /// Fingers up (or the pinch cancelled): the rows rest at dots or names.
     private func settle() {
-        if let p = pinch { withAnimation(.snappy) { rowHeight = p < 60 ? 48 : max(70, p) } }
-        pinch = nil
+        if let p = pinch {
+            // One transaction: the rows go from where the fingers left them to dots or names, on a spring.
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                rowHeight = p < 60 ? 48 : min(Self.tallest, max(70, p))
+                pinch = nil
+            }
+        } else {
+            pinch = nil
+        }
         switched = false
         // After the strip's swipe has ended too, which this pinch also was.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false }
@@ -257,8 +276,11 @@ struct CalendarStrip: View {
     @Binding var pinch: Double?
     @Binding var pinching: Bool
     private var cal: Calendar { Calendar.current }
-    private var height: Double { pinch ?? rowHeight }
+    /// A height saved before the cap (up to 140) shows at the cap.
+    private var height: Double { pinch ?? min(rowHeight, CalendarTab.tallest) }
     private var names: Bool { month && height >= 70 }
+    /// 0 at dots, 1 with names: how far the month has opened, following the fingers.
+    private var detail: Double { min(1, max(0, (height - 48) / 32)) }
     /// Opening and closing the month: a soft spring, the weeks growing out of yours.
     static let fold = Animation.spring(duration: 0.45, bounce: 0.12)
 
@@ -289,15 +311,15 @@ struct CalendarStrip: View {
                     HStack(spacing: month ? 0 : 6) {
                         ForEach(0..<7, id: \.self) { i in
                             let d = cal.date(byAdding: .day, value: i, to: w)!
-                            if names {
-                                namedCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },
+                            if month {
+                                monthCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },
                                           inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
                             } else {
                                 cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
                             }
                         }
                     }
-                    .overlay(alignment: .top) { if names { Rectangle().fill(Ink.hairline).frame(height: 1) } }
+                    .overlay(alignment: .top) { if month { Rectangle().fill(Ink.hairline).frame(height: 1).opacity(detail) } }
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: above ? .bottom : .top))
                             .combined(with: .offset(y: above ? 14 : -14)),
@@ -329,31 +351,46 @@ struct CalendarStrip: View {
         .accessibilityAction(named: month ? "Show the week".ui : "Show the month".ui) { withAnimation(Self.fold) { month.toggle() } }
     }
 
-    /// A day of the opened month: its number, then its events' names in their calendar's colour,
-    /// as many as the row holds, and how many more.
-    private func namedCell(_ d: Date, events: [PhoneCalendar.Event], inMonth: Bool) -> some View {
+    /// A day of the month at any row height: its number (shrinking as the row grows), a dot when it
+    /// has events (fading out), then the events' names in their calendar's colour (fading in), as many
+    /// as the row holds, and how many more. One cell for all heights, so a pinch never swaps layouts.
+    private func monthCell(_ d: Date, events: [PhoneCalendar.Event], inMonth: Bool) -> some View {
         let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
+        let t = detail
+        let circle = 36 - 10 * t
         let fit = max(1, Int((height - 30) / 15))
         let shown = events.count > fit ? fit - 1 : fit
         return Button { withAnimation(.snappy) { day = d } } label: {
             VStack(spacing: 2) {
-                Text(d.formatted(.dateTime.day())).font(.system(size: 14, weight: on || today ? .semibold : .regular).monospacedDigit())
+                Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
+                    .scaleEffect(1 - 0.18 * t)
                     .foregroundStyle(on ? Ink.onInk : today ? Ink.safe : inMonth ? Ink.ink : Ink.muted)
-                    .frame(width: 26, height: 26)
+                    .frame(width: circle, height: circle)
                     .background(on ? Ink.ink : .clear, in: Circle())
-                ForEach(events.prefix(shown)) { e in
-                    Text(e.title).font(.system(size: 9.5, weight: .medium)).lineLimit(1)
-                        .foregroundStyle(Ink.ink)
-                        .padding(.horizontal, 3).frame(maxWidth: .infinity, alignment: .leading).frame(height: 13)
-                        .background(Color(e.color).opacity(0.3), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-                }
-                if events.count > shown {
-                    Text("+\(events.count - shown)").font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
+                ZStack(alignment: .top) {
+                    Circle().fill(events.isEmpty ? .clear : Ink.muted).frame(width: 4, height: 4)
+                        .opacity(1 - t)
+                    if t > 0 {
+                        VStack(spacing: 2) {
+                            ForEach(events.prefix(shown)) { e in
+                                Text(e.title).font(.system(size: 9.5, weight: .medium)).lineLimit(1)
+                                    .foregroundStyle(Ink.ink)
+                                    .padding(.horizontal, 3).frame(maxWidth: .infinity, alignment: .leading).frame(height: 13)
+                                    .background(Color(e.color).opacity(0.3), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                            }
+                            if events.count > shown {
+                                Text("+\(events.count - shown)").font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
+                            }
+                        }
+                        .opacity(t)
+                    }
                 }
                 Spacer(minLength: 0)
             }
+            // Always from the top: at 48 points the number and dot sit as they always did, centred.
             .padding(.horizontal, 1).padding(.top, 3)
             .frame(maxWidth: .infinity).frame(height: height, alignment: .top)
+            .clipped()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
