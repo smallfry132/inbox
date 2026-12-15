@@ -34,6 +34,8 @@ pub enum Event {
     Sent { subject: String },
     /// A mail couldn't go; `retrying` says whether Inbox tries again by itself.
     SendFailed { subject: String, text: String, retrying: bool },
+    /// An attachment saved where asked, to open.
+    Saved(std::path::PathBuf),
     /// A draft from the server, read whole, to go on writing.
     Draft { account: String, message: OutgoingMessage },
 }
@@ -151,6 +153,29 @@ impl Engine {
             let event = match done.await {
                 Ok(draft) => Event::Draft { account: account.id().into(), message: draft },
                 Err(e) => Event::Status { account: account.id().into(), problem: Some(format!("Couldn't open the draft: {e}")) },
+            };
+            let _ = shared.events.send(event);
+        });
+    }
+
+    /// An attachment of a mail written into `folder` under a name every system accepts; `Saved` follows.
+    pub fn save_attachment(&self, account: &Account, message: &MessageSummary, name: String, folder: std::path::PathBuf) {
+        let (account, message, shared) = (account.clone(), message.clone(), self.shared.clone());
+        self.runtime.spawn(async move {
+            let done = async {
+                let mut client = signed_in(&account, &shared).await?;
+                client.select(&message.mailbox).await?;
+                let raw = client.fetch_raw(message.uid, true).await?;
+                client.logout().await;
+                let data = inbox_core::mime::attachment(&name, &raw).ok_or_else(|| -> Failure { format!("{name} isn't in this mail any more.").into() })?;
+                std::fs::create_dir_all(&folder)?;
+                let file = free_name(&folder, &inbox_core::mime::safe_file_name(&name));
+                std::fs::write(&file, data)?;
+                Ok::<std::path::PathBuf, Failure>(file)
+            };
+            let event = match done.await {
+                Ok(file) => Event::Saved(file),
+                Err(e) => Event::Status { account: account.id().into(), problem: Some(format!("Couldn't save {name}: {e}")) },
             };
             let _ = shared.events.send(event);
         });
@@ -447,5 +472,34 @@ async fn forget_draft(account: &Account, message_id: &str, shared: &Shared) {
             let _ = client.delete_drafts(message_id).await;
         }
         client.logout().await;
+    }
+}
+
+/// "plan.pdf", or "plan 2.pdf" when that's taken: a download never replaces a file.
+fn free_name(folder: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let first = folder.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem, format!(".{ext}")),
+        _ => (name, String::new()),
+    };
+    (2..).map(|n| folder.join(format!("{stem} {n}{ext}"))).find(|p| !p.exists()).unwrap_or(first)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_download_never_replaces_a_file() {
+        let dir = std::env::temp_dir().join(format!("inbox-free-name-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(super::free_name(&dir, "plan.pdf"), dir.join("plan.pdf"));
+        std::fs::write(dir.join("plan.pdf"), b"x").unwrap();
+        assert_eq!(super::free_name(&dir, "plan.pdf"), dir.join("plan 2.pdf"));
+        std::fs::write(dir.join("plan 2.pdf"), b"x").unwrap();
+        assert_eq!(super::free_name(&dir, "plan.pdf"), dir.join("plan 3.pdf"));
+        assert_eq!(super::free_name(&dir, "README"), dir.join("README"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

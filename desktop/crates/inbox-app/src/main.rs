@@ -204,6 +204,11 @@ impl Shell {
                 Event::Sent { subject } => {
                     self.notice = Some((format!("Sent: {}", if subject.is_empty() { "(no subject)" } else { &subject }), Instant::now() + Duration::from_secs(4)));
                 }
+                Event::Saved(file) => {
+                    self.notice = Some((format!("Saved to {}", file.display()), Instant::now() + Duration::from_secs(5)));
+                    // Opened as the system would open it from a folder.
+                    cx.open_with_system(&file);
+                }
                 Event::Draft { account, message } => {
                     if let Some(index) = self.accounts.iter().position(|a| a.id() == account) {
                         self.pending_draft = Some((index, message));
@@ -351,6 +356,36 @@ impl Shell {
             Err(e) => c.error = Some(e.to_string()),
         }
         cx.notify();
+    }
+
+    /// Into Downloads, then opened; a made-up demo mail has nothing to fetch.
+    fn save_attachment(&mut self, m: &MessageSummary, name: String, cx: &mut Context<Self>) {
+        let folder = dirs::download_dir().unwrap_or_else(std::env::temp_dir);
+        match self.accounts.iter().find(|a| a.id() == m.account_id).filter(|_| !store::demo()) {
+            Some(a) => {
+                self.engine.save_attachment(a, m, name.clone(), folder);
+                self.notice = Some((format!("Saving {name}…"), Instant::now() + Duration::from_secs(3)));
+            }
+            None => self.notice = Some(("Demo mail has no files to save.".into(), Instant::now() + Duration::from_secs(3))),
+        }
+        cx.notify();
+    }
+
+    /// The system's file dialog; the chosen files join the mail being written.
+    // shortcut: the files are sent from where they are (not copied first, as the Mac does for Send Later).
+    fn attach(&mut self, cx: &mut Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Attach".into()) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = picked.await {
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(c) = &mut this.compose {
+                        c.start.attachments.get_or_insert_with(Vec::new).extend(paths);
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     /// Closing compose keeps anything written in the account's Drafts, as on the Mac.
@@ -770,7 +805,19 @@ impl Shell {
                         .child(div().text_size(px(11.5)).text_color(p.muted).child(format!("{} · {}", s.from.email, when)))
                         .child(div().text_size(px(11.5)).text_color(p.muted)
                             .child(format!("To {}", s.to.iter().map(|a| a.email.as_str()).collect::<Vec<_>>().join(", "))))))
-                .child(div().max_w(px(680.)).text_size(px(14.)).line_height(px(22.)).text_color(p.ink).child(content)),
+                .child(div().max_w(px(680.)).text_size(px(14.)).line_height(px(22.)).text_color(p.ink).child(content))
+                .children(body.as_ref().filter(|b| !b.attachments.is_empty()).map(|b| {
+                    let mut chips = div().flex().flex_wrap().gap(px(8.));
+                    for (i, name) in b.attachments.iter().enumerate() {
+                        let (m, file) = (s.clone(), name.clone());
+                        chips = chips.child(div().id(SharedString::from(format!("attachment-{i}"))).role(A11y::Button)
+                            .aria_label(format!("{name}. Save and open")).flex().items_center().gap(px(8.)).h(px(32.)).px(px(12.))
+                            .rounded(px(8.)).bg(p.wash).hover(|s| s.bg(p.hover)).text_size(px(12.5)).text_color(p.ink)
+                            .child(symbol("paperclip", 13., p.muted)).child(name.clone())
+                            .on_click(cx.listener(move |this, _, _, cx| this.save_attachment(&m, file.clone(), cx))));
+                    }
+                    chips
+                })),
         )
     }
 
@@ -845,6 +892,13 @@ impl Render for Shell {
             |this: &mut Self, _, cx| {
                 let n = this.accounts.len().max(1);
                 if let Some(c) = &mut this.compose { c.account = (c.account + 1) % n; }
+                cx.notify()
+            },
+            |this: &mut Self, _, cx| this.attach(cx),
+            |this: &mut Self, i, cx| {
+                if let Some(list) = this.compose.as_mut().and_then(|c| c.start.attachments.as_mut()) && i < list.len() {
+                    list.remove(i);
+                }
                 cx.notify()
             },
         ));

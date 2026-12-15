@@ -71,6 +71,8 @@ impl Compose {
         on_cancel: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
         on_bcc: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
         on_from: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+        on_attach: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+        on_remove: impl Fn(&mut T, usize, &mut Context<T>) + 'static,
     ) -> AnyElement {
         let label = |text: &'static str| div().w(px(56.)).text_size(px(12.)).text_color(p.muted).child(text);
         let row = |name: &'static str, field: AnyElement| {
@@ -98,7 +100,23 @@ impl Compose {
         if self.show_bcc {
             card = card.child(row("Bcc", Input::new(&self.bcc).appearance(false).into_any_element()));
         }
+        // Attachments as chips with ×, and the paperclip that adds more.
+        let on_remove = std::rc::Rc::new(on_remove);
+        let mut files = div().flex().flex_wrap().items_center().gap(px(6.)).py(px(6.));
+        for (i, path) in self.start.attachments.iter().flatten().enumerate() {
+            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let remove = on_remove.clone();
+            files = files.child(div().flex().items_center().gap(px(6.)).h(px(26.)).pl(px(10.)).pr(px(4.)).rounded_full().bg(p.wash)
+                .text_size(px(12.)).text_color(p.ink).child(name.clone())
+                .child(div().id(SharedString::from(format!("remove-{i}"))).role(A11y::Button).aria_label(format!("Remove {name}"))
+                    .size(px(18.)).rounded_full().flex().items_center().justify_center().text_color(p.muted).child("×")
+                    .on_click(cx.listener(move |this, _, _, cx| remove(this, i, cx)))));
+        }
+        files = files.child(div().id("attach").role(A11y::Button).aria_label("Attach Files").flex().items_center().gap(px(6.)).h(px(26.)).px(px(10.))
+            .rounded_full().bg(p.wash).text_size(px(12.)).text_color(p.muted).child("Attach…")
+            .on_click(cx.listener(move |this, _, window, cx| on_attach(this, window, cx))));
         card = card.child(row("Subject", Input::new(&self.subject).appearance(false).into_any_element()))
+            .child(files)
             .child(div().h(px(320.)).pt(px(8.)).child(Textarea::new(&self.body).appearance(false).h_full()));
         if let Some(error) = &self.error {
             card = card.child(div().text_size(px(12.)).text_color(red()).child(error.clone()));
