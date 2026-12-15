@@ -1117,3 +1117,7 @@
 "Duplicated" = "Đã nhân bản";
 "Delete This Event Only" = "Chỉ xóa sự kiện này";
 "Delete All Future Events" = "Xóa mọi sự kiện tương lai";
+"Colour %lld" = "Màu %lld";
+"Other colour" = "Màu khác";
+"Reset colour" = "Đặt lại màu";
+"Marks this account's mail in the list, next to the sender." = "Đánh dấu thư của tài khoản này trong danh sách, cạnh người gửi.";

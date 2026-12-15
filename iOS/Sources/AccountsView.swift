@@ -31,9 +31,12 @@ struct AccountsView: View {
                         NavigationLink {
                             AccountDetail(account: a)
                         } label: {
-                            VStack(alignment: .leading) {
-                                Text(a.email)
-                                Text(a.provider.name).font(.footnote).foregroundStyle(.secondary)
+                            HStack(spacing: 12) {
+                                Circle().fill(store.accountColor(a.id)).frame(width: 12, height: 12)
+                                VStack(alignment: .leading) {
+                                    Text(a.email)
+                                    Text(a.provider.name).font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -257,6 +260,31 @@ struct AccountDetail: View {
 
     var body: some View {
         Form {
+            Section {
+                // The palette's colours a tap away; any other in the picker.
+                HStack(spacing: 10) {
+                    ForEach(Account.palette, id: \.self) { v in
+                        let on = store.accountColors[account.id].map { UInt32($0) == v } ?? (store.defaultColor(account.id) == v)
+                        Button { store.setAccountColor(account.id, Color(light: v, dark: v)) } label: {
+                            Circle().fill(Color(light: v, dark: v)).frame(width: 28, height: 28)
+                                .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) } }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(format: "Colour %lld".ui, (Account.palette.firstIndex(of: v) ?? 0) + 1))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                ColorPicker("Other colour".ui, selection: Binding(get: { store.accountColor(account.id) },
+                                                                 set: { store.setAccountColor(account.id, $0) }), supportsOpacity: false)
+                if store.accountColors[account.id] != nil {
+                    Button("Reset colour".ui) { store.setAccountColor(account.id, nil) }
+                }
+            } header: {
+                Text("Colour".ui)
+            } footer: {
+                Text("Marks this account's mail in the list, next to the sender.".ui)
+            }
             Section {
                 TextField("Signature".ui, text: $signature, axis: .vertical).lineLimit(3...8)
                     .onChange(of: signature) { _, new in store.setSignature(new, for: account.id) }

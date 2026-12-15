@@ -291,6 +291,24 @@ final class PhoneShellUITests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
     }
 
+    /// An account's colour is chosen in its settings, and Reset brings the palette's back.
+    func testAccountColour() {
+        app.buttons["Menu"].firstMatch.tap()
+        let settings = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 3))
+        settings.tap()
+        let account = app.staticTexts["you@gmail.com"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 3))
+        account.tap()
+        let swatch = app.buttons["Colour 5"].firstMatch
+        XCTAssertTrue(swatch.waitForExistence(timeout: 3), "no colours in the account's settings")
+        swatch.tap()
+        let reset = app.buttons["Reset colour"].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: 3), "choosing a colour didn't take")
+        reset.tap()
+        XCTAssertTrue(reset.waitForNonExistence(timeout: 3))
+    }
+
     /// Calendar search finds events by title.
     func testCalendarSearch() {
         app.buttons["Calendar"].firstMatch.tap()

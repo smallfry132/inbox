@@ -410,11 +410,30 @@ final class PhoneStore {
 
     func account(_ id: String) -> Account? { accounts.first { $0.id == id } }
 
-    /// The account's colour, by the order added: the same palette as the Mac's.
+    /// Colours chosen in Settings › Accounts (account id → 0xRRGGBB); the rest by the order added.
+    private(set) var accountColors: [String: Int] = (UserDefaults.standard.dictionary(forKey: "accountColors") as? [String: Int]) ?? [:]
+
+    /// The account's colour: the one chosen, else by the order added, from the same palette as the Mac's.
     func accountColor(_ id: String) -> Color {
+        if let v = accountColors[id] { return Color(light: UInt32(v), dark: UInt32(v)) }
+        return Color(light: defaultColor(id), dark: defaultColor(id))
+    }
+
+    func defaultColor(_ id: String) -> UInt32 {
         let i = accounts.firstIndex { $0.id == id } ?? 0
-        let v = Account.palette[i % Account.palette.count]
-        return Color(light: v, dark: v)
+        return Account.palette[i % Account.palette.count]
+    }
+
+    /// nil: back to the palette's.
+    func setAccountColor(_ id: String, _ color: Color?) {
+        if let color {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+            accountColors[id] = Int(max(0, min(1, r)) * 255) << 16 | Int(max(0, min(1, g)) * 255) << 8 | Int(max(0, min(1, b)) * 255)
+        } else {
+            accountColors[id] = nil
+        }
+        UserDefaults.standard.set(accountColors, forKey: "accountColors")
     }
 
     /// The sign-in code in a mail: from its text once fetched, else its subject.

@@ -1117,3 +1117,7 @@
 "Duplicated" = "Dupliziert";
 "Delete This Event Only" = "Nur diesen Termin löschen";
 "Delete All Future Events" = "Alle zukünftigen Termine löschen";
+"Colour %lld" = "Farbe %lld";
+"Other colour" = "Andere Farbe";
+"Reset colour" = "Farbe zurücksetzen";
+"Marks this account's mail in the list, next to the sender." = "Markiert die Mails dieses Kontos in der Liste, neben dem Absender.";

@@ -1117,3 +1117,7 @@
 "Duplicated" = "已复制日程";
 "Delete This Event Only" = "仅删除此日程";
 "Delete All Future Events" = "删除所有将来的日程";
+"Colour %lld" = "颜色 %lld";
+"Other colour" = "其他颜色";
+"Reset colour" = "重置颜色";
+"Marks this account's mail in the list, next to the sender." = "在列表中发件人旁标记此账户的邮件。";

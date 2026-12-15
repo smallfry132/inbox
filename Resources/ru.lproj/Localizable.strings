@@ -1117,3 +1117,7 @@
 "Duplicated" = "Дублировано";
 "Delete This Event Only" = "Удалить только это событие";
 "Delete All Future Events" = "Удалить все будущие события";
+"Colour %lld" = "Цвет %lld";
+"Other colour" = "Другой цвет";
+"Reset colour" = "Сбросить цвет";
+"Marks this account's mail in the list, next to the sender." = "Отмечает письма этого аккаунта в списке, рядом с отправителем.";
