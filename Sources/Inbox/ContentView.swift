@@ -910,8 +910,7 @@ struct MessageView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        actions(m).padding(.top, -20)
-                        subject(m, size: 20)
+                        actions(m, titleSize: 17).padding(.top, -20)
                         details(m)
                         if let body = store.bodies[m.id] {
                             let thread = store.conversation(of: m).filter { $0.id != m.id }
@@ -953,8 +952,7 @@ struct MessageView: View {
         let thread = store.conversation(of: m).filter { $0.id != m.id }
         return VStack(alignment: .leading, spacing: 12 * (1 - fold) + 6) {
             // Folded: the subject goes up beside the buttons, one row for both.
-            actions(m, title: folded)
-            if !folded { subject(m, size: 20).transition(.opacity) }
+            actions(m, titleSize: folded ? 15 : 17)
             details(m)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if fold == 0 { detailsHeight = $0 } }
                 .frame(height: fold == 0 ? nil : detailsHeight * (1 - fold), alignment: .top)
@@ -997,11 +995,11 @@ struct MessageView: View {
     }
 
     /// The mail's buttons: archive, delete, flag, read, VIP, move, snooze, remind; reply, reply all, forward.
-    /// `title`: the subject beside them, for a folded header (one row instead of two).
-    @ViewBuilder private func actions(_ m: MessageSummary, title: Bool = false) -> some View {
+    /// `titleSize`: the subject beside them, one row for both (the whole subject on hover when it's cut).
+    @ViewBuilder private func actions(_ m: MessageSummary, titleSize: CGFloat? = nil) -> some View {
                     HStack(spacing: 10) {
-                        if title {
-                            subject(m, size: 15).transition(.opacity)
+                        if let titleSize {
+                            subject(m, size: titleSize).help(m.subject)
                         }
                         Spacer(minLength: 0)
                         HStack(spacing: 0) {
@@ -1100,7 +1098,8 @@ struct MessageView: View {
                             UnsubscribeButton(message: m, how: how)
                         }
                         // A pass only says which domain sent it. With phishing signs, or in Junk, no green badge at all.
-                        VStack(alignment: .trailing, spacing: 8) {
+                        // Side by side, so the sender's block sets the row's height.
+                        HStack(spacing: 6) {
                             if let auth = store.bodies[m.id]?.auth,
                                auth.verdict != .verified || (store.phishing(m).isEmpty && store.folder(.junk, of: m.accountID)?.name != m.mailbox) {
                                 TrustBadge(auth: auth, domain: Leaks.site(store.realSender(m)))
