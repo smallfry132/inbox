@@ -8,6 +8,15 @@
     <language>en</language>
     <!-- newest first -->
     <item>
+      <title>Inbox 1.0.1</title>
+      <pubDate>Tue, 15 Dec 2026 21:11:39 GMT</pubDate>
+      <sparkle:version>1.0.1</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Windows: Inbox now starts on a fresh Windows. 1.0.0 needed the Visual C++ runtime (VCRUNTIME140.dll), which isn&#x27;t part of Windows; it&#x27;s now built into inbox.exe. Every release build now checks that inbox.exe needs only Windows&#x27; own DLLs and that the installed app starts. Mac: the same as 1.0.0. Not notarised yet: on the Mac, open it once from System Settings › Privacy &amp; Security › Open Anyway; on Windows, SmartScreen asks once (More info › Run anyway).</p>]]></description>
+      <enclosure url="https://github.com/smallfry132/inbox/releases/download/v1.0.1/Inbox.dmg" type="application/octet-stream" sparkle:edSignature="MdrYGPmkjkRzfvDMySlmw/ZkdOqjJChJKoe7YfZ+fGLlUqZ5xecOJonw0eQyWFLYQ75+6HcAIQ0HfcmSuTjECA==" length="5755303"/>
+    </item>
+    <item>
       <title>Inbox 1.0.0</title>
       <pubDate>Tue, 15 Dec 2026 20:12:02 GMT</pubDate>
       <sparkle:version>1.0.0</sparkle:version>
