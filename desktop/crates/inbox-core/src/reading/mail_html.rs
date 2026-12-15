@@ -58,6 +58,22 @@ pre {{ white-space: pre-wrap; }}
     )
 }
 
+/// A remote image address in an attribute, quoted or not: what a renderer without a CSP would fetch.
+static REMOTE_ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
+    re(r#"(?i)\b(?:src|background|srcset)\s*=\s*(?:"\s*(?:https?:)?//[^"]*"|'\s*(?:https?:)?//[^']*'|(?:https?:)?//[^\s>]+)"#)
+});
+
+/// The HTML for a renderer that fetches whatever it's given (the desktop's, which has no CSP):
+/// remote images taken out unless allowed; allowed, the tracking ones still out and the rest over https.
+pub fn for_renderer(html: &str, allow_remote: bool) -> String {
+    let html = trackers::without_prefetch(html);
+    if allow_remote {
+        secured(&trackers::remove(&html).0)
+    } else {
+        REMOTE_ATTRIBUTE.replace_all(&html, "").into_owned()
+    }
+}
+
 /// Whether the mail would load anything from the web if allowed.
 pub fn has_remote_content(html: &str) -> bool {
     REMOTE.is_match(html).unwrap_or(false)
@@ -66,6 +82,18 @@ pub fn has_remote_content(html: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renderer_gets_no_remote_images_unless_allowed() {
+        let html = r#"<p>Hi</p><img src="https://t.example/p.gif" alt="x"><img src='//cdn.example/a.png'><img src=http://x.example/b.png>
+<td background="https://bg.example/c.jpg">cell</td><img src="cid:logo"><img src="data:image/png;base64,AAAA">"#;
+        let blocked = for_renderer(html, false);
+        assert!(!blocked.contains("t.example") && !blocked.contains("cdn.example") && !blocked.contains("x.example") && !blocked.contains("bg.example"));
+        // Inline pictures and the text stay.
+        assert!(blocked.contains("cid:logo") && blocked.contains("data:image/png") && blocked.contains("<p>Hi</p>") && blocked.contains("cell"));
+        let allowed = for_renderer(r#"<img src="http://x.example/b.png" width="300">"#, true);
+        assert!(allowed.contains("https://x.example/b.png"));
+    }
 
     #[test]
     fn blocks_scripts_and_web_by_default() {

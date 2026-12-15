@@ -6,13 +6,13 @@ mod palette;
 mod store;
 
 use chrono::Local;
-use gpui_kit::component::{Icon, Sizable, tooltip::Tooltip};
+use gpui_kit::component::{Icon, Sizable, text::TextView, tooltip::Tooltip};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use inbox_core::account::Account;
 use compose::Compose;
 use inbox_core::outgoing::OutgoingMessage;
-use inbox_core::{Address, MessageSummary, Provider};
+use inbox_core::{Address, MessageSummary, Provider, reading};
 use inbox_mail::secrets::Keyring;
 use inbox_mail::{Action, Engine, Event};
 use palette::{Palette, metrics as m};
@@ -56,6 +56,8 @@ struct Shell {
     problems: HashMap<String, String>,
     adding: Option<Adding>,
     compose: Option<Compose>,
+    /// Mails whose web images were allowed (Load Images), as on the Mac: per mail, not kept.
+    remote_allowed: std::collections::HashSet<String>,
     /// A short line at the bottom ("Sent", what went wrong), and until when; with Undo while a mail waits.
     notice: Option<(String, Instant)>,
     undo: Option<(String, Instant)>,
@@ -91,6 +93,7 @@ impl Shell {
         let mut shell = Self {
             engine, events, accounts, squares: vec![], account: None, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
+            remote_allowed: Default::default(),
         };
         shell.refresh_squares();
         shell.reload(cx);
@@ -480,11 +483,30 @@ impl Shell {
             return card.flex().items_center().justify_center().text_color(p.muted).text_size(px(13.)).child("No message selected");
         };
         let body = self.engine.db().body(s).ok().flatten();
-        // HTML mail shown as its text for now; the web view for it comes next.
-        let text = match &body {
-            None => "Loading…".to_string(),
-            Some(b) if b.text.trim().is_empty() => b.html.as_deref().map(inbox_core::mime::strip_html).unwrap_or_default(),
-            Some(b) => b.text.clone(),
+        let id = s.id();
+        let allowed = self.remote_allowed.contains(&id);
+        // HTML drawn by gpui-kit's renderer (no scripts, ever); web images only once asked for.
+        let content: AnyElement = match &body {
+            None => div().text_color(p.muted).child("Loading…").into_any_element(),
+            Some(b) => match b.html.as_deref() {
+                Some(html) => {
+                    let blocked = !allowed && reading::mail_html::has_remote_content(html);
+                    let shown = reading::mail_html::for_renderer(html, allowed);
+                    div().flex().flex_col().gap(px(12.))
+                        .children(blocked.then(|| {
+                            let pick = id.clone();
+                            div().id("load-images").flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).rounded_full().bg(p.wash)
+                                .text_size(px(12.)).text_color(p.muted)
+                                .child(symbol("image", 13., p.muted)).child("Images from the web are blocked. Load Images")
+                                .on_click(cx.listener(move |this, _, _, cx| { this.remote_allowed.insert(pick.clone()); cx.notify() }))
+                        }))
+                        .child(TextView::html(SharedString::from(format!("html-{id}")), shown).selectable(true))
+                        .into_any_element()
+                }
+                None => div().flex().flex_col()
+                    .children(b.text.lines().map(|line| div().min_h(px(22.)).child(line.to_string())).collect::<Vec<_>>())
+                    .into_any_element(),
+            },
         };
         let when = s.date.with_timezone(&Local).format("%e %b %Y at %H:%M").to_string();
         card.child(
@@ -498,8 +520,7 @@ impl Shell {
                         .child(div().text_size(px(11.5)).text_color(p.muted).child(format!("{} · {}", s.from.email, when)))
                         .child(div().text_size(px(11.5)).text_color(p.muted)
                             .child(format!("To {}", s.to.iter().map(|a| a.email.as_str()).collect::<Vec<_>>().join(", "))))))
-                .child(div().max_w(px(640.)).text_size(px(14.)).line_height(px(22.)).text_color(p.ink)
-                    .children(text.lines().map(|line| div().min_h(px(22.)).child(line.to_string())).collect::<Vec<_>>())),
+                .child(div().max_w(px(680.)).text_size(px(14.)).line_height(px(22.)).text_color(p.ink).child(content)),
         )
     }
 

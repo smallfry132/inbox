@@ -8,6 +8,8 @@ use chrono::{Duration, Utc};
 pub struct DemoMail {
     pub summary: MessageSummary,
     pub body: String,
+    /// The HTML version, for the newsletter.
+    pub html: Option<String>,
 }
 
 pub struct DemoAccount {
@@ -45,8 +47,9 @@ pub fn mails() -> Vec<DemoMail> {
             received: None,
         },
         body: body.into(),
+        html: None,
     };
-    vec![
+    let mut all = vec![
         mail(GMAIL, 1, "GitHub", "noreply@github.example", "[GitHub] Your sign-in code", 2, false, false,
              "Here is your GitHub sign-in code: 482913\n\nIf you didn't try to sign in, you can ignore this mail."),
         mail(ICLOUD, 2, "Mara Lindqvist", "mara@studio.example", "Studio visit on Thursday", 14, false, false,
@@ -63,5 +66,20 @@ pub fn mails() -> Vec<DemoMail> {
              "We're having a small dinner on Saturday, nothing fancy. Would you like to come? Around 7."),
         mail(GMAIL, 8, "Kenji Watanabe", "kenji@design.example", "Design review · Wed 16 Dec", 1500, true, false,
              "Hi Alex, can we do the review on Wednesday at 3? Haruto joins from Tokyo."),
-    ]
+    ];
+    // The newsletter comes as HTML too, with a picture from the web (blocked until asked) and a tracking pixel.
+    if let Some(news) = all.iter_mut().find(|m| m.summary.uid == 6) {
+        news.html = Some(NEWSLETTER.into());
+    }
+    all
 }
+
+const NEWSLETTER: &str = r#"<h2>Five small habits for a calmer week</h2>
+<p>Notes on reading less and answering better.</p>
+<p><img src="https://images.fieldnotes.example/calm.jpg" alt="A quiet desk by a window" width="560"></p>
+<table><tr><td><b>1. Batch the small replies</b></td><td>Twice a day, not all day.</td></tr>
+<tr><td><b>2. Leave the long ones for the morning</b></td><td>They read better with fresh eyes.</td></tr>
+<tr><td><b>3. Let newsletters wait</b></td><td>The weekend is soon enough.</td></tr></table>
+<p><a href="https://fieldnotes.example/calm?utm_source=newsletter">Read the whole piece</a></p>
+<img src="https://open.fieldnotes.example/o/1x1.gif" width="1" height="1">"#;
+
