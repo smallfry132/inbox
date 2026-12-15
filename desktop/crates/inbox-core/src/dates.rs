@@ -142,9 +142,44 @@ pub(crate) fn format_time(t: DateTime<Utc>, tz: Tz, locale: &str) -> String {
     if locale == "en_US" { l.format("%-I:%M %p").to_string() } else { l.format("%-H:%M").to_string() }
 }
 
+/// One event as an iCalendar file (RFC 5545) for the system's calendar app to open: a found date
+/// added to the calendar without an account in Inbox. An hour long, or the whole day.
+pub fn event_file(uid: &str, title: &str, notes: &str, start: DateTime<Utc>, all_day: bool, now: DateTime<Utc>) -> String {
+    // Text values escape \\ ; , and line breaks.
+    let text = |s: &str| s.replace('\\', "\\\\").replace(';', "\\;").replace(',', "\\,").replace("\r\n", "\\n").replace('\n', "\\n");
+    let stamp = |t: DateTime<Utc>| t.format("%Y%m%dT%H%M%SZ").to_string();
+    let (from, to) = if all_day {
+        let day = start.date_naive();
+        (format!("DTSTART;VALUE=DATE:{}", day.format("%Y%m%d")), format!("DTEND;VALUE=DATE:{}", (day + chrono::Duration::days(1)).format("%Y%m%d")))
+    } else {
+        (format!("DTSTART:{}", stamp(start)), format!("DTEND:{}", stamp(start + chrono::Duration::hours(1))))
+    };
+    [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Inbox//Desktop//EN", "BEGIN:VEVENT",
+        &format!("UID:{uid}"), &format!("DTSTAMP:{}", stamp(now)), &from, &to,
+        &format!("SUMMARY:{}", text(title)), &format!("DESCRIPTION:{}", text(notes)),
+        "END:VEVENT", "END:VCALENDAR", "",
+    ]
+    .join("\r\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_event_file_the_calendar_reads() {
+        use chrono::TimeZone;
+        let start = Utc.with_ymd_and_hms(2026, 12, 17, 9, 0, 0).unwrap();
+        let now = Utc.with_ymd_and_hms(2026, 12, 15, 8, 0, 0).unwrap();
+        let ics = event_file("a@b", "Studio visit; floor plan, light", "From Mara\nSee you", start, false, now);
+        assert!(ics.starts_with("BEGIN:VCALENDAR\r\n") && ics.ends_with("END:VCALENDAR\r\n"));
+        assert!(ics.contains("DTSTART:20261217T090000Z\r\nDTEND:20261217T100000Z\r\n"));
+        assert!(ics.contains("SUMMARY:Studio visit\\; floor plan\\, light\r\n"));
+        assert!(ics.contains("DESCRIPTION:From Mara\\nSee you\r\n"));
+        let day = event_file("a@b", "Holiday", "", start, true, now);
+        assert!(day.contains("DTSTART;VALUE=DATE:20261217\r\nDTEND;VALUE=DATE:20261218\r\n"));
+    }
 
     #[test]
     fn folds_and_windows() {

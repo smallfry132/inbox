@@ -115,7 +115,11 @@ fn time_after(rest: &str) -> Option<(usize, NaiveTime)> {
     if (pm || am) && !(1..=12).contains(&h) {
         return None;
     }
-    let h = if pm && h < 12 { h + 12 } else if am && h == 12 { 0 } else { h };
+    // English "at 3" with no minutes and no am/pm is the afternoon (nobody meets at 3 at night), as Apple's
+    // detector reads it. German writes afternoons as "15 Uhr", so "um 3" stays 3.
+    let english = c.get(1).is_some_and(|w| ["at", "from"].contains(&w.as_str().to_lowercase().as_str()));
+    let afternoon = english && suffix.is_none() && c.get(4).is_none() && (1..=7).contains(&h);
+    let h = if (pm || afternoon) && h < 12 { h + 12 } else if am && h == 12 { 0 } else { h };
     Some((len, NaiveTime::from_hms_opt(h, m, 0)?))
 }
 
@@ -192,6 +196,10 @@ mod tests {
         assert_eq!(one("Use it until 31 December and"), Some(("until 31 December".into(), at(2026, 12, 31, 12, 0))));
         assert_eq!(one("Am Donnerstag, 17. Dezember um 10 Uhr"), Some(("Donnerstag, 17. Dezember um 10 Uhr".into(), at(2026, 12, 17, 10, 0))));
         assert_eq!(one("next Monday at 3pm"), Some(("next Monday at 3pm".into(), at(2026, 12, 7, 15, 0))));
+        // A bare hour after "at" is the afternoon in English; "at 9" and German "um 3" stay as written.
+        assert_eq!(one("next Monday at 3"), Some(("next Monday at 3".into(), at(2026, 12, 7, 15, 0))));
+        assert_eq!(one("next Monday at 9"), Some(("next Monday at 9".into(), at(2026, 12, 7, 9, 0))));
+        assert_eq!(one("next Monday at 3:30"), Some(("next Monday at 3:30".into(), at(2026, 12, 7, 3, 30))));
         assert_eq!(one("tomorrow, noon"), Some(("tomorrow, noon".into(), at(2026, 12, 5, 12, 0))));
         assert_eq!(one("on 2 March, 5 items"), Some(("2 March".into(), at(2027, 3, 2, 12, 0))));
         assert_eq!(one("Things to do. So viel. Yoga. 10:00-14:00"), None);

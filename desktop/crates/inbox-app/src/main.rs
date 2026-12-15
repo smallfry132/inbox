@@ -627,6 +627,36 @@ impl Shell {
         self.reload(cx);
     }
 
+    /// A date in the mail (DateFinder's rules) as a card: when, and Add to Calendar, which hands an
+    /// .ics to the system's calendar app (Inbox's own calendar comes with CalDAV).
+    fn date_card(&self, m: &MessageSummary, body: &inbox_mail::Body, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let text = if body.text.trim().is_empty() { body.html.as_deref().map(inbox_core::mime::strip_html).unwrap_or_default() } else { body.text.clone() };
+        let zone = inbox_core::dates::local_zone();
+        let found = inbox_core::dates::finder::find(&text, chrono::Utc::now(), zone, false).into_iter().next()?;
+        let local = found.start.with_timezone(&Local);
+        let when = if found.all_day { local.format("%A %e %B").to_string() } else { local.format("%A %e %B, %H:%M").to_string() };
+        let (title, notes, uid) = (m.subject.clone(), format!("From {}", m.from.display()), format!("{}@inbox", m.id().replace('/', "-")));
+        let (start, all_day) = (found.start, found.all_day);
+        Some(div().flex().items_center().gap(px(12.)).p(px(12.)).rounded(px(12.)).bg(p.wash)
+            .child(symbol("calendar", 16., p.muted))
+            .child(div().flex_1().flex().flex_col()
+                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(when))
+                .child(div().text_size(px(11.5)).text_color(p.muted).child(format!("\"{}\"", found.text))))
+            .child(div().id("add-to-calendar").role(A11y::Button).aria_label("Add to Calendar").h(px(30.)).px(px(14.)).rounded_full()
+                .flex().items_center().bg(p.ink).text_color(p.ground).text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD)
+                .child("Add to Calendar")
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let ics = inbox_core::dates::event_file(&uid, &title, &notes, start, all_day, chrono::Utc::now());
+                    let file = std::env::temp_dir().join(format!("{uid}.ics"));
+                    match std::fs::write(&file, ics) {
+                        Ok(()) => cx.open_with_system(&file),
+                        Err(e) => this.notice = Some((format!("Couldn't make the event: {e}"), Instant::now() + Duration::from_secs(5))),
+                    }
+                    cx.notify();
+                })))
+            .into_any_element())
+    }
+
     /// The card over a new sender's first mail: Let In, Feed, Block.
     fn screen_card(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let button = |id: &'static str, label: &'static str, primary: bool| {
@@ -986,6 +1016,7 @@ impl Shell {
                     }))
                     .child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
                 .children((self.place == Place::Screener).then(|| self.screen_card(s, p, cx)))
+                .children(body.as_ref().and_then(|b| self.date_card(s, b, p, cx)))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
                     .child(avatar(&s.from.initials(), 34., p))
