@@ -291,6 +291,17 @@ final class PhoneShellUITests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
     }
 
+    /// A tap on a mail's picture starts choosing, with that mail picked; the mail doesn't open.
+    func testTapPictureToSelect() {
+        let picture = app.buttons["Select mail from Mara Lindqvist"].firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 10))
+        picture.tap()
+        XCTAssertTrue(app.navigationBars["1 selected"].firstMatch.waitForExistence(timeout: 3)
+                      || app.staticTexts["1 selected"].firstMatch.waitForExistence(timeout: 1), "choosing didn't start with this mail")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "mara@studio.example")).firstMatch.exists, "the mail opened")
+        app.buttons["Done"].firstMatch.tap()
+    }
+
     /// A theme is chosen in Settings and stays chosen; Graphite again at the end.
     func testChooseTheme() {
         app.buttons["Menu"].firstMatch.tap()

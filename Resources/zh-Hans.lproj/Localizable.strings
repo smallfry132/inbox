@@ -1126,3 +1126,4 @@
 "Sand" = "沙色";
 "Forest" = "森林";
 "Each theme has a light and a dark look, following your iPhone. Verified stays green in every one." = "每个主题都有浅色和深色外观，跟随 iPhone 设置。“已验证”在所有主题中都保持绿色。";
+"Select mail from %@" = "选择来自 %@ 的邮件";

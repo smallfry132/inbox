@@ -51,7 +51,9 @@ struct MailList: View {
                 let row = MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
                                   markColor: store.accountColor(m.accountID),
                                   code: store.code(for: m), preview: store.preview(m), copy: { store.copy($0) },
-                                  star: selecting ? nil : { store.toggleFlagged(m) }, checked: selecting ? picked.contains(m.id) : nil)
+                                  star: selecting ? nil : { store.toggleFlagged(m) }, checked: selecting ? picked.contains(m.id) : nil,
+                                  // The picture, as in Gmail: a tap starts choosing, with this mail picked.
+                                  pick: selecting ? nil : { withAnimation(.snappy) { store.selecting = true; picked = [m.id] } })
                 Group {
                     if selecting {
                         // Choosing: a tap ticks it; the picture turns into the tick, nothing moves aside.
@@ -104,6 +106,8 @@ struct MailList: View {
           .listRowBackground(Ink.ground)
         }
         .listStyle(.plain)
+        // Room after the last mail, as after a mail's end: it scrolls up clear of the bar.
+        .contentMargins(.bottom, 120, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(Ink.ground)
         // Scrolling puts the search's keyboard away (a tap anywhere does too: KeyboardDismisser).
@@ -293,6 +297,8 @@ struct MailRow: View {
     var star: (() -> Void)? = nil
     /// Choosing: ticked or not, shown in the picture's place.
     var checked: Bool? = nil
+    /// A tap on the picture (not while choosing, when the whole row ticks).
+    var pick: (() -> Void)? = nil
     static let gold = Color(light: 0xF4B400, dark: 0xFDD663)
     @State private var copied = false
     /// Settings › Mail list: lines per mail, 4 (sender, subject, two of text), 3 or 2.
@@ -303,7 +309,15 @@ struct MailRow: View {
             // Unread: a dot and bold, never colour alone.
             Circle().fill(message.seen ? Color.clear : Ink.ink).frame(width: 8, height: 8).padding(.top, 16)
             // Choosing: the account letter on the picture becomes the tick box; nothing else changes.
-            Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked)
+            if let pick {
+                Button(action: pick) {
+                    Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(String(format: "Select mail from %@".ui, message.from.display))
+            } else {
+                Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(message.from.display).font(.system(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
