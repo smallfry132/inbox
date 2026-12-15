@@ -94,8 +94,8 @@ struct TranslateControls: View {
                     .accessibilityLabel("Load images")
                     if let sender {
                         Menu {
-                            Button("Load Images in This Mail".ui) { loadImages() }
-                            Button(String(format: "Always Load Images from %@".ui, sender)) {
+                            Button("Load Once".ui) { loadImages() }
+                            Button("Always Load from This Sender".ui) {
                                 store.loadImages(from: sender)
                                 store.notice = String(format: "Images from %@ load by themselves now. Tracking pixels stay out.".ui, sender)
                             }
@@ -111,7 +111,7 @@ struct TranslateControls: View {
             } else if hasRemote, bySender, !alwaysLoad, let sender {
                 // Loaded because the sender is always allowed: the way back.
                 Menu {
-                    Button(String(format: "Stop Loading Images from %@".ui, sender)) { store.loadImages(from: sender, false) }
+                    Button("Stop Loading from This Sender".ui) { store.loadImages(from: sender, false) }
                 } label: {
                     Image(systemName: "photo.fill").font(size: 13)
                 }

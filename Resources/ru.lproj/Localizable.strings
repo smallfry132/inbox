@@ -1186,11 +1186,11 @@
 "Add a Subject" = "Добавить тему";
 "A subject helps the others find and sort your mail." = "Тема помогает получателям найти и разобрать ваше письмо.";
 "Add people the others won't see" = "Добавить людей, которых не увидят другие";
-"Load Images in This Mail" = "Загрузить изображения в этом письме";
-"Always Load Images from %@" = "Всегда загружать изображения от %@";
+"Load Once" = "Загрузить один раз";
+"Always Load from This Sender" = "Всегда загружать от этого отправителя";
+"Stop Loading from This Sender" = "Больше не загружать от этого отправителя";
 "Images from %@ load by themselves now. Tracking pixels stay out." = "Изображения от %@ теперь загружаются сами. Пиксели слежения не загружаются.";
 "Load images once, or always from this sender" = "Загрузить изображения один раз или всегда от этого отправителя";
-"Stop Loading Images from %@" = "Больше не загружать изображения от %@";
 "Images from %@ load by themselves" = "Изображения от %@ загружаются сами";
 "Add people who should get a copy" = "Добавить людей, которые получат копию";
 "Click: unread only. Hold: flagged and more" = "Нажатие: только непрочитанные. Удержание: помеченные и другое";
