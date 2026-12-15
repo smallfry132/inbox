@@ -12,6 +12,8 @@ pub struct Palette {
     pub wash: Hsla,
     pub hover: Hsla,
     pub frame: Hsla,
+    /// Search's safe green: codes, verified senders.
+    pub safe: Hsla,
 }
 
 fn grey(v: f32) -> Hsla {
@@ -31,6 +33,7 @@ impl Palette {
             wash: pick(0.937, 0.175),
             hover: pick(0.965, 0.15),
             frame: pick(0.955, 0.075),
+            safe: if dark { Rgba { r: 0.29, g: 0.87, b: 0.50, a: 1. }.into() } else { Rgba { r: 0.05, g: 0.44, b: 0.20, a: 1. }.into() },
         }
     }
 }

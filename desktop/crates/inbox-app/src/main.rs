@@ -58,6 +58,10 @@ struct Shell {
     problems: HashMap<String, String>,
     adding: Option<Adding>,
     compose: Option<Compose>,
+    /// Each listed mail's sign-in code, if it has one (found once per mail, kept while it's listed).
+    codes: HashMap<String, Option<String>>,
+    /// The code just copied, for the chip's "Copied".
+    copied: Option<String>,
     /// Mails whose web images were allowed (Load Images), as on the Mac: per mail, not kept.
     remote_allowed: std::collections::HashSet<String>,
     /// A short line at the bottom ("Sent", what went wrong), and until when; with Undo while a mail waits.
@@ -95,7 +99,7 @@ impl Shell {
         let mut shell = Self {
             engine, events, accounts, squares: vec![], account: None, place: Role::Inbox, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
-            remote_allowed: Default::default(),
+            remote_allowed: Default::default(), codes: HashMap::new(), copied: None,
         };
         shell.refresh_squares();
         shell.reload(cx);
@@ -266,6 +270,18 @@ impl Shell {
             .filter(|m| picked.as_ref().is_none_or(|id| &m.account_id == id))
             .filter(|m| found.as_ref().is_none_or(|f| f.contains(&m.id())))
             .collect();
+        // Codes: from the subject and the kept text, on this computer (CodeDetector's rules).
+        let db = self.engine.db();
+        for m in &self.messages {
+            if !self.codes.contains_key(&m.id()) || self.codes.get(&m.id()) == Some(&None) {
+                let text = db.body(m).ok().flatten().map(|b| b.text);
+                if text.is_some() || !self.codes.contains_key(&m.id()) {
+                    let code = inbox_core::code::find(&m.subject, text.as_deref().unwrap_or(""), false);
+                    self.codes.insert(m.id(), code);
+                }
+            }
+        }
+        drop(db);
         cx.notify();
     }
 
@@ -279,6 +295,26 @@ impl Shell {
             }
         }
         self.reload(cx);
+    }
+
+    /// Copied, and cleared again after 90 s if it's still what's on the clipboard (as on the Mac).
+    fn copy_code(&mut self, code: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(code.clone()));
+        self.copied = Some(code.clone());
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(90)).await;
+            let _ = this.update(cx, |this, cx| {
+                if cx.read_from_clipboard().and_then(|c| c.text()).as_deref() == Some(code.as_str()) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
+                }
+                if this.copied.as_deref() == Some(code.as_str()) {
+                    this.copied = None;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     fn select(&mut self, id: String, cx: &mut Context<Self>) {
@@ -509,7 +545,17 @@ impl Shell {
                     .child(div().text_size(px(11.)).text_color(p.muted).child(when)))
                 .child(div().text_size(px(12.)).font_weight(bold).text_color(p.ink).whitespace_nowrap().overflow_hidden().text_ellipsis()
                     .child(if mail.subject.is_empty() { "(no subject)".to_string() } else { mail.subject.clone() }))
-                .child(div().text_size(px(12.)).text_color(p.muted).whitespace_nowrap().overflow_hidden().text_ellipsis().child(preview)))
+                .child(div().text_size(px(12.)).text_color(p.muted).whitespace_nowrap().overflow_hidden().text_ellipsis().child(preview))
+                .children(self.codes.get(&mail.id()).cloned().flatten().map(|code| {
+                    let copied = self.copied.as_deref() == Some(code.as_str());
+                    let chip = code.clone();
+                    div().mt(px(4.)).self_start().flex().items_center().gap(px(8.)).pl(px(10.)).pr(px(3.)).h(px(26.)).rounded_full().bg(p.wash)
+                        .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).font_family("monospace").text_color(p.safe).child(code))
+                        .child(div().id(SharedString::from(format!("copy-{}", mail.id()))).px(px(10.)).h(px(20.)).rounded_full().bg(p.ink)
+                            .flex().items_center().text_size(px(11.5)).font_weight(FontWeight::SEMIBOLD).text_color(p.ground)
+                            .child(if copied { "Copied" } else { "Copy" })
+                            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy_code(chip.clone(), cx) })))
+                })))
     }
 
     fn reader(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
