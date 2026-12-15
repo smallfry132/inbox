@@ -60,4 +60,13 @@ import Testing
     @Test func emptyStaysEmpty() {
         #expect(MailPreview.text("\n\n> only a quote\n") == "")
     }
+
+    /// Preply's plain text, as its template left it: the preview reads as the mail does.
+    @Test func templateLeftoversLeaveThePreview() {
+        let text = "Book your next %(subject_name)s lesson .tableClass (Optional) This text will appear in the inbox preview, but not the email body. It can be used to supplement the email subject line or even summarize the email's main message. Pick a time that works."
+        #expect(MailPreview.clean(text) == "Book your next lesson Pick a time that works.")
+        #expect(MailPreview.clean("Hi {{ first_name }}, *|FNAME|* welcome") == "Hi , welcome")
+        // Ordinary words with a dot stay: a domain, a file, a version.
+        #expect(MailPreview.clean("See example.com, report.pdf and .NET 8 on node.js") == "See example.com, report.pdf and .NET 8 on node.js")
+    }
 }

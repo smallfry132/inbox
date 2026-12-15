@@ -31,6 +31,27 @@ import Testing
         print("CORPUS: \(shown) codes shown in \(db.messages().count) mails")
     }
 
+    /// Counts only: mails whose plain text carries a template's leftovers (unfilled placeholders, CSS class
+    /// names, "(Optional) This text…"), and whether their HTML is clean of them.
+    @Test func countTemplateLeftoversInACopyOfRealMail() throws {
+        guard let path = ProcessInfo.processInfo.environment["INBOX_CORPUS"], !path.hasSuffix(".json") else { return }
+        let db = try MailDB(path: path)
+        let placeholder = #"%\([a-z_]+\)s|\{\{\s*[A-Za-z_.]+\s*\}\}|\*\|[A-Z_]+\|\*"#
+        let junk = #"\.[a-zA-Z][\w-]*Class\b|\(Optional\) This text"#
+        var plain = 0, withHTML = 0, htmlToo = 0, previewJunk = 0, htmlPreviewJunk = 0
+        for m in db.messages() {
+            guard let b = db.body(of: m), b.text.range(of: placeholder + "|" + junk, options: .regularExpression) != nil else { continue }
+            plain += 1
+            if MailPreview.clean(b.text).range(of: placeholder + "|" + junk, options: .regularExpression) != nil { previewJunk += 1 }
+            guard let html = b.html else { continue }
+            withHTML += 1
+            let fromHTML = MailPreview.clean(MIME.stripHTML(html))
+            if fromHTML.range(of: placeholder + "|" + junk, options: .regularExpression) != nil { htmlPreviewJunk += 1 }
+            if html.range(of: placeholder, options: .regularExpression) != nil { htmlToo += 1 }
+        }
+        print("TEMPLATE: \(plain) mails with leftovers in plain text; \(previewJunk) show them in the preview; \(withHTML) have HTML; \(htmlToo) HTML with placeholders too; \(htmlPreviewJunk) previews from HTML would show leftovers")
+    }
+
     /// Counts only: kept mails whose text or headers look garbled, by kind, so the cause can be found
     /// without reading anyone's mail.
     @Test func countGarbledInACopyOfRealMail() throws {

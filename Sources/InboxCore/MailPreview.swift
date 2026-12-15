@@ -16,11 +16,29 @@ public enum MailPreview {
         var s = HTMLText.decode(raw)
         s.unicodeScalars.removeAll { invisible.contains($0) }
         s = withoutCSS(s)
+        s = withoutTemplate(s)
         return s.components(separatedBy: .newlines)
             .map { $0.split(whereSeparator: { $0 == " " || $0 == "\u{00A0}" || $0 == "\t" }).joined(separator: " ") }
             .joined(separator: "\n")
             .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// What a mail template leaves in a sender's plain text (Preply's): placeholders it never filled,
+    /// "%(subject_name)s", "{{ name }}", "*|FNAME|*"; the templates' own hint "(Optional) This text will
+    /// appear in the inbox preview…"; and a class name standing alone (".tableClass", ".mobile-hide").
+    static func withoutTemplate(_ text: String) -> String {
+        var s = text
+        for pattern in [
+            #"%\([A-Za-z_][\w]*\)[sd]"#,
+            #"\{\{\s*[A-Za-z_][\w.]*\s*\}\}"#,
+            #"\*\|[A-Z_][A-Z0-9_]*\|\*"#,
+            #"\(Optional\) This text will appear in the inbox preview[^.]*\.(\s*It can be used to supplement[^.]*\.)?"#,
+            #"(?<![\w.])\.(?:[a-z]+[A-Z][A-Za-z0-9]*|[a-z]+[-_][A-Za-z0-9_-]+)(?![\w.])"#,
+        ] {
+            s = s.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        return s
     }
 
     /// HTML tags a style sheet names as selectors ("td", "a:hover"); plain words never count.
