@@ -80,6 +80,8 @@ struct Editing {
 struct Shell {
     /// The window's focus when no field has it: where the shortcuts listen.
     focus: FocusHandle,
+    /// A draft read back from the server, opened in compose at the next render (that needs the window).
+    pending_draft: Option<(usize, OutgoingMessage)>,
     settings: store::Settings,
     editing: Option<Editing>,
     engine: Engine,
@@ -138,7 +140,7 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let mut shell = Self {
-            focus,
+            focus, pending_draft: None,
             settings: store::settings(), editing: None,
             engine, events, accounts, squares: vec![], account: None, place: Role::Inbox, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
@@ -201,6 +203,11 @@ impl Shell {
                 }
                 Event::Sent { subject } => {
                     self.notice = Some((format!("Sent: {}", if subject.is_empty() { "(no subject)" } else { &subject }), Instant::now() + Duration::from_secs(4)));
+                }
+                Event::Draft { account, message } => {
+                    if let Some(index) = self.accounts.iter().position(|a| a.id() == account) {
+                        self.pending_draft = Some((index, message));
+                    }
                 }
                 Event::SendFailed { subject, text, retrying } => {
                     let then = if retrying { "Inbox tries again in a moment." } else { "It waits in the outbox." };
@@ -342,6 +349,19 @@ impl Shell {
                 self.notice = Some((format!("Sending {}…", if subject.is_empty() { "(no subject)".into() } else { format!("\"{subject}\"") }), Instant::now() + undo.max(Duration::from_secs(3))));
             }
             Err(e) => c.error = Some(e.to_string()),
+        }
+        cx.notify();
+    }
+
+    /// Closing compose keeps anything written in the account's Drafts, as on the Mac.
+    fn close_compose(&mut self, cx: &mut Context<Self>) {
+        let Some(c) = self.compose.take() else { return };
+        let message = c.message(self.me(c.account), cx);
+        if inbox_core::outgoing::Draft::changed(&message, &c.start)
+            && let Some(account) = self.accounts.get(c.account).filter(|_| !store::demo())
+        {
+            self.engine.save_draft(account, message);
+            self.notice = Some(("Saved in Drafts".into(), Instant::now() + Duration::from_secs(3)));
         }
         cx.notify();
     }
@@ -610,6 +630,7 @@ impl Shell {
             .child(folder(Role::Inbox, (place == Role::Inbox).then_some(unread), cx))
             .child(folder(Role::Sent, None, cx))
             .child(folder(Role::Archive, None, cx))
+            .child(folder(Role::Drafts, None, cx))
             .child(folder(Role::Junk, None, cx))
             .child(folder(Role::Trash, None, cx))
             .child(div().my(px(10.)).mx(px(8.)).h(px(1.)).bg(p.hairline))
@@ -726,7 +747,21 @@ impl Shell {
         let when = s.date.with_timezone(&Local).format("%e %b %Y at %H:%M").to_string();
         card.child(
             div().id("reader").size_full().overflow_y_scroll().px(px(24.)).py(px(28.)).flex().flex_col().gap(px(18.))
-                .child(div().flex().justify_end().gap(px(8.)).child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
+                .child(div().flex().justify_end().gap(px(8.))
+                    .children((self.place == Role::Drafts && !store::demo()).then(|| {
+                        let m = s.clone();
+                        div().id("continue-draft").role(A11y::Button).aria_label("Continue Writing").h(px(36.)).px(px(16.)).rounded_full()
+                            .flex().items_center().bg(p.ink).text_color(p.ground).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD)
+                            .child("Continue Writing")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(a) = this.accounts.iter().find(|a| a.id() == m.account_id) {
+                                    this.engine.continue_draft(a, &m, store::draft_files());
+                                    this.notice = Some(("Opening the draft…".into(), Instant::now() + Duration::from_secs(3)));
+                                    cx.notify();
+                                }
+                            }))
+                    }))
+                    .child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
                     .child(avatar(&s.from.initials(), 34., p))
@@ -796,12 +831,16 @@ fn avatar(initials: &str, size: f32, p: Palette) -> Div {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
+        if let Some((account, message)) = self.pending_draft.take() {
+            self.notice = None;
+            self.write(message, account, window, cx);
+        }
         let card = self.adding_card(p, cx);
         let settings = self.settings_card(p, cx);
         let from = self.compose.as_ref().and_then(|c| self.accounts.get(c.account)).map(|a| a.email.clone()).unwrap_or_default();
         let compose = self.compose.as_ref().map(|c| c.render(&from, p, cx,
             |this: &mut Self, _, cx| this.send(cx),
-            |this: &mut Self, _, cx| { this.compose = None; cx.notify() },
+            |this: &mut Self, _, cx| this.close_compose(cx),
             |this: &mut Self, _, cx| { if let Some(c) = &mut this.compose { c.show_bcc = true; } cx.notify() },
             |this: &mut Self, _, cx| {
                 let n = this.accounts.len().max(1);

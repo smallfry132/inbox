@@ -34,6 +34,8 @@ pub enum Event {
     Sent { subject: String },
     /// A mail couldn't go; `retrying` says whether Inbox tries again by itself.
     SendFailed { subject: String, text: String, retrying: bool },
+    /// A draft from the server, read whole, to go on writing.
+    Draft { account: String, message: OutgoingMessage },
 }
 
 /// What the window can do to a mail.
@@ -99,6 +101,59 @@ impl Engine {
         message.validate().map_err(|p| anyhow::anyhow!(p.to_string()))?;
         let after = Utc::now() + chrono::Duration::from_std(delay).unwrap_or_default();
         self.db().enqueue(&OutboxItem::new(account.id(), message, after))
+    }
+
+    /// Into the account's Drafts folder, replacing an earlier copy of the same draft (same Message-ID).
+    pub fn save_draft(&self, account: &Account, message: OutgoingMessage) {
+        let Some(drafts) = self.folder_for(account, Role::Drafts) else {
+            let _ = self.shared.events.send(Event::Status { account: account.id().into(), problem: Some("This account has no Drafts folder.".into()) });
+            return;
+        };
+        let (account, shared) = (account.clone(), self.shared.clone());
+        self.runtime.spawn(async move {
+            let done = async {
+                let raw = message.rfc822(Utc::now(), true).map_err(|p| -> Failure { p.to_string().into() })?;
+                let mut client = signed_in(&account, &shared).await?;
+                client.select(&drafts).await?;
+                client.save_draft(&raw, &message.message_id, &drafts).await?;
+                client.logout().await;
+                Ok::<(), Failure>(())
+            };
+            if let Err(e) = done.await {
+                let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(format!("Couldn't save the draft: {e}")) });
+            }
+        });
+    }
+
+    /// A mail in Drafts, written here or on another device, read whole (Cc, Bcc, attachments, what it
+    /// answers) to go on writing; `Event::Draft` follows. Its attachments are kept in `files`.
+    pub fn continue_draft(&self, account: &Account, message: &MessageSummary, files: std::path::PathBuf) {
+        let (account, message, shared) = (account.clone(), message.clone(), self.shared.clone());
+        self.runtime.spawn(async move {
+            let done = async {
+                let mut client = signed_in(&account, &shared).await?;
+                client.select(&message.mailbox).await?;
+                let raw = client.fetch_raw(message.uid, true).await?;
+                client.logout().await;
+                let (mut draft, names) = inbox_core::outgoing::Draft::from_server(&raw, &inbox_core::Address::new("", account.email.clone()));
+                std::fs::create_dir_all(&files)?;
+                let mut kept = vec![];
+                for name in names {
+                    if let Some(data) = inbox_core::mime::attachment(&name, &raw) {
+                        let file = files.join(inbox_core::mime::safe_file_name(&name));
+                        std::fs::write(&file, data)?;
+                        kept.push(file);
+                    }
+                }
+                draft.attachments = (!kept.is_empty()).then_some(kept);
+                Ok::<OutgoingMessage, Failure>(draft)
+            };
+            let event = match done.await {
+                Ok(draft) => Event::Draft { account: account.id().into(), message: draft },
+                Err(e) => Event::Status { account: account.id().into(), problem: Some(format!("Couldn't open the draft: {e}")) },
+            };
+            let _ = shared.events.send(event);
+        });
     }
 
     /// Takes a mail back out of the outbox if it hasn't gone yet (Undo Send).
@@ -346,6 +401,7 @@ async fn send_due(shared: &Shared) {
         match deliver(&account, &item.message, shared).await {
             Ok(()) => {
                 let _ = db(shared).remove_from_outbox(&item.id);
+                forget_draft(&account, &item.message.message_id, shared).await;
                 let _ = shared.events.send(Event::Sent { subject });
             }
             Err(e) => {
@@ -380,4 +436,16 @@ async fn deliver(account: &Account, message: &OutgoingMessage, shared: &Shared) 
         }
     }
     Ok(())
+}
+
+/// Sent: a copy of it in Drafts (saved earlier, here or elsewhere) is removed. Best effort.
+async fn forget_draft(account: &Account, message_id: &str, shared: &Shared) {
+    let drafts = db(shared).folders().ok().and_then(|f| f.into_iter().find(|f| f.account == account.id() && f.role == Some(Role::Drafts)));
+    let Some(drafts) = drafts else { return };
+    if let Ok(mut client) = signed_in(account, shared).await {
+        if client.select(&drafts.name).await.is_ok() {
+            let _ = client.delete_drafts(message_id).await;
+        }
+        client.logout().await;
+    }
 }

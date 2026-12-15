@@ -44,6 +44,11 @@ pub fn save_accounts(accounts: &[Account]) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A folder of its own for a draft's attachments, read back from the server.
+pub fn draft_files() -> PathBuf {
+    data_folder().join("Drafts").join(format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()))
+}
+
 /// What the person chose in Settings (the Mac's General, Opening mail and Your name).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
