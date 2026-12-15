@@ -627,6 +627,57 @@ impl Shell {
         self.reload(cx);
     }
 
+    /// An invitation in the mail: what and when, and Accept, Maybe, Decline, which answer the organizer
+    /// with an iCalendar REPLY (as the Mac's InvitationCard does). Only when it asks you for an answer.
+    fn invitation_card(&self, m: &MessageSummary, body: &inbox_mail::Body, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use inbox_core::dates::invitation::{Answer, Invitation};
+        let invite = Invitation::parse(body.calendar.as_deref()?, inbox_core::dates::local_zone())?;
+        let account = self.accounts.iter().position(|a| a.id() == m.account_id).unwrap_or(0);
+        let me = self.me(account);
+        if !invite.wants_answer(&me.email) {
+            return None;
+        }
+        let local = invite.start.with_timezone(&Local);
+        let when = if invite.all_day { local.format("%A %e %B").to_string() } else { local.format("%A %e %B, %H:%M").to_string() };
+        let mut buttons = div().flex().gap(px(8.));
+        for (answer, label, id) in [(Answer::Accepted, "Accept", "invite-yes"), (Answer::Tentative, "Maybe", "invite-maybe"), (Answer::Declined, "Decline", "invite-no")] {
+            let (invite, me, original) = (invite.clone(), me.clone(), m.clone());
+            buttons = buttons.child(div().id(id).role(A11y::Button).aria_label(label).h(px(30.)).px(px(14.)).rounded_full().flex().items_center()
+                .bg(if answer == Answer::Accepted { p.ink } else { p.ground }).text_color(if answer == Answer::Accepted { p.ground } else { p.ink })
+                .text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).child(label)
+                .on_click(cx.listener(move |this, _, _, cx| this.answer_invitation(&invite, answer, &me, &original, cx))));
+        }
+        Some(div().flex().flex_col().gap(px(10.)).p(px(14.)).rounded(px(12.)).bg(p.wash)
+            .child(div().flex().items_center().gap(px(10.))
+                .child(symbol("calendar", 16., p.muted))
+                .child(div().flex().flex_col()
+                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(invite.title.clone()))
+                    .child(div().text_size(px(11.5)).text_color(p.muted).child(match &invite.organizer {
+                        Some(o) => format!("{when} · from {}", o.display()),
+                        None => when,
+                    }))))
+            .child(buttons)
+            .into_any_element())
+    }
+
+    /// The answer to the organizer, through the outbox: "Accepted: Design review" with the REPLY attached.
+    fn answer_invitation(&mut self, invite: &inbox_core::dates::invitation::Invitation, answer: inbox_core::dates::invitation::Answer,
+                         me: &Address, original: &MessageSummary, cx: &mut Context<Self>) {
+        use inbox_core::dates::invitation::Answer;
+        let Some(organizer) = invite.organizer.clone() else { return };
+        let verb = match answer { Answer::Accepted => "Accepted", Answer::Tentative => "Tentative", Answer::Declined => "Declined" };
+        let mut reply = OutgoingMessage::new(me.clone(), vec![organizer], format!("{verb}: {}", invite.title), String::new());
+        reply.in_reply_to = (!original.message_id.is_empty()).then(|| original.message_id.clone());
+        reply.calendar_reply = Some(invite.reply(me, answer, chrono::Utc::now()));
+        let account = self.accounts.iter().find(|a| a.id() == original.account_id).cloned().filter(|_| !store::demo());
+        self.notice = Some(match account.map(|a| self.engine.send(&a, reply, Duration::ZERO)) {
+            Some(Ok(())) => (format!("{verb}: the answer goes to the organizer."), Instant::now() + Duration::from_secs(4)),
+            Some(Err(e)) => (format!("Couldn't answer: {e}"), Instant::now() + Duration::from_secs(6)),
+            None => ("Demo: nothing is sent.".into(), Instant::now() + Duration::from_secs(3)),
+        });
+        cx.notify();
+    }
+
     /// A date in the mail (DateFinder's rules) as a card: when, and Add to Calendar, which hands an
     /// .ics to the system's calendar app (Inbox's own calendar comes with CalDAV).
     fn date_card(&self, m: &MessageSummary, body: &inbox_mail::Body, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -1016,7 +1067,7 @@ impl Shell {
                     }))
                     .child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
                 .children((self.place == Place::Screener).then(|| self.screen_card(s, p, cx)))
-                .children(body.as_ref().and_then(|b| self.date_card(s, b, p, cx)))
+                .children(body.as_ref().and_then(|b| self.invitation_card(s, b, p, cx).or_else(|| self.date_card(s, b, p, cx))))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
                     .child(avatar(&s.from.initials(), 34., p))
