@@ -19,7 +19,11 @@ struct InboxWidgets: WidgetBundle {
         #endif
         #if os(iOS)
         CalendarWidget()
+        NextEventWidget()
+        TodayWidget()
         #if !FREE_TEAM
+        DigestWidget()
+        TripWidget()
         NewMailControl()
         #endif
         #endif
@@ -313,7 +317,7 @@ struct CalendarProvider: TimelineProvider {
         let now = Date()
         let first = entry(now)
         let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
-        let later = ([midnight] + (first.glance.upcoming ?? []).map(\.end)).filter { $0 > now }.sorted().prefix(12)
+        let later = ([midnight] + (first.glance.upcoming ?? []).flatMap { [$0.start, $0.end] }).filter { $0 > now }.sorted().prefix(16)
         completion(Timeline(entries: [first] + later.map { entry($0) }, policy: .atEnd))
     }
 
@@ -326,7 +330,7 @@ struct CalendarProvider: TimelineProvider {
             .filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }
         g.upcoming = ahead.prefix(8).map {
             Glance.Event(id: $0.calendarItemIdentifier, title: $0.title ?? "", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay,
-                         color: hex($0.calendar.cgColor))
+                         color: hex($0.calendar.cgColor), join: MeetingLink.find(in: $0.url?.absoluteString, $0.location, $0.notes))
         }
         let month = cal.dateInterval(of: .month, for: now)!
         let span = store.events(matching: store.predicateForEvents(withStart: month.start, end: cal.date(byAdding: .month, value: 1, to: month.end)!, calendars: nil))
@@ -457,6 +461,252 @@ struct CalendarWidgetView: View {
         .padding(.horizontal, 7).padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(mode == .fullColor ? 0.3 : 0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+#endif
+
+#if os(iOS)
+// MARK: Next event (Home Screen medium, Lock Screen)
+
+/// The next event: how soon, Join for its call, and the time in your other cities. On the Lock Screen,
+/// its time, title and how soon.
+struct NextEventWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "next", provider: CalendarProvider()) { entry in
+            NextEventView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Next Event".ui)
+        .description("How soon, and Join for its call.".ui)
+        .supportedFamilies([.systemMedium, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct NextEventView: View {
+    let entry: GlanceEntry
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
+    private var cal: Calendar { Calendar.current }
+    private var accent: Color { mode == .fullColor ? codeGreen : .primary }
+
+    /// A timed event first; an all-day one only when nothing timed is ahead.
+    private var next: Glance.Event? {
+        let ahead = (entry.glance.upcoming ?? entry.glance.events).filter { $0.end > entry.date }
+        return ahead.first { !$0.allDay } ?? ahead.first
+    }
+
+    var body: some View {
+        if let e = next {
+            switch family {
+            case .accessoryInline: Text("\(e.start.formatted(date: .omitted, time: .shortened)) \(e.title)").privacySensitive()
+            case .accessoryRectangular: lock(e)
+            default: medium(e)
+            }
+        } else {
+            Text("Nothing ahead".ui).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                .widgetURL(URL(string: "inbox://calendar"))
+        }
+    }
+
+    /// "IN 25 MIN" (ticking by itself), "NOW", "TOMORROW 9:00", "WED 10:00".
+    @ViewBuilder private func when(_ e: Glance.Event) -> some View {
+        let now = entry.date
+        if e.start <= now { Text("Now".ui) }
+        else if cal.isDate(e.start, inSameDayAs: now) { Text("In".ui + " ") + Text(e.start, style: .relative) }
+        else if cal.isDate(e.start, inSameDayAs: cal.date(byAdding: .day, value: 1, to: now)!) {
+            Text("Tomorrow".ui + " " + (e.allDay ? "" : e.start.formatted(date: .omitted, time: .shortened)))
+        } else {
+            Text(e.start.formatted(.dateTime.weekday(.abbreviated)) + " " + (e.allDay ? "" : e.start.formatted(date: .omitted, time: .shortened)))
+        }
+    }
+
+    private func medium(_ e: Glance.Event) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                when(e).font(.system(size: 10, weight: .bold)).textCase(.uppercase).foregroundStyle(accent)
+                Spacer()
+                if e.join != nil { Image(systemName: "video.fill").font(.system(size: 11)).foregroundStyle(.secondary) }
+            }
+            Text(e.title).font(.system(size: 17, weight: .bold)).lineLimit(1).privacySensitive()
+            Text(e.allDay ? "All day".ui : (e.start..<e.end).formatted(.interval.hour().minute()))
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                if let join = e.join {
+                    Link(destination: join) {
+                        Label("Join".ui, systemImage: "video.fill").font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(mode == .fullColor ? Color.black : Color.primary)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(mode == .fullColor ? AnyShapeStyle(codeGreen) : AnyShapeStyle(.primary.opacity(0.18)), in: Capsule())
+                    }
+                }
+                if !e.allDay {
+                    ForEach((entry.glance.zones ?? []).prefix(2), id: \.id) { z in
+                        if let tz = TimeZone(identifier: z.id) {
+                            let hour = cal.dateComponents(in: tz, from: e.start).hour ?? 12
+                            HStack(spacing: 3) {
+                                Image(systemName: hour < 7 || hour >= 22 ? "moon.fill" : "sun.max.fill").font(.system(size: 9))
+                                    .foregroundStyle(mode == .fullColor ? (hour < 7 || hour >= 22 ? Color.indigo : .yellow) : .primary)
+                                Text("\(z.short) \(e.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: tz)))")
+                                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 5).background(.primary.opacity(0.1), in: Capsule())
+                        }
+                    }
+                }
+            }
+        }
+        .widgetURL(URL(string: "inbox://calendar"))
+    }
+
+    private func lock(_ e: Glance.Event) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Label(e.allDay ? "All day".ui : e.start.formatted(date: .omitted, time: .shortened), systemImage: "calendar")
+                .font(.system(size: 12, weight: .semibold))
+            Text(e.title).font(.system(size: 14, weight: .bold)).lineLimit(1).privacySensitive()
+            when(e).font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .widgetURL(e.join ?? URL(string: "inbox://calendar"))
+    }
+}
+
+// MARK: Today (small, like a calendar's icon)
+
+/// The weekday and the day, as a calendar app's icon.
+struct TodayWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "today", provider: CalendarProvider()) { entry in
+            TodayView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Today".ui)
+        .description("The date, as a calendar's icon.".ui)
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct TodayView: View {
+    let entry: GlanceEntry
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        VStack(spacing: -4) {
+            Text(entry.date.formatted(.dateTime.weekday(.wide))).font(.system(size: 15, weight: .semibold))
+                .textCase(.uppercase).foregroundStyle(mode == .fullColor ? codeGreen : .primary).widgetAccentable()
+            Text(entry.date.formatted(.dateTime.day())).font(.system(size: 76, weight: .light, design: .rounded)).monospacedDigit()
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .widgetURL(URL(string: "inbox://calendar"))
+    }
+}
+#endif
+
+#if os(iOS) && !FREE_TEAM
+// MARK: Inbox at a glance (large)
+
+/// Unread per account and the newest unread mail; shared by the app through the App Group.
+struct DigestWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "digest", provider: GlanceProvider()) { entry in
+            DigestView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Inbox at a Glance".ui)
+        .description("Unread per account, and the newest mail.".ui)
+        .supportedFamilies([.systemLarge])
+    }
+}
+
+struct DigestView: View {
+    let entry: GlanceEntry
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        let g = entry.glance
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Inbox").font(.system(size: 18, weight: .bold))
+                Spacer()
+                ForEach(Array((g.accounts ?? []).enumerated()), id: \.offset) { _, a in
+                    HStack(spacing: 4) {
+                        Text(a.mark).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white).frame(width: 17, height: 17)
+                            .background(mode == .fullColor ? color(a.color) : Color.primary.opacity(0.4), in: Circle())
+                        Text("\(a.unread)").font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    }
+                }
+            }
+            if g.mails.isEmpty {
+                Spacer()
+                Text("All read".ui).font(.system(size: 14)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                Spacer()
+            } else {
+                ForEach(g.mails.prefix(6)) { m in
+                    Link(destination: openURL(m.id)) {
+                        HStack(spacing: 9) {
+                            Text(initials(m.from)).font(.system(size: 11, weight: .semibold)).frame(width: 30, height: 30)
+                                .background(.primary.opacity(0.12), in: Circle())
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(m.from).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).privacySensitive()
+                                Text(m.subject).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
+                            }
+                            Spacer(minLength: 4)
+                            Text(m.date.formatted(date: .omitted, time: .shortened)).font(.system(size: 10)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .widgetURL(URL(string: "inbox://inbox"))
+    }
+
+    private func initials(_ name: String) -> String {
+        String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()
+    }
+    private func color(_ v: UInt32) -> Color {
+        Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+}
+
+// MARK: Trip countdown (small)
+
+/// The next flight, train or bus found in your mail, counting down.
+struct TripWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "trip", provider: GlanceProvider()) { entry in
+            TripView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Next Trip".ui)
+        .description("Your next flight or train, from your mail.".ui)
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct TripView: View {
+    let entry: GlanceEntry
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        if let t = entry.glance.trip, t.start > entry.date {
+            let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: entry.date),
+                                                       to: Calendar.current.startOfDay(for: t.start)).day ?? 0
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: t.kind == "flight" ? "airplane" : t.kind == "train" ? "tram.fill" : "bus.fill")
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(mode == .fullColor ? Color.cyan : .primary)
+                Text(days == 0 ? "Today".ui : days == 1 ? "Tomorrow".ui : String(format: "in %lld days".ui, days))
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                Text(t.title).font(.system(size: 12, weight: .semibold)).lineLimit(2).privacySensitive()
+                Spacer(minLength: 0)
+                Text(t.start.formatted(.dateTime.weekday(.abbreviated).day().hour().minute()))
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            VStack(spacing: 6) {
+                Image(systemName: "airplane").font(.system(size: 22)).foregroundStyle(.secondary)
+                Text("No trip ahead".ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 #endif

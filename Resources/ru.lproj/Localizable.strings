@@ -1144,3 +1144,15 @@
 "No plans" = "Никаких планов";
 "Room for something new." = "Место для чего-то нового.";
 "Next · %@" = "Далее · %@";
+"Next Event" = "Следующее событие";
+"How soon, and Join for its call." = "Как скоро, и кнопка входа в звонок.";
+"Nothing ahead" = "Ничего не запланировано";
+"In" = "Через";
+"Join" = "Войти";
+"The date, as a calendar's icon." = "Дата, как значок календаря.";
+"Inbox at a Glance" = "Inbox коротко";
+"Unread per account, and the newest mail." = "Непрочитанные по аккаунтам и новые письма.";
+"Next Trip" = "Следующая поездка";
+"Your next flight or train, from your mail." = "Ваш следующий рейс или поезд из почты.";
+"in %lld days" = "через %lld дн.";
+"No trip ahead" = "Поездок нет";

@@ -86,6 +86,7 @@ targets:
     sources:
       - path: Widgets
       - path: ../Sources/InboxCore/Glance.swift
+      - path: ../Sources/InboxCore/MeetingLink.swift
       - path: ../Resources
         buildPhase: resources
         includes: ["*.lproj/**"]
@@ -114,6 +115,7 @@ targets:
     sources:
       - path: Watch
       - path: ../Sources/InboxCore/Glance.swift
+      - path: ../Sources/InboxCore/MeetingLink.swift
       - path: ../Resources
         buildPhase: resources
         includes: ["*.lproj/**"]
@@ -147,6 +149,7 @@ targets:
     sources:
       - path: Widgets
       - path: ../Sources/InboxCore/Glance.swift
+      - path: ../Sources/InboxCore/MeetingLink.swift
       - path: ../Resources
         buildPhase: resources
         includes: ["*.lproj/**"]

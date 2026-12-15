@@ -1144,3 +1144,15 @@
 "No plans" = "Keine Pläne";
 "Room for something new." = "Platz für etwas Neues.";
 "Next · %@" = "Als Nächstes · %@";
+"Next Event" = "Nächster Termin";
+"How soon, and Join for its call." = "Wie bald, und Beitreten für den Videocall.";
+"Nothing ahead" = "Nichts geplant";
+"In" = "In";
+"Join" = "Beitreten";
+"The date, as a calendar's icon." = "Das Datum, wie ein Kalendersymbol.";
+"Inbox at a Glance" = "Inbox auf einen Blick";
+"Unread per account, and the newest mail." = "Ungelesen pro Konto und die neuesten Mails.";
+"Next Trip" = "Nächste Reise";
+"Your next flight or train, from your mail." = "Dein nächster Flug oder Zug, aus deinen Mails.";
+"in %lld days" = "in %lld Tagen";
+"No trip ahead" = "Keine Reise geplant";

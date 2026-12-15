@@ -34,8 +34,37 @@ public struct Glance: Codable, Equatable, Sendable {
         public var allDay: Bool
         /// The calendar's colour, 0xRRGGBB.
         public var color: UInt32?
-        public init(id: String, title: String, start: Date, end: Date, allDay: Bool, color: UInt32? = nil) {
-            self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.color = color
+        /// Its video call, for Join.
+        public var join: URL?
+        public init(id: String, title: String, start: Date, end: Date, allDay: Bool, color: UInt32? = nil, join: URL? = nil) {
+            self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.color = color; self.join = join
+        }
+    }
+
+    /// One of your other cities: "TYO" and its zone.
+    public struct Zone: Codable, Equatable, Sendable {
+        public var short: String
+        public var id: String
+        public init(short: String, id: String) { self.short = short; self.id = id }
+    }
+
+    /// An account's letter, colour and unread mail.
+    public struct Account: Codable, Equatable, Sendable {
+        public var mark: String
+        public var color: UInt32
+        public var unread: Int
+        public init(mark: String, color: UInt32, unread: Int) { self.mark = mark; self.color = color; self.unread = unread }
+    }
+
+    /// The next flight, train or bus found in your mail.
+    public struct Trip: Codable, Equatable, Sendable {
+        /// "flight", "train", "bus".
+        public var kind: String
+        public var title: String
+        public var start: Date
+        public var place: String?
+        public init(kind: String, title: String, start: Date, place: String?) {
+            self.kind = kind; self.title = title; self.start = start; self.place = place
         }
     }
 
@@ -48,6 +77,12 @@ public struct Glance: Codable, Equatable, Sendable {
     public var upcoming: [Event]?
     /// The days of this month and next with something on them (its dots).
     public var busyDays: [Date]?
+    /// Your other cities, for the next meeting's times there.
+    public var zones: [Zone]?
+    /// Unread per account, for the inbox widget.
+    public var accounts: [Account]?
+    /// The next trip in your mail.
+    public var trip: Trip?
 
     public static let keep = 8
     /// A code is only worth showing this long after it came.

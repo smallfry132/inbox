@@ -1144,3 +1144,15 @@
 "No plans" = "没有计划";
 "Room for something new." = "为新事物留出空间。";
 "Next · %@" = "接下来 · %@";
+"Next Event" = "下一个日程";
+"How soon, and Join for its call." = "还有多久，以及加入通话。";
+"Nothing ahead" = "暂无安排";
+"In" = "还有";
+"Join" = "加入";
+"The date, as a calendar's icon." = "像日历图标一样显示日期。";
+"Inbox at a Glance" = "Inbox 概览";
+"Unread per account, and the newest mail." = "各账户未读数和最新邮件。";
+"Next Trip" = "下次出行";
+"Your next flight or train, from your mail." = "邮件中的下一班航班或火车。";
+"in %lld days" = "%lld 天后";
+"No trip ahead" = "暂无出行";

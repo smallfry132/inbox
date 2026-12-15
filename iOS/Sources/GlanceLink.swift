@@ -51,10 +51,29 @@ final class GlanceLink: NSObject {
             glance.upcoming = ahead.prefix(8).map { Glance.Event(id: $0.id, title: $0.title, start: $0.start, end: $0.end, allDay: $0.allDay) }
             // Every day an event touches, this month and next (a month's grid shows a few of the next).
             let month = cal.dateInterval(of: .month, for: now)!
+            glance.zones = calendar.zones.compactMap { e in Zones.zone(e).map { Glance.Zone(short: Zones.short(e), id: $0.identifier) } }
             glance.busyDays = Glance.daysTouched(calendar.events(from: month.start, to: cal.date(byAdding: .month, value: 1, to: month.end)!)
                 .map { ($0.start, $0.end) })
         }
+        glance.accounts = store.accounts.map { a in
+            Glance.Account(mark: a.provider.mark, color: store.accountColors[a.id].map(UInt32.init) ?? store.defaultColor(a.id),
+                           unread: unread.filter { $0.accountID == a.id }.count)
+        }
+        glance.trip = nextTrip(store, now: now)
         return glance
+    }
+
+    /// The soonest flight, train or bus ahead, from the newest mails whose text is kept.
+    /// shortcut: reads up to 120 recent mails at each publish; keep found trips in the store if it shows up slow.
+    private static func nextTrip(_ store: PhoneStore, now: Date) -> Glance.Trip? {
+        let recent = store.messages.filter { now.timeIntervalSince($0.date) < 90 * 86_400 }.prefix(120)
+        var found: [Reservation] = []
+        for m in recent {
+            if let html = store.cachedHTML(m) { found += Reservations.find(inHTML: html) }
+            if let text = store.cachedText(m) { found += Reservations.flights(inText: text) }
+        }
+        guard let t = found.filter({ [.flight, .train, .bus].contains($0.kind) && $0.start > now }).min(by: { $0.start < $1.start }) else { return nil }
+        return Glance.Trip(kind: t.kind.rawValue, title: t.title, start: t.start, place: t.location)
     }
 
     private func sendToWatch(_ glance: Glance) {
