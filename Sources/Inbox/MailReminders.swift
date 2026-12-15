@@ -8,6 +8,7 @@ import InboxCore
 enum MailReminders {
     /// nil when it's saved; otherwise what went wrong, to show.
     static func add(_ m: MessageSummary, due: Date) async -> String? {
+        if MailStore.demo { return nil } // made-up mail stays out of your Reminders
         let store = CalendarModel.shared.events
         if EKEventStore.authorizationStatus(for: .reminder) != .fullAccess {
             guard (try? await store.requestFullAccessToReminders()) == true else {

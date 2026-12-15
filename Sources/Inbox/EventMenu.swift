@@ -42,7 +42,7 @@ struct EventMenu: ViewModifier {
     }
 
     private func delete(_ span: EKSpan) {
-        do { try store.remove(event, span: span, commit: true) } catch { failed = error.localizedDescription }
+        do { try CalendarModel.shared.remove(event, span: span) } catch { failed = error.localizedDescription }
     }
 
     /// A copy at the same time, in the same calendar, with the same place, notes and alerts.
@@ -59,7 +59,7 @@ struct EventMenu: ViewModifier {
         e.url = event.url
         e.calendar = event.calendar
         e.alarms = event.alarms?.map { EKAlarm(relativeOffset: $0.relativeOffset) }
-        do { try store.save(e, span: .thisEvent, commit: true) } catch { failed = error.localizedDescription }
+        do { try CalendarModel.shared.save(e, span: .thisEvent) } catch { failed = error.localizedDescription }
     }
 
     /// "Design review · Wed 16 Dec, 15:00–16:00 · Room 3"

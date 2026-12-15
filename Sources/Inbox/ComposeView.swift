@@ -360,7 +360,8 @@ struct ComposeView: View {
         if !model.allowed { await model.ask() }
         guard model.allowed else { return }
         let now = Date(), store = model.events
-        let busy = store.events(matching: store.predicateForEvents(withStart: now, end: now.addingTimeInterval(21 * 86_400), calendars: nil))
+        let until = now.addingTimeInterval(21 * 86_400)
+        let busy = (MailStore.demo ? model.events(from: now, to: until) : store.events(matching: store.predicateForEvents(withStart: now, end: until, calendars: nil)))
             .filter { !$0.isAllDay && $0.availability != .free }
             .map { DateInterval(start: $0.startDate, end: max($0.startDate, $0.endDate)) }
         let d = UserDefaults.standard

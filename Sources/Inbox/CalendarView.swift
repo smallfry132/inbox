@@ -10,17 +10,23 @@ final class CalendarModel {
     static let shared = CalendarModel()
 
     let events = EKEventStore()
-    private(set) var allowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
-    private(set) var denied = [.denied, .restricted, .writeOnly].contains(EKEventStore.authorizationStatus(for: .event))
+    private(set) var allowed = MailStore.demo || EKEventStore.authorizationStatus(for: .event) == .fullAccess
+    private(set) var denied = !MailStore.demo && [.denied, .restricted, .writeOnly].contains(EKEventStore.authorizationStatus(for: .event))
     private(set) var groups: [(title: String, calendars: [EKCalendar])] = []
     private(set) var upcoming: [EKEvent] = []
     /// Goes up whenever calendars change, so the week and month ask again.
     private(set) var revision = 0
     private var shown: [EKCalendar] = []
     /// Calendar IDs you turned off here (only in Inbox, not in Calendar).
-    var hidden: Set<String> = Set((UserDefaults.standard.string(forKey: "hiddenCalendars") ?? "").split(separator: ",").map(String.init)) {
-        didSet { UserDefaults.standard.set(hidden.sorted().joined(separator: ","), forKey: "hiddenCalendars"); load() }
+    var hidden: Set<String> = MailStore.demo ? [] : Set((UserDefaults.standard.string(forKey: "hiddenCalendars") ?? "").split(separator: ",").map(String.init)) {
+        didSet {
+            if !MailStore.demo { UserDefaults.standard.set(hidden.sorted().joined(separator: ","), forKey: "hiddenCalendars") }
+            load()
+        }
     }
+    /// Demo mode: made-up calendars (by group) and events, in memory only. Your calendar is never read or written.
+    private var demoGroups: [(title: String, calendars: [EKCalendar])] = []
+    private var demoEvents: [EKEvent] = []
     static let days = 30
     private var watching = false
 
@@ -36,12 +42,14 @@ final class CalendarModel {
     var here: String { Zones.here(home: home) }
 
     func ask() async {
+        if MailStore.demo { load(); return }
         allowed = (try? await events.requestFullAccessToEvents()) ?? false
         denied = !allowed
         load()
     }
 
     func load() {
+        if MailStore.demo { loadDemo(); return }
         guard allowed else { return }
         if !watching {
             watching = true
@@ -66,9 +74,73 @@ final class CalendarModel {
     /// Events of the shown calendars touching [start, end), earliest first.
     func events(from start: Date, to end: Date) -> [EKEvent] {
         _ = revision
+        if MailStore.demo {
+            return demoEvents.filter { !hidden.contains($0.calendar.calendarIdentifier) && $0.startDate < end && $0.endDate > start }
+                .sorted { $0.startDate < $1.startDate }
+        }
         guard allowed, !shown.isEmpty else { return [] }
         return events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: shown))
             .sorted { $0.startDate < $1.startDate }
+    }
+}
+
+// Writes go through here, so demo mode keeps them in memory.
+extension CalendarModel {
+    /// Calendars you can add to, by name.
+    var writable: [EKCalendar] {
+        if MailStore.demo { return demoGroups.flatMap(\.calendars).filter { $0.title != "Holidays" } }
+        return events.calendars(for: .event).filter(\.allowsContentModifications).sorted { $0.title < $1.title }
+    }
+
+    var defaultCalendar: EKCalendar? { MailStore.demo ? writable.first : events.defaultCalendarForNewEvents }
+
+    func save(_ e: EKEvent, span: EKSpan) throws {
+        guard MailStore.demo else { try events.save(e, span: span, commit: true); return }
+        if !demoEvents.contains(where: { $0 === e }) { demoEvents.append(e) }
+        load()
+    }
+
+    func remove(_ e: EKEvent, span: EKSpan) throws {
+        guard MailStore.demo else { try events.remove(e, span: span, commit: true); return }
+        demoEvents.removeAll { $0 === e }
+        load()
+    }
+
+    /// Work, Home and Holidays with a week of made-up events around today.
+    private func loadDemo() {
+        if demoGroups.isEmpty {
+            func calendar(_ title: String, _ hue: CGFloat) -> EKCalendar {
+                let c = EKCalendar(for: .event, eventStore: events)
+                c.title = title
+                c.cgColor = NSColor(hue: hue, saturation: 0.55, brightness: 0.85, alpha: 1).cgColor
+                return c
+            }
+            let (work, home, holidays) = (calendar("Work", 0.6), calendar("Home", 0.36), calendar("Holidays", 0.08))
+            demoGroups = [("iCloud", [home, work]), ("Fastmail", [holidays])]
+            let today = Calendar.current.startOfDay(for: Date())
+            func event(_ title: String, _ c: EKCalendar, day: Int, hour: Double, hours: Double, place: String? = nil) {
+                let e = EKEvent(eventStore: events)
+                e.title = title
+                e.calendar = c
+                e.isAllDay = hour < 0
+                e.startDate = today.addingTimeInterval(Double(day) * 86_400 + max(0, hour) * 3600)
+                e.endDate = e.isAllDay ? e.startDate.addingTimeInterval(86_399) : e.startDate.addingTimeInterval(hours * 3600)
+                e.location = place
+                demoEvents.append(e)
+            }
+            event("Standup", work, day: 0, hour: 9, hours: 0.5)
+            event("Design review · Haruto, Kenji", work, day: 1, hour: 15, hours: 1, place: "Room 3")
+            event("Studio visit", work, day: 2, hour: 10, hours: 2, place: "Studio Lindqvist")
+            event("Train to Berlin", home, day: 3, hour: 8, hours: 2, place: "Hamburg Hbf")
+            event("Dinner at Priya's", home, day: 4, hour: 19, hours: 3, place: "Harbour Street 4")
+            event("Standup", work, day: 7, hour: 9, hours: 0.5)
+            event("Yoga", home, day: -2, hour: 18, hours: 1)
+            event("Winter break", holidays, day: 9, hour: -1, hours: 0)
+        }
+        groups = demoGroups
+        revision += 1
+        let start = Calendar.current.startOfDay(for: Date())
+        upcoming = events(from: start, to: start.addingTimeInterval(Double(Self.days) * 86_400)).filter { $0.endDate > Date() || $0.isAllDay }
     }
 }
 

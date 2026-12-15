@@ -217,9 +217,11 @@ struct AddEventView: View {
     private func add() async {
         adding = true
         defer { adding = false }
-        let events = EKEventStore()
+        // Demo mode: into the made-up calendar, never yours.
+        let events = MailStore.demo ? CalendarModel.shared.events : EKEventStore()
         do {
-            guard try await events.requestWriteOnlyAccessToEvents() else {
+            let may = MailStore.demo ? true : try await events.requestWriteOnlyAccessToEvents()
+            guard may else {
                 error = "Inbox isn't allowed to add to Calendar. Turn it on in System Settings › Privacy & Security › Calendars."
                 return
             }
@@ -239,8 +241,13 @@ struct AddEventView: View {
             let from = mentionMail ? message.map { "From \($0.from.display) <\($0.from.email)>, \u{201C}\($0.subject)\u{201D}" } : nil
             event.notes = [note, from].compactMap { $0 }.joined(separator: "\n")
             if alert, !allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
-            event.calendar = events.defaultCalendarForNewEvents
-            try events.save(event, span: .thisEvent)
+            if MailStore.demo {
+                event.calendar = CalendarModel.shared.defaultCalendar
+                try CalendarModel.shared.save(event, span: .thisEvent)
+            } else {
+                event.calendar = events.defaultCalendarForNewEvents
+                try events.save(event, span: .thisEvent)
+            }
             dismiss()
         } catch {
             self.error = error.localizedDescription

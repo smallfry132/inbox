@@ -28,7 +28,7 @@ struct EventEditor: View {
     enum Action { case save, delete }
 
     private var store: EKEventStore { CalendarModel.shared.events }
-    private var calendars: [EKCalendar] { store.calendars(for: .event).filter(\.allowsContentModifications).sorted { $0.title < $1.title } }
+    private var calendars: [EKCalendar] { CalendarModel.shared.writable }
     /// You're invited, not organizing: your copy changes, the invitation doesn't.
     private var invited: Bool { event?.organizer.map { !$0.isCurrentUser } ?? false }
 
@@ -112,7 +112,7 @@ struct EventEditor: View {
             let hour = Calendar.current.dateInterval(of: .hour, for: suggestedStart)?.end ?? suggestedStart
             start = hour
             end = hour.addingTimeInterval(3600)
-            calendarID = store.defaultCalendarForNewEvents?.calendarIdentifier ?? calendars.first?.calendarIdentifier ?? ""
+            calendarID = CalendarModel.shared.defaultCalendar?.calendarIdentifier ?? calendars.first?.calendarIdentifier ?? ""
         }
     }
 
@@ -142,7 +142,7 @@ struct EventEditor: View {
     private func perform(_ action: Action, span: EKSpan) {
         do {
             if action == .delete, let e = event {
-                try store.remove(e, span: span, commit: true)
+                try CalendarModel.shared.remove(e, span: span)
                 dismiss()
                 return
             }
@@ -158,7 +158,7 @@ struct EventEditor: View {
             if repeats != loadedRepeat || event == nil {
                 e.recurrenceRules = Self.rule(repeats).map { [$0] }
             }
-            try store.save(e, span: span, commit: true)
+            try CalendarModel.shared.save(e, span: span)
             dismiss()
         } catch {
             self.error = error.localizedDescription
