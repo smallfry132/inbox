@@ -1,0 +1,101 @@
+# Installers for Inbox on Windows and Linux (desktop/).
+# A published release (scripts/release.sh) gets Inbox-Setup.exe, Inbox-x86_64.AppImage and inbox-linux-x86_64.tar.gz attached;
+# a manual run (workflow_dispatch) only builds them and keeps them as the run's artifacts.
+name: Desktop installers
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # The release's tag without the "v", or the VERSION file on a manual run.
+  TAG: ${{ github.event.release.tag_name }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: desktop
+      - name: Build
+        run: cargo build --release -p inbox-app
+      - name: Inno Setup
+        run: |
+          V="${TAG#v}"; V="${V:-$(cat ../VERSION)}"
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$ISCC" ] || { choco install innosetup -y --no-progress; }
+          cd packaging/windows
+          "$ISCC" "-DAppVersion=$V" inbox.iss
+          ls -l ../../target/installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: desktop/target/installer/Inbox-Setup.exe
+          if-no-files-found: error
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        run: gh release upload "$TAG" target/installer/Inbox-Setup.exe --clobber
+
+  linux:
+    name: Linux AppImage and tarball
+    # The oldest runner it builds on, so the binary runs on older glibc too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: desktop
+      - name: Linux libraries GPUI needs (as ci.yml)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev libwebkit2gtk-4.1-dev \
+            libxkbcommon-x11-dev libx11-xcb-dev libssl-dev libzstd-dev libasound2-dev vulkan-validationlayers libvulkan1
+      - name: Build
+        run: cargo build --release -p inbox-app
+      - name: Libraries the binary links
+        run: ldd target/release/inbox
+      - name: Package
+        run: |
+          strip target/release/inbox
+          mkdir -p out
+          # Tarball: binary, .desktop, icon, README.
+          T=out/inbox-linux-x86_64; mkdir -p $T
+          cp target/release/inbox packaging/linux/inbox.desktop packaging/linux/inbox.png packaging/linux/README.txt $T/
+          tar -C out -czf out/inbox-linux-x86_64.tar.gz inbox-linux-x86_64
+          # AppImage: only the binary; graphics and system libraries come from the host.
+          A=out/Inbox.AppDir; mkdir -p $A/usr/bin
+          cp target/release/inbox $A/usr/bin/
+          cp packaging/linux/inbox.desktop packaging/linux/inbox.png $A/
+          cp packaging/linux/inbox.png $A/.DirIcon
+          ln -s usr/bin/inbox $A/AppRun
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool $A out/Inbox-x86_64.AppImage
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            desktop/out/Inbox-x86_64.AppImage
+            desktop/out/inbox-linux-x86_64.tar.gz
+          if-no-files-found: error
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        run: gh release upload "$TAG" out/Inbox-x86_64.AppImage out/inbox-linux-x86_64.tar.gz --clobber

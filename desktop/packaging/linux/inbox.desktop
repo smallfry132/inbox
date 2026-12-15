@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Inbox
+Comment=Mail and calendar
+Exec=inbox
+Icon=inbox
+Terminal=false
+Categories=Network;Email;
