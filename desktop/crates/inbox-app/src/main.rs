@@ -1,6 +1,10 @@
 //! Inbox for Windows and Linux: the Mac's three columns (sidebar, list, reader) on its frame,
 //! filled from the mail store the sync engine keeps.
 
+// A release build on Windows is a window app, without a console beside it (`inbox --mcp` still gets
+// the pipes its MCP client hands it).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod calendar;
 mod compose;
 mod palette;
