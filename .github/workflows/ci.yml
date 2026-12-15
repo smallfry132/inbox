@@ -1,0 +1,52 @@
+# Every push to main and every pull request: the core's tests, the Mac app built, the iPhone app built.
+# Nothing is signed or published here; releases stay with scripts/release.sh on a Mac.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch or pull request stops the run before it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Core tests and Mac build
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode on the runner
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Tests
+        run: swift test
+      - name: Mac app
+        run: swift build -c release
+
+  iphone:
+    name: iPhone build
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode on the runner
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Build for the Simulator
+        working-directory: iOS
+        run: |
+          xcodegen generate --quiet
+          xcodebuild -project Inbox.xcodeproj -scheme InboxPhone \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../build/ios CODE_SIGNING_ALLOWED=NO build -quiet
