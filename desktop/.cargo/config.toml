@@ -1,0 +1,6 @@
+# Windows: the Visual C++ runtime goes inside inbox.exe, so it starts on a Windows without the
+# VC++ Redistributable (VCRUNTIME140.dll isn't part of Windows). The C code built by cc (SQLite,
+# ring) follows it (/MT). An RUSTFLAGS environment variable replaces this, so the release
+# workflow sets the flag itself too.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

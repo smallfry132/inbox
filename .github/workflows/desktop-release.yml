@@ -31,7 +31,24 @@ jobs:
         with:
           cache-workspaces: desktop
       - name: Build
+        # The VC++ runtime linked in (also in desktop/.cargo/config.toml): Windows has no VCRUNTIME140.dll of its own.
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release -p inbox-app
+      - name: Only Windows' own DLLs
+        # 1.0.0 needed VCRUNTIME140.dll and didn't start on a fresh Windows. Every DLL inbox.exe imports must be
+        # a system DLL, and none of the Visual C++ runtime (this runner has it installed; people's PCs may not).
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find "VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          $deps = & $dumpbin /NOLOGO /DEPENDENTS target\release\inbox.exe | Where-Object { $_ -match '^\s+\S+\.dll\s*$' } | ForEach-Object { $_.Trim() }
+          "inbox.exe imports:"; $deps | ForEach-Object { "  $_" }
+          $bad = $deps | Where-Object { $_ -match '^(vcruntime|msvcp|vccorlib|concrt|vcomp|ucrtbase|api-ms-win-crt-)' }
+          if ($bad) { throw "Visual C++ runtime DLLs imported: $($bad -join ', ')" }
+          $missing = $deps | Where-Object { -not (Test-Path "$env:SystemRoot\System32\$_") -and $_ -notmatch '^(api|ext)-ms-' }
+          if ($missing) { throw "Not system DLLs: $($missing -join ', ')" }
+          if ($deps.Count -lt 3) { throw "dumpbin listed no imports; is the check broken?" }
       - name: Inno Setup
         run: |
           V="${TAG#v}"; V="${V:-$(cat ../VERSION)}"
@@ -40,6 +57,42 @@ jobs:
           cd packaging/windows
           "$ISCC" "-DAppVersion=$V" inbox.iss
           ls -l ../../target/installer
+      - name: Install and start
+        # As a person would: the installer silently, for this user; then Inbox from where it installed and from
+        # the Start Menu shortcut. It has to stay up with a window (the runner has no GPU: software rendering).
+        shell: pwsh
+        run: |
+          $setup = Start-Process target\installer\Inbox-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/NORESTART','/LOG=install.log' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { Get-Content install.log -Tail 30; throw "Setup exited with $($setup.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\Inbox\inbox.exe"
+          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Inbox.lnk"
+          if (-not (Test-Path $exe)) { throw "Not installed at $exe" }
+          if (-not (Test-Path $link)) { throw "No Start Menu shortcut at $link" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Check([string]$how, [string]$target) {
+            Start-Process $target
+            Start-Sleep -Seconds 20
+            $p = Get-Process inbox -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $p) { throw "${how}: inbox.exe isn't running 20 s after the start" }
+            if ($p.MainWindowHandle -eq 0) { throw "${how}: inbox.exe runs without a window" }
+            "${how}: running, window '$($p.MainWindowTitle)'"
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $img.Save("$PWD\start-$how.png")
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep -Seconds 2
+          }
+          Check 'installed' $exe
+          Check 'shortcut' $link
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-start
+          path: |
+            desktop/start-*.png
+            desktop/install.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: windows
