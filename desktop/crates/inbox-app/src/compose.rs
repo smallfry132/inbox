@@ -23,6 +23,8 @@ pub struct Compose {
     /// Sending with an empty subject asks once; true after "Send Without Subject".
     pub no_subject_ok: bool,
     pub asking_subject: bool,
+    /// Send Later's choices shown.
+    pub later_open: bool,
 }
 
 fn typed(list: &[Address]) -> String {
@@ -47,7 +49,7 @@ impl Compose {
             body.update(cx, |s, cx| s.focus(window, cx));
         }
         let show_bcc = !start.bcc.is_empty();
-        Self { account, to, cc, bcc, subject, body, show_bcc, start, error: None, no_subject_ok: false, asking_subject: false }
+        Self { account, to, cc, bcc, subject, body, show_bcc, start, error: None, no_subject_ok: false, asking_subject: false, later_open: false }
     }
 
     /// The mail as it stands, from `me`.
@@ -73,6 +75,7 @@ impl Compose {
         on_from: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
         on_attach: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
         on_remove: impl Fn(&mut T, usize, &mut Context<T>) + 'static,
+        on_later: impl Fn(&mut T, Option<chrono::DateTime<chrono::Utc>>, &mut Context<T>) + 'static,
     ) -> AnyElement {
         let label = |text: &'static str| div().w(px(56.)).text_size(px(12.)).text_color(p.muted).child(text);
         let row = |name: &'static str, field: AnyElement| {
@@ -125,7 +128,23 @@ impl Compose {
             card = card.child(div().text_size(px(12.)).text_color(p.muted)
                 .child("No subject: a subject helps the others find and sort your mail. Send again to send it without one."));
         }
+        // Send Later: the Mac's choices, in this computer's time; the outbox waits until then.
+        let on_later = std::rc::Rc::new(on_later);
+        if self.later_open {
+            let mut row = div().flex().flex_wrap().gap(px(6.)).pt(px(6.));
+            for (i, choice) in inbox_core::organize::send_later::choices(chrono::Local::now()).into_iter().enumerate() {
+                let when = choice.date.with_timezone(&chrono::Local).format("%a %H:%M").to_string();
+                let later = on_later.clone();
+                row = row.child(div().id(SharedString::from(format!("later-{i}"))).role(A11y::Button)
+                    .aria_label(format!("{}, {when}", choice.title)).h(px(28.)).px(px(12.)).rounded_full().flex().items_center().gap(px(6.))
+                    .bg(p.wash).text_size(px(12.)).text_color(p.ink).child(choice.title).child(div().text_color(p.muted).child(when))
+                    .on_click(cx.listener(move |this, _, _, cx| later(this, Some(choice.date), cx))));
+            }
+            card = card.child(row);
+        }
+        let toggle = on_later.clone();
         card = card.child(div().flex().justify_end().gap(px(8.)).pt(px(8.))
+            .child(button("later", "Send Later…", false).on_click(cx.listener(move |this, _, _, cx| toggle(this, None, cx))))
             .child(button("cancel", "Cancel", false).on_click(cx.listener(move |this, _, window, cx| on_cancel(this, window, cx))))
             .child(button("send", if self.asking_subject { "Send Without Subject" } else { "Send" }, true)
                 .on_click(cx.listener(move |this, _, window, cx| on_send(this, window, cx)))));

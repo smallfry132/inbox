@@ -398,6 +398,11 @@ impl Shell {
     }
 
     fn send(&mut self, cx: &mut Context<Self>) {
+        self.send_at(None, cx)
+    }
+
+    /// Now (after Undo Send's wait) or at a time chosen with Send Later.
+    fn send_at(&mut self, at: Option<chrono::DateTime<chrono::Utc>>, cx: &mut Context<Self>) {
         let Some(index) = self.compose.as_ref().map(|c| c.account) else { return };
         let me = self.me(index);
         let Some(account) = self.accounts.get(index).cloned() else { return };
@@ -410,7 +415,21 @@ impl Shell {
             return;
         }
         let (id, subject) = (message.message_id.clone(), message.subject.clone());
-        let undo = Duration::from_secs(self.settings.undo_seconds);
+        let undo = match at {
+            Some(at) => (at - chrono::Utc::now()).to_std().unwrap_or_default(),
+            None => Duration::from_secs(self.settings.undo_seconds),
+        };
+        if let Some(at) = at {
+            return match self.engine.send(&account, message, undo) {
+                Ok(()) => {
+                    self.compose = None;
+                    let when = at.with_timezone(&Local).format("%a %e %b, %H:%M");
+                    self.notice = Some((format!("Scheduled: \"{}\" goes {when}. Inbox needs to be open then.", if subject.is_empty() { "(no subject)" } else { &subject }), Instant::now() + Duration::from_secs(6)));
+                    cx.notify();
+                }
+                Err(e) => { if let Some(c) = &mut self.compose { c.error = Some(e.to_string()); } cx.notify(); }
+            };
+        }
         match self.engine.send(&account, message, undo) {
             Ok(()) => {
                 self.compose = None;
@@ -1011,6 +1030,11 @@ impl Render for Shell {
                     list.remove(i);
                 }
                 cx.notify()
+            },
+            // None: show or hide the choices; Some: send at that time.
+            |this: &mut Self, at, cx| match at {
+                None => { if let Some(c) = &mut this.compose { c.later_open = !c.later_open; } cx.notify() }
+                Some(at) => this.send_at(Some(at), cx),
             },
         ));
         let notice = self.notice.as_ref().map(|(text, _)| {
