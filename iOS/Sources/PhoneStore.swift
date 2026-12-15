@@ -54,10 +54,11 @@ final class PhoneStore {
         if !db.outbox().isEmpty { startSending() }
     }
 
-    /// Only unread mail: what was unread when it was turned on, and what comes; a mail read
-    /// meanwhile stays until it's turned off, as in Mail.
-    var unreadOnly = false { didSet { unreadKept = unreadOnly ? Set(messages.filter { !$0.seen }.map(\.id)) : [] } }
-    @ObservationIgnored private var unreadKept: Set<String> = []
+    /// Only unread mail. A mail read meanwhile stays only while it's open (so it doesn't vanish under
+    /// the finger); back in the list, or on to the next mail, it goes.
+    var unreadOnly = false
+    /// The mail open right now (MessagePager), if any.
+    var reading: String?
 
     var visible: [MessageSummary] {
         let words = query.trimmingCharacters(in: .whitespaces)
@@ -65,7 +66,7 @@ final class PhoneStore {
         return messages.filter { m in
             m.mailbox == "INBOX" && (selectedAccount == nil || m.accountID == selectedAccount) && snoozed[m.id] == nil
                 && verdict(m) == .yes
-                && (!unreadOnly || !m.seen || unreadKept.contains(m.id))
+                && (!unreadOnly || !m.seen || m.id == reading)
                 && (words.isEmpty || found?.contains(m.id) == true
                     || m.subject.localizedCaseInsensitiveContains(words) || m.from.display.localizedCaseInsensitiveContains(words))
         }

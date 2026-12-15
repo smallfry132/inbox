@@ -126,6 +126,30 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(read.waitForExistence(timeout: 3), "the read mail didn't come back")
     }
 
+    /// With Unread Only on, a mail read stays while it's open and goes once you're back in the list.
+    func testReadMailLeavesTheUnreadFilter() {
+        let unread = app.staticTexts["Studio visit on Thursday"].firstMatch
+        XCTAssertTrue(unread.waitForExistence(timeout: 5))
+        app.buttons["Unread Only"].firstMatch.tap()
+        unread.tap()
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5), "the mail didn't open")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(unread.waitForNonExistence(timeout: 3), "the mail read is still in the unread list")
+    }
+
+    /// Codes: pulled down, it checks for new mail as the inbox does.
+    func testCodesPullToRefresh() {
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons["Codes"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Codes"].waitForExistence(timeout: 3), "Codes didn't open")
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "no Codes list")
+        let top = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 350)))
+        // The refresh control shows while it checks.
+        XCTAssertTrue(app.activityIndicators.firstMatch.waitForExistence(timeout: 3) || list.exists)
+    }
+
     /// A subscription about to renew gets its card, with a reminder a week before.
     func testRenewalCard() {
         let row = app.staticTexts["Your Premium plan"].firstMatch

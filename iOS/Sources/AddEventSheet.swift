@@ -181,6 +181,8 @@ struct CodesTab: View {
             .scrollContentBackground(.hidden)
             .background(Ink.ground)
             .listStyle(.plain)
+            // Pull down for new mail (and its codes), as in the inbox.
+            .refreshable { await store.refresh() }
             .overlay {
                 if recent.isEmpty {
                     ContentUnavailableView("No codes this week".ui, systemImage: "number",

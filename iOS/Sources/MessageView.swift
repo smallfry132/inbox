@@ -567,6 +567,12 @@ struct MessagePager: View {
             if let next { withAnimation(.snappy) { current = next } }
         }
         .id(current.id)
-        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
+        // Which mail is open: with Unread Only on, a mail read here stays listed until it's left.
+        .onAppear { store.reading = current.id }
+        .onChange(of: current.id) { _, id in store.reading = id }
+        .onDisappear { if store.reading == current.id { store.reading = nil } }
+        // The page left behind goes at once: read to its end, it's a web view as tall as the whole mail,
+        // and sliding that away is what made the jump stutter. Only the next one slides in.
+        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .identity))
     }
 }
