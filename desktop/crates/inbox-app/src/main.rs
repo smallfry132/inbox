@@ -1,6 +1,7 @@
 //! Inbox for Windows and Linux: the Mac's three columns (sidebar, list, reader) on its frame,
 //! filled from the mail store the sync engine keeps.
 
+mod calendar;
 mod compose;
 mod palette;
 mod store;
@@ -62,6 +63,7 @@ enum Place {
     Screener,
     Feed,
     Snoozed,
+    Calendar,
 }
 
 impl Place {
@@ -71,6 +73,7 @@ impl Place {
             Place::Screener => "Screener",
             Place::Feed => "Feed",
             Place::Snoozed => "Snoozed",
+            Place::Calendar => "Calendar",
         }
     }
     fn icon(self) -> &'static str {
@@ -79,6 +82,7 @@ impl Place {
             Place::Screener => "user-check",
             Place::Feed => "newspaper",
             Place::Snoozed => "moon",
+            Place::Calendar => "calendar",
         }
     }
 }
@@ -146,6 +150,11 @@ struct Shell {
     resurfaced: store::Times,
     /// The snooze choices shown under the reader's buttons.
     snooze_open: bool,
+    /// The calendar: what's shown, its calendars and events.
+    calendar: calendar::CalendarState,
+    /// "Lunch with Mara tomorrow 13:00": the line for a new event, shown after +.
+    new_event: Entity<InputState>,
+    adding_event: bool,
     messages: Vec<MessageSummary>,
     selected: Option<String>,
     search: Entity<InputState>,
@@ -191,19 +200,32 @@ impl Shell {
             }
         })
         .detach();
+        let new_event = cx.new(|cx| InputState::new(window, cx).placeholder("Lunch with Mara tomorrow 13:00 at Harbour Café"));
+        cx.subscribe(&new_event, |this: &mut Self, state, e: &InputEvent, cx| {
+            if matches!(e, InputEvent::PressEnter { .. }) {
+                let text = state.read(cx).value().to_string();
+                this.add_event(&text, cx);
+            }
+        })
+        .detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let mut shell = Self {
+            new_event, adding_event: false,
             snippets: store::snippets(), templates: store::templates(),
             focus, pending_draft: None,
             settings: store::settings(), editing: None,
             engine, events, accounts, squares: vec![], account: None, place: Place::Folder(Role::Inbox),
             screener: store::screener(), waiting: 0,
-            snoozed: store::times("snoozed"), resurfaced: store::times("resurfaced"), snooze_open: false, messages: vec![], selected: None, search,
+            snoozed: store::times("snoozed"), resurfaced: store::times("resurfaced"), snooze_open: false,
+            calendar: calendar::CalendarState::new(), messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
             remote_allowed: Default::default(), codes: HashMap::new(), copied: None,
         };
         shell.refresh_squares();
+        if store::demo() {
+            calendar::demo(&mut shell.calendar);
+        }
         shell.engine.set_rules(store::rules());
         shell.reload(cx);
         if shell.accounts.is_empty() && !store::demo() {
@@ -215,6 +237,18 @@ impl Shell {
             Ok("feed") => shell.go(Place::Feed, cx),
             Ok("settings") => shell.open_settings(window, cx),
             Ok("snooze") => shell.snooze_open = true,
+            Ok("calendar") => {
+                shell.go(Place::Calendar, cx);
+                // INBOX_DEMO_EVENT: the event with this title picked.
+                let want = std::env::var("INBOX_DEMO_EVENT").unwrap_or_default();
+                shell.calendar.selected = shell.calendar.events.iter().find(|e| !want.is_empty() && e.title.starts_with(&want)).map(|e| e.id.clone());
+            }
+            Ok("newevent") => {
+                shell.go(Place::Calendar, cx);
+                shell.adding_event = true;
+                shell.new_event.update(cx, |s, cx| s.focus(window, cx));
+            }
+            Ok("next") => { shell.go(Place::Calendar, cx); shell.calendar.view = calendar::View::Next; }
             _ => {}
         }
         // INBOX_DEMO_SELECT=<subject>: that mail open at launch, for screenshots (as on the Mac).
@@ -291,6 +325,8 @@ impl Shell {
                         self.pending_draft = Some((index, message));
                     }
                 }
+                Event::Calendar { calendars, events, problems } => self.show_calendar(calendars, events, problems),
+                Event::CalendarChanged => self.load_calendar(),
                 Event::SendFailed { subject, text, retrying } => {
                     let then = if retrying { "Inbox tries again in a moment." } else { "It waits in the outbox." };
                     self.notice = Some((format!("Couldn't send \"{subject}\": {text} {then}"), Instant::now() + Duration::from_secs(10)));
@@ -670,6 +706,7 @@ impl Shell {
                 Place::Folder(_) => boxes.get(&m.account_id) == Some(&m.mailbox),
                 Place::Screener => m.mailbox == "INBOX" && verdict(m).is_none(),
                 Place::Feed => m.mailbox == "INBOX" && verdict(m) == Some(Verdict::Feed),
+                Place::Calendar => false,
             })
             .filter(|m| picked.as_ref().is_none_or(|id| &m.account_id == id))
             .filter(|m| found.as_ref().is_none_or(|f| f.contains(&m.id())))
@@ -695,9 +732,67 @@ impl Shell {
         cx.notify();
     }
 
+    /// The events of the range shown, asked of the accounts' calendars (they come as Event::Calendar).
+    fn load_calendar(&self) {
+        if !store::demo() {
+            let (from, to) = self.calendar.range();
+            self.engine.load_calendars(from..to);
+        }
+    }
+
+    /// What the calendars sent: kept as the view wants them, hidden ones staying hidden.
+    fn show_calendar(&mut self, calendars: Vec<(String, inbox_mail::caldav::Calendar)>, events: Vec<(String, inbox_mail::caldav::Event)>, problems: Vec<String>) {
+        let hidden: Vec<String> = self.calendar.calendars.iter().filter(|c| !c.shown).map(|c| c.id.clone()).collect();
+        self.calendar.calendars = calendars.into_iter().enumerate().map(|(i, (account, c))| {
+            let color = c.color.unwrap_or(inbox_core::account::Account::PALETTE[i % 8]);
+            calendar::Cal { shown: !hidden.contains(&c.url), id: c.url, account, name: c.name, color: rgb(color).into(), read_only: c.read_only }
+        }).collect();
+        let account_of = |url: &str| self.calendar.calendars.iter().find(|c| c.id == url).map(|c| c.account.clone()).unwrap_or_default();
+        self.calendar.events = events.into_iter().map(|(cal, e)| calendar::CalEvent {
+            id: format!("{}@{}", e.uid, e.start.timestamp()), account: account_of(&cal), calendar: cal, title: e.title, start: e.start, end: e.end,
+            all_day: e.all_day, location: e.location, href: e.href, etag: e.etag,
+        }).collect();
+        if let Some(first) = problems.first() {
+            self.notice = Some((format!("Couldn't read a calendar: {first}"), Instant::now() + Duration::from_secs(6)));
+        }
+    }
+
+    /// A new event from a line like "Lunch with Mara tomorrow 13:00", in the first calendar you can change.
+    fn add_event(&mut self, text: &str, cx: &mut Context<Self>) {
+        let zone = inbox_core::dates::local_zone();
+        let q = inbox_core::dates::quick_entry::parse(text, chrono::Utc::now(), zone);
+        let Some(start) = q.start else {
+            self.notice = Some(("Say when, e.g. \"tomorrow 13:00\" or \"Friday\".".into(), Instant::now() + Duration::from_secs(4)));
+            cx.notify();
+            return;
+        };
+        let end = q.end.unwrap_or(start + chrono::Duration::hours(if q.all_day { 24 } else { 1 }));
+        let title = if q.title.trim().is_empty() { "New Event".to_string() } else { q.title.trim().to_string() };
+        let Some(target) = self.calendar.calendars.iter().find(|c| c.shown && !c.read_only).cloned() else {
+            self.notice = Some(("No calendar to add to: one of your accounts needs a calendar you can change.".into(), Instant::now() + Duration::from_secs(5)));
+            cx.notify();
+            return;
+        };
+        if store::demo() {
+            let id = format!("new-{}", self.calendar.events.len());
+            self.calendar.events.push(calendar::CalEvent { id, calendar: target.id, title, start, end, all_day: q.all_day, location: q.location,
+                                                           href: String::new(), etag: String::new(), account: target.account });
+        } else {
+            let draft = inbox_mail::caldav::Draft { title, start, end, all_day: q.all_day, location: q.location.unwrap_or_default(), ..Default::default() };
+            self.engine.add_event(&target.account, target.id, draft);
+        }
+        self.adding_event = false;
+        self.calendar.anchor = start.with_timezone(&Local).date_naive();
+        self.notice = Some((format!("Added to {}", target.name), Instant::now() + Duration::from_secs(3)));
+        cx.notify();
+    }
+
     /// A folder in the sidebar: shown from the store at once, fetched fresh from each account.
     fn go(&mut self, place: Place, cx: &mut Context<Self>) {
         self.place = place;
+        if place == Place::Calendar {
+            self.load_calendar();
+        }
         self.selected = None;
         if let Place::Folder(role) = place && role != Role::Inbox && !store::demo() {
             for a in &self.accounts {
@@ -705,6 +800,54 @@ impl Shell {
             }
         }
         self.reload(cx);
+    }
+
+    /// The calendar in place of the list and the reader: its calendars, then the month or what's next.
+    fn calendar_view(&self, p: Palette, cx: &mut Context<Self>) -> AnyElement {
+        let cal = &self.calendar;
+        let pick = |this: &mut Self, id: String, cx: &mut Context<Self>| {
+            this.calendar.selected = if this.calendar.selected.as_deref() == Some(id.as_str()) { None } else { Some(id) };
+            cx.notify();
+        };
+        let body = match cal.view {
+            calendar::View::Month => calendar::month(cal, p, cx, pick),
+            calendar::View::Next => calendar::next(cal, p, cx, pick),
+        };
+        div().flex_1().h_full().flex().gap(px(m::CARD_GAP))
+            .child(div().w(px(m::LIST)).h_full().bg(p.ground).rounded(px(m::CARD_RADIUS)).border_1().border_color(p.hairline)
+                .child(calendar::list(cal, p, cx, |this: &mut Self, i, cx| {
+                    if let Some(c) = this.calendar.calendars.get_mut(i) { c.shown = !c.shown; }
+                    cx.notify();
+                })))
+            .child(div().flex_1().h_full().flex().flex_col().bg(p.ground).rounded(px(m::CARD_RADIUS)).border_1().border_color(p.hairline).overflow_hidden()
+                .child(calendar::header(cal, p, cx,
+                    |this: &mut Self, by, cx| {
+                        if by == 0 { this.calendar.anchor = Local::now().date_naive(); } else { this.calendar.step(by); }
+                        this.load_calendar();
+                        cx.notify();
+                    },
+                    |this: &mut Self, view, cx| { this.calendar.view = view; this.load_calendar(); cx.notify(); },
+                    |this: &mut Self, window, cx| {
+                        this.adding_event = !this.adding_event;
+                        if this.adding_event {
+                            this.new_event.update(cx, |s, cx| { s.set_value("", window, cx); s.focus(window, cx); });
+                        }
+                        cx.notify();
+                    }))
+                .children(self.adding_event.then(|| div().px(px(18.)).py(px(8.)).border_t_1().border_color(p.hairline)
+                    .child(Input::new(&self.new_event))))
+                .child(div().h(px(1.)).bg(p.hairline))
+                .child(body)
+                .children(calendar::detail(cal, p, cx, |this: &mut Self, e, cx| {
+                    if store::demo() || e.href.is_empty() {
+                        this.calendar.events.retain(|x| x.id != e.id);
+                    } else {
+                        this.engine.delete_event(&e.account, e.href.clone(), e.etag.clone());
+                    }
+                    this.calendar.selected = None;
+                    cx.notify();
+                })))
+            .into_any_element()
     }
 
     /// Away until `until`, then back on top; None: back now (Unsnooze).
@@ -1126,7 +1269,7 @@ impl Shell {
             .child(folder(Place::Folder(Role::Junk), None, cx))
             .child(folder(Place::Folder(Role::Trash), None, cx))
             .child(div().my(px(10.)).mx(px(8.)).h(px(1.)).bg(p.hairline))
-            .child(row("calendar", "Calendar", None, false))
+            .child(folder(Place::Calendar, None, cx))
             .child(row("paperclip", "Attachments", None, false))
             .child(folder(Place::Screener, Some(self.waiting), cx))
             .children(self.screener.verdicts.values().any(|v| *v == Verdict::Feed).then(|| folder(Place::Feed, None, cx)))
@@ -1448,8 +1591,9 @@ impl Render for Shell {
                 cx.notify();
             }))
             .child(self.sidebar(p, cx))
-            .child(self.list(p, cx))
-            .child(self.reader(p, cx))
+            .children((self.place != Place::Calendar).then(|| self.list(p, cx).into_any_element()))
+            .children((self.place != Place::Calendar).then(|| self.reader(p, cx).into_any_element()))
+            .children((self.place == Place::Calendar).then(|| self.calendar_view(p, cx)))
             .children(notice)
             .children(compose)
             .children(settings)

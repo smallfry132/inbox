@@ -26,6 +26,9 @@ sha2 = "0.10"
 rand = "0.9"
 url = "2"
 hickory-resolver = "0.25"
+# Calendars over CalDAV: WebDAV's XML (namespace-aware, no dependencies), event times by zone name.
+roxmltree = "0.21"
+chrono-tz = "0.10"
 # Passwords and refresh tokens in the system's keyring.
 keyring-core = "1"
 

@@ -2,12 +2,13 @@
 //! waits in IDLE for more, and tells the window when something changed. Runs on its own tokio
 //! runtime so the window never waits on the network.
 
+use crate::caldav;
 use crate::db::{Body, MailDb};
 use crate::imap::{ImapClient, ImapError};
 use crate::oauth::{Http, OAuth};
 use crate::secrets::SecretStore;
 use crate::smtp::SmtpClient;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use inbox_core::account::Account;
 use inbox_core::organize::rules::{MailRule, RuleAction, first_match};
 use inbox_core::outgoing::{OutboxItem, OutgoingMessage};
@@ -43,6 +44,11 @@ pub enum Event {
     RuleFeed(String),
     /// A draft from the server, read whole, to go on writing.
     Draft { account: String, message: OutgoingMessage },
+    /// The accounts' calendars (account email, calendar) and their events in the range asked for
+    /// (calendar url, event), with what couldn't be read.
+    Calendar { calendars: Vec<(String, caldav::Calendar)>, events: Vec<(String, caldav::Event)>, problems: Vec<String> },
+    /// An event was added or removed: ask for the range again.
+    CalendarChanged,
 }
 
 /// What the window can do to a mail.
@@ -106,6 +112,65 @@ impl Engine {
     /// The rules to apply to mail that comes from now on.
     pub fn set_rules(&self, rules: Vec<MailRule>) {
         *self.shared.rules.lock().unwrap_or_else(|e| e.into_inner()) = rules;
+    }
+
+    /// The password accounts' CalDAV calendars and their events in `range`, as `Event::Calendar`.
+    /// Microsoft and Google have no CalDAV with a password, so OAuth accounts are left out.
+    /// shortcut: discovers again on every call (a few requests per account); keep the calendar list and use ctag when it shows.
+    pub fn load_calendars(&self, range: std::ops::Range<DateTime<Utc>>) {
+        let shared = self.shared.clone();
+        let accounts: Vec<Account> =
+            shared.accounts.lock().unwrap_or_else(|e| e.into_inner()).values().filter(|a| a.oauth.is_none()).cloned().collect();
+        self.runtime.spawn_blocking(move || {
+            let local = inbox_core::dates::local_zone();
+            let (mut calendars, mut events, mut problems) = (vec![], vec![], vec![]);
+            for a in accounts {
+                let Some(client) = calendar_client(&shared, &a) else { continue };
+                match client.discover(&caldav::server(&a)) {
+                    Ok(list) => {
+                        for c in list {
+                            match client.events(&c.url, range.clone(), local) {
+                                Ok(found) => events.extend(found.into_iter().map(|e| (c.url.clone(), e))),
+                                Err(e) => problems.push(format!("{}: {e}", c.name)),
+                            }
+                            calendars.push((a.email.clone(), c));
+                        }
+                    }
+                    // A mail server without calendars: nothing to show, nothing to say.
+                    Err(caldav::Error::NotFound | caldav::Error::Network(_)) if a.provider_id == "custom" => {}
+                    Err(e) => problems.push(format!("{}: {e}", a.email)),
+                }
+            }
+            let _ = shared.events.send(Event::Calendar { calendars, events, problems });
+        });
+    }
+
+    /// A new event in a calendar of this account; `Event::CalendarChanged` once it's there.
+    pub fn add_event(&self, account: &str, calendar: String, draft: caldav::Draft) {
+        let shared = self.shared.clone();
+        let account = shared.accounts.lock().unwrap_or_else(|e| e.into_inner()).values().find(|a| a.email == account).cloned();
+        self.runtime.spawn_blocking(move || {
+            let Some(client) = account.as_ref().and_then(|a| calendar_client(&shared, a)) else { return };
+            let event = match client.create(&calendar, &draft, inbox_core::dates::local_zone(), Utc::now()) {
+                Ok(_) => Event::CalendarChanged,
+                Err(e) => Event::Notice(format!("Couldn't add the event: {e}")),
+            };
+            let _ = shared.events.send(event);
+        });
+    }
+
+    /// Removes an event (the whole series for a repeating one).
+    pub fn delete_event(&self, account: &str, href: String, etag: String) {
+        let shared = self.shared.clone();
+        let account = shared.accounts.lock().unwrap_or_else(|e| e.into_inner()).values().find(|a| a.email == account).cloned();
+        self.runtime.spawn_blocking(move || {
+            let Some(client) = account.as_ref().and_then(|a| calendar_client(&shared, a)) else { return };
+            let event = match client.delete(&href, &etag) {
+                Ok(()) => Event::CalendarChanged,
+                Err(e) => Event::Notice(format!("Couldn't delete the event: {e}")),
+            };
+            let _ = shared.events.send(event);
+        });
     }
 
     /// Starts keeping this account's inbox; runs until the app quits or the sign-in is refused.
@@ -596,4 +661,13 @@ async fn apply_rules(client: &mut ImapClient, account: &Account, new: &[&Message
             let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(format!("A rule couldn't act: {e}")) });
         }
     }
+}
+
+/// A CalDAV client signed in with the account's app password, if it has one.
+fn calendar_client(shared: &Shared, account: &Account) -> Option<caldav::Client> {
+    if account.oauth.is_some() {
+        return None;
+    }
+    let password = shared.secrets.secret(account.id())?;
+    Some(caldav::Client::new(caldav::Auth::Basic { user: account.username.clone(), password }))
 }

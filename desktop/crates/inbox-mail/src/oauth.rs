@@ -98,6 +98,15 @@ pub trait TokenEndpoint: Send + Sync {
     fn post<'a>(&'a self, url: &'a str, form: &'a [(&'a str, String)]) -> PostFuture<'a>;
 }
 
+/// ureq's TLS: rustls with ring as IMAP has it (no cmake or NASM); its post-quantum gap is why it's deprecated.
+pub(crate) fn tls() -> ureq::tls::TlsConfig {
+    #[allow(deprecated)]
+    ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(tokio_rustls::rustls::crypto::ring::default_provider()))
+        .build()
+}
+
 /// The real thing: ureq over rustls (ring, Mozilla's roots, as IMAP), on a blocking thread.
 pub struct Http;
 
@@ -108,14 +117,8 @@ impl TokenEndpoint for Http {
         Box::pin(async move {
             tokio::task::spawn_blocking(move || {
                 static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
-                    // ring as IMAP has it: no cmake or NASM; its post-quantum gap is why it's deprecated.
-                    #[allow(deprecated)]
-                    let tls = ureq::tls::TlsConfig::builder()
-                        .provider(ureq::tls::TlsProvider::Rustls)
-                        .unversioned_rustls_crypto_provider(Arc::new(tokio_rustls::rustls::crypto::ring::default_provider()))
-                        .build();
                     ureq::Agent::config_builder()
-                        .tls_config(tls)
+                        .tls_config(tls())
                         .http_status_as_error(false)
                         .timeout_global(Some(Duration::from_secs(30)))
                         .build()

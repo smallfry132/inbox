@@ -317,7 +317,7 @@ fn date(value: &str, params: &Params, local_zone: Tz) -> Option<(DateTime<Utc>, 
 }
 
 /// Outlook writes Windows zone names.
-const WINDOWS: &[(&str, Tz)] = &[
+pub const WINDOWS: &[(&str, Tz)] = &[
     ("W. Europe Standard Time", Tz::Europe__Berlin),
     ("Central Europe Standard Time", Tz::Europe__Budapest),
     ("Romance Standard Time", Tz::Europe__Paris),

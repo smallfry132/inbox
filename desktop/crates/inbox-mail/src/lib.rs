@@ -1,5 +1,6 @@
 //! Mail kept on this computer and the servers it comes from.
 
+pub mod caldav;
 pub mod db;
 pub mod imap;
 pub mod mcp;
