@@ -1095,7 +1095,9 @@ struct MessageView: View {
                             }
                             .buttonStyle(.plain)
                             .help("Moves all mail from this sender to the Trash and hides what comes later. Unsubscribing from spam only confirms your address is read.".ui)
-                        } else if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty {
+                        } else if let how = store.bodies[m.id]?.unsubscribe, store.bodies[m.id]?.auth?.verdict != .suspicious, store.phishing(m).isEmpty,
+                                  !store.transactional(m) {
+                            // Not on a booking, order or sign-in mail: its sender's mailing service adds the header there too.
                             UnsubscribeButton(message: m, how: how)
                         }
                         // A pass only says which domain sent it. With phishing signs, or in Junk, no green badge at all.

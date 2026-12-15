@@ -142,7 +142,8 @@ struct MessageView: View {
                 }
                 if let body = store.bodies[message.id] {
                     // Mailing lists: leave in one tap, the way the mail itself says how.
-                    if let how = body.unsubscribe, !how.isEmpty { unsubscribeRow }
+                    // Not on a booking, order or sign-in mail, which often carries the header too.
+                    if let how = body.unsubscribe, !how.isEmpty, !Transactional.check(subject: message.subject) { unsubscribeRow }
                     if let html = shown {
                         MailWeb(html: html, allowRemote: remoteAlways || remoteHere, height: $webHeight)
                             .frame(height: webHeight)

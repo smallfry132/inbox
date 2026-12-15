@@ -1353,6 +1353,16 @@ final class MailStore {
         }
     }
 
+    /// A mail about something you did (a booking, order, payment, sign-in), not a list you could leave.
+    func transactional(_ m: MessageSummary) -> Bool {
+        guard let body = bodies[m.id] else { return false }
+        let booked = scan("bookings", m.id, body.text, body.html) {
+            let found = body.html.map(Reservations.find(inHTML:)) ?? []
+            return found.isEmpty ? Reservations.flights(inText: body.text) : found
+        }
+        return Transactional.check(subject: m.subject, found: !booked.isEmpty || body.calendar != nil || code(for: m) != nil)
+    }
+
     /// Senders whose mail loads its images by itself ("Always Load Images from …"). Tracking pixels stay out.
     private(set) var imageSenders: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "imageSenders") ?? [])
 
