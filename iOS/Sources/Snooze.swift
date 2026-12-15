@@ -47,17 +47,17 @@ struct SnoozedRow: View {
         let items = store.snoozedMail
         Button { showing = true } label: {
             HStack(spacing: 12) {
-                Image(systemName: "moon.zzz").font(.system(size: 17)).foregroundStyle(Ink.muted)
+                Image(systemName: "moon.zzz").font(.ui(size: 17)).foregroundStyle(Ink.muted)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(items.count == 1 ? "1 snoozed mail".ui : String(format: "%lld snoozed mails".ui, items.count))
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                        .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                     if let next = items.first, let when = store.snoozed[next.id] {
                         Text(String(format: "Next back: %@".ui, when.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())))
-                            .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                            .font(.ui(size: 13)).foregroundStyle(Ink.muted)
                     }
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                Image(systemName: "chevron.right").font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
             }
             .padding(.vertical, 4)
         }
@@ -77,10 +77,10 @@ struct SnoozedView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         if let when = store.snoozed[m.id] {
                             Text(when.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute()))
-                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                                .font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
                         }
-                        Text(m.from.display).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
-                        Text(m.subject).font(.system(size: 15)).foregroundStyle(Ink.body).lineLimit(1)
+                        Text(m.from.display).font(.ui(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
+                        Text(m.subject).font(.ui(size: 15)).foregroundStyle(Ink.body).lineLimit(1)
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button { store.unsnooze(m) } label: { Label("Back Now".ui, systemImage: "tray.and.arrow.down") }.tint(Ink.swipe)

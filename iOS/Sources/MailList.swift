@@ -266,7 +266,8 @@ struct AccountChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("All".ui, id: nil, name: "All inboxes".ui)
-                ForEach(store.accounts) { a in chip(a.provider.mark, id: a.id, name: a.email) }
+                // Read out as "iCloud account", not as the address spelled letter by letter.
+                ForEach(store.accounts) { a in chip(a.provider.mark, id: a.id, name: String(format: "%@ account".ui, a.provider.name)) }
             }
         }
     }
@@ -274,7 +275,7 @@ struct AccountChips: View {
     private func chip(_ text: String, id: String?, name: String) -> some View {
         let on = store.selectedAccount == id
         return Button { store.selectedAccount = id } label: {
-            Text(text).font(.system(size: 13, weight: .semibold))
+            Text(text).font(.ui(size: 13, weight: .semibold))
                 .foregroundStyle(on ? Ink.onInk : Ink.muted)
                 .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 34)
                 .background(on ? Ink.ink : Ink.chip, in: Capsule())
@@ -320,24 +321,24 @@ struct MailRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(message.from.display).font(.system(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
+                    Text(message.from.display).font(.ui(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
                     Spacer(minLength: 6)
-                    Text(Self.time(message.date)).font(.system(size: 13).monospacedDigit()).foregroundStyle(Ink.muted)
+                    Text(Self.time(message.date)).font(.ui(size: 13).monospacedDigit()).foregroundStyle(Ink.muted)
                 }
                 HStack(alignment: .top, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
-                            .font(.system(size: 14, weight: message.seen ? .regular : .semibold))
+                            .font(.ui(size: 14, weight: message.seen ? .regular : .semibold))
                             .foregroundStyle(message.seen ? Ink.body : Ink.ink)
                             .lineLimit(preview == nil || lines == 2 ? (lines == 2 ? 1 : 2) : 1)
                         if let preview, lines > 2 {
-                            Text(preview).font(.system(size: 14)).foregroundStyle(Ink.muted).lineLimit(lines - 2)
+                            Text(preview).font(.ui(size: 14)).foregroundStyle(Ink.muted).lineLimit(lines - 2)
                         }
                     }
                     Spacer(minLength: 4)
                     if let star {
                         Button(action: star) {
-                            Image(systemName: message.flagged ? "star.fill" : "star").font(.system(size: 16))
+                            Image(systemName: message.flagged ? "star.fill" : "star").font(.ui(size: 16))
                                 .foregroundStyle(message.flagged ? Self.gold : Ink.muted.opacity(0.7))
                                 .contentTransition(.symbolEffect(.replace))
                                 .frame(width: 28, height: 28)
@@ -347,18 +348,18 @@ struct MailRow: View {
                         .buttonStyle(PressStyle())
                         .accessibilityLabel(message.flagged ? "Remove star".ui : "Star".ui)
                     } else if message.flagged {
-                        Image(systemName: "star.fill").font(.system(size: 14)).foregroundStyle(Self.gold).accessibilityHidden(true)
+                        Image(systemName: "star.fill").font(.ui(size: 14)).foregroundStyle(Self.gold).accessibilityHidden(true)
                     }
                 }
                 if let code {
                     HStack(spacing: 8) {
-                        Text(Self.spaced(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).tracking(0.9)
+                        Text(Self.spaced(code)).font(.ui(size: 15, weight: .semibold, design: .monospaced)).tracking(0.9)
                             .foregroundStyle(Ink.accent)
                         Button {
                             copy(code)
                             copied = true
                         } label: {
-                            Text(copied ? "Copied".ui : "Copy".ui).font(.system(size: 12.5, weight: .semibold))
+                            Text(copied ? "Copied".ui : "Copy".ui).font(.ui(size: 12.5, weight: .semibold))
                                 .foregroundStyle(Ink.onInk).padding(.horizontal, 12).frame(height: 26)
                                 .background(Ink.ink, in: Capsule())
                                 // 44 points to tap, the pill as it looks: a near miss mustn't open the mail.
@@ -414,10 +415,10 @@ struct RemovalToast: View {
     var body: some View {
         if let r = store.removal {
             HStack(spacing: 12) {
-                Text(r.what).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                Text(r.what).font(.ui(size: 15, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 8)
                 Button("Undo".ui) { withAnimation(.snappy) { store.undoRemoval() } }
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.ui(size: 15, weight: .semibold))
             }
             .padding(.horizontal, 18).frame(height: 50)
             .glassEffect(.regular, in: Capsule())
@@ -444,18 +445,18 @@ struct MailPeek: View {
             HStack(spacing: 10) {
                 Avatar(initials: message.from.initials, email: message.from.email)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(message.from.display).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                    Text(MailRow.time(message.date)).font(.system(size: 13)).foregroundStyle(Ink.muted)
+                    Text(message.from.display).font(.ui(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(MailRow.time(message.date)).font(.ui(size: 13)).foregroundStyle(Ink.muted)
                 }
             }
             Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
-                .font(.system(size: 18, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                .font(.ui(size: 18, weight: .bold)).fixedSize(horizontal: false, vertical: true)
             if let html {
                 MailWeb(html: html, allowRemote: allowRemote, height: .constant(0))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             } else {
                 Text(text)
-                    .font(.system(size: 15)).foregroundStyle(Ink.body).lineLimit(14)
+                    .font(.ui(size: 15)).foregroundStyle(Ink.body).lineLimit(14)
                 Spacer(minLength: 0)
             }
         }
@@ -479,7 +480,7 @@ struct SenderMailView: View {
         ScrollView {
             VStack(spacing: 18) {
                 Avatar(initials: sender.initials, email: sender.email, size: 96)
-                Text(sender.display).font(.system(size: 26, weight: .semibold)).multilineTextAlignment(.center)
+                Text(sender.display).font(.ui(size: 26, weight: .semibold)).multilineTextAlignment(.center)
                 HStack(spacing: 18) {
                     round("envelope", "New Message".ui) { store.newMail(to: sender, from: mail.first?.accountID) }
                     round(copied ? "checkmark" : "doc.on.doc", "Copy Address".ui) {
@@ -490,7 +491,7 @@ struct SenderMailView: View {
                 card {
                     HStack(spacing: 14) {
                         Image(systemName: "envelope").foregroundStyle(Ink.muted).frame(width: 24)
-                        Text(sender.email).font(.system(size: 16)).foregroundStyle(Ink.ink).textSelection(.enabled)
+                        Text(sender.email).font(.ui(size: 16)).foregroundStyle(Ink.ink).textSelection(.enabled)
                         Spacer(minLength: 0)
                     }
                     .padding(16)
@@ -499,7 +500,7 @@ struct SenderMailView: View {
                     card {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(mail.count == 1 ? "1 mail".ui : String(format: "%lld mails".ui, mail.count))
-                                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                                .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                                 .padding(.horizontal, 16).padding(.vertical, 12)
                             ForEach(mail) { m in
                                 Divider().overlay(Ink.hairline)
@@ -523,7 +524,7 @@ struct SenderMailView: View {
 
     private func round(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Ink.ink)
+            Image(systemName: icon).font(.ui(size: 20, weight: .medium)).foregroundStyle(Ink.ink)
                 .frame(width: 64, height: 64).background(Ink.chip, in: Circle())
         }
         .buttonStyle(.plain)
@@ -539,12 +540,12 @@ struct SenderMailView: View {
     private func row(_ m: MessageSummary) -> some View {
         HStack(spacing: 14) {
             Text(store.account(m.accountID)?.provider.mark ?? "")
-                .font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.muted)
+                .font(.ui(size: 13, weight: .bold)).foregroundStyle(Ink.muted)
                 .frame(width: 32, height: 32).background(Ink.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(m.subject.isEmpty ? "(no subject)".ui : m.subject).font(.system(size: 16, weight: m.seen ? .regular : .semibold))
+                Text(m.subject.isEmpty ? "(no subject)".ui : m.subject).font(.ui(size: 16, weight: m.seen ? .regular : .semibold))
                     .foregroundStyle(Ink.ink).lineLimit(1)
-                Text(MailRow.time(m.date)).font(.system(size: 14)).foregroundStyle(Ink.muted)
+                Text(MailRow.time(m.date)).font(.ui(size: 14)).foregroundStyle(Ink.muted)
             }
             Spacer(minLength: 0)
         }
@@ -607,7 +608,7 @@ struct NoticeBanner: View {
         VStack {
             if let text = store.notice {
                 Text(text)
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                    .font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .glassEffect(.regular, in: Capsule())
                     .transition(.move(edge: .top).combined(with: .opacity))

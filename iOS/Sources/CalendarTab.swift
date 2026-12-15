@@ -45,7 +45,7 @@ struct CalendarTab: View {
                         let events = calendar.events(from: day, to: cal.date(byAdding: .day, value: 1, to: day)!)
                         if events.isEmpty {
                             Text(String(format: "Nothing on %@.".ui, day.formatted(.dateTime.weekday(.wide))))
-                                .font(.system(size: 15)).foregroundStyle(Ink.muted)
+                                .font(.ui(size: 15)).foregroundStyle(Ink.muted)
                                 .frame(maxWidth: .infinity).padding(.top, 30)
                         }
                         let next = cal.isDateInToday(day) ? events.first { !$0.allDay && $0.end > Date() }?.id : nil
@@ -98,11 +98,11 @@ struct CalendarTab: View {
         return HStack(alignment: .firstTextBaseline) {
             Button { withAnimation(CalendarStrip.fold) { month.toggle() } } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(day.formatted(.dateTime.month(.wide))).font(.system(size: 34, weight: .bold))
+                    Text(day.formatted(.dateTime.month(.wide))).font(.ui(size: 34, weight: .bold))
                     if !cal.isDate(day, equalTo: today, toGranularity: .year) {
-                        Text(day.formatted(.dateTime.year())).font(.system(size: 34, weight: .bold)).foregroundStyle(Ink.muted)
+                        Text(day.formatted(.dateTime.year())).font(.ui(size: 34, weight: .bold)).foregroundStyle(Ink.muted)
                     }
-                    Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.muted)
+                    Image(systemName: "chevron.down").font(.ui(size: 17, weight: .semibold)).foregroundStyle(Ink.muted)
                         .rotationEffect(.degrees(month ? 180 : 0))
                 }
                 .foregroundStyle(Ink.ink)
@@ -113,7 +113,7 @@ struct CalendarTab: View {
             Spacer()
             if !showsToday {
                 Button { withAnimation(.snappy) { day = cal.startOfDay(for: today) } } label: {
-                    Text("Today".ui).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                    Text("Today".ui).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                         .padding(.horizontal, 14).frame(height: 34).background(Ink.chip, in: Capsule())
                         .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
                 }
@@ -177,11 +177,11 @@ struct CalendarTab: View {
         let days = Dictionary(grouping: hits) { cal.startOfDay(for: $0.start) }.sorted { $0.key < $1.key }
         return VStack(alignment: .leading, spacing: 10) {
             if hits.isEmpty {
-                Text("No events found.".ui).font(.system(size: 15)).foregroundStyle(Ink.muted)
+                Text("No events found.".ui).font(.ui(size: 15)).foregroundStyle(Ink.muted)
                     .frame(maxWidth: .infinity).padding(.top, 30)
             }
             ForEach(days, id: \.key) { d, events in
-                Text(d.formatted(date: .complete, time: .omitted)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                Text(d.formatted(date: .complete, time: .omitted)).font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
                     .padding(.top, 6)
                 ForEach(events) { e in
                     NavigationLink(value: e) { EventCard(event: e, highlighted: false) }.buttonStyle(.plain)
@@ -208,12 +208,12 @@ struct CalendarTab: View {
 
     private var access: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("See your calendars here".ui).font(.system(size: 17, weight: .semibold))
+            Text("See your calendars here".ui).font(.ui(size: 17, weight: .semibold))
             Text("Inbox reads the calendars on this iPhone (iCloud, Google, Exchange: whatever Calendar has). Nothing leaves the iPhone.".ui)
-                .font(.system(size: 14)).foregroundStyle(Ink.muted)
+                .font(.ui(size: 14)).foregroundStyle(Ink.muted)
             if calendar.asked {
                 Button("Open Settings".ui) { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.ui(size: 15, weight: .semibold))
             } else {
                 PrimaryButton(title: "Show my calendars".ui, height: 46) { Task { await calendar.ask() } }
             }
@@ -239,8 +239,8 @@ struct WeekStrip: View {
                 let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
                 Button { withAnimation(.snappy) { day = d } } label: {
                     VStack(spacing: 3) {
-                        Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 11)).foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
-                        Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: .semibold).monospacedDigit())
+                        Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.ui(size: 11)).foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
+                        Text(d.formatted(.dateTime.day())).font(.ui(size: 17, weight: .semibold).monospacedDigit())
                             .foregroundStyle(on ? Ink.onInk : today ? Ink.accent : Ink.ink)
                         Circle().fill(busy.contains(d) ? (on ? Ink.onInk : Ink.muted) : .clear).frame(width: 4, height: 4)
                     }
@@ -304,7 +304,7 @@ struct CalendarStrip: View {
             if month {
                 HStack(spacing: 0) {
                     ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
-                        Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
+                        Text(s).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
                     }
                 }
                 .accessibilityHidden(true)
@@ -368,7 +368,7 @@ struct CalendarStrip: View {
         let shown = events.count > fit ? fit - 1 : fit
         return Button { withAnimation(.snappy) { day = d } } label: {
             VStack(spacing: 2) {
-                Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
+                Text(d.formatted(.dateTime.day())).font(.ui(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
                     .scaleEffect(1 - 0.18 * t)
                     .foregroundStyle(on ? Ink.onInk : today ? Ink.accent : inMonth ? Ink.ink : Ink.muted)
                     .frame(width: circle, height: circle)
@@ -379,13 +379,13 @@ struct CalendarStrip: View {
                     if t > 0 {
                         VStack(spacing: 2) {
                             ForEach(events.prefix(shown)) { e in
-                                Text(e.title).font(.system(size: 9.5, weight: .medium)).lineLimit(1)
+                                Text(e.title).font(.ui(size: 9.5, weight: .medium)).lineLimit(1)
                                     .foregroundStyle(Ink.ink)
                                     .padding(.horizontal, 3).frame(maxWidth: .infinity, alignment: .leading).frame(height: 13)
                                     .background(Color(e.color).opacity(0.3), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
                             }
                             if events.count > shown {
-                                Text("+\(events.count - shown)").font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
+                                Text("+\(events.count - shown)").font(.ui(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
                             }
                         }
                         .opacity(t)
@@ -411,10 +411,10 @@ struct CalendarStrip: View {
         return Button { withAnimation(.snappy) { day = d } } label: {
             VStack(spacing: 3) {
                 if !month {
-                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 11))
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.ui(size: 11))
                         .foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
                 }
-                Text(d.formatted(.dateTime.day())).font(.system(size: 17, weight: on || today || !month ? .semibold : .regular).monospacedDigit())
+                Text(d.formatted(.dateTime.day())).font(.ui(size: 17, weight: on || today || !month ? .semibold : .regular).monospacedDigit())
                     .foregroundStyle(number)
                     .frame(width: 36, height: month ? 36 : 22)
                     .background(on && month ? Ink.ink : .clear, in: Circle())
@@ -449,7 +449,7 @@ struct ZoneChips: View {
 
     private func chip(_ zone: TimeZone, name: String, at date: Date, mine: Bool) -> some View {
         Text("\(name) \(Zones.time(date, in: zone))")
-            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .font(.ui(size: 13, weight: .semibold).monospacedDigit())
             .padding(.horizontal, 12).frame(height: 28)
             .foregroundStyle(mine ? Ink.onInk : Ink.ink)
             .background(mine ? Ink.ink : Ink.chip, in: Capsule())
@@ -484,19 +484,19 @@ struct EventCard: View {
             RoundedRectangle(cornerRadius: 2).fill(Color(event.color)).frame(width: 4).frame(minHeight: 36)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(event.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(fg).lineLimit(2)
+                    Text(event.title).font(.ui(size: 16, weight: .semibold)).foregroundStyle(fg).lineLimit(2)
                     Spacer(minLength: 8)
                     Text(event.allDay ? "all day".ui : event.start.formatted(date: .omitted, time: .shortened))
-                        .font(.system(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(fg)
+                        .font(.ui(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(fg)
                 }
                 if !event.allDay {
                     let others = Zones.others(event.start, calendar.zones)
-                    if !others.isEmpty { Text(others).font(.system(size: 12.5)).foregroundStyle(muted) }
+                    if !others.isEmpty { Text(others).font(.ui(size: 12.5)).foregroundStyle(muted) }
                 }
                 if let from = event.fromMail {
-                    Label(String(format: "From %@".ui, from), systemImage: "envelope").font(.system(size: 12.5)).foregroundStyle(muted)
+                    Label(String(format: "From %@".ui, from), systemImage: "envelope").font(.ui(size: 12.5)).foregroundStyle(muted)
                 } else if let place = event.location, !place.isEmpty {
-                    Label(place, systemImage: "mappin").font(.system(size: 12.5)).foregroundStyle(muted).lineLimit(1)
+                    Label(place, systemImage: "mappin").font(.ui(size: 12.5)).foregroundStyle(muted).lineLimit(1)
                 }
             }
         }
@@ -518,10 +518,10 @@ struct EventDetail: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 8) {
                     Circle().fill(Color(event.calendar.isEmpty ? .gray : event.color)).frame(width: 10, height: 10)
-                    Text(event.calendar).font(.system(size: 14)).foregroundStyle(Ink.muted)
+                    Text(event.calendar).font(.ui(size: 14)).foregroundStyle(Ink.muted)
                 }
-                Text(event.title).font(.system(size: 26, weight: .bold)).foregroundStyle(Ink.ink)
-                Text(when).font(.system(size: 16)).foregroundStyle(Ink.body)
+                Text(event.title).font(.ui(size: 26, weight: .bold)).foregroundStyle(Ink.ink)
+                Text(when).font(.ui(size: 16)).foregroundStyle(Ink.body)
                 if let join = event.join {
                     PrimaryButton(title: String(format: "Join in %@".ui, Self.service(join)), height: 56) { UIApplication.shared.open(join) }
                 }
@@ -542,8 +542,8 @@ struct EventDetail: View {
                         ForEach(Array(details.enumerated()), id: \.offset) { i, d in
                             if i > 0 { Divider().overlay(Ink.hairline) }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(d.0).font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
-                                if let more = d.1 { Text(more).font(.system(size: 13)).foregroundStyle(Ink.muted) }
+                                Text(d.0).font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
+                                if let more = d.1 { Text(more).font(.ui(size: 13)).foregroundStyle(Ink.muted) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
                         }
@@ -598,9 +598,9 @@ struct EventDetail: View {
 
     private func row(_ name: String, _ value: String, bold: Bool = false) -> some View {
         HStack {
-            Text(name).font(.system(size: 15, weight: bold ? .semibold : .regular))
+            Text(name).font(.ui(size: 15, weight: bold ? .semibold : .regular))
             Spacer()
-            Text(value).font(.system(size: 15, weight: bold ? .semibold : .regular).monospacedDigit())
+            Text(value).font(.ui(size: 15, weight: bold ? .semibold : .regular).monospacedDigit())
         }
         .foregroundStyle(bold ? Ink.ink : Ink.body)
         .padding(.vertical, 12)

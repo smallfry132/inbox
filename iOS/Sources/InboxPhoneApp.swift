@@ -150,14 +150,14 @@ struct Welcome: View {
         ScrollView {
             VStack(spacing: 22) {
                 Image(systemName: "tray")
-                    .font(.system(size: 42, weight: .light)).foregroundStyle(Ink.ink)
+                    .font(.ui(size: 42, weight: .light)).foregroundStyle(Ink.ink)
                     .frame(width: 104, height: 104)
                     .background(Ink.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .padding(.top, 48)
                 VStack(spacing: 6) {
-                    Text("Inbox").font(.system(size: 32, weight: .bold))
+                    Text("Inbox").font(.ui(size: 32, weight: .bold))
                     Text("Your mail, on your devices. No server of ours in between.".ui)
-                        .font(.system(size: 17)).foregroundStyle(Ink.muted).multilineTextAlignment(.center)
+                        .font(.ui(size: 17)).foregroundStyle(Ink.muted).multilineTextAlignment(.center)
                 }
                 VStack(spacing: 0) {
                     promise("key", "Passwords stay in your keychain".ui, "App passwords, never your real one. Only Inbox can read them.".ui)
@@ -176,11 +176,11 @@ struct Welcome: View {
 
     private func promise(_ icon: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Ink.ink).frame(width: 24).padding(.top, 2)
+            Image(systemName: icon).font(.ui(size: 17)).foregroundStyle(Ink.ink).frame(width: 24).padding(.top, 2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 16, weight: .semibold))
-                Text(detail).font(.system(size: 14)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.ui(size: 16, weight: .semibold))
+                Text(detail).font(.ui(size: 14)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

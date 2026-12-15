@@ -31,7 +31,7 @@ struct SignPDFView: View {
                     if let error { Text(error).font(.footnote).foregroundStyle(.red) }
                     Text(ink == nil ? "Draw your signature first.".ui
                          : stamps.isEmpty ? "Tap where the signature goes.".ui : "Tap again to sign in another place too.".ui)
-                        .font(.system(size: 14)).foregroundStyle(Ink.muted)
+                        .font(.ui(size: 14)).foregroundStyle(Ink.muted)
                     HStack(spacing: 10) {
                         Button(ink == nil ? "Draw Signature".ui : "Redraw".ui) { drawing = true }
                             .buttonStyle(.bordered)

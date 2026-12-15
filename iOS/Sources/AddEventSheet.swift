@@ -34,7 +34,7 @@ struct AddEventSheet: View {
                 VStack(spacing: 12) {
                     card {
                         TextField(proposal.title.isEmpty ? "Title, or “Lunch with Anna Fri 1pm at Café”".ui : "Title".ui, text: $title, axis: .vertical)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.ui(size: 17, weight: .semibold))
                             .onChange(of: title) { _, typed in if proposal.title.isEmpty { read(typed) } }
                         if let quick, quick.understood {
                             QuickLine(quick: quick).frame(maxWidth: .infinity, alignment: .leading)
@@ -51,7 +51,7 @@ struct AddEventSheet: View {
                         }
                         if let zone = proposal.zone, zone.secondsFromGMT(for: start) != TimeZone.current.secondsFromGMT(for: start) {
                             Text(String(format: "%@ %@, as written".ui, Zones.city(zone), Zones.time(start, in: zone)))
-                                .font(.system(size: 13)).italic().foregroundStyle(Ink.muted)
+                                .font(.ui(size: 13)).italic().foregroundStyle(Ink.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
@@ -140,9 +140,9 @@ struct AddEventSheet: View {
 
     private func row(_ name: String, _ value: String, bold: Bool = false) -> some View {
         HStack {
-            Text(name).font(.system(size: 15, weight: bold ? .semibold : .regular))
+            Text(name).font(.ui(size: 15, weight: bold ? .semibold : .regular))
             Spacer()
-            Text(value).font(.system(size: 15, weight: bold ? .semibold : .regular).monospacedDigit())
+            Text(value).font(.ui(size: 15, weight: bold ? .semibold : .regular).monospacedDigit())
         }
         .foregroundStyle(bold ? Ink.ink : Ink.body)
     }
@@ -162,13 +162,13 @@ struct CodesTab: View {
                 ForEach(recent, id: \.0.id) { m, code in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(m.from.display).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
-                            Text(code).font(.system(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(Ink.accent)
-                            Text(m.date.formatted(.relative(presentation: .named))).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+                            Text(m.from.display).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                            Text(code).font(.ui(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(Ink.accent)
+                            Text(m.date.formatted(.relative(presentation: .named))).font(.ui(size: 12.5)).foregroundStyle(Ink.muted)
                         }
                         Spacer()
                         Button("Copy".ui) { store.copy(code) }
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
+                            .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
                             .padding(.horizontal, 16).frame(height: 36).background(Ink.ink, in: Capsule())
                             .buttonStyle(.plain)
                     }
@@ -194,7 +194,7 @@ struct QuickLine: View {
     var body: some View {
         Label(text, systemImage: "wand.and.sparkles.inverse")
             .labelStyle(.titleAndIcon)
-            .font(.system(size: 13)).foregroundStyle(Ink.muted)
+            .font(.ui(size: 13)).foregroundStyle(Ink.muted)
             .accessibilityLabel(Text(text))
     }
     private var text: String {

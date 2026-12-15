@@ -57,16 +57,16 @@ struct TranslateBar: View {
                             ForEach(Self.choices, id: \.self) { Text(Self.name($0)).tag($0) }
                         }
                     } label: {
-                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Ink.muted)
+                        Image(systemName: "chevron.down").font(.ui(size: 11, weight: .bold)).foregroundStyle(Ink.muted)
                             .frame(width: 24, height: 34).contentShape(Rectangle())
                     }
                     .accessibilityLabel("Translate into".ui)
                 }
-                .font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
+                .font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
                 .padding(.trailing, 6)
                 .background(Ink.chip, in: Capsule())
                 .buttonStyle(.plain)
-                if let failed { Text(failed).font(.system(size: 12.5)).foregroundStyle(.red) }
+                if let failed { Text(failed).font(.ui(size: 12.5)).foregroundStyle(.red) }
             }
             .onAppear { if auto, !already, translated == nil, !working { start() } }
             .modifier(TranslateTask(source: language, target: target, pieces: pieces, request: request) { result in

@@ -10,17 +10,17 @@ struct ScheduledRow: View {
         let items = store.scheduled
         Button { showing = true } label: {
             HStack(spacing: 12) {
-                Image(systemName: "clock").font(.system(size: 17)).foregroundStyle(Ink.muted)
+                Image(systemName: "clock").font(.ui(size: 17)).foregroundStyle(Ink.muted)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(items.count == 1 ? "1 scheduled mail".ui : String(format: "%lld scheduled mails".ui, items.count))
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                        .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                     if let next = items.first {
                         Text(String(format: "Next: %@".ui, next.sendAfter.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())))
-                            .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                            .font(.ui(size: 13)).foregroundStyle(Ink.muted)
                     }
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                Image(systemName: "chevron.right").font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
             }
             .padding(.vertical, 4)
         }
@@ -40,11 +40,11 @@ struct ScheduledView: View {
                     Button { store.undo(item.id); dismiss() } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.sendAfter.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute()))
-                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.accent)
+                                .font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.accent)
                             Text(item.message.to.first?.display ?? item.message.recipients.first ?? "")
-                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
+                                .font(.ui(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
                             Text(item.message.subject.isEmpty ? "(no subject)".ui : item.message.subject)
-                                .font(.system(size: 15)).foregroundStyle(Ink.body).lineLimit(1)
+                                .font(.ui(size: 15)).foregroundStyle(Ink.body).lineLimit(1)
                         }
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {

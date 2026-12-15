@@ -66,7 +66,7 @@ struct IPadRoot: View {
                         Label {
                             Text(a.email).lineLimit(1)
                         } icon: {
-                            Text(a.provider.mark).font(.system(size: 12, weight: .bold)).foregroundStyle(Ink.muted)
+                            Text(a.provider.mark).font(.ui(size: 12, weight: .bold)).foregroundStyle(Ink.muted)
                                 .frame(width: 26, height: 26)
                                 .background(Ink.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
@@ -89,7 +89,7 @@ struct IPadRoot: View {
             HStack {
                 label().foregroundStyle(Ink.ink)
                 Spacer()
-                if unread > 0 { Text("\(unread)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Ink.muted) }
+                if unread > 0 { Text("\(unread)").font(.ui(size: 14).monospacedDigit()).foregroundStyle(Ink.muted) }
             }
             .contentShape(Rectangle())
         }

@@ -73,16 +73,16 @@ struct PlaceSwitch: View {
                 if toCalendar {
                     VStack(spacing: -2) {
                         Text(Date().formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                            .font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.accent)
-                        Text(Date().formatted(.dateTime.day())).font(.system(size: 20, weight: .semibold).monospacedDigit())
+                            .font(.ui(size: 9, weight: .bold)).foregroundStyle(Ink.accent)
+                        Text(Date().formatted(.dateTime.day())).font(.ui(size: 20, weight: .semibold).monospacedDigit())
                             .foregroundStyle(Ink.ink)
                     }
                     .transition(.blurReplace)
                 } else {
-                    Image(systemName: "tray").font(.system(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
+                    Image(systemName: "tray").font(.ui(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
                         .overlay(alignment: .topTrailing) {
                             if unread > 0 {
-                                Text("\(min(unread, 99))").font(.system(size: 10, weight: .bold).monospacedDigit())
+                                Text("\(min(unread, 99))").font(.ui(size: 10, weight: .bold).monospacedDigit())
                                     .foregroundStyle(Ink.onInk).padding(.horizontal, 4)
                                     .frame(minWidth: 16, minHeight: 16).background(Ink.ink, in: Capsule())
                                     .offset(x: 10, y: -8)
@@ -106,7 +106,7 @@ struct BarButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
+            Image(systemName: icon).font(.ui(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 50, height: 50).contentShape(Circle())
         }
@@ -136,7 +136,7 @@ struct SearchField: View {
             if let unreadOnly {
                 Button { withAnimation(.snappy) { unreadOnly.wrappedValue.toggle() } } label: {
                     Image(systemName: unreadOnly.wrappedValue ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .font(.system(size: 20))
+                        .font(.ui(size: 20))
                         .foregroundStyle(unreadOnly.wrappedValue ? Ink.accent : Ink.muted)
                         .frame(width: 32, height: 44).contentShape(Rectangle())
                 }
@@ -145,7 +145,7 @@ struct SearchField: View {
                 .accessibilityValue(unreadOnly.wrappedValue ? "On".ui : "Off".ui)
             }
         }
-        .font(.system(size: 16))
+        .font(.ui(size: 16))
         .padding(.horizontal, 14).frame(height: 50)
         .glassEffect(.regular.interactive(), in: Capsule())
     }
@@ -172,7 +172,7 @@ struct SideMenu: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Inbox").font(.system(size: 30, weight: .bold)).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 14)
+            Text("Inbox").font(.ui(size: 30, weight: .bold)).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 14)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     row("All inboxes".ui, icon: "tray.2", count: unread(nil), on: store.place == .mail && store.selectedAccount == nil) {
@@ -212,16 +212,16 @@ struct SideMenu: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Group {
-                    if let icon { Image(systemName: icon).font(.system(size: 17)) }
+                    if let icon { Image(systemName: icon).font(.ui(size: 17)) }
                     else if let mark {
-                        Text(mark).font(.system(size: 12, weight: .bold)).foregroundStyle(Ink.muted)
+                        Text(mark).font(.ui(size: 12, weight: .bold)).foregroundStyle(Ink.muted)
                             .frame(width: 26, height: 26).background(Ink.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                 }
                 .frame(width: 28)
-                Text(title).font(.system(size: 17)).lineLimit(1)
+                Text(title).font(.ui(size: 17)).lineLimit(1)
                 Spacer(minLength: 4)
-                if count > 0 { Text("\(count)").font(.system(size: 15).monospacedDigit()).foregroundStyle(Ink.muted) }
+                if count > 0 { Text("\(count)").font(.ui(size: 15).monospacedDigit()).foregroundStyle(Ink.muted) }
             }
             .foregroundStyle(Ink.ink)
             .padding(.horizontal, 12).frame(height: 46)

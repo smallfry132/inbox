@@ -50,7 +50,7 @@ struct ComposeView: View {
                     TextEditor(text: $text, selection: $selection)
                         .focused($field, equals: .body)
                         .frame(minHeight: 280)
-                        .font(.system(size: 16))
+                        .font(.ui(size: 16))
                     Button {
                         Task {
                             guard let free = await calendar.freeTimesText() else { error = "No free hours found in the next working days, or Calendar isn't allowed.".ui; return }
@@ -198,10 +198,10 @@ struct UndoToast: View {
                 && $0.sendAfter.timeIntervalSince(context.date) <= PhoneStore.undoSeconds + 1 }) {
                 HStack(spacing: 12) {
                     Text(String(format: "Sending to %@".ui, item.message.to.first?.display ?? ""))
-                        .font(.system(size: 15, weight: .medium)).lineLimit(1)
+                        .font(.ui(size: 15, weight: .medium)).lineLimit(1)
                     Spacer(minLength: 8)
                     Button("Undo".ui) { store.undo(item.id) }
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.ui(size: 15, weight: .semibold))
                 }
                 .padding(.horizontal, 18).frame(height: 50)
                 .glassEffect(.regular, in: Capsule())

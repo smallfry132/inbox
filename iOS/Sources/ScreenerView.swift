@@ -10,15 +10,15 @@ struct ScreenerRow: View {
         let n = store.waiting.count
         Button { showing = true } label: {
             HStack(spacing: 12) {
-                Image(systemName: "person.crop.circle.badge.questionmark").font(.system(size: 17)).foregroundStyle(Ink.muted)
+                Image(systemName: "person.crop.circle.badge.questionmark").font(.ui(size: 17)).foregroundStyle(Ink.muted)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(n == 1 ? "1 new sender".ui : String(format: "%lld new senders".ui, n))
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                        .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                     Text(store.waiting.prefix(3).map(\.from.display).joined(separator: ", "))
-                        .font(.system(size: 13)).foregroundStyle(Ink.muted).lineLimit(1)
+                        .font(.ui(size: 13)).foregroundStyle(Ink.muted).lineLimit(1)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                Image(systemName: "chevron.right").font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
             }
             .padding(.vertical, 4)
         }
@@ -36,9 +36,9 @@ struct ScreenerView: View {
                 ForEach(store.waiting) { m in
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(m.from.display).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
-                            Text(m.from.email).font(.system(size: 13)).foregroundStyle(Ink.muted)
-                            Text(m.subject).font(.system(size: 15)).foregroundStyle(Ink.body).lineLimit(2)
+                            Text(m.from.display).font(.ui(size: 16, weight: .semibold)).foregroundStyle(Ink.ink)
+                            Text(m.from.email).font(.ui(size: 13)).foregroundStyle(Ink.muted)
+                            Text(m.subject).font(.ui(size: 15)).foregroundStyle(Ink.body).lineLimit(2)
                         }
                         HStack(spacing: 8) {
                             answer("Yes".ui, "In the inbox".ui) { store.screen(m.from.email, .yes) }
@@ -59,8 +59,8 @@ struct ScreenerView: View {
     private func answer(_ title: String, _ detail: String, _ action: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { action() } } label: {
             VStack(spacing: 1) {
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
-                Text(detail).font(.system(size: 11)).foregroundStyle(Ink.muted)
+                Text(title).font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                Text(detail).font(.ui(size: 11)).foregroundStyle(Ink.muted)
             }
             .frame(maxWidth: .infinity).frame(height: 46)
             .background(Ink.chip, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -78,13 +78,13 @@ struct FeedRow: View {
         let items = store.feed
         Button { showing = true } label: {
             HStack(spacing: 12) {
-                Image(systemName: "newspaper").font(.system(size: 17)).foregroundStyle(Ink.muted)
+                Image(systemName: "newspaper").font(.ui(size: 17)).foregroundStyle(Ink.muted)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Feed".ui).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
-                    Text(String(format: "%lld unread".ui, items.filter { !$0.seen }.count)).font(.system(size: 13)).foregroundStyle(Ink.muted)
+                    Text("Feed".ui).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                    Text(String(format: "%lld unread".ui, items.filter { !$0.seen }.count)).font(.ui(size: 13)).foregroundStyle(Ink.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                Image(systemName: "chevron.right").font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
             }
             .padding(.vertical, 4)
         }

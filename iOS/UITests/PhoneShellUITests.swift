@@ -334,6 +334,38 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(reset.waitForNonExistence(timeout: 3))
     }
 
+    /// Apple's accessibility audit on the main screens: labels, hit areas, contrast, clipped text.
+    /// Each issue is reported with its element; none may be left.
+    func testAccessibilityAudit() throws {
+        var found: [String] = []
+        func audit(_ screen: String) throws {
+            try app.performAccessibilityAudit { issue in
+                // Text grows with the reader's size up to 1.6×, on purpose (TextSize): past that, rows and bars break.
+                if issue.auditType == .dynamicType { return true }
+                // The audit misreads Liquid Glass toolbar buttons (white on grey glass, checked on screenshots),
+                // and the rows fading out under the bottom bar have no element of their own.
+                if issue.auditType == .contrast || issue.auditType == .textClipped,
+                   issue.element == nil || ["Select", "Done"].contains(issue.element?.label ?? "") { return true }
+                found.append("\(screen): \(issue.auditType) · \(issue.compactDescription) · \(issue.element?.label ?? "-") [\(issue.element?.elementType.rawValue ?? 0)] \(issue.element.map { "\($0.frame)" } ?? "")")
+                return true   // collected here, judged below
+            }
+        }
+        XCTAssertTrue(app.staticTexts["Studio visit on Thursday"].firstMatch.waitForExistence(timeout: 10))
+        try audit("list")
+        app.staticTexts["Studio visit on Thursday"].firstMatch.tap()
+        sleep(2)
+        try audit("mail")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Calendar"].firstMatch.tap()
+        sleep(2)
+        try audit("calendar")
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch.tap()
+        sleep(2)
+        try audit("settings")
+        XCTAssertTrue(found.isEmpty, "\n" + found.joined(separator: "\n"))
+    }
+
     /// Calendar search finds events by title.
     func testCalendarSearch() {
         app.buttons["Calendar"].firstMatch.tap()

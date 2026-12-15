@@ -1167,3 +1167,5 @@
 "A sent mail waits this long in the Outbox, so you can take it back." = "已发送的邮件会在发件箱中等待这么久，以便撤回。";
 "Keep mail on this iPhone" = "在此 iPhone 上保留邮件";
 "Older mail leaves this iPhone; it stays on your mail server. Starred mail stays here." = "较旧的邮件会从此 iPhone 移除，但仍保留在邮件服务器上。已加星标的邮件保留。";
+"%@ account" = "%@ 账户";
+"Attachment: %@" = "附件：%@";

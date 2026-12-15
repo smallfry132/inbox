@@ -17,7 +17,7 @@ struct AccountsView: View {
     @AppStorage("swipeRight") private var right = SwipeAction.snooze
     @AppStorage("swipeRight2") private var right2 = SwipeAction.read
     @AppStorage("appearance") private var appearance = "system"
-    @AppStorage("textScale") private var textScale = 1.0
+    @Bindable private var text = TextSize.shared
     @AppStorage("deleteAfterCopy") private var deleteAfterCopy = false
     @AppStorage("autoTranslate") private var autoTranslate = false
     @AppStorage("findDates") private var findDates = true
@@ -40,9 +40,9 @@ struct AccountsView: View {
                         HStack {
                             Text("Text size".ui)
                             Spacer()
-                            Text(textScale.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Ink.muted).monospacedDigit()
+                            Text(text.scale.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Ink.muted).monospacedDigit()
                         }
-                        Slider(value: $textScale, in: 0.85...1.3, step: 0.05) {
+                        Slider(value: $text.scale, in: 0.85...1.3, step: 0.05) {
                             Text("Text size".ui)
                         } minimumValueLabel: { Image(systemName: "textformat.size.smaller") } maximumValueLabel: { Image(systemName: "textformat.size.larger") }
                         .tint(Ink.accent)
@@ -329,7 +329,7 @@ struct AccountDetail: View {
                         let on = store.accountColors[account.id].map { UInt32($0) == v } ?? (store.defaultColor(account.id) == v)
                         Button { store.setAccountColor(account.id, Color(light: v, dark: v)) } label: {
                             Circle().fill(Color(light: v, dark: v)).frame(width: 28, height: 28)
-                                .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) } }
+                                .overlay { if on { Image(systemName: "checkmark").font(.ui(size: 12, weight: .bold)).foregroundStyle(.white) } }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(String(format: "Colour %lld".ui, (Account.palette.firstIndex(of: v) ?? 0) + 1))
@@ -373,7 +373,7 @@ struct AccountDetail: View {
                             .font(.footnote).foregroundStyle(Ink.muted)
                         ForEach(found) { b in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(b.name)\(b.year.isEmpty ? "" : " · " + b.year)\(b.domain.isEmpty ? "" : " · " + b.domain)").font(.system(size: 15, weight: .medium))
+                                Text("\(b.name)\(b.year.isEmpty ? "" : " · " + b.year)\(b.domain.isEmpty ? "" : " · " + b.domain)").font(.ui(size: 15, weight: .medium))
                                 Text(b.exposed.joined(separator: ", ")).font(.footnote).foregroundStyle(b.passwords ? .red : Ink.muted)
                             }
                             .accessibilityElement(children: .combine)
@@ -445,7 +445,7 @@ struct ThemePicker: View {
                         .background(Color(light: p.ground.light, dark: p.ground.dark), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(on ? Ink.ink : Ink.hairline, lineWidth: on ? 2 : 1))
-                        Text(t.name.ui).font(.system(size: 12, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ink.ink : Ink.muted)
+                        Text(t.name.ui).font(.ui(size: 12, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ink.ink : Ink.muted)
                     }
                 }
                 .buttonStyle(.plain)

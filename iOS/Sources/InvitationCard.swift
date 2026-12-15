@@ -15,18 +15,18 @@ struct InvitationCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(invite.method == .cancel ? "Cancelled".ui : "Invitation".ui, systemImage: invite.method == .cancel ? "calendar.badge.minus" : "calendar")
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(invite.method == .cancel ? .red : Ink.muted)
-            Text(invite.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink)
-            Text(when).font(.system(size: 15)).foregroundStyle(Ink.body)
+                .font(.ui(size: 13, weight: .semibold)).foregroundStyle(invite.method == .cancel ? .red : Ink.muted)
+            Text(invite.title).font(.ui(size: 17, weight: .semibold)).foregroundStyle(Ink.ink)
+            Text(when).font(.ui(size: 15)).foregroundStyle(Ink.body)
             if let zone = invite.zone, !invite.allDay, zone.secondsFromGMT(for: invite.start) != TimeZone.current.secondsFromGMT(for: invite.start) {
                 Text(String(format: "%@ %@, the organizer's time".ui, Zones.city(zone), Zones.time(invite.start, in: zone)))
-                    .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                    .font(.ui(size: 13)).foregroundStyle(Ink.muted)
             }
             if let place = invite.location, !place.isEmpty {
-                Label(place, systemImage: "mappin").font(.system(size: 14)).foregroundStyle(Ink.body).lineLimit(2)
+                Label(place, systemImage: "mappin").font(.ui(size: 14)).foregroundStyle(Ink.body).lineLimit(2)
             }
             if let organizer = invite.organizer {
-                Label(organizer.display, systemImage: "person").font(.system(size: 14)).foregroundStyle(Ink.muted)
+                Label(organizer.display, systemImage: "person").font(.ui(size: 14)).foregroundStyle(Ink.muted)
             }
             if invite.method == .request {
                 HStack(spacing: 8) {
@@ -36,11 +36,11 @@ struct InvitationCard: View {
                 }
                 Button { add(.init(title: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone,
                                    sender: invite.organizer.map { String(format: "%@'s mail".ui, $0.name.split(separator: " ").first.map(String.init) ?? $0.email) })) } label: {
-                    Label("Add to Calendar".ui, systemImage: "calendar.badge.plus").font(.system(size: 14, weight: .semibold))
+                    Label("Add to Calendar".ui, systemImage: "calendar.badge.plus").font(.ui(size: 14, weight: .semibold))
                 }
                 .buttonStyle(.plain).foregroundStyle(Ink.ink)
             } else if invite.method == .cancel {
-                Text("The organizer cancelled this. If it's in your calendar, delete it there.".ui).font(.system(size: 13)).foregroundStyle(Ink.muted)
+                Text("The organizer cancelled this. If it's in your calendar, delete it there.".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
@@ -63,7 +63,7 @@ struct InvitationCard: View {
             do { try store.answer(invite, in: message, with: a); answer = a; error = nil }
             catch { self.error = error.localizedDescription }
         } label: {
-            Text(title).font(.system(size: 14, weight: .semibold))
+            Text(title).font(.ui(size: 14, weight: .semibold))
                 .foregroundStyle(on ? Ink.onInk : Ink.ink)
                 .frame(maxWidth: .infinity).frame(height: 38)
                 .background(on ? Ink.ink : Ink.chip, in: Capsule())

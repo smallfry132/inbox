@@ -49,26 +49,26 @@ struct MessageView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
-                    .font(.system(size: 24, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                    .font(.ui(size: 24, weight: .bold)).fixedSize(horizontal: false, vertical: true)
                 if thread.count > 1 {
                     Text(String(format: "%lld messages · %@".ui, thread.count, people))
-                        .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                        .font(.ui(size: 13)).foregroundStyle(Ink.muted)
                 }
                 // The sender: a tap shows all their mail, as in Gmail.
                 NavigationLink { SenderMailView(sender: message.from) } label: {
                 HStack(spacing: 10) {
                     Avatar(initials: message.from.initials, email: message.from.email)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(message.from.display).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+                        Text(message.from.display).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                         // Hide My Email: the real sender iCloud vouched for; replies still go through the relay.
                         let relayed = store.bodies[message.id]?.auth?.relayedFrom
                         Text([relayed ?? message.from.email, relayed != nil ? "via Hide My Email".ui : "",
                               store.account(message.accountID)?.provider.name ?? "",
                               MailRow.time(message.date)].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.system(size: 13)).foregroundStyle(Ink.muted).lineLimit(2)
+                            .font(.ui(size: 13)).foregroundStyle(Ink.muted).lineLimit(2)
                     }
                     Spacer(minLength: 4)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
+                    Image(systemName: "chevron.right").font(.ui(size: 13, weight: .semibold)).foregroundStyle(Ink.muted)
                 }
                 .contentShape(Rectangle())
                 }
@@ -83,14 +83,14 @@ struct MessageView: View {
                     if let auth = body?.auth {
                         if auth.verdict == .verified, signs.isEmpty {
                             Label("Verified".ui, systemImage: "checkmark.shield")
-                                .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.safe)
+                                .font(.ui(size: 13, weight: .medium)).foregroundStyle(Ink.safe)
                                 .padding(.horizontal, 12).frame(height: 34)
                                 .background(Ink.chip, in: Capsule())
                                 .accessibilityLabel(String(format: "Verified · %@".ui, Leaks.site(auth.relayedFrom ?? message.from.email)))
                         } else if auth.verdict == .suspicious {
                             Button { notVerified.toggle() } label: {
                                 Label("Sender not verified".ui, systemImage: "exclamationmark.shield")
-                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
+                                    .font(.ui(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
                                     .padding(.horizontal, 12).frame(height: 34)
                                     .background(Ink.chip, in: Capsule())
                             }
@@ -100,7 +100,7 @@ struct MessageView: View {
                     // S/MIME: recognised here; iOS gives apps no way to check or open it, the Mac does.
                     if let smime = body?.smime {
                         Label(smime.kind == .encrypted ? "Encrypted".ui : "Signed".ui, systemImage: smime.kind == .encrypted ? "lock.fill" : "signature")
-                            .font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
+                            .font(.ui(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
                             .padding(.horizontal, 12).frame(height: 34)
                             .background(Ink.chip, in: Capsule())
                             .accessibilityHint(smime.kind == .encrypted ? "Encrypted with S/MIME. Open it in Inbox on your Mac, with your certificate.".ui
@@ -123,7 +123,7 @@ struct MessageView: View {
                     }
                 }
                 if notVerified, let auth = body?.auth, auth.verdict == .suspicious {
-                    Text(auth.reasons.joined(separator: " ")).font(.system(size: 13)).foregroundStyle(Ink.muted)
+                    Text(auth.reasons.joined(separator: " ")).font(.ui(size: 13)).foregroundStyle(Ink.muted)
                 }
                 if !signs.isEmpty { phishingCard(signs) }
                 if let code = store.code(for: message) { codeCard(code) }
@@ -151,10 +151,10 @@ struct MessageView: View {
                             .padding(.horizontal, Self.edgeToEdge ? -20 : 0)
                     } else if body.smime?.kind == .encrypted, body.text.isEmpty {
                         Label("Encrypted with S/MIME. Open it in Inbox on your Mac, with your certificate.".ui, systemImage: "lock.fill")
-                            .font(.system(size: 15)).foregroundStyle(Ink.muted)
+                            .font(.ui(size: 15)).foregroundStyle(Ink.muted)
                     } else {
                         Text(showingTranslation ? translated ?? body.text : body.text)
-                            .font(.system(size: 16)).lineSpacing(5).foregroundStyle(Ink.body).textSelection(.enabled)
+                            .font(.ui(size: 16)).lineSpacing(5).foregroundStyle(Ink.body).textSelection(.enabled)
                     }
                     // Tap: the file in Quick Look (share, save to Files, mark up a PDF).
                     ForEach(body.attachments, id: \.self) { name in
@@ -162,7 +162,7 @@ struct MessageView: View {
                             Button { Task { await openAttachment(name) } } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: "paperclip").foregroundStyle(Ink.muted)
-                                    Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
+                                    Text(name).font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
                                     Spacer(minLength: 4)
                                     if loadingAttachment == name { ProgressView().controlSize(.small) }
                                 }
@@ -170,11 +170,12 @@ struct MessageView: View {
                                 .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(String(format: "Attachment: %@".ui, name))
                             .accessibilityHint("Opens the attachment".ui)
                             // A form to sign: signed and answered without leaving Inbox.
                             if name.lowercased().hasSuffix(".pdf") {
                                 Button { Task { await startSigning(name) } } label: {
-                                    Image(systemName: "signature").font(.system(size: 17)).foregroundStyle(Ink.ink)
+                                    Image(systemName: "signature").font(.ui(size: 17)).foregroundStyle(Ink.ink)
                                         .frame(width: 44, height: 44)
                                         .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 }
@@ -197,9 +198,9 @@ struct MessageView: View {
             // Only in the space the pull opens: it hangs just under the mail's end and follows it.
             if let next, pull > Self.hintHeight {
                 VStack(spacing: 4) {
-                    Image(systemName: pull >= Self.pullToNext ? "arrow.up.circle.fill" : "arrow.up.circle").font(.system(size: 22))
-                    Text(pull >= Self.pullToNext ? "Hold or let go for the next mail".ui : "Pull for the next mail".ui).font(.system(size: 13, weight: .semibold))
-                    Text(next.subject.isEmpty ? "(no subject)".ui : next.subject).font(.system(size: 13)).lineLimit(1)
+                    Image(systemName: pull >= Self.pullToNext ? "arrow.up.circle.fill" : "arrow.up.circle").font(.ui(size: 22))
+                    Text(pull >= Self.pullToNext ? "Hold or let go for the next mail".ui : "Pull for the next mail".ui).font(.ui(size: 13, weight: .semibold))
+                    Text(next.subject.isEmpty ? "(no subject)".ui : next.subject).font(.ui(size: 13)).lineLimit(1)
                 }
                 .foregroundStyle(Ink.muted)
                 .frame(maxWidth: .infinity).padding(.horizontal, 20)
@@ -290,7 +291,7 @@ struct MessageView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Rectangle().fill(Ink.hairline).frame(height: 1)
-                Text("Earlier".ui).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.muted)
+                Text("Earlier".ui).font(.ui(size: 12, weight: .semibold)).foregroundStyle(Ink.muted)
                 Rectangle().fill(Ink.hairline).frame(height: 1)
             }
             .padding(.vertical, 12)
@@ -306,13 +307,13 @@ struct MessageView: View {
                         Avatar(initials: m.from.initials, email: m.from.email, size: open ? 28 : 24)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(m.from.display).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                                Text(m.from.display).font(.ui(size: 14, weight: .semibold)).lineLimit(1)
                                 Spacer()
-                                Text(MailRow.time(m.date)).font(.system(size: 12)).foregroundStyle(Ink.muted)
+                                Text(MailRow.time(m.date)).font(.ui(size: 12)).foregroundStyle(Ink.muted)
                             }
                             let text = store.bodies[m.id]?.text ?? m.subject
                             Text(open ? Quotes.strip(text).text : text.replacingOccurrences(of: "\n", with: " "))
-                                .font(.system(size: open ? 15 : 13)).foregroundStyle(open ? Ink.body : Ink.muted)
+                                .font(.ui(size: open ? 15 : 13)).foregroundStyle(open ? Ink.body : Ink.muted)
                                 .lineLimit(open ? nil : 1).multilineTextAlignment(.leading)
                         }
                     }
@@ -330,7 +331,7 @@ struct MessageView: View {
         let left = store.unsubscribed[message.from.email.lowercased()] != nil
         return HStack(spacing: 10) {
             Image(systemName: "envelope.badge.minus").foregroundStyle(Ink.muted)
-            Text(status(left)).font(.system(size: 13)).foregroundStyle(Ink.muted)
+            Text(status(left)).font(.ui(size: 13)).foregroundStyle(Ink.muted)
             Spacer(minLength: 6)
             if unsubscribing { ProgressView().controlSize(.small) }
             else if !left {
@@ -338,7 +339,7 @@ struct MessageView: View {
                     unsubscribing = true
                     Task { leaving = await store.unsubscribe(message); unsubscribing = false }
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .font(.ui(size: 13, weight: .semibold))
             }
         }
         .padding(12)
@@ -378,12 +379,12 @@ struct MessageView: View {
     private func phishingCard(_ signs: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("This mail may not be from who it says".ui, systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.red)
-            ForEach(signs, id: \.self) { Text("• " + $0).font(.system(size: 14)).foregroundStyle(Ink.body) }
+                .font(.ui(size: 15, weight: .semibold)).foregroundStyle(.red)
+            ForEach(signs, id: \.self) { Text("• " + $0).font(.ui(size: 14)).foregroundStyle(Ink.body) }
             Text("Don't enter passwords or payment details from its links. If in doubt, open the site yourself.".ui)
-                .font(.system(size: 13)).foregroundStyle(Ink.muted)
+                .font(.ui(size: 13)).foregroundStyle(Ink.muted)
             Button("It's Genuine…".ui) { trusting = true }
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                .font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -405,15 +406,24 @@ struct MessageView: View {
             adding = AddEventSheet.Proposal(title: message.subject, start: found.start, allDay: found.allDay, zone: found.zone,
                                             sender: String(format: "%@'s mail".ui, first))
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
-                Text("A date in this mail".ui).font(.system(size: 14)).foregroundStyle(Ink.muted).lineLimit(1)
-                Spacer(minLength: 6)
-                Text(found.allDay ? found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                     : found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
-                    .lineLimit(1).fixedSize()
-                    .padding(.horizontal, 12).frame(height: 30).background(Ink.ground, in: Capsule())
+            // With large text the words give way to the date; VoiceOver reads the whole of it anyway.
+            let date = Text(found.allDay ? found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                            : found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                .font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 12).frame(minHeight: 30).background(Ink.ground, in: Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
+                    Text("A date in this mail".ui).font(.ui(size: 14)).foregroundStyle(Ink.muted).lineLimit(1).fixedSize()
+                    Spacer(minLength: 6)
+                    date
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
+                    Spacer(minLength: 6)
+                    date
+                }
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
             .background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -438,9 +448,9 @@ struct MessageView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: icon).foregroundStyle(Ink.muted)
-                Text(words).font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
+                Text(words).font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
                 Spacer(minLength: 6)
-                Text("Remind Me".ui).font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                Text("Remind Me".ui).font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
                     .padding(.horizontal, 12).frame(height: 30).background(Ink.ground, in: Capsule())
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
@@ -452,14 +462,14 @@ struct MessageView: View {
 
     private func codeCard(_ code: String) -> some View {
         VStack(spacing: 12) {
-            Text("Found in this message".ui).font(.system(size: 13)).foregroundStyle(Ink.muted)
-            Text(MailRow.spaced(code)).font(.system(size: 40, weight: .semibold, design: .monospaced)).tracking(4)
+            Text("Found in this message".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
+            Text(MailRow.spaced(code)).font(.ui(size: 40, weight: .semibold, design: .monospaced)).tracking(4)
                 .textSelection(.enabled)
             PrimaryButton(title: copied ? "Copied".ui : "Copy code".ui) {
                 store.copyCode(code, from: message)
                 copied = true
             }
-            Text("Leaves the clipboard after 90 seconds.".ui).font(.system(size: 12)).foregroundStyle(Ink.muted)
+            Text("Leaves the clipboard after 90 seconds.".ui).font(.ui(size: 12)).foregroundStyle(Ink.muted)
         }
         .padding(20)
         .frame(maxWidth: .infinity)
@@ -537,7 +547,7 @@ struct MailWeb: UIViewRepresentable {
 /// A round icon button above a mail, centred in its circle: Translate, Load images.
 struct IconChip: ViewModifier {
     func body(content: Content) -> some View {
-        content.font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
+        content.font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
             .frame(width: 34, height: 34)
             .background(Ink.chip, in: Circle())
             .contentShape(Circle())
