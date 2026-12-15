@@ -80,6 +80,11 @@ final class MailStore {
             db.forgetAppleRelayBodies()
             UserDefaults.standard.set(true, forKey: "recheckedAppleRelay")
         }
+        // Once: mail kept as "Ã¤" soup before the charset fix is read again when next opened.
+        if !Self.demo, !UserDefaults.standard.bool(forKey: "refetchedGarbled") {
+            db.forgetGarbledBodies()
+            UserDefaults.standard.set(true, forKey: "refetchedGarbled")
+        }
         // What was there last time, before any network: the list shows at once.
         reloadMessages()
         outbox = db.outbox()

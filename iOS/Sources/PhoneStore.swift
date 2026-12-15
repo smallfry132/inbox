@@ -39,6 +39,11 @@ final class PhoneStore {
         db = (try? MailDB(path: dir.appendingPathComponent("mail.sqlite").path)) ?? (try! MailDB(path: ":memory:"))
         Self.live = self
         if demo { loadDemo(); return }
+        // Once: mail kept as "Ã¤" soup before the charset fix is fetched and read again.
+        if !UserDefaults.standard.bool(forKey: "refetchedGarbled") {
+            db.forgetGarbledBodies()
+            UserDefaults.standard.set(true, forKey: "refetchedGarbled")
+        }
         if let data = UserDefaults.standard.data(forKey: Self.accountsKey),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved

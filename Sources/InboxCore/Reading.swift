@@ -122,7 +122,7 @@ public enum MailAuth {
     static func headers(_ raw: Data, named name: String) -> [String] {
         let crlfcrlf = Data("\r\n\r\n".utf8), lflf = Data("\n\n".utf8)
         let end = raw.range(of: crlfcrlf)?.lowerBound ?? raw.range(of: lflf)?.lowerBound ?? raw.endIndex
-        let text = String(decoding: raw[raw.startIndex..<end], as: UTF8.self)
+        let text = (MIME.string(Data(raw[raw.startIndex..<end]), charset: "") ?? "")
             .replacingOccurrences(of: #"\r?\n[ \t]+"#, with: " ", options: .regularExpression)
         return text.components(separatedBy: .newlines).compactMap { line in
             guard let colon = line.firstIndex(of: ":"), line[..<colon].lowercased() == name else { return nil }

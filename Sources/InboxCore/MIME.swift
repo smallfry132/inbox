@@ -32,22 +32,36 @@ public enum EncodedWords {
 
 public enum QuotedPrintable {
     public static func decode(_ s: String, header: Bool = false) -> Data? {
+        decode(bytes: Array(s.utf8), header: header)
+    }
+
+    /// On the bytes as they came: a body that carries raw 8-bit bytes (against the rules, but common)
+    /// keeps them as they are, instead of their turning into U+FFFD on the way through a String.
+    public static func decode(bytes: [UInt8], header: Bool = false) -> Data? {
         var out = Data()
-        let bytes = Array(s.utf8)
         var i = 0
         while i < bytes.count {
             let b = bytes[i]
             if b == 0x3D /* = */ {
                 if i + 1 < bytes.count, bytes[i + 1] == 0x0A { i += 2; continue }            // soft break \n
                 if i + 2 < bytes.count, bytes[i + 1] == 0x0D, bytes[i + 2] == 0x0A { i += 3; continue }
-                if i + 2 < bytes.count, let v = UInt8(String(decoding: bytes[(i + 1)...(i + 2)], as: UTF8.self), radix: 16) {
-                    out.append(v); i += 3; continue
+                if i + 2 < bytes.count, let hi = hex(bytes[i + 1]), let lo = hex(bytes[i + 2]) {
+                    out.append(hi << 4 | lo); i += 3; continue
                 }
             }
             out.append(header && b == 0x5F ? 0x20 : b) // _ is a space in headers
             i += 1
         }
         return out
+    }
+
+    private static func hex(_ b: UInt8) -> UInt8? {
+        switch b {
+        case 0x30...0x39: b - 0x30
+        case 0x41...0x46: b - 0x41 + 10
+        case 0x61...0x66: b - 0x61 + 10
+        default: nil
+        }
     }
 }
 
@@ -124,13 +138,39 @@ public enum MIME {
         return clean.isEmpty ? "attachment" : clean
     }
 
+    /// Text in its charset, without the two ways it turns into "Ã¤" soup: UTF-8 labelled Latin-1 (it's read
+    /// as UTF-8 when it is valid UTF-8 with non-ASCII in it), and UTF-8 cut short by a partial fetch or
+    /// with a stray bad byte (read as UTF-8 anyway, the bad bytes alone as U+FFFD, not all of it as Latin-1).
     static func string(_ data: Data, charset: String) -> String? {
-        let cf = CFStringConvertIANACharSetNameToEncoding(charset.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) as CFString)
-        if cf != kCFStringEncodingInvalidId {
+        let name = charset.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")).lowercased()
+        let utf8Label = name.isEmpty || name == "utf-8" || name == "utf8"
+        let western = ["us-ascii", "ascii", "iso-8859-1", "latin1", "iso-8859-15", "windows-1252", "cp1252"].contains(name)
+        if utf8Label || western, let s = strictUTF8(data), !western || s.unicodeScalars.contains(where: { !$0.isASCII }) {
+            return s
+        }
+        let cf = CFStringConvertIANACharSetNameToEncoding(name as CFString)
+        if !utf8Label, cf != kCFStringEncodingInvalidId {
             let enc = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf))
             if let s = String(data: data, encoding: enc) { return s }
         }
-        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+        if utf8Label, let s = mostlyUTF8(data) { return s }
+        return strictUTF8(data) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
+    }
+
+    /// Valid UTF-8, allowing one character cut off at the very end.
+    static func strictUTF8(_ data: Data) -> String? {
+        if let s = String(data: data, encoding: .utf8) { return s }
+        for cut in 1...3 where data.count > cut {
+            if let s = String(data: data.prefix(data.count - cut), encoding: .utf8) { return s }
+        }
+        return nil
+    }
+
+    /// UTF-8 with a few bad bytes (at most one in 200 characters): those alone become U+FFFD.
+    static func mostlyUTF8(_ data: Data) -> String? {
+        let s = String(decoding: data, as: UTF8.self)
+        let bad = s.unicodeScalars.lazy.filter { $0 == "\u{FFFD}" }.count
+        return bad * 200 <= max(1, s.count) ? s : nil
     }
 
     static func stripHTML(_ html: String) -> String {
@@ -153,7 +193,8 @@ public enum MIME {
             let head = split.map { raw[raw.startIndex..<$0.lowerBound] } ?? raw
             body = split.map { Data(raw[$0.upperBound...]) } ?? Data()
             // Unfold continuation lines, then split "Name: value".
-            let text = String(decoding: head, as: UTF8.self).replacingOccurrences(of: #"\r?\n[ \t]+"#, with: " ", options: .regularExpression)
+            // UTF-8, or raw Latin-1 from an old mailer (not every header is encoded as it should be).
+            let text = (MIME.string(Data(head), charset: "") ?? "").replacingOccurrences(of: #"\r?\n[ \t]+"#, with: " ", options: .regularExpression)
             for line in text.components(separatedBy: .newlines) {
                 guard let colon = line.firstIndex(of: ":") else { continue }
                 headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
@@ -195,7 +236,7 @@ public enum MIME {
                 let clean = String(decoding: body, as: UTF8.self).components(separatedBy: .whitespacesAndNewlines).joined()
                 return Data(base64Encoded: clean + String(repeating: "=", count: (4 - clean.count % 4) % 4)) ?? Data()
             case "quoted-printable":
-                return QuotedPrintable.decode(String(decoding: body, as: UTF8.self)) ?? body
+                return QuotedPrintable.decode(bytes: Array(body)) ?? body
             default:
                 return body
             }

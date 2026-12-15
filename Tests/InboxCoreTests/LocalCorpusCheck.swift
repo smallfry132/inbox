@@ -31,6 +31,35 @@ import Testing
         print("CORPUS: \(shown) codes shown in \(db.messages().count) mails")
     }
 
+    /// Counts only: kept mails whose text or headers look garbled, by kind, so the cause can be found
+    /// without reading anyone's mail.
+    @Test func countGarbledInACopyOfRealMail() throws {
+        guard let path = ProcessInfo.processInfo.environment["INBOX_CORPUS"], !path.hasSuffix(".json") else { return }
+        let db = try MailDB(path: path)
+        let kinds: [(String, String)] = [
+            ("replacement char", "\u{FFFD}"),
+            ("utf8 read as latin1", #"Ã[\x{80}-\x{BF}]|â€|Ã¤|Ã¶|Ã¼|ÃŸ"#),
+            ("raw base64 run", #"[A-Za-z0-9+/]{76}\r?\n[A-Za-z0-9+/]{20,}"#),
+            ("quoted-printable left", #"=[0-9A-F]{2}=[0-9A-F]{2}|=\r?\n"#),
+            ("encoded word left", #"=\?[A-Za-z0-9_-]+\?[BbQq]\?"#),
+        ]
+        var text = [String: Int](), head = [String: Int](), html = [String: Int]()
+        var mails = 0, bodies = 0
+        for m in db.messages() {
+            mails += 1
+            let h = m.subject + " " + m.from.display
+            for (k, p) in kinds where h.range(of: p, options: .regularExpression) != nil { head[k, default: 0] += 1 }
+            guard let b = db.body(of: m) else { continue }
+            bodies += 1
+            for (k, p) in kinds where b.text.range(of: p, options: .regularExpression) != nil { text[k, default: 0] += 1 }
+            for (k, p) in kinds where (b.html ?? "").range(of: p, options: .regularExpression) != nil { html[k, default: 0] += 1 }
+        }
+        print("GARBLED: \(mails) mails, \(bodies) kept bodies")
+        print("GARBLED headers: \(head.sorted { $0.key < $1.key })")
+        print("GARBLED text: \(text.sorted { $0.key < $1.key })")
+        print("GARBLED html: \(html.sorted { $0.key < $1.key })")
+    }
+
     /// Counts only: how many images the tracker filter would take out of the kept HTML mails, and how
     /// many mails would lose every picture (where it might take too much).
     @Test func countTrackersInACopyOfRealMail() throws {

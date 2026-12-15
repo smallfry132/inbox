@@ -301,6 +301,20 @@ public final class MailDB {
         run("DELETE FROM body WHERE account = ? AND (auth IS NULL OR auth NOT LIKE '%verdict%')", account)
     }
 
+    /// Kept bodies read as Latin-1 though they were UTF-8 ("Ã¤" for "ä"): fetched again when next opened,
+    /// now that the charset is read right. Returns how many.
+    @discardableResult
+    public func forgetGarbledBodies() -> Int {
+        let soup = ["Ã¤", "Ã¶", "Ã¼", "ÃŸ", "Ã„", "Ã–", "Ãœ", "Ã©", "Ã¨", "Ã¡", "Ã³", "Ã±", "â€™", "â€œ", "â€“", "â€¦"]
+        let test = soup.map { _ in "text LIKE ?" }.joined(separator: " OR ")
+        var ids: [(String, String, Int64)] = []
+        query("SELECT account, mailbox, uid FROM body WHERE \(test)", soup.map { "%\($0)%" }) { row in
+            ids.append((row.text(0), row.text(1), row.int(2)))
+        }
+        for (a, m, u) in ids { run("DELETE FROM body WHERE account = ? AND mailbox = ? AND uid = ?", a, m, u) }
+        return ids.count
+    }
+
     /// Kept bodies of mail from Sign in with Apple's relay: fetched again when next opened, so the
     /// real sender is read from the headers.
     public func forgetAppleRelayBodies() {
