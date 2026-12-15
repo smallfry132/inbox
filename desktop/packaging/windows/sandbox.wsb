@@ -1,0 +1,14 @@
+<!-- A fresh Windows with nothing installed (no VC++ runtime, no developer tools), for testing Inbox-Setup.exe.
+     Put Inbox-Setup.exe in C:\InboxTest on the host, then open this file (Windows 10/11 Pro, Windows Sandbox on).
+     Inside, the folder is C:\Users\WDAGUtilityAccount\Desktop\InboxTest (read-only). See TESTING.md. -->
+<Configuration>
+  <VGpu>Disable</VGpu>
+  <Networking>Enable</Networking>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\InboxTest</HostFolder>
+      <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\InboxTest</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+</Configuration>
