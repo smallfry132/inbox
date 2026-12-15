@@ -12,17 +12,10 @@ pub struct Palette {
     pub wash: Hsla,
     pub hover: Hsla,
     pub frame: Hsla,
-    pub tile: Hsla,
-    pub safe: Hsla,
-    pub accent: Hsla,
 }
 
 fn grey(v: f32) -> Hsla {
     hsla(0., 0., v, 1.)
-}
-
-fn tint(r: f32, g: f32, b: f32) -> Hsla {
-    Rgba { r, g, b, a: 1. }.into()
 }
 
 impl Palette {
@@ -38,9 +31,6 @@ impl Palette {
             wash: pick(0.937, 0.175),
             hover: pick(0.965, 0.15),
             frame: pick(0.955, 0.075),
-            tile: pick(0.965, 0.14),
-            safe: if dark { tint(0.29, 0.87, 0.50) } else { tint(0.05, 0.44, 0.20) },
-            accent: if dark { tint(0.04, 0.52, 1.0) } else { tint(0.0, 0.48, 1.0) },
         }
     }
 }

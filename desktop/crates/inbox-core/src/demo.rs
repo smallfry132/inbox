@@ -39,6 +39,7 @@ pub fn mails() -> Vec<DemoMail> {
             flagged,
             message_id: format!("<demo-{uid}@inbox.example>"),
             in_reply_to: None,
+            received: None,
         },
         body: body.into(),
     };

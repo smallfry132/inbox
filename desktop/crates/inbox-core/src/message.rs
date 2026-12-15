@@ -50,6 +50,10 @@ pub struct MessageSummary {
     pub message_id: String,
     /// The Message-ID this answers, for conversations.
     pub in_reply_to: Option<String>,
+    /// When the server got it (INTERNALDATE). `date` is what the sender wrote, which they can fake;
+    /// the Screener and pruning go by this.
+    #[serde(default)]
+    pub received: Option<DateTime<Utc>>,
 }
 
 impl MessageSummary {
@@ -75,7 +79,7 @@ mod tests {
     fn id_is_account_mailbox_uid() {
         let m = MessageSummary {
             account_id: "a1".into(), mailbox: "INBOX".into(), uid: 7, from: Address::new("", "x@y.z"), to: vec![],
-            subject: String::new(), date: Utc::now(), seen: false, flagged: false, message_id: String::new(), in_reply_to: None,
+            subject: String::new(), date: Utc::now(), seen: false, flagged: false, message_id: String::new(), in_reply_to: None, received: None,
         };
         assert_eq!(m.id(), "a1/INBOX/7");
     }
