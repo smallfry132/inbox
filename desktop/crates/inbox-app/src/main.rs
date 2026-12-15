@@ -5,13 +5,13 @@ mod palette;
 mod store;
 
 use chrono::Local;
-use gpui_kit::component::{Icon, Sizable};
+use gpui_kit::component::{Icon, Sizable, tooltip::Tooltip};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use inbox_core::account::Account;
 use inbox_core::{MessageSummary, Provider};
 use inbox_mail::secrets::Keyring;
-use inbox_mail::{Engine, Event};
+use inbox_mail::{Action, Engine, Event};
 use palette::{Palette, metrics as m};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -85,6 +85,12 @@ impl Shell {
         if shell.accounts.is_empty() && !store::demo() {
             shell.start_adding(window, cx);
         }
+        // INBOX_DEMO_SELECT=<subject>: that mail open at launch, for screenshots (as on the Mac).
+        if let Ok(subject) = std::env::var("INBOX_DEMO_SELECT")
+            && let Some(m) = shell.messages.iter().find(|m| m.subject.contains(&subject))
+        {
+            shell.select(m.id(), cx);
+        }
         Ok(shell)
     }
 
@@ -157,12 +163,55 @@ impl Shell {
     fn select(&mut self, id: String, cx: &mut Context<Self>) {
         let Some(m) = self.messages.iter().find(|m| m.id() == id).cloned() else { return };
         self.selected = Some(id);
-        // shortcut: read here only; the server learns it when Inbox marks it read there (next step).
-        let _ = self.engine.db().set_seen(&m, true);
+        if !m.seen {
+            self.act_on(&m, Action::Seen(true), cx);
+        }
         if let Some(a) = self.accounts.iter().find(|a| a.id() == m.account_id) {
             self.engine.open(a.clone(), m);
         }
         self.reload(cx);
+    }
+
+    /// Here at once and on the server; in demo mode (no account behind the mail) only here.
+    fn act_on(&mut self, m: &MessageSummary, action: Action, cx: &mut Context<Self>) {
+        match self.accounts.iter().find(|a| a.id() == m.account_id) {
+            Some(a) => self.engine.act(a.clone(), m.clone(), action),
+            None => {
+                let mut db = self.engine.db();
+                let _ = match action {
+                    Action::Seen(on) => db.set_seen(m, on),
+                    Action::Flag(on) => db.set_flagged(m, on),
+                    Action::Archive | Action::Delete => db.remove(m),
+                };
+            }
+        }
+        if matches!(action, Action::Archive | Action::Delete) {
+            // The next mail takes its place, as on the Mac.
+            let at = self.messages.iter().position(|x| x.id() == m.id());
+            self.selected = at.and_then(|i| self.messages.get(i + 1).or_else(|| i.checked_sub(1).and_then(|j| self.messages.get(j)))).map(|x| x.id());
+        }
+        self.reload(cx);
+    }
+
+    /// The open mail's buttons, as the Mac's capsule: archive, delete, flag, unread.
+    fn doors(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let door = |id: &'static str, icon: &'static str, tip: &'static str| {
+            div().id(id).size(px(30.)).rounded_full().flex().items_center().justify_center()
+                .hover(|s| s.bg(p.hover)).child(symbol(icon, 15., p.muted))
+                .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+        };
+        let (flag, unread) = (m.flagged, m.seen);
+        let one = m.clone();
+        let two = m.clone();
+        let three = m.clone();
+        let four = m.clone();
+        div().flex().gap(px(2.)).p(px(3.)).rounded_full().bg(p.wash)
+            .child(door("archive", "archive", "Archive").on_click(cx.listener(move |this, _, _, cx| this.act_on(&one, Action::Archive, cx))))
+            .child(door("delete", "trash", "Delete").on_click(cx.listener(move |this, _, _, cx| this.act_on(&two, Action::Delete, cx))))
+            .child(door("flag", if flag { "flag-off" } else { "flag" }, if flag { "Unflag" } else { "Flag" })
+                .on_click(cx.listener(move |this, _, _, cx| this.act_on(&three, Action::Flag(!flag), cx))))
+            .child(door("unread", if unread { "mail" } else { "mail-open" }, if unread { "Mark as Unread" } else { "Mark as Read" })
+                .on_click(cx.listener(move |this, _, _, cx| this.act_on(&four, Action::Seen(!unread), cx))))
     }
 
     fn start_adding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -308,7 +357,7 @@ impl Shell {
                 .child(div().text_size(px(12.)).text_color(p.muted).whitespace_nowrap().overflow_hidden().text_ellipsis().child(preview)))
     }
 
-    fn reader(&self, p: Palette) -> impl IntoElement {
+    fn reader(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let card = div().flex_1().h_full().bg(p.ground).rounded(px(m::CARD_RADIUS)).border_1().border_color(p.hairline).overflow_hidden();
         let Some(s) = self.selected.as_ref().and_then(|id| self.messages.iter().find(|m| &m.id() == id)) else {
             return card.flex().items_center().justify_center().text_color(p.muted).text_size(px(13.)).child("No message selected");
@@ -323,6 +372,7 @@ impl Shell {
         let when = s.date.with_timezone(&Local).format("%e %b %Y at %H:%M").to_string();
         card.child(
             div().id("reader").size_full().overflow_y_scroll().px(px(24.)).py(px(28.)).flex().flex_col().gap(px(18.))
+                .child(div().flex().justify_end().child(self.doors(s, p, cx)))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
                     .child(avatar(&s.from.initials(), 34., p))
@@ -397,7 +447,7 @@ impl Render for Shell {
         div().size_full().relative().bg(p.frame).flex().p(px(m::CARD_GAP)).pl(px(0.)).gap(px(m::CARD_GAP))
             .child(self.sidebar(p, cx))
             .child(self.list(p, cx))
-            .child(self.reader(p))
+            .child(self.reader(p, cx))
             .children(card)
     }
 }

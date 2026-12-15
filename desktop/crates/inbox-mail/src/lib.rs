@@ -8,4 +8,4 @@ pub mod smtp;
 pub mod sync;
 
 pub use db::{Body, MailDb};
-pub use sync::{Engine, Event};
+pub use sync::{Action, Engine, Event};

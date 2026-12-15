@@ -6,7 +6,7 @@ use crate::db::{Body, MailDb};
 use crate::imap::{ImapClient, ImapError};
 use crate::oauth::{Http, OAuth};
 use crate::secrets::SecretStore;
-use inbox_core::MessageSummary;
+use inbox_core::{MessageSummary, Role};
 use inbox_core::account::Account;
 use std::collections::HashSet;
 use std::error::Error;
@@ -27,6 +27,16 @@ pub enum Event {
     Added(Account),
     /// Adding an account didn't work; what to tell the person.
     AddFailed(String),
+}
+
+/// What the window can do to a mail.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Seen(bool),
+    Flag(bool),
+    Archive,
+    /// To the trash; in the trash itself, gone for good.
+    Delete,
 }
 
 struct Shared {
@@ -107,6 +117,51 @@ impl Engine {
         let _ = self.db().remove_account(account.id());
         self.shared.secrets.delete(account.id());
         OAuth::forget(account.id());
+    }
+
+    /// Does something to a mail: here at once, on the server right after. A failure on the server
+    /// shows in the account's status; the next sync puts the list back as the server has it.
+    pub fn act(&self, account: Account, message: MessageSummary, action: Action) {
+        let target = match action {
+            Action::Archive => self.folder_for(&account, Role::Archive),
+            Action::Delete => self.folder_for(&account, Role::Trash),
+            _ => None,
+        };
+        {
+            let mut db = self.db();
+            let _ = match action {
+                Action::Seen(on) => db.set_seen(&message, on),
+                Action::Flag(on) => db.set_flagged(&message, on),
+                Action::Archive | Action::Delete => db.remove(&message),
+            };
+        }
+        let _ = self.shared.events.send(Event::Changed);
+        let shared = self.shared.clone();
+        self.runtime.spawn(async move {
+            let done = async {
+                let mut client = signed_in(&account, &shared).await?;
+                client.select(&message.mailbox).await?;
+                match action {
+                    Action::Seen(on) => client.mark_seen(message.uid, on).await?,
+                    Action::Flag(on) => client.set_flagged(message.uid, on).await?,
+                    // Archive without an archive folder, or delete in the trash itself: gone for good.
+                    Action::Archive | Action::Delete => match target.filter(|t| *t != message.mailbox) {
+                        Some(t) => client.move_to(message.uid, &t).await?,
+                        None => client.delete_permanently(message.uid).await?,
+                    },
+                }
+                client.logout().await;
+                Ok::<(), Failure>(())
+            };
+            if let Err(e) = done.await {
+                let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(e.to_string()) });
+            }
+        });
+    }
+
+    /// The account's folder for a role (Archive, Trash), as the server listed it.
+    fn folder_for(&self, account: &Account, role: Role) -> Option<String> {
+        self.db().folders().ok()?.into_iter().find(|f| f.account == account.id() && f.role == Some(role)).map(|f| f.name)
     }
 
     /// Fetches a mail's body if it isn't kept yet; `Changed` follows when it's in the store.
