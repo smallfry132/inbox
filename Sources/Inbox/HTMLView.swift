@@ -74,8 +74,15 @@ struct HTMLView: NSViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let pair = message.body as? [NSNumber], pair.count >= 1 else { return }
             let zoom = view?.pageZoom ?? 1
-            scrollY?.wrappedValue = CGFloat(truncating: pair[0]) * zoom
-            if pair.count >= 2 { scrollRoom?.wrappedValue = CGFloat(truncating: pair[1]) * zoom }
+            // The reader only asks "at the top, in between, or scrolled away" (it folds its header at 24 pt and
+            // opens it under 8): handing it every pixel re-rendered the whole reader on each frame of a scroll.
+            let y = CGFloat(truncating: pair[0]) * zoom
+            let step: CGFloat = y < 8 ? 0 : y > 24 ? 25 : 16
+            if let scrollY, scrollY.wrappedValue != step { scrollY.wrappedValue = step }
+            if pair.count >= 2, let scrollRoom {
+                let room = (CGFloat(truncating: pair[1]) * zoom).rounded()
+                if scrollRoom.wrappedValue != room { scrollRoom.wrappedValue = room }
+            }
         }
 
         var scrollY: Binding<CGFloat>?
