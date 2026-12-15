@@ -50,3 +50,16 @@ jobs:
           xcodebuild -project Inbox.xcodeproj -scheme InboxPhone \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ../build/ios CODE_SIGNING_ALLOWED=NO build -quiet
+
+  lint:
+    name: SwiftLint (hints)
+    runs-on: macos-26
+    timeout-minutes: 10
+    # Hints only: they show on the lines in the pull request, and never turn the run red.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: SwiftLint
+        run: brew install swiftlint
+      - name: Lint
+        run: swiftlint lint --reporter github-actions-logging

@@ -1,0 +1,49 @@
+# SwiftLint for Inbox: hints, not a gate (CI shows them on the lines, the build stays green).
+# Off: what's this code's own style on purpose. On: what points at a bug or at code grown too big.
+
+included:
+  - Sources
+  - iOS/Sources
+  - iOS/Watch
+  - Tests
+excluded:
+  - .build
+  - build
+
+disabled_rules:
+  # Short names (s, d, m, e) for short-lived values are this code's style.
+  - identifier_name
+  # Commas, case indent, `} else {` placement and `= nil` on optionals are left as written.
+  - trailing_comma
+  - switch_case_alignment
+  - statement_position
+  - implicit_optional_initialization
+  - vertical_whitespace
+  # Tuples as light return values and views with many settings are used on purpose.
+  - large_tuple
+  - function_parameter_count
+  - multiple_closures_with_trailing_closure
+
+line_length:
+  warning: 200
+  error: 400
+  ignores_comments: true
+  ignores_urls: true
+
+# Size: a nudge to split, generous for SwiftUI views.
+file_length:
+  warning: 1500
+  error: 3000
+type_body_length:
+  warning: 700
+  error: 1500
+function_body_length:
+  warning: 120
+  error: 300
+cyclomatic_complexity:
+  warning: 25
+  error: 50
+
+# Kept, as hints: force_try (most are constant regexes, fine; a few deserve a look), force_cast,
+# optional_data_string_conversion and the rest of the defaults.
+force_try: warning
