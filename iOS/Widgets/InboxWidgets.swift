@@ -336,40 +336,39 @@ struct CalendarProvider: TimelineProvider {
 
 struct CalendarWidgetView: View {
     let entry: GlanceEntry
-    /// Tinted or clear Home Screens make every colour white: today then gets a ring instead of a green fill.
+    /// Tinted or clear Home Screens make every colour white: today then stands out by weight and its bar.
     @Environment(\.widgetRenderingMode) private var mode
     private var cal: Calendar { Calendar.current }
+    private var accent: Color { mode == .fullColor ? codeGreen : .primary }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             month.frame(maxWidth: .infinity)
-            Rectangle().fill(.quaternary).frame(width: 1).padding(.vertical, 2)
             agenda.frame(maxWidth: .infinity, alignment: .leading)
         }
         .widgetURL(URL(string: "inbox://calendar"))
     }
 
-    // The month: today in green, a dot under each day with something on it.
+    // The month, quietly: days gone by pale, today in the accent with a bar under it, a faint bar
+    // under each day with something on it.
     private var month: some View {
         let now = entry.date
         let range = cal.dateInterval(of: .month, for: now)!
         let first = cal.dateInterval(of: .weekOfMonth, for: range.start)!.start
         let busy = Set((entry.glance.busyDays ?? []).map { cal.startOfDay(for: $0) })
         let weeks = Int(ceil(range.end.timeIntervalSince(first) / (7 * 86_400)))
-        let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(now.formatted(.dateTime.month(.wide))).font(.system(size: 12, weight: .bold)).foregroundStyle(codeGreen)
-            Grid(horizontalSpacing: 0, verticalSpacing: 1) {
-                GridRow {
-                    ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
-                        Text(s).font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                    }
-                }
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(now.formatted(.dateTime.month(.wide))).font(.system(size: 13, weight: .bold))
+                Text(now.formatted(.dateTime.year())).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Grid(horizontalSpacing: 0, verticalSpacing: 3) {
                 ForEach(0..<weeks, id: \.self) { w in
                     GridRow {
                         ForEach(0..<7, id: \.self) { i in
                             let d = cal.date(byAdding: .day, value: w * 7 + i, to: first)!
-                            dayCell(d, inMonth: range.contains(d), today: cal.isDate(d, inSameDayAs: now), busy: busy.contains(cal.startOfDay(for: d)))
+                            dayCell(d, inMonth: range.contains(d), today: cal.isDate(d, inSameDayAs: now),
+                                    past: d < cal.startOfDay(for: now), busy: busy.contains(cal.startOfDay(for: d)))
                         }
                     }
                 }
@@ -377,21 +376,18 @@ struct CalendarWidgetView: View {
         }
     }
 
-    private func dayCell(_ d: Date, inMonth: Bool, today: Bool, busy: Bool) -> some View {
-        VStack(spacing: 1) {
-            let filled = today && mode == .fullColor
-            Text(d.formatted(.dateTime.day())).font(.system(size: 10, weight: today ? .bold : .medium).monospacedDigit())
-                .foregroundStyle(filled ? Color.white : .primary)
-                .frame(width: 17, height: 15)
-                .background(filled ? codeGreen : .clear, in: Capsule())
-                .overlay { if today, !filled { Capsule().strokeBorder(.primary, lineWidth: 1.2) } }
-            Circle().fill(busy && !today ? Color.secondary : .clear).frame(width: 3, height: 3)
+    private func dayCell(_ d: Date, inMonth: Bool, today: Bool, past: Bool, busy: Bool) -> some View {
+        VStack(spacing: 2) {
+            Text(d.formatted(.dateTime.day())).font(.system(size: 10.5, weight: today ? .black : .regular).monospacedDigit())
+                .foregroundStyle(today ? AnyShapeStyle(accent) : past ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+            Capsule().fill(today ? AnyShapeStyle(accent) : busy ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.clear))
+                .frame(width: today ? 10 : 6, height: 2)
         }
         .frame(maxWidth: .infinity)
         .opacity(inMonth ? 1 : 0)
     }
 
-    // What's next: today's events, or a friendly word on a free day, then the next thing ahead.
+    // What's next: today's events; on a free day a friendly word with its picture, then the next thing ahead.
     private var agenda: some View {
         let now = entry.date
         let ahead = (entry.glance.upcoming ?? entry.glance.events).filter { $0.end > now }
@@ -399,20 +395,24 @@ struct CalendarWidgetView: View {
         return VStack(alignment: .leading, spacing: 6) {
             if today.isEmpty {
                 let free = Glance.freeDay(now)
-                Image(systemName: free.symbol)
-                    .font(.system(size: 26, weight: .medium))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(codeGreen)
-                Text(free.title.ui).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                Text(free.line.ui).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                HStack(spacing: 8) {
+                    Image(systemName: free.symbol)
+                        .font(.system(size: 22))
+                        .symbolRenderingMode(.multicolor)
+                        .foregroundStyle(accent)
+                        .widgetAccentable()
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(free.title.ui).font(.system(size: 13, weight: .bold)).lineLimit(2)
+                        Text(free.line.ui).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
                 if let next = ahead.first {
                     Spacer(minLength: 0)
-                    Text(String(format: "Next: %@".ui, next.start.formatted(.dateTime.weekday(.abbreviated).day())))
-                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                    Text(next.title).font(.system(size: 11)).lineLimit(1).privacySensitive()
+                    Text(dayLabel(next.start, now: now)).font(.system(size: 8.5, weight: .bold)).tracking(0.5).foregroundStyle(.secondary)
+                    row(next)
                 }
             } else {
-                Text("Today".ui).font(.system(size: 12, weight: .bold)).foregroundStyle(codeGreen)
+                Text("Today".ui.uppercased()).font(.system(size: 10, weight: .bold)).tracking(0.6).foregroundStyle(accent)
                 ForEach(today.prefix(3)) { e in row(e) }
                 if today.count > 3 {
                     Text(String(format: "%lld more".ui, today.count - 3)).font(.system(size: 10)).foregroundStyle(.secondary)
@@ -422,13 +422,19 @@ struct CalendarWidgetView: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
+    /// "TOMORROW", else the weekday and day: "WED 17".
+    private func dayLabel(_ d: Date, now: Date) -> String {
+        if cal.isDate(d, inSameDayAs: cal.date(byAdding: .day, value: 1, to: now)!) { return "Tomorrow".ui.uppercased() }
+        return d.formatted(.dateTime.weekday(.abbreviated).day()).uppercased()
+    }
+
     private func row(_ e: Glance.Event) -> some View {
         HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 1.5).fill(codeGreen).frame(width: 3)
+            RoundedRectangle(cornerRadius: 1.5).fill(accent).frame(width: 3)
             VStack(alignment: .leading, spacing: 0) {
                 Text(e.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).privacySensitive()
-                Text(e.allDay ? "All day".ui : e.start.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(e.allDay ? "All day".ui : (e.start..<e.end).formatted(.interval.hour().minute()))
+                    .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
