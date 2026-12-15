@@ -72,8 +72,9 @@ the parts that aren't UI.
 - [x] Quit asks only when something would be lost (a PDF being signed), never silently refuses
 - [x] HTML mail prints with its layout, nothing fetched from the web
 - [x] Accessibility pass: VoiceOver actions on mail rows, selected states, announcements, Text size for every label, contrast
-- Sign in with Google, Microsoft and Yahoo (OAuth) instead of app passwords: needs each provider's app registration
-- Drafts made on another device: shown in their folder, not yet editable here
+- [x] Sign in with Microsoft (OAuth) for Outlook.com and Microsoft 365, Mac and iPhone (PR #2)
+- Sign in with Google and Yahoo (OAuth): needs each provider's app registration; Google's full mail scope also needs its verification and a yearly security assessment
+- [x] Drafts made on another device: Continue Writing with To, Cc, Bcc, attachments and what it answers; saving replaces the server copy
 
 ## 8 · iPhone, iPad, Watch, widgets
 
@@ -91,7 +92,7 @@ the parts that aren't UI.
 - [x] iPhone: scam warnings, attachments (Quick Look), folders, your own mail server
 - [x] Widgets: unread mail (small, medium, large with today's events, and the Lock Screen), the newest sign-in code for ten minutes, New Mail in Control Center; sender, subject and code hidden while locked [w1]
 - [x] Apple Watch: the newest code, today's events and unread mail; read, archive, delete (red), reply by dictation; the iPhone does the mail, the Watch keeps no password; complications for unread and the code [w1]
-- Next: new mail through the Mac (CloudKit push) [i4]; Outlook.com needs Microsoft's sign-in (OAuth)
+- Next: new mail through the Mac (CloudKit push) [i4]
 - Shared InboxCore; SwiftUI with Liquid Glass [i1–i14, p1]
 - iCloud sync of settings (CloudKit, end to end encrypted)
 - New mail to the iPhone through the Mac (CloudKit push), Background App Refresh otherwise [i4]
