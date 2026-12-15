@@ -20,6 +20,12 @@ pub struct Body {
     /// An invitation's text/calendar part (iCalendar), to answer from the reader.
     #[serde(default)]
     pub calendar: Option<String>,
+    /// What the receiving server said about the sender (DKIM, SPF, DMARC): the Verified badge.
+    #[serde(default)]
+    pub auth: Option<inbox_core::mime::AuthResult>,
+    /// How to leave a mailing list, from its headers.
+    #[serde(default)]
+    pub unsubscribe: Option<inbox_core::mime::Unsubscribe>,
 }
 
 pub struct MailDb {
@@ -235,8 +241,9 @@ impl MailDb {
 
     pub fn save_body(&mut self, body: &Body, m: &MessageSummary) -> Result<()> {
         let tx = self.conn.transaction()?;
-        tx.execute("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, calendar) VALUES (?,?,?,?,?,?,?)",
-                   params![m.account_id, m.mailbox, m.uid as i64, body.text, body.html, serde_json::to_string(&body.attachments)?, body.calendar])?;
+        tx.execute("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, calendar, auth, unsubscribe) VALUES (?,?,?,?,?,?,?,?,?)",
+                   params![m.account_id, m.mailbox, m.uid as i64, body.text, body.html, serde_json::to_string(&body.attachments)?, body.calendar,
+                           body.auth.as_ref().map(serde_json::to_string).transpose()?, body.unsubscribe.as_ref().map(serde_json::to_string).transpose()?])?;
         index(&tx, m, Some(&body.text))?;
         tx.commit()?;
         Ok(())
@@ -244,13 +251,15 @@ impl MailDb {
 
     pub fn body(&self, m: &MessageSummary) -> Result<Option<Body>> {
         Ok(self.conn
-            .query_row("SELECT text, html, attachments, calendar FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
+            .query_row("SELECT text, html, attachments, calendar, auth, unsubscribe FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
                        params![m.account_id, m.mailbox, m.uid as i64], |r| {
                 Ok(Body {
                     text: r.get::<_, Option<String>>(0)?.unwrap_or_default(),
                     html: r.get(1)?,
                     attachments: serde_json::from_str(&r.get::<_, Option<String>>(2)?.unwrap_or_default()).unwrap_or_default(),
                     calendar: r.get(3)?,
+                    auth: r.get::<_, Option<String>>(4)?.and_then(|j| serde_json::from_str(&j).ok()),
+                    unsubscribe: r.get::<_, Option<String>>(5)?.and_then(|j| serde_json::from_str(&j).ok()),
                 })
             })
             .optional()?)
@@ -468,7 +477,9 @@ mod tests {
         let mut db = db();
         let one = m(7, "x");
         db.upsert(std::slice::from_ref(&one)).unwrap();
-        let body = Body { text: "plain".into(), html: Some("<p>html</p>".into()), attachments: vec!["a.pdf".into()], calendar: Some("BEGIN:VCALENDAR".into()) };
+        let body = Body { text: "plain".into(), html: Some("<p>html</p>".into()), attachments: vec!["a.pdf".into()], calendar: Some("BEGIN:VCALENDAR".into()),
+                          auth: Some(inbox_core::mime::AuthResult { verdict: Some(inbox_core::mime::Verdict::Verified), ..Default::default() }),
+                          unsubscribe: Some(inbox_core::mime::Unsubscribe { web: Some("https://x.example/u".into()), ..Default::default() }) };
         db.save_body(&body, &one).unwrap();
         assert_eq!(db.body(&one).unwrap(), Some(body));
         assert_eq!(db.body(&m(8, "y")).unwrap(), None);

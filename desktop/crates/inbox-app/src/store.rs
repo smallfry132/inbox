@@ -181,7 +181,10 @@ pub fn open_db() -> anyhow::Result<MailDb> {
     let mails = demo::mails();
     db.upsert(&mails.iter().map(|m| m.summary.clone()).collect::<Vec<_>>())?;
     for m in &mails {
-        db.save_body(&Body { text: m.body.clone(), html: m.html.clone(), attachments: vec![], calendar: m.calendar.clone() }, &m.summary)?;
+        db.save_body(&Body { text: m.body.clone(), html: m.html.clone(), attachments: vec![], calendar: m.calendar.clone(),
+            // The newsletter's sender checks out and it can be left in one click; the rest says nothing.
+            auth: (m.summary.uid == 6).then(|| inbox_core::mime::AuthResult { verdict: Some(inbox_core::mime::Verdict::Verified), ..Default::default() }),
+            unsubscribe: (m.summary.uid == 6).then(|| inbox_core::mime::Unsubscribe { one_click: Some("https://fieldnotes.example/u/1".into()), ..Default::default() }) }, &m.summary)?;
     }
     Ok(db)
 }

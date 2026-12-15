@@ -35,6 +35,8 @@ pub enum Event {
     Sent { subject: String },
     /// A mail couldn't go; `retrying` says whether Inbox tries again by itself.
     SendFailed { subject: String, text: String, retrying: bool },
+    /// Something to tell the person in passing.
+    Notice(String),
     /// An attachment saved where asked, to open.
     Saved(std::path::PathBuf),
     /// A rule said this sender's mail belongs in the Feed (the window keeps the Screener).
@@ -185,6 +187,21 @@ impl Engine {
                 Err(e) => Event::Status { account: account.id().into(), problem: Some(format!("Couldn't save {name}: {e}")) },
             };
             let _ = shared.events.send(event);
+        });
+    }
+
+    /// Leaves a mailing list in one step (RFC 8058): a POST to its address, nothing to visit or confirm.
+    pub fn unsubscribe_one_click(&self, url: String) {
+        let shared = self.shared.clone();
+        self.runtime.spawn(async move {
+            // The form body RFC 8058 asks for, through the same HTTPS agent as Microsoft's sign-in.
+            use crate::oauth::TokenEndpoint;
+            let text = match Http.post(&url, &[("List-Unsubscribe", "One-Click".to_string())]).await {
+                Ok((status, _)) if (200..300).contains(&status) => "Unsubscribed. The list should stop within a few days.".to_string(),
+                Ok((status, _)) => format!("The list didn't take it (HTTP {status}). Its own page may work: look for Unsubscribe in the mail."),
+                Err(e) => format!("Couldn't unsubscribe: {e}"),
+            };
+            let _ = shared.events.send(Event::Notice(text));
         });
     }
 
@@ -421,7 +438,8 @@ async fn fetch_body(account: &Account, message: &MessageSummary, shared: &Shared
     let raw = client.fetch_raw(message.uid, false).await?;
     client.logout().await;
     let read = inbox_core::mime::body(&raw);
-    let body = Body { text: read.text, html: read.html, attachments: read.attachments, calendar: read.calendar };
+    let body = Body { text: read.text, html: read.html, attachments: read.attachments, calendar: read.calendar,
+                      auth: read.auth, unsubscribe: read.unsubscribe };
     db(shared).save_body(&body, message)?;
     Ok(())
 }

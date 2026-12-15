@@ -262,6 +262,9 @@ impl Shell {
                 Event::Sent { subject } => {
                     self.notice = Some((format!("Sent: {}", if subject.is_empty() { "(no subject)" } else { &subject }), Instant::now() + Duration::from_secs(4)));
                 }
+                Event::Notice(text) => {
+                    self.notice = Some((text, Instant::now() + Duration::from_secs(5)));
+                }
                 Event::Saved(file) => {
                     self.notice = Some((format!("Saved to {}", file.display()), Instant::now() + Duration::from_secs(5)));
                     // Opened as the system would open it from a folder.
@@ -779,6 +782,61 @@ impl Shell {
             .into_any_element())
     }
 
+    /// What can be said about the sender, as on the Mac: Verified (green) when the receiving server's
+    /// checks passed, an amber badge when they didn't; a warning card with phishing signs (then no green
+    /// badge at all); and Unsubscribe for a list, hidden for suspicious mail (that only confirms the address).
+    fn trust(&self, m: &MessageSummary, body: &inbox_mail::Body, p: Palette, cx: &mut Context<Self>) -> AnyElement {
+        use inbox_core::mime::Verdict as Auth;
+        let signs = inbox_core::safety::phishing::check(&m.from, body.html.as_deref());
+        let verdict = body.auth.as_ref().and_then(|a| a.verdict);
+        let domain = m.from.email.rsplit('@').next().unwrap_or("").to_string();
+        let mut row = div().flex().flex_wrap().items_center().gap(px(8.));
+        match verdict {
+            Some(Auth::Verified) if signs.is_empty() => {
+                row = row.child(div().flex().items_center().gap(px(6.)).h(px(26.)).px(px(10.)).rounded_full().bg(p.wash)
+                    .text_size(px(12.)).text_color(p.safe).child(symbol("shield-check", 13., p.safe)).child(format!("Verified · {domain}")));
+            }
+            Some(Auth::Suspicious) => {
+                let why = body.auth.as_ref().map(|a| a.reasons.join(", ")).unwrap_or_default();
+                row = row.child(div().flex().items_center().gap(px(6.)).h(px(26.)).px(px(10.)).rounded_full().bg(p.wash)
+                    .text_size(px(12.)).text_color(amber()).child(symbol("shield-alert", 13., amber()))
+                    .child(if why.is_empty() { "Not verified".to_string() } else { format!("Not verified: {why}") }));
+            }
+            _ => {}
+        }
+        let unsubscribe = body.unsubscribe.clone().filter(|u| !u.is_empty() && signs.is_empty() && verdict != Some(Auth::Suspicious));
+        if let Some(how) = unsubscribe {
+            let (one_click, web, mail) = (how.one_click.clone(), how.web.clone(), how.mail.clone());
+            let account = self.account_for(Some(m));
+            row = row.child(div().id("unsubscribe").role(A11y::Button).aria_label("Unsubscribe").h(px(26.)).px(px(12.)).rounded_full()
+                .flex().items_center().bg(p.wash).hover(|s| s.bg(p.hover)).text_size(px(12.)).text_color(p.ink).child("Unsubscribe")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(url) = one_click.clone() {
+                        if store::demo() {
+                            this.notice = Some(("Demo: nothing is sent.".into(), Instant::now() + Duration::from_secs(3)));
+                        } else {
+                            this.engine.unsubscribe_one_click(url);
+                        }
+                    } else if let Some(url) = web.clone() {
+                        cx.open_url(&url);
+                    } else if let Some(to) = mail.as_deref().and_then(inbox_core::reading::links::Mailto::parse) {
+                        let mut start = OutgoingMessage::new(this.me(account), to.to, if to.subject.is_empty() { "Unsubscribe".to_string() } else { to.subject }, to.body);
+                        start.cc = to.cc;
+                        this.write(start, account, window, cx);
+                    }
+                    cx.notify();
+                })));
+        }
+        let card = (!signs.is_empty()).then(|| {
+            div().flex().flex_col().gap(px(6.)).p(px(12.)).rounded(px(12.)).bg(p.wash).border_1().border_color(amber())
+                .child(div().flex().items_center().gap(px(8.)).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(amber())
+                    .child(symbol("triangle-alert", 15., amber())).child("This mail looks like a scam"))
+                .children(signs.iter().map(|s| div().text_size(px(12.)).text_color(p.ink).child(format!("• {s}"))).collect::<Vec<_>>())
+                .child(div().text_size(px(11.5)).text_color(p.muted).child("Don't sign in or pay through its links. Open the site yourself if in doubt."))
+        });
+        div().flex().flex_col().gap(px(10.)).children(card).child(row).into_any_element()
+    }
+
     /// The card over a new sender's first mail: Let In, Feed, Block.
     fn screen_card(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let button = |id: &'static str, label: &'static str, primary: bool| {
@@ -1143,6 +1201,7 @@ impl Shell {
                     .child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
                 .children(self.snooze_open.then(|| self.snooze_row(s, p, cx)))
                 .children((self.place == Place::Screener).then(|| self.screen_card(s, p, cx)))
+                .children(body.as_ref().map(|b| self.trust(s, b, p, cx)))
                 .children(body.as_ref().and_then(|b| self.invitation_card(s, b, p, cx).or_else(|| self.date_card(s, b, p, cx))))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
@@ -1209,6 +1268,11 @@ impl Shell {
             }))));
         Some(div().absolute().size_full().flex().items_center().justify_center().bg(hsla(0., 0., 0., 0.35)).child(card).into_any_element())
     }
+}
+
+/// The amber of a warning, as the Mac's Palette.unsafe.
+fn amber() -> Hsla {
+    Rgba { r: 0.86, g: 0.55, b: 0.10, a: 1. }.into()
 }
 
 /// One of the bundled Lucide icons (gpui-kit assets), as the Mac's SF Symbols.
