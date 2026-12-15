@@ -6,9 +6,12 @@ use crate::db::{Body, MailDb};
 use crate::imap::{ImapClient, ImapError};
 use crate::oauth::{Http, OAuth};
 use crate::secrets::SecretStore;
-use inbox_core::{MessageSummary, Role};
+use crate::smtp::SmtpClient;
+use chrono::Utc;
 use inbox_core::account::Account;
-use std::collections::HashSet;
+use inbox_core::outgoing::{OutboxItem, OutgoingMessage};
+use inbox_core::{MessageSummary, Role};
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -27,6 +30,10 @@ pub enum Event {
     Added(Account),
     /// Adding an account didn't work; what to tell the person.
     AddFailed(String),
+    /// A mail left the outbox.
+    Sent { subject: String },
+    /// A mail couldn't go; `retrying` says whether Inbox tries again by itself.
+    SendFailed { subject: String, text: String, retrying: bool },
 }
 
 /// What the window can do to a mail.
@@ -43,6 +50,8 @@ struct Shared {
     db: Mutex<MailDb>,
     secrets: Arc<dyn SecretStore>,
     events: Sender<Event>,
+    /// The accounts being watched, by id: what the outbox sends from.
+    accounts: Mutex<HashMap<String, Account>>,
 }
 
 pub struct Engine {
@@ -61,7 +70,16 @@ const IDLE_FOR: Duration = Duration::from_secs(9 * 60);
 impl Engine {
     pub fn new(db: MailDb, secrets: Arc<dyn SecretStore>, events: Sender<Event>) -> std::io::Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().thread_name("inbox-sync").build()?;
-        Ok(Self { runtime, shared: Arc::new(Shared { db: Mutex::new(db), secrets, events }) })
+        let shared = Arc::new(Shared { db: Mutex::new(db), secrets, events, accounts: Mutex::new(HashMap::new()) });
+        // The outbox goes on its own: whatever is due, every couple of seconds, kept across quits.
+        let outbox = shared.clone();
+        runtime.spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                send_due(&outbox).await;
+            }
+        });
+        Ok(Self { runtime, shared })
     }
 
     /// The store, for the window to read the list and kept bodies.
@@ -71,8 +89,24 @@ impl Engine {
 
     /// Starts keeping this account's inbox; runs until the app quits or the sign-in is refused.
     pub fn watch(&self, account: Account) {
+        self.shared.accounts.lock().unwrap_or_else(|e| e.into_inner()).insert(account.id().to_string(), account.clone());
         let shared = self.shared.clone();
         self.runtime.spawn(async move { keep(account, shared).await });
+    }
+
+    /// Into the outbox: it goes after `delay` (the time Undo Send has), or later if the network is away.
+    pub fn send(&self, account: &Account, message: OutgoingMessage, delay: Duration) -> anyhow::Result<()> {
+        message.validate().map_err(|p| anyhow::anyhow!(p.to_string()))?;
+        let after = Utc::now() + chrono::Duration::from_std(delay).unwrap_or_default();
+        self.db().enqueue(&OutboxItem::new(account.id(), message, after))
+    }
+
+    /// Takes a mail back out of the outbox if it hasn't gone yet (Undo Send).
+    pub fn unsend(&self, id: &str) -> Option<OutgoingMessage> {
+        let db = self.db();
+        let item = db.outbox().ok()?.into_iter().find(|i| i.id == id && i.send_after > Utc::now())?;
+        db.remove_from_outbox(id).ok()?;
+        Some(item.message)
     }
 
     /// Signs in with Microsoft in the browser; `Added` or `AddFailed` follows.
@@ -269,5 +303,54 @@ async fn fetch_body(account: &Account, message: &MessageSummary, shared: &Shared
     let read = inbox_core::mime::body(&raw);
     let body = Body { text: read.text, html: read.html, attachments: read.attachments };
     db(shared).save_body(&body, message)?;
+    Ok(())
+}
+
+/// Every outbox mail that's due and not stopped, one by one.
+async fn send_due(shared: &Shared) {
+    let due: Vec<OutboxItem> = match db(shared).outbox() {
+        Ok(items) => items.into_iter().filter(|i| !i.failed && i.send_after <= Utc::now()).collect(),
+        Err(_) => return,
+    };
+    for item in due {
+        let account = shared.accounts.lock().unwrap_or_else(|e| e.into_inner()).get(&item.account).cloned();
+        let Some(account) = account else { continue };
+        let subject = item.message.subject.clone();
+        match deliver(&account, &item.message, shared).await {
+            Ok(()) => {
+                let _ = db(shared).remove_from_outbox(&item.id);
+                let _ = shared.events.send(Event::Sent { subject });
+            }
+            Err(e) => {
+                // A refusal that retrying won't fix waits for the person; anything else tries again later.
+                let permanent = e.downcast_ref::<crate::smtp::SmtpError>().is_some_and(|s| s.is_permanent())
+                    || ImapError::refuses_sign_in(e.as_ref());
+                let wait = chrono::Duration::seconds(60 * (1 << item.attempts.min(5)) as i64);
+                let _ = db(shared).record_failure(&item.id, &e.to_string(), Utc::now() + wait, permanent);
+                let _ = shared.events.send(Event::SendFailed { subject, text: e.to_string(), retrying: !permanent });
+            }
+        }
+        let _ = shared.events.send(Event::Changed);
+    }
+}
+
+/// Over SMTP; then a copy in Sent where the provider doesn't file one itself.
+async fn deliver(account: &Account, message: &OutgoingMessage, shared: &Shared) -> Result<(), Failure> {
+    let raw = message.rfc822(Utc::now(), false).map_err(|p| -> Failure { p.to_string().into() })?;
+    let mut smtp = SmtpClient::new(&account.smtp_host, account.smtp_port, account.smtp_security(), account.oauth.is_some());
+    smtp.connect().await?;
+    let secret = credential(account, shared).await?;
+    smtp.login(&account.username, &secret).await?;
+    smtp.send(&message.from.email, &message.recipients(), &raw).await?;
+    smtp.quit().await;
+    if !account.server_keeps_sent_copy() {
+        // shortcut: a failed copy to Sent isn't retried (the mail itself went); the Mac does the same.
+        if let Ok(mut client) = signed_in(account, shared).await
+            && let Ok(Some(sent)) = client.sent_mailbox().await
+        {
+            let _ = client.append(&raw, &sent, "\\Seen").await;
+            client.logout().await;
+        }
+    }
     Ok(())
 }

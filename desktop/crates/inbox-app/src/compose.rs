@@ -1,0 +1,115 @@
+//! Writing a mail, as the Mac's compose window: From (when there's more than one account), To, Cc,
+//! Bcc folded until asked for, Subject, the text. Sending asks once when there's no subject.
+
+use crate::palette::Palette;
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::*;
+use inbox_core::outgoing::{OutgoingMessage, parse_address_list};
+use inbox_core::Address;
+
+pub struct Compose {
+    /// Which of the window's accounts it goes from.
+    pub account: usize,
+    pub to: Entity<InputState>,
+    pub cc: Entity<InputState>,
+    pub bcc: Entity<InputState>,
+    pub subject: Entity<InputState>,
+    pub body: Entity<TextareaState>,
+    pub show_bcc: bool,
+    /// What a reply or forward carries that isn't typed: Message-ID, what it answers, attachments.
+    pub start: OutgoingMessage,
+    pub error: Option<String>,
+    /// Sending with an empty subject asks once; true after "Send Without Subject".
+    pub no_subject_ok: bool,
+    pub asking_subject: bool,
+}
+
+fn typed(list: &[Address]) -> String {
+    list.iter().map(|a| if a.name.is_empty() { a.email.clone() } else { format!("{} <{}>", a.name, a.email) }).collect::<Vec<_>>().join(", ")
+}
+
+impl Compose {
+    pub fn new<T: 'static>(account: usize, start: OutgoingMessage, window: &mut Window, cx: &mut Context<T>) -> Self {
+        let field = |value: String, placeholder: &'static str, window: &mut Window, cx: &mut Context<T>| {
+            cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(value))
+        };
+        let to = field(typed(&start.to), "Name <address>, …", window, cx);
+        let cc = field(typed(&start.cc), "", window, cx);
+        let bcc = field(typed(&start.bcc), "Not shown to the others", window, cx);
+        let subject = field(start.subject.clone(), "", window, cx);
+        let text = start.body.clone();
+        let body = cx.new(|cx| TextareaState::new(window, cx).default_value(text));
+        // A reply starts in the text, above the quote; a new mail at To.
+        if start.to.is_empty() {
+            to.update(cx, |s, cx| s.focus(window, cx));
+        } else {
+            body.update(cx, |s, cx| s.focus(window, cx));
+        }
+        let show_bcc = !start.bcc.is_empty();
+        Self { account, to, cc, bcc, subject, body, show_bcc, start, error: None, no_subject_ok: false, asking_subject: false }
+    }
+
+    /// The mail as it stands, from `me`.
+    pub fn message(&self, me: Address, cx: &App) -> OutgoingMessage {
+        let mut m = self.start.clone();
+        m.from = me;
+        m.to = parse_address_list(&self.to.read(cx).value());
+        m.cc = parse_address_list(&self.cc.read(cx).value());
+        m.bcc = parse_address_list(&self.bcc.read(cx).value());
+        m.subject = self.subject.read(cx).value().to_string();
+        m.body = self.body.read(cx).value().to_string();
+        m
+    }
+
+    pub fn render<T: 'static>(
+        &self,
+        from: &str,
+        p: Palette,
+        cx: &mut Context<T>,
+        on_send: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+        on_cancel: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+        on_bcc: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+        on_from: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+    ) -> AnyElement {
+        let label = |text: &'static str| div().w(px(56.)).text_size(px(12.)).text_color(p.muted).child(text);
+        let row = |name: &'static str, field: AnyElement| {
+            div().flex().items_center().gap(px(8.)).py(px(4.)).border_b_1().border_color(p.hairline).child(label(name)).child(div().flex_1().child(field))
+        };
+        let button = |id: &'static str, text: &'static str, primary: bool| {
+            div().id(id).h(px(30.)).px(px(14.)).rounded(px(8.)).flex().items_center()
+                .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
+                .text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(text)
+        };
+        let from_row = div().id("from").flex().items_center().gap(px(8.)).py(px(6.)).border_b_1().border_color(p.hairline)
+            // Inset as the fields' own text is, so From lines up with To and Subject.
+            .child(label("From")).child(div().pl(px(11.)).text_size(px(13.)).text_color(p.ink).child(from.to_string()))
+            .on_click(cx.listener(move |this, _, window, cx| on_from(this, window, cx)));
+        let cc = div().flex().items_center().gap(px(8.)).child(Input::new(&self.cc).appearance(false))
+            .children((!self.show_bcc).then(|| {
+                div().id("show-bcc").text_size(px(12.)).text_color(p.muted).child("Bcc")
+                    .on_click(cx.listener(move |this, _, window, cx| on_bcc(this, window, cx)))
+            }));
+        let mut card = div().w(px(640.)).max_h(px(720.)).p(px(20.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline)
+            .shadow_lg().flex().flex_col().gap(px(4.))
+            .child(from_row)
+            .child(row("To", Input::new(&self.to).appearance(false).into_any_element()))
+            .child(row("Cc", cc.into_any_element()));
+        if self.show_bcc {
+            card = card.child(row("Bcc", Input::new(&self.bcc).appearance(false).into_any_element()));
+        }
+        card = card.child(row("Subject", Input::new(&self.subject).appearance(false).into_any_element()))
+            .child(div().h(px(320.)).pt(px(8.)).child(Textarea::new(&self.body).appearance(false).h_full()));
+        if let Some(error) = &self.error {
+            card = card.child(div().text_size(px(12.)).text_color(red()).child(error.clone()));
+        }
+        if self.asking_subject {
+            card = card.child(div().text_size(px(12.)).text_color(p.muted)
+                .child("No subject: a subject helps the others find and sort your mail. Send again to send it without one."));
+        }
+        card = card.child(div().flex().justify_end().gap(px(8.)).pt(px(8.))
+            .child(button("cancel", "Cancel", false).on_click(cx.listener(move |this, _, window, cx| on_cancel(this, window, cx))))
+            .child(button("send", if self.asking_subject { "Send Without Subject" } else { "Send" }, true)
+                .on_click(cx.listener(move |this, _, window, cx| on_send(this, window, cx)))));
+        div().absolute().size_full().flex().items_center().justify_center().bg(hsla(0., 0., 0., 0.35)).child(card).into_any_element()
+    }
+}

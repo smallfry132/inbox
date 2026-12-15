@@ -2,7 +2,7 @@
 //! keyring) and the mail store. Demo mode (INBOX_DEMO=1) keeps everything in memory.
 
 use inbox_core::account::Account;
-use inbox_core::demo;
+use inbox_core::{Provider, demo};
 use inbox_mail::{Body, MailDb};
 use std::path::PathBuf;
 
@@ -26,7 +26,8 @@ fn data_folder() -> PathBuf {
 
 pub fn accounts() -> Vec<Account> {
     if demo() {
-        return vec![];
+        // Made-up accounts for the made-up mail: never watched, nothing in the keyring.
+        return demo::accounts().iter().filter_map(|a| Provider::detect(a.email).map(|p| Account::new(a.email, &p, ""))).collect();
     }
     std::fs::read(folder().join("accounts.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
 }

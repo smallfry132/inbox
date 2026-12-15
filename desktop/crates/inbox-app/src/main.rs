@@ -1,6 +1,7 @@
 //! Inbox for Windows and Linux: the Mac's three columns (sidebar, list, reader) on its frame,
 //! filled from the mail store the sync engine keeps.
 
+mod compose;
 mod palette;
 mod store;
 
@@ -9,14 +10,19 @@ use gpui_kit::component::{Icon, Sizable, tooltip::Tooltip};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use inbox_core::account::Account;
-use inbox_core::{MessageSummary, Provider};
+use compose::Compose;
+use inbox_core::outgoing::OutgoingMessage;
+use inbox_core::{Address, MessageSummary, Provider};
 use inbox_mail::secrets::Keyring;
 use inbox_mail::{Action, Engine, Event};
 use palette::{Palette, metrics as m};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// Undo Send's time, as the Mac's default.
+const UNDO: Duration = Duration::from_secs(5);
 
 /// An account's square in the sidebar.
 struct Square {
@@ -49,6 +55,10 @@ struct Shell {
     /// Accounts that don't work right now, and why (the sidebar's footer says so).
     problems: HashMap<String, String>,
     adding: Option<Adding>,
+    compose: Option<Compose>,
+    /// A short line at the bottom ("Sent", what went wrong), and until when; with Undo while a mail waits.
+    notice: Option<(String, Instant)>,
+    undo: Option<(String, Instant)>,
 }
 
 impl Shell {
@@ -56,8 +66,10 @@ impl Shell {
         let (tx, events) = std::sync::mpsc::channel();
         let engine = Engine::new(store::open_db()?, Arc::new(Keyring), tx)?;
         let accounts = store::accounts();
-        for a in &accounts {
-            engine.watch(a.clone());
+        if !store::demo() {
+            for a in &accounts {
+                engine.watch(a.clone());
+            }
         }
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         cx.subscribe(&search, |this: &mut Self, _, e: &InputEvent, cx| {
@@ -78,7 +90,7 @@ impl Shell {
         .detach();
         let mut shell = Self {
             engine, events, accounts, squares: vec![], account: None, messages: vec![], selected: None, search,
-            problems: HashMap::new(), adding: None,
+            problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
         };
         shell.refresh_squares();
         shell.reload(cx);
@@ -135,11 +147,97 @@ impl Shell {
                         a.error = Some(text);
                     }
                 }
+                Event::Sent { subject } => {
+                    self.notice = Some((format!("Sent: {}", if subject.is_empty() { "(no subject)" } else { &subject }), Instant::now() + Duration::from_secs(4)));
+                }
+                Event::SendFailed { subject, text, retrying } => {
+                    let then = if retrying { "Inbox tries again in a moment." } else { "It waits in the outbox." };
+                    self.notice = Some((format!("Couldn't send \"{subject}\": {text} {then}"), Instant::now() + Duration::from_secs(10)));
+                }
             }
+        }
+        // Notices and Undo leave on their own.
+        let now = Instant::now();
+        if self.notice.as_ref().is_some_and(|(_, until)| *until <= now) || self.undo.as_ref().is_some_and(|(_, until)| *until <= now) {
+            self.notice = self.notice.take().filter(|(_, until)| *until > now);
+            self.undo = self.undo.take().filter(|(_, until)| *until > now);
+            cx.notify();
         }
         if changed {
             self.reload(cx);
         }
+    }
+
+    fn me(&self, account: usize) -> Address {
+        // shortcut: the address alone as From; the Mac adds your name (Settings › Your name) — add with Settings.
+        Address::new("", self.accounts.get(account).map(|a| a.email.clone()).unwrap_or_default())
+    }
+
+    /// The account a mail came to, for answering from it; else the picked square's, else the first.
+    fn account_for(&self, m: Option<&MessageSummary>) -> usize {
+        m.and_then(|m| self.accounts.iter().position(|a| a.id() == m.account_id))
+            .or_else(|| self.account.and_then(|i| self.squares.get(i)).and_then(|s| self.accounts.iter().position(|a| a.id() == s.id)))
+            .unwrap_or(0)
+    }
+
+    fn write(&mut self, start: OutgoingMessage, account: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.accounts.is_empty() {
+            self.notice = Some(("Add an account to send mail.".into(), Instant::now() + Duration::from_secs(4)));
+            cx.notify();
+            return;
+        }
+        self.compose = Some(Compose::new(account, start, window, cx));
+        cx.notify();
+    }
+
+    fn new_mail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let account = self.account_for(None);
+        let start = OutgoingMessage::new(self.me(account), vec![], "", "");
+        self.write(start, account, window, cx);
+    }
+
+    fn answer(&mut self, m: &MessageSummary, kind: u8, window: &mut Window, cx: &mut Context<Self>) {
+        let account = self.account_for(Some(m));
+        let me = self.me(account);
+        let text = self.engine.db().body(m).ok().flatten().map(|b| b.text).unwrap_or_default();
+        let start = match kind {
+            0 => OutgoingMessage::reply(m, &text, &me, false),
+            1 => OutgoingMessage::reply(m, &text, &me, true),
+            _ => OutgoingMessage::forward(m, &text, &me),
+        };
+        self.write(start, account, window, cx);
+    }
+
+    fn send(&mut self, cx: &mut Context<Self>) {
+        let Some(c) = &mut self.compose else { return };
+        let Some(account) = self.accounts.get(c.account).cloned() else { return };
+        let message = c.message(Address::new("", account.email.clone()), cx);
+        if message.subject.trim().is_empty() && !c.no_subject_ok {
+            c.asking_subject = true;
+            c.no_subject_ok = true;
+            cx.notify();
+            return;
+        }
+        let (id, subject) = (message.message_id.clone(), message.subject.clone());
+        match self.engine.send(&account, message, UNDO) {
+            Ok(()) => {
+                self.compose = None;
+                self.undo = Some((id, Instant::now() + UNDO));
+                self.notice = Some((format!("Sending {}…", if subject.is_empty() { "(no subject)".into() } else { format!("\"{subject}\"") }), Instant::now() + UNDO));
+            }
+            Err(e) => c.error = Some(e.to_string()),
+        }
+        cx.notify();
+    }
+
+    fn unsend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((id, _)) = self.undo.take() else { return };
+        self.notice = None;
+        if let Some(message) = self.engine.unsend(&id) {
+            let account = self.accounts.iter().position(|a| a.email.eq_ignore_ascii_case(&message.from.email)).unwrap_or(0);
+            self.write(message, account, window, cx);
+        }
+        cx.notify();
     }
 
     /// The list from the store: every account or the picked one, matching the search if any.
@@ -166,7 +264,7 @@ impl Shell {
         if !m.seen {
             self.act_on(&m, Action::Seen(true), cx);
         }
-        if let Some(a) = self.accounts.iter().find(|a| a.id() == m.account_id) {
+        if let Some(a) = self.accounts.iter().find(|a| a.id() == m.account_id).filter(|_| !store::demo()) {
             self.engine.open(a.clone(), m);
         }
         self.reload(cx);
@@ -174,7 +272,7 @@ impl Shell {
 
     /// Here at once and on the server; in demo mode (no account behind the mail) only here.
     fn act_on(&mut self, m: &MessageSummary, action: Action, cx: &mut Context<Self>) {
-        match self.accounts.iter().find(|a| a.id() == m.account_id) {
+        match self.accounts.iter().find(|a| a.id() == m.account_id).filter(|_| !store::demo()) {
             Some(a) => self.engine.act(a.clone(), m.clone(), action),
             None => {
                 let mut db = self.engine.db();
@@ -191,6 +289,20 @@ impl Shell {
             self.selected = at.and_then(|i| self.messages.get(i + 1).or_else(|| i.checked_sub(1).and_then(|j| self.messages.get(j)))).map(|x| x.id());
         }
         self.reload(cx);
+    }
+
+    /// Reply, Reply All, Forward: the Mac's second capsule.
+    fn answers(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let door = |id: &'static str, icon: &'static str, tip: &'static str| {
+            div().id(id).size(px(30.)).rounded_full().flex().items_center().justify_center()
+                .hover(|s| s.bg(p.hover)).child(symbol(icon, 15., p.muted))
+                .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+        };
+        let (one, two, three) = (m.clone(), m.clone(), m.clone());
+        div().flex().gap(px(2.)).p(px(3.)).rounded_full().bg(p.wash)
+            .child(door("reply", "reply", "Reply").on_click(cx.listener(move |this, _, window, cx| this.answer(&one, 0, window, cx))))
+            .child(door("reply-all", "reply-all", "Reply All").on_click(cx.listener(move |this, _, window, cx| this.answer(&two, 1, window, cx))))
+            .child(door("forward", "forward", "Forward").on_click(cx.listener(move |this, _, window, cx| this.answer(&three, 2, window, cx))))
     }
 
     /// The open mail's buttons, as the Mac's capsule: archive, delete, flag, unread.
@@ -264,6 +376,11 @@ impl Shell {
                 .child(label)
         };
         let mut squares = div().flex().flex_wrap().gap(px(6.)).child(
+            div().id("new-mail").size(px(m::PIN)).rounded(px(8.)).flex().items_center().justify_center().bg(p.wash)
+                .child(symbol("square-pen", 15., p.ink))
+                .tooltip(|window, cx| Tooltip::new("New Mail").build(window, cx))
+                .on_click(cx.listener(|this, _, window, cx| this.new_mail(window, cx))),
+        ).child(
             square("all".into(), "All".into(), self.account.is_none())
                 .on_click(cx.listener(|this, _, _, cx| { this.account = None; this.reload(cx) })),
         );
@@ -372,7 +489,7 @@ impl Shell {
         let when = s.date.with_timezone(&Local).format("%e %b %Y at %H:%M").to_string();
         card.child(
             div().id("reader").size_full().overflow_y_scroll().px(px(24.)).py(px(28.)).flex().flex_col().gap(px(18.))
-                .child(div().flex().justify_end().child(self.doors(s, p, cx)))
+                .child(div().flex().justify_end().gap(px(8.)).child(self.doors(s, p, cx)).child(self.answers(s, p, cx)))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(s.subject.clone()))
                 .child(div().flex().gap(px(12.))
                     .child(avatar(&s.from.initials(), 34., p))
@@ -444,10 +561,33 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
         let card = self.adding_card(p, cx);
+        let from = self.compose.as_ref().and_then(|c| self.accounts.get(c.account)).map(|a| a.email.clone()).unwrap_or_default();
+        let compose = self.compose.as_ref().map(|c| c.render(&from, p, cx,
+            |this: &mut Self, _, cx| this.send(cx),
+            |this: &mut Self, _, cx| { this.compose = None; cx.notify() },
+            |this: &mut Self, _, cx| { if let Some(c) = &mut this.compose { c.show_bcc = true; } cx.notify() },
+            |this: &mut Self, _, cx| {
+                let n = this.accounts.len().max(1);
+                if let Some(c) = &mut this.compose { c.account = (c.account + 1) % n; }
+                cx.notify()
+            },
+        ));
+        let notice = self.notice.as_ref().map(|(text, _)| {
+            div().absolute().bottom(px(20.)).left_0().right_0().flex().justify_center().child(
+                div().px(px(16.)).py(px(8.)).rounded_full().bg(p.ink).text_color(p.ground).text_size(px(13.)).flex().gap(px(12.))
+                    .child(text.clone())
+                    .children(self.undo.as_ref().map(|_| {
+                        div().id("undo").font_weight(FontWeight::SEMIBOLD).child("Undo")
+                            .on_click(cx.listener(|this, _, window, cx| this.unsend(window, cx)))
+                    })),
+            )
+        });
         div().size_full().relative().bg(p.frame).flex().p(px(m::CARD_GAP)).pl(px(0.)).gap(px(m::CARD_GAP))
             .child(self.sidebar(p, cx))
             .child(self.list(p, cx))
             .child(self.reader(p, cx))
+            .children(notice)
+            .children(compose)
             .children(card)
     }
 }

@@ -17,10 +17,13 @@ pub struct DemoAccount {
     pub mark: &'static str,
 }
 
+const ICLOUD: &str = "alex.rivera@icloud.example";
+const GMAIL: &str = "alexrivera.mail@gmail.example";
+
 pub fn accounts() -> Vec<DemoAccount> {
     vec![
-        DemoAccount { id: "icloud", email: "alex.rivera@icloud.example", mark: "i" },
-        DemoAccount { id: "gmail", email: "alexrivera.mail@gmail.example", mark: "G" },
+        DemoAccount { id: ICLOUD, email: ICLOUD, mark: "i" },
+        DemoAccount { id: GMAIL, email: GMAIL, mark: "G" },
     ]
 }
 
@@ -44,21 +47,21 @@ pub fn mails() -> Vec<DemoMail> {
         body: body.into(),
     };
     vec![
-        mail("gmail", 1, "GitHub", "noreply@github.example", "[GitHub] Your sign-in code", 2, false, false,
+        mail(GMAIL, 1, "GitHub", "noreply@github.example", "[GitHub] Your sign-in code", 2, false, false,
              "Here is your GitHub sign-in code: 482913\n\nIf you didn't try to sign in, you can ignore this mail."),
-        mail("icloud", 2, "Mara Lindqvist", "mara@studio.example", "Studio visit on Thursday", 14, false, false,
+        mail(ICLOUD, 2, "Mara Lindqvist", "mara@studio.example", "Studio visit on Thursday", 14, false, false,
              "Hi Alex,\n\nThursday at 10 works well for us. We'll show you the new floor plan and the light in the morning.\n\nSee you then,\nMara"),
-        mail("gmail", 3, "Lumen Bank", "security@lumenbank.example", "Unusual sign-in: confirm it was you", 38, false, false,
+        mail(GMAIL, 3, "Lumen Bank", "security@lumenbank.example", "Unusual sign-in: confirm it was you", 38, false, false,
              "Dear customer,\n\nWe noticed a sign-in from a new device. If this was you, there's nothing to do."),
-        mail("gmail", 4, "Nordbahn", "tickets@nordbahn.example", "Your ticket: Hamburg → Berlin", 52, true, false,
+        mail(GMAIL, 4, "Nordbahn", "tickets@nordbahn.example", "Your ticket: Hamburg → Berlin", 52, true, false,
              "Have a good trip! ICE 1003, Friday 08:14 from Hamburg Hbf, coach 7, seat 64."),
-        mail("icloud", 5, "Jo Okafor", "jo@okafor.example", "Re: Photos from the weekend", 95, false, false,
+        mail(ICLOUD, 5, "Jo Okafor", "jo@okafor.example", "Re: Photos from the weekend", 95, false, false,
              "These came out so well! I'll send the rest tonight."),
-        mail("gmail", 6, "Field Notes", "hello@fieldnotes.example", "Five small habits for a calmer week", 180, true, false,
+        mail(GMAIL, 6, "Field Notes", "hello@fieldnotes.example", "Five small habits for a calmer week", 180, true, false,
              "Five small habits for a calmer week: batch the small replies, leave the long ones for the morning…"),
-        mail("icloud", 7, "Priya Natarajan", "priya@natarajan.example", "Dinner on Saturday?", 300, true, true,
+        mail(ICLOUD, 7, "Priya Natarajan", "priya@natarajan.example", "Dinner on Saturday?", 300, true, true,
              "We're having a small dinner on Saturday, nothing fancy. Would you like to come? Around 7."),
-        mail("gmail", 8, "Kenji Watanabe", "kenji@design.example", "Design review · Wed 16 Dec", 1500, true, false,
+        mail(GMAIL, 8, "Kenji Watanabe", "kenji@design.example", "Design review · Wed 16 Dec", 1500, true, false,
              "Hi Alex, can we do the review on Wednesday at 3? Haruto joins from Tokyo."),
     ]
 }
