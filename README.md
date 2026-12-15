@@ -15,6 +15,7 @@ Native SwiftUI on Apple's devices, Rust ([GPUI](https://www.gpui.rs)) on Windows
 | | |
 |---|---|
 | ![A mail with a date found in it and a PDF to sign](docs/screenshots/mac-mail.png) | ![A newsletter shown as it was designed, with its sender verified](docs/screenshots/mac-newsletter.png) |
+| ![The calendar beside the mail: calendars by account and the month](docs/screenshots/mac-calendar.png) | |
 
 ## Windows and Linux
 
