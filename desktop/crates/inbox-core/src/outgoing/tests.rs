@@ -135,7 +135,9 @@ fn signature_sits_above_the_quote() {
 #[test]
 fn attachments_round_trip() {
     let dir = temp_dir();
-    let (pdf, photo) = (dir.join("Plan \"v2\".pdf"), dir.join("Grüße.jpg"));
+    // A quote in a file's name is escaped in the header; Windows allows no quote in a file name, so there it's plain.
+    let (name, header) = if cfg!(windows) { ("Plan v2.pdf", "name=\"Plan v2.pdf\"") } else { ("Plan \"v2\".pdf", "name=\"Plan \\\"v2\\\".pdf\"") };
+    let (pdf, photo) = (dir.join(name), dir.join("Grüße.jpg"));
     let bytes: Vec<u8> = (0..3000).map(|i| (i % 256) as u8).collect();
     std::fs::write(&pdf, &bytes).unwrap();
     std::fs::write(&photo, b"jpeg").unwrap();
@@ -144,13 +146,13 @@ fn attachments_round_trip() {
     let raw = m.rfc822(Utc::now(), false).unwrap();
     let s = String::from_utf8(raw.clone()).unwrap();
     assert!(s.contains("Content-Type: multipart/mixed; boundary="));
-    assert!(s.contains("Content-Type: application/pdf; name=\"Plan \\\"v2\\\".pdf\""));
+    assert!(s.contains(&format!("Content-Type: application/pdf; {header}")));
     assert!(s.contains("filename*=UTF-8''Gr%C3%BC%C3%9Fe.jpg"));
     let parsed = MessageParser::new().parse(&raw).unwrap();
     assert!(parsed.body_text(0).unwrap().contains("Both attached."));
     let files: Vec<_> = parsed.attachments().collect();
     assert_eq!(files.len(), 2);
-    let plan = files.iter().find(|p| p.attachment_name() == Some("Plan \"v2\".pdf")).unwrap();
+    let plan = files.iter().find(|p| p.attachment_name() == Some(name)).unwrap();
     assert_eq!(plan.decoded().as_ref(), bytes.as_slice());
 
     m.attachments = Some(vec![dir.join("gone.zip")]);

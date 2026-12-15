@@ -163,11 +163,19 @@ pub fn attachment(name: &str, raw: &[u8]) -> Option<Vec<u8>> {
 pub fn safe_file_name(name: &str) -> String {
     let slashed = name.replace('\\', "/");
     let last = slashed.split('/').rfind(|s| !s.is_empty()).unwrap_or("");
-    let clean: String = last.chars().filter(|&c| c as u32 >= 0x20 && c != ':').collect();
+    // Beyond the Mac's ":": what Windows refuses in a file name, so an attachment saves there too.
+    let clean: String = last.chars().filter(|&c| c as u32 >= 0x20 && !":<>\"|?*".contains(c)).collect();
     // Swift counts 200 graphemes; chars are close enough for a file name.
     let clean: String = clean.trim_start_matches('.').chars().take(200).collect();
-    let clean = clean.trim();
-    if clean.is_empty() { "attachment".to_string() } else { clean.to_string() }
+    // Windows drops a name's trailing dots and spaces itself, and keeps device names (CON, NUL, COM1…).
+    let clean = clean.trim().trim_end_matches(['.', ' ']);
+    if clean.is_empty() {
+        return "attachment".to_string();
+    }
+    let stem = clean.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let device = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
+        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit());
+    if device { format!("_{clean}") } else { clean.to_string() }
 }
 
 /// Text in its charset, without the two ways it turns into "Ã¤" soup: UTF-8 labelled Latin-1 (it's read
@@ -539,6 +547,12 @@ mod tests {
         assert_eq!(safe_file_name("a:b\u{0}c.txt"), "abc.txt");
         assert_eq!(safe_file_name(".."), "attachment");
         assert_eq!(safe_file_name("Grundriss Büro.pdf"), "Grundriss Büro.pdf");
+        // Names Windows refuses.
+        assert_eq!(safe_file_name("Plan \"v2\" <final>?.pdf"), "Plan v2 final.pdf");
+        assert_eq!(safe_file_name("notes. . "), "notes");
+        assert_eq!(safe_file_name("CON.txt"), "_CON.txt");
+        assert_eq!(safe_file_name("com1"), "_com1");
+        assert_eq!(safe_file_name("Console.txt"), "Console.txt");
     }
 
     // InvitationTests.swift: mimeFindsTheCalendarPart (Invitation itself isn't ported: the calendar text is checked).
