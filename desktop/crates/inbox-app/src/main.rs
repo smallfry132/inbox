@@ -12,7 +12,7 @@ use gpui_kit::*;
 use inbox_core::account::Account;
 use compose::Compose;
 use inbox_core::outgoing::OutgoingMessage;
-use inbox_core::{Address, MessageSummary, Provider, reading};
+use inbox_core::{Address, MessageSummary, Provider, Role, reading};
 use inbox_mail::secrets::Keyring;
 use inbox_mail::{Action, Engine, Event};
 use palette::{Palette, metrics as m};
@@ -49,6 +49,8 @@ struct Shell {
     squares: Vec<Square>,
     /// The account square picked in the sidebar; None is All.
     account: Option<usize>,
+    /// The folder shown: the inbox, or Sent, Archive, Junk, Trash of every account (or the picked one).
+    place: Role,
     messages: Vec<MessageSummary>,
     selected: Option<String>,
     search: Entity<InputState>,
@@ -91,7 +93,7 @@ impl Shell {
         })
         .detach();
         let mut shell = Self {
-            engine, events, accounts, squares: vec![], account: None, messages: vec![], selected: None, search,
+            engine, events, accounts, squares: vec![], account: None, place: Role::Inbox, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
             remote_allowed: Default::default(),
         };
@@ -248,17 +250,35 @@ impl Shell {
         let typed = self.search.read(cx).value().to_string();
         let db = self.engine.db();
         let all = db.messages(5000).unwrap_or_default();
+        // Each account's mailbox for the place: "INBOX", or what its server calls Sent, Archive…
+        let boxes: HashMap<String, String> = db.folders().unwrap_or_default().into_iter()
+            .filter(|f| f.role == Some(self.place)).map(|f| (f.account, f.name)).collect();
         let found: Option<std::collections::HashSet<String>> =
             (!typed.trim().is_empty()).then(|| db.search(&typed, 500).unwrap_or_default().into_iter().collect());
         drop(db);
         let picked = self.account.and_then(|i| self.squares.get(i)).map(|s| s.id.clone());
         self.messages = all
             .into_iter()
-            .filter(|m| m.mailbox == "INBOX" || store::demo())
+            .filter(|m| match self.place {
+                Role::Inbox => m.mailbox == "INBOX",
+                _ => boxes.get(&m.account_id) == Some(&m.mailbox),
+            })
             .filter(|m| picked.as_ref().is_none_or(|id| &m.account_id == id))
             .filter(|m| found.as_ref().is_none_or(|f| f.contains(&m.id())))
             .collect();
         cx.notify();
+    }
+
+    /// A folder in the sidebar: shown from the store at once, fetched fresh from each account.
+    fn go(&mut self, place: Role, cx: &mut Context<Self>) {
+        self.place = place;
+        self.selected = None;
+        if place != Role::Inbox && !store::demo() {
+            for a in &self.accounts {
+                self.engine.refresh_folder(a.clone(), place);
+            }
+        }
+        self.reload(cx);
     }
 
     fn select(&mut self, id: String, cx: &mut Context<Self>) {
@@ -396,6 +416,16 @@ impl Shell {
         squares = squares.child(
             square("add".into(), "+".into(), false).on_click(cx.listener(|this, _, window, cx| this.start_adding(window, cx))),
         );
+        let place = self.place;
+        let folder = |role: Role, count: Option<usize>, cx: &mut Context<Self>| {
+            let on = place == role;
+            div().id(role.title()).h(px(32.)).px(px(10.)).rounded(px(m::ROW_RADIUS)).flex().items_center().justify_between()
+                .bg(if on { p.wash } else { transparent_black() }).hover(|s| s.bg(p.hover))
+                .text_color(if on { p.ink } else { p.muted }).text_size(px(13.))
+                .child(div().flex().items_center().gap(px(10.)).child(symbol(role.icon(), 15., if on { p.ink } else { p.muted })).child(role.title()))
+                .children(count.filter(|c| *c > 0).map(|c| div().text_size(px(11.)).text_color(p.muted).child(c.to_string())))
+                .on_click(cx.listener(move |this, _, _, cx| this.go(role, cx)))
+        };
         let row = |icon: &'static str, label: &'static str, count: Option<usize>, on: bool| {
             div().h(px(32.)).px(px(10.)).rounded(px(m::ROW_RADIUS)).flex().items_center().justify_between()
                 .bg(if on { p.wash } else { transparent_black() }).text_color(if on { p.ink } else { p.muted }).text_size(px(13.))
@@ -414,11 +444,11 @@ impl Shell {
             .child(div().h(px(m::STRIP)))
             .child(squares)
             .child(div().h(px(12.)))
-            .child(row("inbox", "Inbox", Some(unread), true))
-            .child(row("send", "Sent", None, false))
-            .child(row("archive", "Archive", None, false))
-            .child(row("archive-x", "Junk", None, false))
-            .child(row("trash", "Trash", None, false))
+            .child(folder(Role::Inbox, (place == Role::Inbox).then_some(unread), cx))
+            .child(folder(Role::Sent, None, cx))
+            .child(folder(Role::Archive, None, cx))
+            .child(folder(Role::Junk, None, cx))
+            .child(folder(Role::Trash, None, cx))
             .child(div().my(px(10.)).mx(px(8.)).h(px(1.)).bg(p.hairline))
             .child(row("calendar", "Calendar", None, false))
             .child(row("paperclip", "Attachments", None, false))
@@ -428,7 +458,12 @@ impl Shell {
     }
 
     fn list(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = match self.account.and_then(|a| self.squares.get(a)) { None => "All inboxes".to_string(), Some(s) => s.email.clone() };
+        let title = match (self.place, self.account.and_then(|a| self.squares.get(a))) {
+            (Role::Inbox, None) => "All inboxes".to_string(),
+            (place, None) => place.title().to_string(),
+            (Role::Inbox, Some(s)) => s.email.clone(),
+            (place, Some(s)) => format!("{} · {}", place.title(), s.email),
+        };
         let unread = self.messages.iter().filter(|m| !m.seen).count();
         let header = div().h(px(m::STRIP)).px(px(16.)).flex().items_center().gap(px(10.))
             .child(div().flex().flex_col().min_w(px(0.)).flex_1()

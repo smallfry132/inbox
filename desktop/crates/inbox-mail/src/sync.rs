@@ -193,6 +193,33 @@ impl Engine {
         });
     }
 
+    /// Fetches a folder's newest mail into the store (opened in the sidebar); `Changed` follows.
+    /// The inbox is kept live by IDLE; the other folders are read when looked at, as on the Mac.
+    pub fn refresh_folder(&self, account: Account, role: Role) {
+        let Some(mailbox) = self.folder_for(&account, role) else { return };
+        let shared = self.shared.clone();
+        self.runtime.spawn(async move {
+            let done = async {
+                let mut client = signed_in(&account, &shared).await?;
+                let total = client.select(&mailbox).await?;
+                if let Some(validity) = client.uid_validity() {
+                    db(&shared).reset_if_changed(account.id(), &mailbox, validity)?;
+                }
+                let fetched = client.fetch_recent(REFILL * 2, total, account.id()).await?;
+                client.logout().await;
+                let mut store = db(&shared);
+                store.upsert(&fetched)?;
+                let present: HashSet<u32> = fetched.iter().map(|m| m.uid).collect();
+                store.delete_missing(account.id(), &mailbox, fetched.iter().map(|m| m.uid).min().unwrap_or(0), &present)?;
+                Ok::<(), Failure>(())
+            };
+            match done.await {
+                Ok(()) => { let _ = shared.events.send(Event::Changed); }
+                Err(e) => { let _ = shared.events.send(Event::Status { account: account.id().into(), problem: Some(e.to_string()) }); }
+            }
+        });
+    }
+
     /// The account's folder for a role (Archive, Trash), as the server listed it.
     fn folder_for(&self, account: &Account, role: Role) -> Option<String> {
         self.db().folders().ok()?.into_iter().find(|f| f.account == account.id() && f.role == Some(role)).map(|f| f.name)
