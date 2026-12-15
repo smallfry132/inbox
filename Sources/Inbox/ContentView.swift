@@ -952,8 +952,9 @@ struct MessageView: View {
         let fold: CGFloat = folded ? 1 : 0
         let thread = store.conversation(of: m).filter { $0.id != m.id }
         return VStack(alignment: .leading, spacing: 12 * (1 - fold) + 6) {
-            actions(m)
-            subject(m, size: 20 - 5 * fold)
+            // Folded: the subject goes up beside the buttons, one row for both.
+            actions(m, title: folded)
+            if !folded { subject(m, size: 20).transition(.opacity) }
             details(m)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if fold == 0 { detailsHeight = $0 } }
                 .frame(height: fold == 0 ? nil : detailsHeight * (1 - fold), alignment: .top)
@@ -996,9 +997,13 @@ struct MessageView: View {
     }
 
     /// The mail's buttons: archive, delete, flag, read, VIP, move, snooze, remind; reply, reply all, forward.
-    @ViewBuilder private func actions(_ m: MessageSummary) -> some View {
+    /// `title`: the subject beside them, for a folded header (one row instead of two).
+    @ViewBuilder private func actions(_ m: MessageSummary, title: Bool = false) -> some View {
                     HStack(spacing: 10) {
-                        Spacer()
+                        if title {
+                            subject(m, size: 15).transition(.opacity)
+                        }
+                        Spacer(minLength: 0)
                         HStack(spacing: 0) {
                         Door(icon: "archivebox", help: "Archive") { store.archive(m) }
                             .keyboardShortcut("a", modifiers: [.command, .control])
