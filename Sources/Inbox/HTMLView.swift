@@ -51,16 +51,39 @@ struct HTMLView: NSViewRepresentable {
         view.loadHTMLString(document, baseURL: nil)
     }
 
+    /// Where the mail is scrolled and how far it can go, whenever either changes. A page that grows
+    /// after it loaded (web images arriving, the fit's zoom) also asks to be measured again (a third
+    /// value), or the mail's view and the wheel's handoff would keep the old, shorter height and the
+    /// scroll would stop partway down.
     static let scrollReport = """
     (function () {
       document.documentElement.style.overscrollBehavior = 'none';
-      function post() {
+      function post(grew) {
         var max = document.documentElement.scrollHeight - window.innerHeight;
-        window.webkit.messageHandlers.inboxScroll.postMessage([window.scrollY, Math.max(0, max)]);
+        var pair = [window.scrollY, Math.max(0, max)];
+        if (grew) pair.push(1);
+        window.webkit.messageHandlers.inboxScroll.postMessage(pair);
       }
-      window.addEventListener('scroll', post, { passive: true });
-      window.addEventListener('resize', post);
-      post();
+      window.addEventListener('scroll', function () { post(false); }, { passive: true });
+      window.addEventListener('resize', function () { post(false); });
+      var last = 0, waiting = false;
+      function changed() {
+        if (waiting) return;
+        waiting = true;
+        requestAnimationFrame(function () {
+          waiting = false;
+          var h = document.documentElement.scrollHeight;
+          if (Math.abs(h - last) > 1) { last = h; post(true); } else { post(false); }
+        });
+      }
+      if (window.ResizeObserver) {
+        var watch = new ResizeObserver(changed);
+        watch.observe(document.documentElement);
+        if (document.body) watch.observe(document.body);
+      }
+      window.addEventListener('load', changed);
+      last = document.documentElement.scrollHeight;
+      post(false);
     })()
     """
 
@@ -70,8 +93,10 @@ struct HTMLView: NSViewRepresentable {
         weak var view: PassThroughWebView?
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let pair = message.body as? [NSNumber], pair.count == 2 else { return }
+            guard let pair = message.body as? [NSNumber], pair.count >= 2 else { return }
             view?.inner = (CGFloat(truncating: pair[0]), CGFloat(truncating: pair[1]))
+            // The page grew or shrank (images, zoom): its view's height follows.
+            if pair.count == 3, let view { measure(view) }
         }
 
         init(height: Binding<CGFloat>) { _height = height }
