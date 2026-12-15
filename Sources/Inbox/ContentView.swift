@@ -65,66 +65,10 @@ struct ContentView: View {
                                   if store.multi { store.deletePicked() }
                                   else if let id = store.selectedMessage, let m = store.message(id) { store.requestDelete(m) }
                               }))
-        .sheet(isPresented: $addingAccount) { AddAccountView() }
-        .sheet(isPresented: $showingOutbox) { OutboxSheet() }
-        .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
-        .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
-        .onReceive(NotificationCenter.default.publisher(for: .addAccount)) { _ in addingAccount = true }
-        .onReceive(NotificationCenter.default.publisher(for: .printMail)) { _ in
-            if let id = store.selectedMessage, let m = store.message(id) { store.print(m) }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .savePDF)) { _ in
-            if let id = store.selectedMessage, let m = store.message(id) { store.savePDF(m) }
-        }
-        .sheet(isPresented: $showingAddresses) { AddressesSheet() }
-        .sheet(item: Binding(get: { store.openedInvite }, set: { store.openedInvite = $0 })) { opened in
-            let i = opened.invite
-            AddEventView(found: FoundDate(text: i.title, start: i.start, allDay: i.allDay, zone: i.zone),
-                         message: nil, title0: i.title, end: i.end, location: i.location)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
-        .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
-        .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }        .overlay(alignment: .bottom) { UndoToast() }
-        .overlay(alignment: .bottom) { NoticeToast() }
-        .overlay(alignment: .top) {
-            ZStack(alignment: .top) {
-                if commandBar {
-                    Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { commandBar = false }
-                        .transition(.opacity)
-                    CommandBar(shown: $commandBar).padding(.top, 90)
-                        .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
-                }
-            }
-            .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9), value: commandBar)
-        }
-        .background {
-            Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
-            PDFOpener()
-            DraftsPresenter()
-            Button("Preview Attachments") { store.previewAttachments() }.keyboardShortcut("y", modifiers: .command).hidden()
-            // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
-            ForEach(1...9, id: \.self) { n in
-                Button("Account \(n)") {
-                    // In the calendar, as in Apple's: ⌘1 Next, ⌘2 Week, ⌘3 Month; inboxes only in mail.
-                    if store.calendarOpen {
-                        if n <= 3 { UserDefaults.standard.set(["Next", "Week", "Month"][n - 1], forKey: "calendarMode") }
-                        return
-                    }
-                    if n == 1 { store.selectedAccount = nil }
-                    else if n - 2 < store.pinnedAccounts.count { store.selectedAccount = store.pinnedAccounts[n - 2].id }
-                }
-                .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command).hidden()
-            }
-        }
-        .confirmationDialog("Delete this message for good?",
-                            isPresented: Binding(get: { store.confirmDelete != nil }, set: { if !$0 { store.confirmDelete = nil } })) {
-            Button("Delete", role: .destructive) {
-                if let m = store.confirmDelete { store.delete(m) }
-                store.confirmDelete = nil
-            }
-        } message: {
-            Text("It's in Trash already, or this account has none. It can't be brought back.")
-        }
+        // The window's sheets, menus' messages, shortcuts and dialogs: apart, so the compiler checks
+        // this body in reasonable time (on slower Macs, CI's, it gave up on one long chain).
+        .modifier(WindowExtras(addingAccount: $addingAccount, showingOutbox: $showingOutbox, commandBar: $commandBar,
+                               showingAttachments: $showingAttachments, showingAddresses: $showingAddresses))
         .task {
             await store.refresh()
             store.goLive()
@@ -133,6 +77,83 @@ struct ContentView: View {
                 store.notice = "Notifications are off for Inbox, so new mail and codes can't alert you. Settings › General turns them on.".ui
             }
         }
+    }
+}
+
+/// ContentView's sheets, the menu commands it answers, its hidden shortcuts, the command bar and
+/// the delete-for-good question.
+struct WindowExtras: ViewModifier {
+    @Environment(MailStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var addingAccount: Bool
+    @Binding var showingOutbox: Bool
+    @Binding var commandBar: Bool
+    @Binding var showingAttachments: Bool
+    @Binding var showingAddresses: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $addingAccount) { AddAccountView() }
+            .sheet(isPresented: $showingOutbox) { OutboxSheet() }
+            .sheet(isPresented: $showingAttachments) { AttachmentsSheet() }
+            .onReceive(NotificationCenter.default.publisher(for: .showAttachments)) { _ in showingAttachments = true }
+            .onReceive(NotificationCenter.default.publisher(for: .addAccount)) { _ in addingAccount = true }
+            .onReceive(NotificationCenter.default.publisher(for: .printMail)) { _ in
+                if let id = store.selectedMessage, let m = store.message(id) { store.print(m) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .savePDF)) { _ in
+                if let id = store.selectedMessage, let m = store.message(id) { store.savePDF(m) }
+            }
+            .sheet(isPresented: $showingAddresses) { AddressesSheet() }
+            .sheet(item: Binding(get: { store.openedInvite }, set: { store.openedInvite = $0 })) { opened in
+                let i = opened.invite
+                AddEventView(found: FoundDate(text: i.title, start: i.start, allDay: i.allDay, zone: i.zone),
+                             message: nil, title0: i.title, end: i.end, location: i.location)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
+            .sheet(item: Binding(get: { store.composing }, set: { store.composing = $0 })) { ComposeView(request: $0) }
+            .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }
+            .overlay(alignment: .bottom) { UndoToast() }
+            .overlay(alignment: .bottom) { NoticeToast() }
+            .overlay(alignment: .top) {
+                ZStack(alignment: .top) {
+                    if commandBar {
+                        Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { commandBar = false }
+                            .transition(.opacity)
+                        CommandBar(shown: $commandBar).padding(.top, 90)
+                            .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+                    }
+                }
+                .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9), value: commandBar)
+            }
+            .background {
+                Button("Command bar") { commandBar.toggle() }.keyboardShortcut("k", modifiers: .command).hidden()
+                PDFOpener()
+                DraftsPresenter()
+                Button("Preview Attachments") { store.previewAttachments() }.keyboardShortcut("y", modifiers: .command).hidden()
+                // ⌘1 All accounts, ⌘2…⌘9 the account squares in order.
+                ForEach(1...9, id: \.self) { n in
+                    Button("Account \(n)") {
+                        // In the calendar, as in Apple's: ⌘1 Next, ⌘2 Week, ⌘3 Month; inboxes only in mail.
+                        if store.calendarOpen {
+                            if n <= 3 { UserDefaults.standard.set(["Next", "Week", "Month"][n - 1], forKey: "calendarMode") }
+                            return
+                        }
+                        if n == 1 { store.selectedAccount = nil }
+                        else if n - 2 < store.pinnedAccounts.count { store.selectedAccount = store.pinnedAccounts[n - 2].id }
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command).hidden()
+                }
+            }
+            .confirmationDialog("Delete this message for good?",
+                                isPresented: Binding(get: { store.confirmDelete != nil }, set: { if !$0 { store.confirmDelete = nil } })) {
+                Button("Delete", role: .destructive) {
+                    if let m = store.confirmDelete { store.delete(m) }
+                    store.confirmDelete = nil
+                }
+            } message: {
+                Text("It's in Trash already, or this account has none. It can't be brought back.")
+            }
     }
 }
 
