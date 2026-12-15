@@ -15,6 +15,7 @@ inbox-mail.workspace = true
 gpui-kit = "1"
 chrono.workspace = true
 anyhow.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 # Where the account list lives: %APPDATA%\Inbox on Windows, ~/.config/Inbox on Linux.
 dirs = "6"

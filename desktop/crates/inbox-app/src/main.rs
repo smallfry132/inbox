@@ -7,7 +7,7 @@ mod store;
 
 use chrono::Local;
 use gpui_kit::component::{Icon, Sizable, text::TextView, tooltip::Tooltip};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 use gpui_kit::Role as A11y;
 use inbox_core::account::Account;
@@ -22,8 +22,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-/// Undo Send's time, as the Mac's default.
-const UNDO: Duration = Duration::from_secs(5);
+
 
 /// An account's square in the sidebar.
 struct Square {
@@ -43,7 +42,17 @@ struct Adding {
     _subscriptions: Vec<Subscription>,
 }
 
+/// The settings card: what's typed, kept when Done is pressed.
+struct Editing {
+    name: Entity<InputState>,
+    signature: Entity<TextareaState>,
+    undo_seconds: u64,
+    web_images: bool,
+}
+
 struct Shell {
+    settings: store::Settings,
+    editing: Option<Editing>,
     engine: Engine,
     events: Receiver<Event>,
     accounts: Vec<Account>,
@@ -98,6 +107,7 @@ impl Shell {
         })
         .detach();
         let mut shell = Self {
+            settings: store::settings(), editing: None,
             engine, events, accounts, squares: vec![], account: None, place: Role::Inbox, messages: vec![], selected: None, search,
             problems: HashMap::new(), adding: None, compose: None, notice: None, undo: None,
             remote_allowed: Default::default(), codes: HashMap::new(), copied: None,
@@ -178,9 +188,68 @@ impl Shell {
         }
     }
 
+    /// From: your name (Settings) and the account's address.
     fn me(&self, account: usize) -> Address {
-        // shortcut: the address alone as From; the Mac adds your name (Settings › Your name) — add with Settings.
-        Address::new("", self.accounts.get(account).map(|a| a.email.clone()).unwrap_or_default())
+        Address::new(self.settings.name.trim(), self.accounts.get(account).map(|a| a.email.clone()).unwrap_or_default())
+    }
+
+    fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (name, signature) = (self.settings.name.clone(), self.settings.signature.clone());
+        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Your name").default_value(name));
+        let signature = cx.new(|cx| TextareaState::new(window, cx).default_value(signature));
+        self.editing = Some(Editing { name, signature, undo_seconds: self.settings.undo_seconds, web_images: self.settings.web_images });
+        cx.notify();
+    }
+
+    fn save_settings(&mut self, cx: &mut Context<Self>) {
+        let Some(e) = self.editing.take() else { return };
+        self.settings = store::Settings {
+            name: e.name.read(cx).value().trim().to_string(),
+            signature: e.signature.read(cx).value().trim_end().to_string(),
+            undo_seconds: e.undo_seconds,
+            web_images: e.web_images,
+        };
+        if let Err(err) = store::save_settings(&self.settings) {
+            self.notice = Some((format!("Couldn't keep the settings: {err}"), Instant::now() + Duration::from_secs(6)));
+        }
+        cx.notify();
+    }
+
+    /// The settings card: Your name, Signature, Undo Send, Opening mail.
+    fn settings_card(&self, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let e = self.editing.as_ref()?;
+        let label = |text: &'static str| div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child(text);
+        let hint = |text: &'static str| div().text_size(px(12.)).text_color(p.muted).child(text);
+        let choice = |id: SharedString, text: String, on: bool| {
+            div().id(id).role(A11y::Button).aria_label(if on { format!("{text}, selected") } else { text.clone() })
+                .h(px(28.)).px(px(12.)).rounded_full().flex().items_center().text_size(px(12.))
+                .bg(if on { p.ink } else { p.wash }).text_color(if on { p.ground } else { p.ink }).child(text)
+        };
+        let mut undo = div().flex().gap(px(6.));
+        for seconds in [0u64, 5, 10, 20, 30] {
+            let text = if seconds == 0 { "Off".to_string() } else { format!("{seconds} s") };
+            undo = undo.child(choice(SharedString::from(format!("undo-{seconds}")), text, e.undo_seconds == seconds)
+                .on_click(cx.listener(move |this, _, _, cx| { if let Some(e) = &mut this.editing { e.undo_seconds = seconds; } cx.notify() })));
+        }
+        let web = e.web_images;
+        let card = div().w(px(520.)).p(px(24.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline).shadow_lg()
+            .flex().flex_col().gap(px(10.))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child("Settings"))
+            .child(label("Your name")).child(Input::new(&e.name)).child(hint("Shown with your address when you send."))
+            .child(label("Signature")).child(div().h(px(90.)).child(Textarea::new(&e.signature).h_full()))
+            .child(hint("Under a new mail, and above the quote in a reply."))
+            .child(label("Undo Send")).child(undo)
+            .child(label("Opening mail"))
+            .child(div().flex().gap(px(6.))
+                .child(choice("web-off".into(), "Ask for each mail".into(), !web)
+                    .on_click(cx.listener(|this, _, _, cx| { if let Some(e) = &mut this.editing { e.web_images = false; } cx.notify() })))
+                .child(choice("web-on".into(), "Load images from the web in every mail".into(), web)
+                    .on_click(cx.listener(|this, _, _, cx| { if let Some(e) = &mut this.editing { e.web_images = true; } cx.notify() }))))
+            .child(hint("Off: senders can't see when, where or whether you opened their mail. Tracking pixels stay out either way."))
+            .child(div().flex().justify_end().gap(px(8.)).pt(px(6.))
+                .child(choice("settings-cancel".into(), "Cancel".into(), false).on_click(cx.listener(|this, _, _, cx| { this.editing = None; cx.notify() })))
+                .child(choice("settings-done".into(), "Done".into(), true).on_click(cx.listener(|this, _, _, cx| this.save_settings(cx)))));
+        Some(div().absolute().size_full().flex().items_center().justify_center().bg(hsla(0., 0., 0., 0.35)).child(card).into_any_element())
     }
 
     /// The account a mail came to, for answering from it; else the picked square's, else the first.
@@ -202,7 +271,7 @@ impl Shell {
 
     fn new_mail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let account = self.account_for(None);
-        let start = OutgoingMessage::new(self.me(account), vec![], "", "");
+        let start = OutgoingMessage::new(self.me(account), vec![], "", OutgoingMessage::signed("", &self.settings.signature));
         self.write(start, account, window, cx);
     }
 
@@ -210,18 +279,21 @@ impl Shell {
         let account = self.account_for(Some(m));
         let me = self.me(account);
         let text = self.engine.db().body(m).ok().flatten().map(|b| b.text).unwrap_or_default();
-        let start = match kind {
+        let mut start = match kind {
             0 => OutgoingMessage::reply(m, &text, &me, false),
             1 => OutgoingMessage::reply(m, &text, &me, true),
             _ => OutgoingMessage::forward(m, &text, &me),
         };
+        start.body = OutgoingMessage::signed(&start.body, &self.settings.signature);
         self.write(start, account, window, cx);
     }
 
     fn send(&mut self, cx: &mut Context<Self>) {
+        let Some(index) = self.compose.as_ref().map(|c| c.account) else { return };
+        let me = self.me(index);
+        let Some(account) = self.accounts.get(index).cloned() else { return };
         let Some(c) = &mut self.compose else { return };
-        let Some(account) = self.accounts.get(c.account).cloned() else { return };
-        let message = c.message(Address::new("", account.email.clone()), cx);
+        let message = c.message(me, cx);
         if message.subject.trim().is_empty() && !c.no_subject_ok {
             c.asking_subject = true;
             c.no_subject_ok = true;
@@ -229,11 +301,13 @@ impl Shell {
             return;
         }
         let (id, subject) = (message.message_id.clone(), message.subject.clone());
-        match self.engine.send(&account, message, UNDO) {
+        let undo = Duration::from_secs(self.settings.undo_seconds);
+        match self.engine.send(&account, message, undo) {
             Ok(()) => {
                 self.compose = None;
-                self.undo = Some((id, Instant::now() + UNDO));
-                self.notice = Some((format!("Sending {}…", if subject.is_empty() { "(no subject)".into() } else { format!("\"{subject}\"") }), Instant::now() + UNDO));
+                // With Undo Send off, the notice still says it's going, without Undo.
+                self.undo = (!undo.is_zero()).then(|| (id, Instant::now() + undo));
+                self.notice = Some((format!("Sending {}…", if subject.is_empty() { "(no subject)".into() } else { format!("\"{subject}\"") }), Instant::now() + undo.max(Duration::from_secs(3))));
             }
             Err(e) => c.error = Some(e.to_string()),
         }
@@ -494,7 +568,11 @@ impl Shell {
             .child(row("paperclip", "Attachments", None, false))
             .child(row("user-check", "Screener", None, false))
             .child(div().flex_1())
-            .child(div().min_h(px(40.)).px(px(10.)).py(px(8.)).flex().items_center().text_size(px(11.)).text_color(p.muted).child(footer))
+            .child(div().min_h(px(40.)).px(px(10.)).py(px(8.)).flex().items_center().gap(px(8.)).text_size(px(11.)).text_color(p.muted)
+                .child(div().id("settings").role(A11y::Button).aria_label("Settings").child(symbol("settings-2", 14., p.muted))
+                    .tooltip(|window, cx| Tooltip::new("Settings").build(window, cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx))))
+                .child(footer))
     }
 
     fn list(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -572,7 +650,7 @@ impl Shell {
         };
         let body = self.engine.db().body(s).ok().flatten();
         let id = s.id();
-        let allowed = self.remote_allowed.contains(&id);
+        let allowed = self.settings.web_images || self.remote_allowed.contains(&id);
         // HTML drawn by gpui-kit's renderer (no scripts, ever); web images only once asked for.
         let content: AnyElement = match &body {
             None => div().text_color(p.muted).child("Loading…").into_any_element(),
@@ -670,6 +748,7 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
         let card = self.adding_card(p, cx);
+        let settings = self.settings_card(p, cx);
         let from = self.compose.as_ref().and_then(|c| self.accounts.get(c.account)).map(|a| a.email.clone()).unwrap_or_default();
         let compose = self.compose.as_ref().map(|c| c.render(&from, p, cx,
             |this: &mut Self, _, cx| this.send(cx),
@@ -697,6 +776,7 @@ impl Render for Shell {
             .child(self.reader(p, cx))
             .children(notice)
             .children(compose)
+            .children(settings)
             .children(card)
     }
 }

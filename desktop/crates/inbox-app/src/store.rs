@@ -44,6 +44,45 @@ pub fn save_accounts(accounts: &[Account]) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// What the person chose in Settings (the Mac's General, Opening mail and Your name).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Shown with the address in From.
+    pub name: String,
+    /// Added under a new mail and above a reply's quote.
+    pub signature: String,
+    /// Undo Send's time; 0 sends at once.
+    pub undo_seconds: u64,
+    /// Load images from the web in every mail (off: senders can't see when you opened it).
+    pub web_images: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { name: String::new(), signature: String::new(), undo_seconds: 5, web_images: false }
+    }
+}
+
+pub fn settings() -> Settings {
+    if demo() {
+        return Settings { name: "Alex Rivera".into(), ..Settings::default() };
+    }
+    std::fs::read(folder().join("settings.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+}
+
+pub fn save_settings(settings: &Settings) -> anyhow::Result<()> {
+    if demo() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(folder())?;
+    let path = folder().join("settings.json");
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(settings)?)?;
+    std::fs::rename(tmp, path)?;
+    Ok(())
+}
+
 /// The mail store; in demo mode an in-memory one filled with the made-up mail.
 pub fn open_db() -> anyhow::Result<MailDb> {
     if !demo() {
