@@ -14,6 +14,7 @@ use inbox_core::account::Account;
 use compose::Compose;
 use inbox_core::outgoing::OutgoingMessage;
 use inbox_core::organize::rules::{MailRule, RuleAction, RuleField};
+use inbox_core::outgoing::MailTemplate;
 use inbox_core::organize::screener::{Screener, Verdict};
 use inbox_core::{Address, MessageSummary, Provider, Role, reading};
 use inbox_mail::secrets::Keyring;
@@ -113,9 +114,15 @@ struct Editing {
     rule_action: RuleAction,
     rule_text: Entity<InputState>,
     rule_folder: Entity<InputState>,
+    snippets: Vec<inbox_core::outgoing::Snippet>,
+    snippet_name: Entity<InputState>,
+    snippet_key: Entity<InputState>,
+    snippet_text: Entity<InputState>,
 }
 
 struct Shell {
+    snippets: Vec<inbox_core::outgoing::Snippet>,
+    templates: Vec<inbox_core::outgoing::MailTemplate>,
     /// The window's focus when no field has it: where the shortcuts listen.
     focus: FocusHandle,
     /// A draft read back from the server, opened in compose at the next render (that needs the window).
@@ -187,6 +194,7 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let mut shell = Self {
+            snippets: store::snippets(), templates: store::templates(),
             focus, pending_draft: None,
             settings: store::settings(), editing: None,
             engine, events, accounts, squares: vec![], account: None, place: Place::Folder(Role::Inbox),
@@ -214,6 +222,10 @@ impl Shell {
             && let Some(m) = shell.messages.iter().find(|m| m.subject.contains(&subject))
         {
             shell.select(m.id(), cx);
+        }
+        // INBOX_DEMO_PLACE=reply: a reply to the selected mail open, for screenshots of compose.
+        if std::env::var("INBOX_DEMO_PLACE").as_deref() == Ok("reply") && let Some(m) = shell.current() {
+            shell.answer(&m, 0, window, cx);
         }
         Ok(shell)
     }
@@ -321,9 +333,13 @@ impl Shell {
         let signature = cx.new(|cx| TextareaState::new(window, cx).default_value(signature));
         let rule_text = cx.new(|cx| InputState::new(window, cx).placeholder("contains…"));
         let rule_folder = cx.new(|cx| InputState::new(window, cx).placeholder("Folder"));
+        let snippet_name = cx.new(|cx| InputState::new(window, cx).placeholder("Name"));
+        let snippet_key = cx.new(|cx| InputState::new(window, cx).placeholder("key"));
+        let snippet_text = cx.new(|cx| InputState::new(window, cx).placeholder("Text"));
         self.editing = Some(Editing {
             name, signature, undo_seconds: self.settings.undo_seconds, web_images: self.settings.web_images, assistants: self.settings.assistants,
             rules: store::rules(), rule_field: RuleField::From, rule_action: RuleAction::Archive, rule_text, rule_folder,
+            snippets: self.snippets.clone(), snippet_name, snippet_key, snippet_text,
         });
         cx.notify();
     }
@@ -341,6 +357,10 @@ impl Shell {
             self.notice = Some((format!("Couldn't keep the rules: {err}"), Instant::now() + Duration::from_secs(6)));
         }
         self.engine.set_rules(e.rules.clone());
+        if let Err(err) = store::save_snippets(&e.snippets) {
+            self.notice = Some((format!("Couldn't keep the snippets: {err}"), Instant::now() + Duration::from_secs(6)));
+        }
+        self.snippets = e.snippets.clone();
         if let Err(err) = store::save_settings(&self.settings) {
             self.notice = Some((format!("Couldn't keep the settings: {err}"), Instant::now() + Duration::from_secs(6)));
         }
@@ -420,6 +440,30 @@ impl Shell {
                     cx.notify()
                 })))
             })
+            .child(label("Snippets"))
+            .child(hint("Type ;; and a key in a mail, then pick the text to put in."))
+            .children(e.snippets.iter().enumerate().map(|(i, sn)| {
+                div().flex().items_center().justify_between().gap(px(8.)).text_size(px(12.5)).text_color(p.ink)
+                    .child(format!("{} · ;;{}", sn.name, sn.key))
+                    .child(div().id(SharedString::from(format!("snippet-remove-{i}"))).role(A11y::Button).aria_label(format!("Remove snippet {}", sn.name))
+                        .px(px(8.)).text_color(p.muted).child("×")
+                        .on_click(cx.listener(move |this, _, _, cx| { if let Some(e) = &mut this.editing && i < e.snippets.len() { e.snippets.remove(i); } cx.notify() })))
+            }).collect::<Vec<_>>())
+            .child(div().flex().items_center().gap(px(6.))
+                .child(div().w(px(110.)).child(Input::new(&e.snippet_name).small()))
+                .child(div().w(px(70.)).child(Input::new(&e.snippet_key).small()))
+                .child(div().flex_1().child(Input::new(&e.snippet_text).small()))
+                .child(choice("snippet-add".into(), "Add".into(), false).on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(e) = &mut this.editing {
+                        let (name, key, text) = (e.snippet_name.read(cx).value().trim().to_string(),
+                                                 e.snippet_key.read(cx).value().trim().trim_start_matches(";;").to_string(),
+                                                 e.snippet_text.read(cx).value().to_string());
+                        if !key.is_empty() && !text.trim().is_empty() {
+                            e.snippets.push(inbox_core::outgoing::Snippet::new(if name.is_empty() { key.clone() } else { name }, key, text));
+                        }
+                    }
+                    cx.notify()
+                }))))
             .child(label("Opening mail"))
             .child(div().flex().gap(px(6.))
                 .child(choice("web-off".into(), "Ask for each mail".into(), !web)
@@ -459,7 +503,20 @@ impl Shell {
             cx.notify();
             return;
         }
-        self.compose = Some(Compose::new(account, start, window, cx));
+        let mut compose = Compose::new(account, start, window, cx);
+        compose.last_text = compose.body.read(cx).value().to_string();
+        compose._watch = Some(cx.subscribe(&compose.body, |this: &mut Self, state, e: &InputEvent, cx| {
+            if !matches!(e, InputEvent::Change) { return; }
+            let now = state.read(cx).value().to_string();
+            let snippets = this.snippets.clone();
+            if let Some(c) = &mut this.compose {
+                c.typing = inbox_core::outgoing::snippets::token(&c.last_text, &now).or_else(|| c.typing.take().filter(|_| now.len() >= c.last_text.len()));
+                c.matches = c.typing.as_ref().map(|t| inbox_core::outgoing::snippets::matches(&t.word, &snippets)).unwrap_or_default();
+                c.last_text = now;
+            }
+            cx.notify();
+        }));
+        self.compose = Some(compose);
         cx.notify();
     }
 
@@ -1311,6 +1368,47 @@ impl Render for Shell {
                     list.remove(i);
                 }
                 cx.notify()
+            },
+            // A snippet in place of the ";;word" typed.
+            |this: &mut Self, i, window, cx| {
+                let Some(c) = &mut this.compose else { return };
+                let (Some(t), Some(s)) = (c.typing.take(), c.matches.get(i).cloned()) else { return };
+                let text: Vec<char> = c.body.read(cx).value().chars().collect();
+                let end = (t.start + t.length).min(text.len());
+                // shortcut: the cursor lands at the end of the text after; keep it after the snippet when gpui-kit can set it.
+                let new: String = text[..t.start.min(text.len())].iter().collect::<String>() + &s.text + &text[end..].iter().collect::<String>();
+                c.matches.clear();
+                c.last_text = new.clone();
+                c.body.update(cx, |b, cx| b.set_value(new, window, cx));
+                cx.notify();
+            },
+            &self.templates,
+            // Some(MAX): show or hide the templates; Some(i): start from one; None: keep this mail as one.
+            |this: &mut Self, pick, window, cx| {
+                let Some(c) = &mut this.compose else { return };
+                match pick {
+                    Some(usize::MAX) => c.templates_open = !c.templates_open,
+                    Some(i) => {
+                        let Some(t) = this.templates.get(i).cloned() else { return };
+                        let to = inbox_core::outgoing::parse_address_list(&c.to.read(cx).value());
+                        let first = to.first().map(|a| a.name.split_whitespace().next().unwrap_or("").to_string()).unwrap_or_default();
+                        let now = chrono::Utc::now();
+                        let (subject, body) = (MailTemplate::fill(&t.subject, &first, now), MailTemplate::fill(&t.body, &first, now));
+                        c.subject.update(cx, |s, cx| s.set_value(subject, window, cx));
+                        c.last_text = body.clone();
+                        c.body.update(cx, |b, cx| b.set_value(body, window, cx));
+                        c.templates_open = false;
+                    }
+                    None => {
+                        let subject = c.subject.read(cx).value().to_string();
+                        let body = c.body.read(cx).value().to_string();
+                        let name = if subject.trim().is_empty() { "Untitled".to_string() } else { subject.clone() };
+                        this.templates.push(MailTemplate::new(name, subject, body));
+                        let _ = store::save_templates(&this.templates);
+                        this.notice = Some(("Kept as a template".into(), Instant::now() + Duration::from_secs(3)));
+                    }
+                }
+                cx.notify();
             },
             // None: show or hide the choices; Some: send at that time.
             |this: &mut Self, at, cx| match at {

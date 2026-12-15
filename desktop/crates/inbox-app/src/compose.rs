@@ -25,6 +25,13 @@ pub struct Compose {
     pub asking_subject: bool,
     /// Send Later's choices shown.
     pub later_open: bool,
+    /// The ";;word" being typed in the text, and the snippets it matches.
+    pub typing: Option<inbox_core::outgoing::snippets::SnippetToken>,
+    pub matches: Vec<inbox_core::outgoing::Snippet>,
+    /// The text as it was before the last change, to tell what was typed.
+    pub last_text: String,
+    pub templates_open: bool,
+    pub _watch: Option<Subscription>,
 }
 
 fn typed(list: &[Address]) -> String {
@@ -49,7 +56,8 @@ impl Compose {
             body.update(cx, |s, cx| s.focus(window, cx));
         }
         let show_bcc = !start.bcc.is_empty();
-        Self { account, to, cc, bcc, subject, body, show_bcc, start, error: None, no_subject_ok: false, asking_subject: false, later_open: false }
+        Self { account, to, cc, bcc, subject, body, show_bcc, start, error: None, no_subject_ok: false, asking_subject: false, later_open: false,
+               typing: None, matches: vec![], last_text: String::new(), templates_open: false, _watch: None }
     }
 
     /// The mail as it stands, from `me`.
@@ -75,6 +83,9 @@ impl Compose {
         on_from: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
         on_attach: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
         on_remove: impl Fn(&mut T, usize, &mut Context<T>) + 'static,
+        on_snippet: impl Fn(&mut T, usize, &mut Window, &mut Context<T>) + 'static,
+        templates: &[inbox_core::outgoing::MailTemplate],
+        on_template: impl Fn(&mut T, Option<usize>, &mut Window, &mut Context<T>) + 'static,
         on_later: impl Fn(&mut T, Option<chrono::DateTime<chrono::Utc>>, &mut Context<T>) + 'static,
     ) -> AnyElement {
         let label = |text: &'static str| div().w(px(56.)).text_size(px(12.)).text_color(p.muted).child(text);
@@ -121,6 +132,35 @@ impl Compose {
         card = card.child(row("Subject", Input::new(&self.subject).appearance(false).into_any_element()))
             .child(files)
             .child(div().h(px(320.)).pt(px(8.)).child(Textarea::new(&self.body).appearance(false).h_full()));
+        // ";;word": the snippets it matches, to put in its place.
+        if self.typing.is_some() && !self.matches.is_empty() {
+            let on_snippet = std::rc::Rc::new(on_snippet);
+            let mut strip = div().flex().flex_wrap().gap(px(6.)).pt(px(4.));
+            for (i, s) in self.matches.iter().enumerate() {
+                let pick = on_snippet.clone();
+                strip = strip.child(div().id(SharedString::from(format!("snippet-{i}"))).role(A11y::Button).aria_label(format!("Snippet {}", s.name))
+                    .h(px(26.)).px(px(10.)).rounded_full().flex().items_center().gap(px(6.)).bg(p.wash).text_size(px(12.)).text_color(p.ink)
+                    .child(s.name.clone()).child(div().text_color(p.muted).child(format!(";;{}", s.key)))
+                    .on_click(cx.listener(move |this, _, window, cx| pick(this, i, window, cx))));
+            }
+            card = card.child(strip);
+        }
+        // Templates: start from one, or keep this mail as one.
+        let on_template = std::rc::Rc::new(on_template);
+        if self.templates_open {
+            let mut row = div().flex().flex_wrap().gap(px(6.)).pt(px(4.));
+            for (i, t) in templates.iter().enumerate() {
+                let pick = on_template.clone();
+                row = row.child(div().id(SharedString::from(format!("template-{i}"))).role(A11y::Button).aria_label(format!("Template {}", t.name))
+                    .h(px(26.)).px(px(10.)).rounded_full().flex().items_center().bg(p.wash).text_size(px(12.)).text_color(p.ink).child(t.name.clone())
+                    .on_click(cx.listener(move |this, _, window, cx| pick(this, Some(i), window, cx))));
+            }
+            let keep = on_template.clone();
+            row = row.child(div().id("template-save").role(A11y::Button).aria_label("Save as Template").h(px(26.)).px(px(10.)).rounded_full()
+                .flex().items_center().text_size(px(12.)).text_color(p.muted).child("Save as Template")
+                .on_click(cx.listener(move |this, _, window, cx| keep(this, None, window, cx))));
+            card = card.child(row);
+        }
         if let Some(error) = &self.error {
             card = card.child(div().text_size(px(12.)).text_color(red()).child(error.clone()));
         }
@@ -143,7 +183,9 @@ impl Compose {
             card = card.child(row);
         }
         let toggle = on_later.clone();
+        let toggle_templates = on_template.clone();
         card = card.child(div().flex().justify_end().gap(px(8.)).pt(px(8.))
+            .child(button("templates", "Templates…", false).on_click(cx.listener(move |this, _, window, cx| toggle_templates(this, Some(usize::MAX), window, cx))))
             .child(button("later", "Send Later…", false).on_click(cx.listener(move |this, _, _, cx| toggle(this, None, cx))))
             .child(button("cancel", "Cancel", false).on_click(cx.listener(move |this, _, window, cx| on_cancel(this, window, cx))))
             .child(button("send", if self.asking_subject { "Send Without Subject" } else { "Send" }, true)

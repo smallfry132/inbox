@@ -3,6 +3,7 @@
 
 use inbox_core::account::Account;
 use inbox_core::organize::rules::{MailRule, RuleAction, RuleField};
+use inbox_core::outgoing::{MailTemplate, Snippet};
 use inbox_core::organize::screener::Screener;
 use inbox_core::{Provider, demo};
 use inbox_mail::{Body, MailDb};
@@ -126,6 +127,48 @@ pub fn save_times(name: &str, times: &Times) -> anyhow::Result<()> {
     let path = folder().join(format!("{name}.json"));
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_vec_pretty(times)?)?;
+    std::fs::rename(tmp, path)?;
+    Ok(())
+}
+
+/// Snippets (;;key → text) and templates (whole mails to start from), in the Mac's JSON.
+pub fn snippets() -> Vec<Snippet> {
+    if demo() {
+        return vec![
+            Snippet::new("Studio address", "addr", "Studio Rivera, Harbour Street 4, 20457 Hamburg"),
+            Snippet::new("Thanks", "ty", "Thanks a lot, that helps!"),
+        ];
+    }
+    load_json("snippets.json")
+}
+
+pub fn templates() -> Vec<MailTemplate> {
+    if demo() {
+        return vec![MailTemplate::new("Meeting follow-up", "Following up on our meeting", "Hi {name},\n\nthanks for the time on {date}. Here's what we agreed:\n\n")];
+    }
+    load_json("templates.json")
+}
+
+pub fn save_snippets(list: &[Snippet]) -> anyhow::Result<()> {
+    save_json("snippets.json", list)
+}
+
+pub fn save_templates(list: &[MailTemplate]) -> anyhow::Result<()> {
+    save_json("templates.json", list)
+}
+
+fn load_json<T: serde::de::DeserializeOwned + Default>(name: &str) -> T {
+    std::fs::read(folder().join(name)).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+}
+
+fn save_json<T: serde::Serialize + ?Sized>(name: &str, value: &T) -> anyhow::Result<()> {
+    if demo() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(folder())?;
+    let path = folder().join(name);
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(value)?)?;
     std::fs::rename(tmp, path)?;
     Ok(())
 }
