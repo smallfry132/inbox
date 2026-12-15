@@ -883,6 +883,8 @@ struct MessageView: View {
     /// How far the mail can scroll, and that room as it was with the header open.
     @State private var mailRoom: CGFloat = 0
     @State private var roomWhenOpen: CGFloat = 0
+    /// The header folded (it's open or folded, never left halfway).
+    @State private var folded = false
     @State private var detailsHeight: CGFloat = 0
     @State private var showThread = false
     @AppStorage("findDates") private var findDates = true
@@ -945,7 +947,9 @@ struct MessageView: View {
         // Folding only for a mail clearly longer than what folding frees: a short one would fit once
         // folded, its scroll would shrink under the finger and the header stop halfway, cut off.
         let foldable = roomWhenOpen > detailsHeight + 60
-        let fold = foldable ? min(1, max(0, mailScrollY / 140)) : 0
+        // Open or folded, never stopped halfway (which left the sender cut off): it folds after the first
+        // 24 pt of the mail's scroll and opens at the top, animated.
+        let fold: CGFloat = folded ? 1 : 0
         let thread = store.conversation(of: m).filter { $0.id != m.id }
         return VStack(alignment: .leading, spacing: 12 * (1 - fold) + 6) {
             actions(m)
@@ -982,7 +986,11 @@ struct MessageView: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         // A new mail starts with its header open.
-        .onChange(of: m.id) { mailScrollY = 0; mailRoom = 0; roomWhenOpen = 0; showThread = false }
+        .onChange(of: m.id) { mailScrollY = 0; mailRoom = 0; roomWhenOpen = 0; showThread = false; folded = false }
+        .onChange(of: mailScrollY) { _, y in
+            let fold = foldable && y > 24, open = y < 8
+            if fold != folded && (fold || open) { withAnimation(.smooth(duration: 0.25)) { folded = fold } }
+        }
         // Measured with the header open (images arriving make it grow).
         .onChange(of: mailRoom) { _, room in if fold == 0 { roomWhenOpen = room } }
     }
