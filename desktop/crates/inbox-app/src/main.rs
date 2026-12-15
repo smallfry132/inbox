@@ -9,6 +9,7 @@ use chrono::Local;
 use gpui_kit::component::{Icon, Sizable, text::TextView, tooltip::Tooltip};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
+use gpui_kit::Role as A11y;
 use inbox_core::account::Account;
 use compose::Compose;
 use inbox_core::outgoing::OutgoingMessage;
@@ -353,7 +354,7 @@ impl Shell {
     /// Reply, Reply All, Forward: the Mac's second capsule.
     fn answers(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let door = |id: &'static str, icon: &'static str, tip: &'static str| {
-            div().id(id).size(px(30.)).rounded_full().flex().items_center().justify_center()
+            div().id(id).role(A11y::Button).aria_label(tip).size(px(30.)).rounded_full().flex().items_center().justify_center()
                 .hover(|s| s.bg(p.hover)).child(symbol(icon, 15., p.muted))
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
         };
@@ -367,7 +368,7 @@ impl Shell {
     /// The open mail's buttons, as the Mac's capsule: archive, delete, flag, unread.
     fn doors(&self, m: &MessageSummary, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let door = |id: &'static str, icon: &'static str, tip: &'static str| {
-            div().id(id).size(px(30.)).rounded_full().flex().items_center().justify_center()
+            div().id(id).role(A11y::Button).aria_label(tip).size(px(30.)).rounded_full().flex().items_center().justify_center()
                 .hover(|s| s.bg(p.hover)).child(symbol(icon, 15., p.muted))
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
         };
@@ -430,32 +431,35 @@ impl Shell {
     fn sidebar(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let unread = self.messages.iter().filter(|m| !m.seen).count();
         let square = |id: SharedString, label: String, on: bool| {
-            div().id(id).size(px(m::PIN)).rounded(px(8.)).flex().items_center().justify_center()
+            div().id(id).role(A11y::Button).size(px(m::PIN)).rounded(px(8.)).flex().items_center().justify_center()
                 .bg(if on { p.faint } else { p.wash }).text_color(p.ink).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD)
                 .child(label)
         };
         let mut squares = div().flex().flex_wrap().gap(px(6.)).child(
-            div().id("new-mail").size(px(m::PIN)).rounded(px(8.)).flex().items_center().justify_center().bg(p.wash)
+            div().id("new-mail").role(A11y::Button).aria_label("New Mail").size(px(m::PIN)).rounded(px(8.)).flex().items_center().justify_center().bg(p.wash)
                 .child(symbol("square-pen", 15., p.ink))
                 .tooltip(|window, cx| Tooltip::new("New Mail").build(window, cx))
                 .on_click(cx.listener(|this, _, window, cx| this.new_mail(window, cx))),
         ).child(
             square("all".into(), "All".into(), self.account.is_none())
+                .aria_label(if self.account.is_none() { "All accounts, selected" } else { "All accounts" })
                 .on_click(cx.listener(|this, _, _, cx| { this.account = None; this.reload(cx) })),
         );
         for (i, s) in self.squares.iter().enumerate() {
             squares = squares.child(
                 square(SharedString::from(format!("acc-{}", s.id)), s.mark.clone(), self.account == Some(i))
+                    .aria_label(if self.account == Some(i) { format!("{}, selected", s.email) } else { s.email.clone() })
                     .on_click(cx.listener(move |this, _, _, cx| { this.account = Some(i); this.selected = None; this.reload(cx) })),
             );
         }
         squares = squares.child(
-            square("add".into(), "+".into(), false).on_click(cx.listener(|this, _, window, cx| this.start_adding(window, cx))),
+            square("add".into(), "+".into(), false).aria_label("Add an account").on_click(cx.listener(|this, _, window, cx| this.start_adding(window, cx))),
         );
         let place = self.place;
         let folder = |role: Role, count: Option<usize>, cx: &mut Context<Self>| {
             let on = place == role;
-            div().id(role.title()).h(px(32.)).px(px(10.)).rounded(px(m::ROW_RADIUS)).flex().items_center().justify_between()
+            div().id(role.title()).role(A11y::Button).aria_label(if on { format!("{}, selected", role.title()) } else { role.title().to_string() })
+                .h(px(32.)).px(px(10.)).rounded(px(m::ROW_RADIUS)).flex().items_center().justify_between()
                 .bg(if on { p.wash } else { transparent_black() }).hover(|s| s.bg(p.hover))
                 .text_color(if on { p.ink } else { p.muted }).text_size(px(13.))
                 .child(div().flex().items_center().gap(px(10.)).child(symbol(role.icon(), 15., if on { p.ink } else { p.muted })).child(role.title()))
@@ -531,7 +535,9 @@ impl Shell {
         };
         let bold = if mail.seen { FontWeight::NORMAL } else { FontWeight::SEMIBOLD };
         let pick = id.clone();
-        div().id(SharedString::from(id)).px(px(10.)).py(px(9.)).rounded(px(m::ROW_RADIUS)).flex().gap(px(10.))
+        let spoken = format!("{}{}, {}, {}", if mail.seen { "" } else { "Unread, " }, mail.from.display(),
+                             if mail.subject.is_empty() { "no subject" } else { &mail.subject }, when);
+        div().id(SharedString::from(id)).role(A11y::Button).aria_label(spoken).px(px(10.)).py(px(9.)).rounded(px(m::ROW_RADIUS)).flex().gap(px(10.))
             .bg(if on { p.wash } else { transparent_black() })
             .hover(|s| s.bg(p.hover))
             .on_click(cx.listener(move |this, _, _, cx| this.select(pick.clone(), cx)))
@@ -551,7 +557,8 @@ impl Shell {
                     let chip = code.clone();
                     div().mt(px(4.)).self_start().flex().items_center().gap(px(8.)).pl(px(10.)).pr(px(3.)).h(px(26.)).rounded_full().bg(p.wash)
                         .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).font_family("monospace").text_color(p.safe).child(code))
-                        .child(div().id(SharedString::from(format!("copy-{}", mail.id()))).px(px(10.)).h(px(20.)).rounded_full().bg(p.ink)
+                        .child(div().id(SharedString::from(format!("copy-{}", mail.id()))).role(A11y::Button)
+                            .aria_label(if copied { "Code copied" } else { "Copy code" }).px(px(10.)).h(px(20.)).rounded_full().bg(p.ink)
                             .flex().items_center().text_size(px(11.5)).font_weight(FontWeight::SEMIBOLD).text_color(p.ground)
                             .child(if copied { "Copied" } else { "Copy" })
                             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy_code(chip.clone(), cx) })))
@@ -576,7 +583,7 @@ impl Shell {
                     div().flex().flex_col().gap(px(12.))
                         .children(blocked.then(|| {
                             let pick = id.clone();
-                            div().id("load-images").flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).rounded_full().bg(p.wash)
+                            div().id("load-images").role(A11y::Button).aria_label("Load images from the web").flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).rounded_full().bg(p.wash)
                                 .text_size(px(12.)).text_color(p.muted)
                                 .child(symbol("image", 13., p.muted)).child("Images from the web are blocked. Load Images")
                                 .on_click(cx.listener(move |this, _, _, cx| { this.remote_allowed.insert(pick.clone()); cx.notify() }))
@@ -610,7 +617,7 @@ impl Shell {
         let a = self.adding.as_ref()?;
         let microsoft = a.provider.as_ref().is_some_and(|p| p.id == "outlook");
         let button = |id: &'static str, label: String, primary: bool| {
-            div().id(id).h(px(32.)).px(px(16.)).rounded(px(8.)).flex().items_center().justify_center()
+            div().id(id).role(A11y::Button).aria_label(label.clone()).h(px(32.)).px(px(16.)).rounded(px(8.)).flex().items_center().justify_center()
                 .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
                 .text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(label)
         };
@@ -679,7 +686,7 @@ impl Render for Shell {
                 div().px(px(16.)).py(px(8.)).rounded_full().bg(p.ink).text_color(p.ground).text_size(px(13.)).flex().gap(px(12.))
                     .child(text.clone())
                     .children(self.undo.as_ref().map(|_| {
-                        div().id("undo").font_weight(FontWeight::SEMIBOLD).child("Undo")
+                        div().id("undo").role(A11y::Button).aria_label("Undo Send").font_weight(FontWeight::SEMIBOLD).child("Undo")
                             .on_click(cx.listener(|this, _, window, cx| this.unsend(window, cx)))
                     })),
             )

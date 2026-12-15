@@ -4,6 +4,7 @@
 use crate::palette::Palette;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::*;
+use gpui_kit::Role as A11y;
 use inbox_core::outgoing::{OutgoingMessage, parse_address_list};
 use inbox_core::Address;
 
@@ -76,17 +77,17 @@ impl Compose {
             div().flex().items_center().gap(px(8.)).py(px(4.)).border_b_1().border_color(p.hairline).child(label(name)).child(div().flex_1().child(field))
         };
         let button = |id: &'static str, text: &'static str, primary: bool| {
-            div().id(id).h(px(30.)).px(px(14.)).rounded(px(8.)).flex().items_center()
+            div().id(id).role(A11y::Button).aria_label(text).h(px(30.)).px(px(14.)).rounded(px(8.)).flex().items_center()
                 .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
                 .text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(text)
         };
-        let from_row = div().id("from").flex().items_center().gap(px(8.)).py(px(6.)).border_b_1().border_color(p.hairline)
+        let from_row = div().id("from").role(A11y::Button).aria_label(format!("From {from}. Change account")).flex().items_center().gap(px(8.)).py(px(6.)).border_b_1().border_color(p.hairline)
             // Inset as the fields' own text is, so From lines up with To and Subject.
             .child(label("From")).child(div().pl(px(11.)).text_size(px(13.)).text_color(p.ink).child(from.to_string()))
             .on_click(cx.listener(move |this, _, window, cx| on_from(this, window, cx)));
         let cc = div().flex().items_center().gap(px(8.)).child(Input::new(&self.cc).appearance(false))
             .children((!self.show_bcc).then(|| {
-                div().id("show-bcc").text_size(px(12.)).text_color(p.muted).child("Bcc")
+                div().id("show-bcc").role(A11y::Button).aria_label("Show Bcc").text_size(px(12.)).text_color(p.muted).child("Bcc")
                     .on_click(cx.listener(move |this, _, window, cx| on_bcc(this, window, cx)))
             }));
         let mut card = div().w(px(640.)).max_h(px(720.)).p(px(20.)).rounded(px(14.)).bg(p.ground).border_1().border_color(p.hairline)
