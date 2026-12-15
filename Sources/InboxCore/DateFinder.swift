@@ -145,7 +145,7 @@ public enum DateFinder {
 
     /// "UTC+9", "GMT-5", "CET", "Tokyo time", "по московскому времени".
     static func zone(in s: String) -> TimeZone? {
-        if let r = s.range(of: #"\b(UTC|GMT)\s?([+-−])\s?(\d{1,2})(?::?(\d{2}))?"#, options: .regularExpression) {
+        if let r = s.range(of: #"\b(UTC|GMT)\s?([+\-−])\s?(\d{1,2})(?::?(\d{2}))?"#, options: .regularExpression) {
             let m = String(s[r]).replacingOccurrences(of: "−", with: "-")
             let sign = m.contains("-") ? -1 : 1
             let numbers = m.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }

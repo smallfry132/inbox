@@ -40,6 +40,9 @@ import Testing
         #expect(DateFinder.zone(in: "15:00 UTC+9")?.secondsFromGMT() == 9 * 3600)
         #expect(DateFinder.zone(in: "9am GMT-5:30")?.secondsFromGMT() == -(5 * 3600 + 1800))
         #expect(DateFinder.zone(in: "meet at the CAFE") == nil)          // capitals that aren't a zone
+        // A time after UTC is a time, not an offset: "[+-−]" read as a range took the "1" for a sign.
+        #expect(DateFinder.zone(in: "UTC 15:00")?.secondsFromGMT() != 15 * 3600)
+        #expect(DateFinder.zone(in: "GMT −3")?.secondsFromGMT() == -3 * 3600)
         #expect(DateFinder.zone(in: "Tokyo is nice") == nil)             // a city, but not "time"
     }
 
