@@ -162,7 +162,7 @@ struct AccountsView: View {
         } header: {
             Text("Accounts".ui)
         } footer: {
-            Text("Passwords stay in this iPhone's keychain.".ui)
+            Text("Passwords stay in this iPhone's keychain.".ui).foregroundStyle(Ink.muted)
         }
     }
 

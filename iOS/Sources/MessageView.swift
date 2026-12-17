@@ -171,7 +171,8 @@ struct MessageView: View {
                             Button { Task { await openAttachment(name) } } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: "paperclip").foregroundStyle(Ink.muted)
-                                    Text(name).font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
+                                    // Two lines: next to Sign, a long name wraps rather than being cut.
+                                    Text(name).font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(2)
                                     Spacer(minLength: 4)
                                     if loadingAttachment == name { ProgressView().controlSize(.small) }
                                 }

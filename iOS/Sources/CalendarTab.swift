@@ -501,18 +501,25 @@ extension Zones {
 
     static func short(_ entry: String) -> String { short(entry, airports: airports) }
 
-    /// "TYO 15:00 · NYC 01:00 ☾": the moon right after the time it belongs to, so it can't be read as the next city's.
-    @MainActor static func others(_ date: Date, _ entries: [String]) -> Text? {
-        let parts = entries.compactMap { e in zone(e).map { (short(e), $0) } }.filter { $0.1.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) }
-            .map { Text("\($0.0) ") + timeText(date, in: $0.1) }
-        guard let first = parts.first else { return nil }
-        return parts.dropFirst().reduce(first) { $0 + Text(" · ") + $1 }
+    /// Your other zones at that time, as ("TYO", zone), leaving out those that match yours.
+    static func others(_ date: Date, _ entries: [String]) -> [(String, TimeZone)] {
+        entries.compactMap { e in zone(e).map { (short(e), $0) } }.filter { $0.1.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) }
     }
+}
 
-    /// "01:00", with a small moon after it when it's night there (read out as "night").
-    @MainActor static func timeText(_ date: Date, in zone: TimeZone) -> Text {
-        let moon = Text(" \(Image(systemName: "moon.fill"))").font(.ui(size: 11)).accessibilityLabel("night".ui)
-        return Text(time(date, in: zone)) + (night(date, in: zone) ? moon : Text(""))
+/// "NYC 01:00 ☾": a small moon right after the time when it's night there (read out as "night"),
+/// so it can't be taken for the next city's, as a separate word could.
+struct ZoneTime: View {
+    var prefix = ""
+    let date: Date
+    let zone: TimeZone
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(prefix + Zones.time(date, in: zone))
+            if Zones.night(date, in: zone) {
+                Image(systemName: "moon.fill").imageScale(.small).accessibilityLabel("night".ui)
+            }
+        }
     }
 }
 
@@ -533,7 +540,14 @@ struct EventCard: View {
                         .font(.ui(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(fg)
                 }
                 if !event.allDay {
-                    if let others = Zones.others(event.start, calendar.zones) { others.font(.ui(size: 12.5)).foregroundStyle(muted) }
+                    let others = Zones.others(event.start, calendar.zones)
+                    if !others.isEmpty {
+                        // Space between cities, no "·": a lone dot glyph fails the contrast audit.
+                        HStack(spacing: 12) {
+                            ForEach(others, id: \.0) { o in ZoneTime(prefix: o.0 + " ", date: event.start, zone: o.1) }
+                        }
+                        .font(.ui(size: 12.5)).foregroundStyle(muted)
+                    }
                 }
                 if let from = event.fromMail {
                     Label(String(format: "From %@".ui, from), systemImage: "envelope").font(.ui(size: 12.5)).foregroundStyle(muted)
@@ -573,7 +587,7 @@ struct EventDetail: View {
                         ForEach(calendar.zones, id: \.self) { entry in
                             if let z = Zones.zone(entry) {
                                 Divider().overlay(Ink.hairline)
-                                row(Zones.name(entry), Zones.timeText(event.start, in: z))
+                                row(Zones.name(entry), ZoneTime(date: event.start, zone: z))
                             }
                         }
                     }
@@ -638,7 +652,7 @@ struct EventDetail: View {
             .background(Ink.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func row(_ name: String, _ value: Text, bold: Bool = false) -> some View {
+    private func row(_ name: String, _ value: some View, bold: Bool = false) -> some View {
         HStack {
             Text(name).font(.ui(size: 15, weight: bold ? .semibold : .regular))
             Spacer()

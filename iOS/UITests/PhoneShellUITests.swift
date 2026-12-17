@@ -33,9 +33,12 @@ final class PhoneShellUITests: XCTestCase {
     /// An inbox in the menu closes it; so does a tap beside it.
     func testMenuClosesAfterChoosingAndOnTapOutside() {
         app.buttons["Menu"].firstMatch.tap()
-        let all = app.buttons["All inboxes"].firstMatch
-        XCTAssertTrue(all.waitForExistence(timeout: 3))
-        all.tap()
+        // The menu's row, not the inbox's "All" chip under the menu, which is read out the same.
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 3))
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "All inboxes")).allElementsBoundByIndex
+            .max { $0.frame.width < $1.frame.width }
+        XCTAssertNotNil(all)
+        all?.tap()
         XCTAssertTrue(app.buttons["Close menu"].waitForNonExistence(timeout: 3), "the menu stayed open after choosing an inbox")
 
         app.buttons["Menu"].firstMatch.tap()
@@ -63,7 +66,8 @@ final class PhoneShellUITests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "label IN %@", ["Settings", "Einstellungen"])).firstMatch.tap()
             XCTAssertTrue(app.staticTexts["you@outlook.com"].waitForExistence(timeout: 5), "no Outlook account")
             XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 3), "\(language): no \(button)")
-            XCTAssertEqual(app.buttons.matching(identifier: button).count, 1, "only the expired account asks")
+            // One in Settings, one on the inbox's card behind it: only the expired account asks.
+            XCTAssertEqual(app.buttons.matching(identifier: button).count, 2, "only the expired account asks")
         }
     }
 
@@ -365,6 +369,8 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 3))
         settings.tap()
         let midnight = app.buttons["Midnight"].firstMatch
+        // Themes sit below the accounts and mail settings now.
+        for _ in 0..<6 where !midnight.isHittable { app.swipeUp() }
         XCTAssertTrue(midnight.waitForExistence(timeout: 3), "no themes in Settings")
         midnight.tap()
         XCTAssertTrue(midnight.isSelected, "Midnight isn't marked chosen")
@@ -502,7 +508,7 @@ final class PhoneShellUITests: XCTestCase {
         let rows = app.staticTexts["Invitation: Design review"].firstMatch
         XCTAssertTrue(rows.waitForExistence(timeout: 5))
         rows.tap()
-        let toTrash = app.buttons["Move to Trash"].firstMatch
+        let toTrash = app.buttons["Trash"].firstMatch
         XCTAssertTrue(toTrash.waitForExistence(timeout: 5))
         toTrash.tap()
         XCTAssertTrue(rows.waitForNonExistence(timeout: 3))
@@ -529,7 +535,7 @@ final class PhoneShellUITests: XCTestCase {
         let row = app.staticTexts["Invitation: Design review"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        let toTrash = app.buttons["Move to Trash"].firstMatch
+        let toTrash = app.buttons["Trash"].firstMatch
         XCTAssertTrue(toTrash.waitForExistence(timeout: 5))
         toTrash.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 3))

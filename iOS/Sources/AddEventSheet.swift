@@ -67,7 +67,7 @@ struct AddEventSheet: View {
                             row(Zones.name(calendar.here) + " · " + "you".ui, Text(Zones.time(start, in: .current)), bold: true)
                             ForEach(zoneRows, id: \.identifier) { z in
                                 Divider().overlay(Ink.hairline)
-                                row(Zones.city(z), Zones.timeText(start, in: z))
+                                row(Zones.city(z), ZoneTime(date: start, zone: z))
                             }
                         }
                     }
@@ -148,7 +148,7 @@ struct AddEventSheet: View {
             .background(Ink.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func row(_ name: String, _ value: Text, bold: Bool = false) -> some View {
+    private func row(_ name: String, _ value: some View, bold: Bool = false) -> some View {
         HStack {
             Text(name).font(.ui(size: 15, weight: bold ? .semibold : .regular))
             Spacer()
