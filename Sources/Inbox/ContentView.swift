@@ -1245,7 +1245,7 @@ struct MailHTMLBody: View {
             .background(.white)
             // Out over the reader's 24-pt margins.
             .padding(.horizontal, Self.edgeToEdge ? -24 : 0)
-            .id(id)
+            // One web view for every mail: loading the next one into it is quicker than starting a new one.
     }
 }
 

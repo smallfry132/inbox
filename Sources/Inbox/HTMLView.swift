@@ -46,6 +46,11 @@ struct HTMLView: NSViewRepresentable {
             view.pageZoom = textScale
             context.coordinator.measure(view)
         }
+        // Cleaned only when the mail or the image setting changed: the reader redraws often (its header
+        // folding, cards landing), and cleaning the whole mail each time held up the main thread.
+        let source = Coordinator.Source(html: html, allowRemote: allowRemote)
+        guard context.coordinator.source != source else { return }
+        context.coordinator.source = source
         let document = MailHTML.document(html, allowRemote: allowRemote)
         guard context.coordinator.loaded != document else { return }
         context.coordinator.loaded = document
@@ -69,6 +74,8 @@ struct HTMLView: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         @Binding var height: CGFloat
         var loaded: String?
+        struct Source: Equatable { let html: String; let allowRemote: Bool }
+        var source: Source?
         weak var view: PassThroughWebView?
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
