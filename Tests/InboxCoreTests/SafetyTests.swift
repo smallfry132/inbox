@@ -97,3 +97,27 @@ import Foundation
         #expect(flagged("Netflix", "billing@netflix.account-update.com"))
     }
 }
+
+@Suite struct MailSizeTests {
+    /// The mail that iCloud refused: a 30 MB ZIP is about 41 MB as sent, over iCloud's 20 MB.
+    @Test func aThirtyMegabyteZipIsTooBigForICloud() throws {
+        let sent = Provider.sentSize(attachments: 29_900_000)
+        #expect(sent > 40_000_000 && sent < 41_500_000)
+        let limit = try #require(Provider.icloud.maxMailBytes)
+        #expect(sent > limit)
+    }
+
+    @Test func aSmallAttachmentFits() throws {
+        let limit = try #require(Provider.icloud.maxMailBytes)
+        #expect(Provider.sentSize(attachments: 10_000_000) < limit)
+    }
+
+    @Test func ownServersHaveNoKnownLimit() {
+        #expect(Provider.detect("me@example.org")?.maxMailBytes == nil)
+    }
+
+    @Test func aRefusedSizeSaysWhatToDo() {
+        let text = SMTPError.rejected(code: 552, text: "5.3.4 Error: message file too big").errorDescription ?? ""
+        #expect(text.contains("too big") && text.contains("link"))
+    }
+}

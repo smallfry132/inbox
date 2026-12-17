@@ -62,3 +62,17 @@ public struct Provider: Sendable, Equatable {
                         appPasswordHelp: "Your provider's security settings")
     }
 }
+
+extension Provider {
+    /// The biggest mail its outgoing server takes, as sent; nil when it isn't known (an own server).
+    /// iCloud 20 MB, Gmail and Yahoo 25 MB, Outlook.com 20 MB, Yandex 30 MB, Fastmail 70 MB.
+    public var maxMailBytes: Int? {
+        ["icloud": 20, "gmail": 25, "outlook": 20, "yahoo": 25, "yandex": 30, "fastmail": 70][id].map { $0 * 1_000_000 }
+    }
+
+    /// A mail's size as sent: attachments grow by a third (base64, in lines of 76), plus the text and headers.
+    public static func sentSize(attachments: Int, text: Int = 0) -> Int {
+        let encoded = (attachments + 2) / 3 * 4
+        return encoded + encoded / 76 * 2 + text + 4_000
+    }
+}

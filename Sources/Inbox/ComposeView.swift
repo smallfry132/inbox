@@ -218,6 +218,9 @@ struct ComposeView: View {
                 } else if let first = noReply.first {
                     Label("\(first) doesn't take replies: nobody will read this.", systemImage: "exclamationmark.triangle")
                         .font(size: 12).foregroundStyle(Palette.unsafe).lineLimit(2)
+                } else if let tooBig {
+                    Label(tooBig, systemImage: "exclamationmark.triangle")
+                        .font(size: 12).foregroundStyle(Palette.unsafe).lineLimit(2)
                 } else if Self.bytes(of: attachments) > 20_000_000 {
                     Label("\(Self.size(of: attachments)) attached. Most servers refuse mail over 20–25 MB.", systemImage: "exclamationmark.triangle")
                         .font(size: 11.5).foregroundStyle(Palette.muted).lineLimit(2)
@@ -287,7 +290,7 @@ struct ComposeView: View {
                     .padding(14)
                 }
                 Button("Send") { attempt() }
-                    .disabled(addingForwarded)
+                    .disabled(addingForwarded || tooBig != nil)
                     .keyboardShortcut(.return, modifiers: .command)
                     .confirmationDialog("Send without a subject?".ui, isPresented: $confirmNoSubject) {
                         Button("Send Without Subject".ui) { noSubjectOK = true; attempt(at: sendingAt) }
@@ -404,6 +407,17 @@ struct ComposeView: View {
 
     static func bytes(of urls: [URL]) -> Int {
         urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
+    /// Over the sending account's limit (iCloud's 20 MB…), as sent: why it can't go. Its server would refuse it
+    /// only after it left the Outbox, so Send waits until it's smaller.
+    private var tooBig: String? {
+        guard !attachments.isEmpty, let provider = store.account(sender.account)?.provider, let limit = provider.maxMailBytes else { return nil }
+        let sent = Provider.sentSize(attachments: Self.bytes(of: attachments), text: text.utf8.count)
+        guard sent > limit else { return nil }
+        let mb = { (n: Int) in ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
+        return String(format: "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox).".ui,
+                      mb(sent), provider.name, mb(limit))
     }
 
     static func size(of urls: [URL]) -> String { ByteCountFormatter.string(fromByteCount: Int64(bytes(of: urls)), countStyle: .file) }

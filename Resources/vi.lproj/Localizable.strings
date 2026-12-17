@@ -1,5 +1,6 @@
 "%@ Focus · " = "Tập trung %@ · ";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "Đã đính kèm %@. Hầu hết máy chủ từ chối thư trên 20–25 MB.";
+"About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "Khoảng %@ khi gửi; %@ chỉ nhận tối đa %@. Đính kèm ít hơn, hoặc chia sẻ tệp lớn bằng liên kết (iCloud Drive, Dropbox).";
 "%@ didn't take the request. Try again later." = "%@ không nhận yêu cầu. Hãy thử lại sau.";
 "%@ has %@ this invitation." = "%@ đã %@ lời mời này.";
 "%@ has no event Inbox can read." = "%@ không có sự kiện nào Inbox đọc được.";

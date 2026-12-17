@@ -1,5 +1,6 @@
 "%@ Focus · " = "Fokus „%@“ · ";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "%@ angehängt. Die meisten Server lehnen E-Mails über 20–25 MB ab.";
+"About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "Etwa %@ beim Senden; %@ nimmt höchstens %@. Weniger anhängen oder große Dateien als Link teilen (iCloud Drive, Dropbox).";
 "%@ didn't take the request. Try again later." = "%@ hat die Anfrage nicht angenommen. Versuch es später noch einmal.";
 "%@ has %@ this invitation." = "%1$@ hat diese Einladung %2$@.";
 "%@ has no event Inbox can read." = "%@ enthält kein Ereignis, das Inbox lesen kann.";

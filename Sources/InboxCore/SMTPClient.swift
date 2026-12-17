@@ -17,6 +17,10 @@ public enum SMTPError: LocalizedError, Equatable {
                 return "Sending is turned off for this Microsoft 365 mailbox. Its administrator can turn on SMTP AUTH for it."
             }
             if code == 535 || code == 534 { return "The app password wasn't accepted for sending." }
+            // 552 5.3.4 "message file too big", 552 5.2.3 "message size exceeds…": the same answer every time.
+            if code == 552 || text.lowercased().contains("too big") || text.lowercased().contains("size exceeds") {
+                return "The mail is too big for this account's server (\(code) \(text)). Attach less, or share big files as a link (iCloud Drive, Dropbox) instead."
+            }
             return "The outgoing mail server said: \(code) \(text)"
         case .recipientRefused(let who, let text): return "\(who) was refused: \(text)"
         }

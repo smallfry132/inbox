@@ -1,5 +1,6 @@
 "%@ Focus · " = "%@专注模式 · ";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "已附加 %@。大多数服务器会拒收超过 20–25 MB 的邮件。";
+"About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "发送时约 %@；%@ 最多接受 %@。请少附一些，或用链接分享大文件（iCloud 云盘、Dropbox）。";
 "%@ didn't take the request. Try again later." = "%@ 没有接受请求。请稍后再试。";
 "%@ has %@ this invitation." = "%1$@已%2$@此邀请。";
 "%@ has no event Inbox can read." = "%@ 中没有 Inbox 可读取的日程。";

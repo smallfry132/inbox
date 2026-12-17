@@ -1,5 +1,6 @@
 "%@ Focus · " = "Фокусирование: %@ · ";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "Вложено: %@. Большинство серверов не принимают письма больше 20–25 МБ.";
+"About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "Около %@ при отправке; %@ принимает не больше %@. Прикрепите меньше или поделитесь большими файлами ссылкой (iCloud Drive, Dropbox).";
 "%@ didn't take the request. Try again later." = "%@ не принимает запрос. Повторите попытку позже.";
 "%@ has %@ this invitation." = "%1$@ %2$@ это приглашение.";
 "%@ has no event Inbox can read." = "В файле %@ нет события, которое может прочитать Inbox.";
