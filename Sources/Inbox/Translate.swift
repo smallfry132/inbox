@@ -77,9 +77,9 @@ struct TranslateControls: View {
     private func already(_ language: String?) -> Bool { !target.isEmpty && MailLanguage.same(language ?? "", target) }
 
     var body: some View {
-        let language = store.scan("language", id, text, html) { MailLanguage.detect(text) }
+        let language = store.scan("language", id, text, html, empty: String?.none) { [text] in MailLanguage.detect(text) }
         let offer = offered(language)
-        let hasRemote = store.scan("remote", id, text, html) { html.map(MailHTML.hasRemoteContent) ?? false }
+        let hasRemote = store.scan("remote", id, text, html, empty: false) { [html] in html.map(MailHTML.hasRemoteContent) ?? false }
         let sender = store.message(id).map { store.realSender($0) }
         let bySender = sender.map { store.imageSenders.contains($0.lowercased()) } ?? false
         let remote = hasRemote && !alwaysLoad && !store.imagesAllowed(id)

@@ -14,7 +14,11 @@ let log = Logger(subsystem: "io.github.smallfry132.inbox", category: "sync")
 final class MailStore {
     private(set) var accounts: [Account] = []
     private(set) var messages: [MessageSummary] = []
-    private(set) var bodies: [String: MIME.Body] = [:] { didSet { codes = [:] } }
+    /// Only the codes of mails whose body came or went are worked out again: clearing them all made every
+    /// row of the list fetch and scan its mail again each time one mail was opened.
+    private(set) var bodies: [String: MIME.Body] = [:] {
+        didSet { for id in Set(bodies.keys).symmetricDifference(oldValue.keys) { codes[id] = nil } }
+    }
     private(set) var errors: [String: String] = [:]
     private(set) var refreshing = false
     private(set) var lastRefresh: Date?
@@ -525,15 +529,30 @@ final class MailStore {
     /// body and day. The reader is redrawn often (the header folding as you scroll, hovering); scanning the
     /// whole body again each time held up the main thread and made scrolling stutter.
     @ObservationIgnored private var scans: [String: Any] = [:]
+    @ObservationIgnored private var scanning: Set<String> = []
+    /// Goes up when a scan done in the background lands, so the reader shows what it found.
+    private(set) var scansLanded = 0
 
-    func scan<T>(_ kind: String, _ id: String, _ text: String, _ html: String?, _ work: () -> T) -> T {
+    /// A scan of a mail's body, worked out once in the background: until it lands, `empty` (the reader shows the
+    /// mail at once, its cards a moment later). Scanning on the main thread held up opening each new mail.
+    func scan<T: Sendable>(_ kind: String, _ id: String, _ text: String, _ html: String?, empty: T,
+                           _ work: @escaping @Sendable () -> T) -> T {
+        _ = scansLanded
         let day = Int(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)
         let key = "\(kind)|\(id)|\(text.utf8.count)|\(html?.utf8.count ?? -1)|\(day)"
         if let known = scans[key], let value = known as? T { return value }
-        if scans.count > 2000 { scans.removeAll() }
-        let value = work()
-        scans[key] = value
-        return value
+        guard scanning.insert(key).inserted else { return empty }
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let value = work()
+            await MainActor.run {
+                guard let self else { return }
+                if self.scans.count > 2000 { self.scans.removeAll() }
+                self.scans[key] = value
+                self.scanning.remove(key)
+                self.scansLanded += 1
+            }
+        }
+        return empty
     }
     /// Settings › Rules & VIPs › Screen new senders, read once per change, not per message.
     // The demo has no history of who you write to: every sender would wait in the Screener.
@@ -1356,7 +1375,7 @@ final class MailStore {
     /// A mail about something you did (a booking, order, payment, sign-in), not a list you could leave.
     func transactional(_ m: MessageSummary) -> Bool {
         guard let body = bodies[m.id] else { return false }
-        let booked = scan("bookings", m.id, body.text, body.html) {
+        let booked = scan("bookings", m.id, body.text, body.html, empty: [Reservation]()) {
             let found = body.html.map(Reservations.find(inHTML:)) ?? []
             return found.isEmpty ? Reservations.flights(inText: body.text) : found
         }

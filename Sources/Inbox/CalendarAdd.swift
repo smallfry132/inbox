@@ -16,7 +16,7 @@ struct DateChips: View {
     @State private var adding: FoundDate?
 
     var body: some View {
-        let found = store.scan(bulk ? "dates-bulk" : "dates", message.id, text, nil) { DateFinder.find(in: text, bulk: bulk) }.filter { d in except.map { !Calendar.current.isDate($0, inSameDayAs: d.start) } ?? true }
+        let found = store.scan(bulk ? "dates-bulk" : "dates", message.id, text, nil, empty: [FoundDate]()) { [text, bulk] in DateFinder.find(in: text, bulk: bulk) }.filter { d in except.map { !Calendar.current.isDate($0, inSameDayAs: d.start) } ?? true }
         if !found.isEmpty {
             HStack(spacing: 8) {
                 Image(systemName: "calendar").foregroundStyle(Palette.muted)

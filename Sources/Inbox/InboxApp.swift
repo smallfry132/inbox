@@ -57,9 +57,7 @@ struct InboxApp: App {
         MenuBarExtra(isInserted: $menuBar) {
             MenuBarMenu().environment(store)
         } label: {
-            let n = store.focus?.hideBadge == true ? 0 : store.unread(.inbox)
-            Image(systemName: n > 0 ? "tray.full" : "tray")
-            if n > 0 { Text("\(n)") }
+            MenuBarCount(store: store)
         }
         .menuBarExtraStyle(.window)
     }
@@ -189,5 +187,16 @@ enum Clipboard {
         DispatchQueue.main.asyncAfter(deadline: .now() + 90) {
             if NSPasteboard.general.changeCount == stamp { NSPasteboard.general.clearContents() }
         }
+    }
+}
+
+/// The menu bar's icon and unread count. A view of its own: read in the scene's body, every change to the
+/// mail list (opening one marks it read) re-ran the whole scene and redrew the menu bar item.
+private struct MenuBarCount: View {
+    let store: MailStore
+    var body: some View {
+        let n = store.focus?.hideBadge == true ? 0 : store.unread(.inbox)
+        Image(systemName: n > 0 ? "tray.full" : "tray")
+        if n > 0 { Text("\(n)") }
     }
 }

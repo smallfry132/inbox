@@ -1129,11 +1129,11 @@ struct MessageView: View {
                     }
                     if let body = store.bodies[m.id] {
                         // schema.org data first; else flights written out as text (Trip.com and the like).
-                        let bookings = store.scan("bookings", m.id, body.text, body.html) {
+                        let bookings = store.scan("bookings", m.id, body.text, body.html, empty: [Reservation]()) {
                             let found = body.html.map(Reservations.find(inHTML:)) ?? []
                             return found.isEmpty ? Reservations.flights(inText: body.text) : found
                         }
-                        let renewal = store.scan("renewal", m.id, body.text, body.html) { Renewals.find(in: body.text) }
+                        let renewal = store.scan("renewal", m.id, body.text, body.html, empty: Renewal?.none) { Renewals.find(in: body.text) }
                         if let renewal { RenewalCard(renewal: renewal, message: m) }
                         if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
                             InvitationCard(invite: invite, message: m)
