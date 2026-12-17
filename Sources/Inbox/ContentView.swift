@@ -115,6 +115,7 @@ struct WindowExtras: ViewModifier {
             .modifier(OpensComposeWindows())
             .sheet(item: Binding(get: { store.signing }, set: { store.signing = $0 })) { SignPDFView(request: $0) }
             .overlay(alignment: .bottom) { UndoToast() }
+            .overlay(alignment: .bottom) { RemovalToast() }
             .overlay(alignment: .bottom) { NoticeToast() }
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
@@ -331,7 +332,7 @@ struct Sidebar: View {
                     }
                 }
             } else if store.folders.contains(where: { $0.role == nil && $0.name != "INBOX" }) {
-                Text("Pick an account above to see its folders.")
+                Text("Choose an account above for its own folders.")
                     .font(size: 11).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).padding(.top, 10)
             }
@@ -370,7 +371,7 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
             }
             Button { NotificationCenter.default.post(name: .showAddresses, object: nil) } label: {
-                row("Addresses", icon: "eye.slash", count: 0, live: false).contentShape(Rectangle())
+                row("Addresses", icon: "at", count: 0, live: false).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Which address got which mail, to spot a leaked alias")
@@ -540,7 +541,9 @@ struct Sidebar: View {
         let accounts = (store.focus.map { "\($0.name) Focus · " } ?? "") + (n == 1 ? "1 account" : "\(n) accounts")
             + (Assistants.shared.connected > 0 ? " · " + "assistant connected".ui : "")
         if store.offline { return "\(accounts) · offline" }
-        if n > 0, store.live.count == n { return "\(accounts) · live" }
+        // An account that can't sign in or fetch shows here too, not only in its folder.
+        if !store.errors.isEmpty { return "\(accounts) · needs attention" }
+        if n > 0, store.live.count == n { return "\(accounts) · up to date" }
         if store.refreshing { return "\(accounts) · checking…" }
         guard let last = store.lastRefresh else { return accounts }
         return "\(accounts) · updated \(last.formatted(date: .omitted, time: .shortened))"
@@ -615,7 +618,8 @@ struct MessageList: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.filter.isEmpty ? store.placeTitle : "Search")
                         .font(size: 13, weight: .semibold).lineLimit(1)
-                    Text("\(store.unreadCount) unread").font(size: 11).foregroundStyle(Palette.muted).lineLimit(1)
+                    Text(store.place == .role(.inbox) || !store.filter.isEmpty ? "\(store.unreadCount) unread" : "\(store.visibleMessages.count) mails")
+                        .font(size: 11).foregroundStyle(Palette.muted).lineLimit(1)
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -761,7 +765,7 @@ struct MessageRow: View {
             // Unread: a clear dot, the sender bold, the subject in ink.
             // Read: no dot, nothing bold, the subject quiet.
             Circle()
-                .fill(message.seen ? .clear : Palette.ink)
+                .fill(message.seen ? .clear : Color.accentColor)
                 .frame(width: 8, height: 8)
                 .padding(.top, 14)
             // Choosing: the account letter on the picture becomes the tick box; nothing else changes.
@@ -789,18 +793,18 @@ struct MessageRow: View {
                 Text(Self.time(message.date)).font(size: 11.5).foregroundStyle(Palette.muted)
                 if let star {
                     Button(action: star) {
-                        Image(systemName: message.flagged ? "star.fill" : "star").font(size: 13)
-                            .foregroundStyle(message.flagged ? Self.gold : Palette.muted)
+                        Image(systemName: message.flagged ? "flag.fill" : "flag").font(size: 12)
+                            .foregroundStyle(message.flagged ? Color.orange : Palette.muted)
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     // The outline only while the pointer is here; gold when on.
                     .opacity(message.flagged || hovering ? 1 : 0)
-                    .help(message.flagged ? "Remove star" : "Star")
-                    .accessibilityLabel(message.flagged ? "Remove star" : "Star")
+                    .help(message.flagged ? "Unflag" : "Flag")
+                    .accessibilityLabel(message.flagged ? "Unflag" : "Flag")
                 } else if message.flagged {
-                    Image(systemName: "star.fill").font(size: 13).foregroundStyle(Self.gold).frame(width: 22, height: 22)
-                        .accessibilityLabel("Starred")
+                    Image(systemName: "flag.fill").font(size: 12).foregroundStyle(Color.orange).frame(width: 22, height: 22)
+                        .accessibilityLabel("Flagged")
                 }
             }
         }
@@ -810,7 +814,7 @@ struct MessageRow: View {
         .background {
             let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
             if live {
-                shape.fill(Palette.wash).matchedGeometryEffect(id: "selection", in: selection)
+                shape.fill(Color.accentColor.opacity(0.22)).matchedGeometryEffect(id: "selection", in: selection)
             } else if picked {
                 shape.fill(Palette.wash)
             } else if hovering {
@@ -1017,19 +1021,20 @@ struct MessageView: View {
                         Door(icon: "archivebox", help: "Archive") { store.archive(m) }
                             .keyboardShortcut("a", modifiers: [.command, .control])
                         // ⌘⌫ deletes at once; the menu's Delete for Good… still asks.
-                        Door(icon: "trash", help: "Delete") { store.delete(m) }
+                        Door(icon: "trash", help: store.deletesForGood(m) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(m) }
                             .keyboardShortcut(.delete, modifiers: .command)
                         Door(icon: m.flagged ? "flag.fill" : "flag", help: m.flagged ? "Unflag" : "Flag") { store.toggleFlag(m) }
                             .keyboardShortcut("l", modifiers: [.command, .shift])
                         Door(icon: m.seen ? "envelope.badge" : "envelope.open", help: m.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(m) }
                             .keyboardShortcut("u", modifiers: [.command, .shift])
-                        Door(icon: store.screener.isVIP(m.from.email) ? "star.fill" : "star",
+                        Door(icon: store.screener.isVIP(m.from.email) ? "person.crop.circle.badge.checkmark.fill" : "person.crop.circle.badge.checkmark",
                              help: store.screener.isVIP(m.from.email) ? "Remove from VIPs" : "Add to VIPs") { store.toggleVIP(m.from.email) }
                             .keyboardShortcut("v", modifiers: [.command, .control])
                         Menu {
                             ForEach(store.moveTargets(for: m)) { f in Button(f.display) { store.move(m, to: f) } }
                         } label: {
-                            Image(systemName: "folder").font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
+                            // A Label, not an Image: VoiceOver reads an icon-only menu's own label, not .accessibilityLabel.
+                            Label("Move to…", systemImage: "folder").labelStyle(.iconOnly).font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -1037,7 +1042,7 @@ struct MessageView: View {
                         .help("Move to…")
                         .accessibilityLabel("Move to…")
                         Menu { SnoozeMenu(message: m) } label: {
-                            Image(systemName: "moon.zzz").font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
+                            Label("Snooze", systemImage: "moon.zzz").labelStyle(.iconOnly).font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -1045,7 +1050,7 @@ struct MessageView: View {
                         .help("Snooze: hide it until later")
                         .accessibilityLabel("Snooze")
                         Menu { RemindMenu(message: m) } label: {
-                            Image(systemName: "checklist").font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
+                            Label("Remind Me", systemImage: "checklist").labelStyle(.iconOnly).font(size: 13, weight: .medium).foregroundStyle(Palette.muted)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)

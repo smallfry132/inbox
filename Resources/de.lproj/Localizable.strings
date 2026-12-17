@@ -387,7 +387,7 @@
 "Per account in Rules & VIPs. If none appear, allow Inbox in System Settings › Notifications." = "Pro Account unter „Regeln & VIPs“. Wenn keine erscheinen, erlaube Inbox in den Systemeinstellungen › Mitteilungen.";
 "Personal" = "Privat";
 "Photos you already have. Nothing leaves the Mac." = "Fotos, die du schon hast. Nichts verlässt den Mac.";
-"Pick an account above to see its folders." = "Wähle oben einen Account, um seine Ordner zu sehen.";
+"Choose an account above for its own folders." = "Wähle oben einen Account für seine eigenen Ordner.";
 "Port" = "Port";
 "Previous / next mail" = "Vorherige / nächste E-Mail";
 "Previous month" = "Vorheriger Monat";
@@ -1188,6 +1188,8 @@
 "Add a Subject" = "Betreff hinzufügen";
 "A subject helps the others find and sort your mail." = "Ein Betreff hilft den anderen, deine Mail zu finden und einzuordnen.";
 "Add people the others won't see" = "Personen hinzufügen, die die anderen nicht sehen";
+"Moved to Trash" = "In den Papierkorb gelegt";
+"%@. Command-Z to undo." = "%@. Befehl-Z zum Widerrufen.";
 "Load Once" = "Einmal laden";
 "Always Load from This Sender" = "Immer von diesem Absender laden";
 "Stop Loading from This Sender" = "Nicht mehr von diesem Absender laden";

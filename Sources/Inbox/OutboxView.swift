@@ -43,6 +43,34 @@ struct UndoToast: View {
     }
 }
 
+/// "Archived · Undo" for the seconds before the server hears of it; ⌘Z while it shows.
+struct RemovalToast: View {
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        if let r = store.removal {
+            HStack(spacing: 12) {
+                Text(r.what).font(size: 13).lineLimit(1)
+                Button("Undo") { store.undoRemoval() }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .buttonStyle(.plain)
+                    .font(size: 12.5, weight: .semibold)
+                    .padding(.horizontal, 12).frame(height: 28)
+                    .background(Palette.ground.opacity(0.18), in: Capsule())
+            }
+            .foregroundStyle(Palette.ground)
+            .padding(.leading, 16).padding(.trailing, 6)
+            .frame(minHeight: 40)
+            .background(Palette.ink, in: Capsule())
+            .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityElement(children: .combine)
+            .task(id: r.id) { AccessibilityNotification.Announcement(String(format: "%@. Command-Z to undo.".ui, r.what)).post() }
+        }
+    }
+}
+
 /// Everything not sent yet: waiting, going, to be retried, or stopped.
 struct OutboxSheet: View {
     @Environment(MailStore.self) private var store

@@ -995,7 +995,25 @@ final class MailStore {
 
     /// Takes the message out of the list at once and moves the selection
     /// on to the next; puts it back if the server says no.
-    private func takeOut(_ m: MessageSummary, change: @escaping @Sendable (IMAPClient) async throws -> Void) {
+    /// A mail just archived, trashed or moved, not yet on the server: Undo (⌘Z, or the toast) brings it back.
+    struct Removal: Identifiable { let id = UUID(); let message: MessageSummary; let what: String }
+    private(set) var removal: Removal?
+    @ObservationIgnored private var undone: Set<UUID> = []
+    /// As on the iPhone: long enough to change your mind, short enough that the server is soon in step.
+    static let removalSeconds: Double = 5
+
+    /// Back where it was, before the server heard of it.
+    func undoRemoval() {
+        guard let r = removal else { return }
+        removal = nil
+        undone.insert(r.id)
+        takingOut.remove(r.message.id)
+        db.upsert([r.message])
+        reloadMessages()
+        Task { await open(r.message.id) }
+    }
+
+    private func takeOut(_ m: MessageSummary, what: String, change: @escaping @Sendable (IMAPClient) async throws -> Void) {
         let list = visibleMessages
         if selectedMessage == m.id, let i = list.firstIndex(where: { $0.id == m.id }) {
             let next = list.indices.contains(i + 1) ? list[i + 1] : (i > 0 ? list[i - 1] : nil)
@@ -1005,7 +1023,13 @@ final class MailStore {
         db.remove(m)
         takingOut.insert(m.id)
         reloadMessages()
+        let r = Removal(message: m, what: what)
+        removal = r
         Task {
+            // The undo seconds first; if Inbox quits before, the mail simply stays where it was.
+            try? await Task.sleep(for: .seconds(Self.removalSeconds))
+            if removal?.id == r.id { removal = nil }
+            guard undone.remove(r.id) == nil else { return }
             do {
                 try await onServer(m, change)
             } catch {
@@ -1031,16 +1055,16 @@ final class MailStore {
             notice = "This account has no Archive folder."
             return
         }
-        takeOut(m) { try await $0.move(uid: m.uid, to: target.name) }
+        takeOut(m, what: "Archived".ui) { try await $0.move(uid: m.uid, to: target.name) }
     }
 
     /// To Trash; in Trash already, or with no Trash, gone for good
     /// (the view asks first: `deletesForGood`).
     func delete(_ m: MessageSummary) {
         if let trash = folder(.trash, of: m.accountID), trash.name != m.mailbox {
-            takeOut(m) { try await $0.move(uid: m.uid, to: trash.name) }
+            takeOut(m, what: "Moved to Trash".ui) { try await $0.move(uid: m.uid, to: trash.name) }
         } else {
-            takeOut(m) { try await $0.deletePermanently(uid: m.uid) }
+            takeOut(m, what: "Deleted".ui) { try await $0.deletePermanently(uid: m.uid) }
         }
     }
 
@@ -1078,7 +1102,7 @@ final class MailStore {
 
     func move(_ m: MessageSummary, to target: Folder) {
         guard target.name != m.mailbox else { return }
-        takeOut(m) { try await $0.move(uid: m.uid, to: target.name) }
+        takeOut(m, what: String(format: "Moved to %@".ui, target.display)) { try await $0.move(uid: m.uid, to: target.name) }
     }
 
     /// Read ↔ unread, here at once and then on the server; undone here if the server says no.
@@ -1831,7 +1855,11 @@ final class MailStore {
     /// The two lines of a mail's text the list shows, from its body here or in the database.
     func preview(_ m: MessageSummary) -> String? {
         if let p = previews[m.id], !p.isEmpty || bodies[m.id] == nil { return p.isEmpty ? nil : p }
-        let p = (bodies[m.id] ?? db.body(of: m)).map { MailPreview.text($0.text) } ?? ""
+        var p = (bodies[m.id] ?? db.body(of: m)).map { MailPreview.text($0.text) } ?? ""
+        // A newsletter's text often opens with its own subject: the row shows that line already.
+        if !m.subject.isEmpty, p.hasPrefix(m.subject) {
+            p = String(p.dropFirst(m.subject.count)).trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+        }
         previews[m.id] = p
         return p.isEmpty ? nil : p
     }

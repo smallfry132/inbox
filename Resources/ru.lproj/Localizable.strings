@@ -387,7 +387,7 @@
 "Per account in Rules & VIPs. If none appear, allow Inbox in System Settings › Notifications." = "Для каждой учетной записи в разделе Правила и VIP. Если уведомлений нет, разрешите их для Inbox в Системных настройках › Уведомления.";
 "Personal" = "Личное";
 "Photos you already have. Nothing leaves the Mac." = "Фотографии, которые у вас уже есть. Ничего не покидает Mac.";
-"Pick an account above to see its folders." = "Выберите учетную запись выше, чтобы увидеть ее папки.";
+"Choose an account above for its own folders." = "Выберите учётную запись выше, чтобы увидеть её папки.";
 "Port" = "Порт";
 "Previous / next mail" = "Предыдущее / следующее письмо";
 "Previous month" = "Предыдущий месяц";
@@ -1188,6 +1188,8 @@
 "Add a Subject" = "Добавить тему";
 "A subject helps the others find and sort your mail." = "Тема помогает получателям найти и разобрать ваше письмо.";
 "Add people the others won't see" = "Добавить людей, которых не увидят другие";
+"Moved to Trash" = "Перемещено в корзину";
+"%@. Command-Z to undo." = "%@. Command-Z — отменить.";
 "Load Once" = "Загрузить один раз";
 "Always Load from This Sender" = "Всегда загружать от этого отправителя";
 "Stop Loading from This Sender" = "Больше не загружать от этого отправителя";

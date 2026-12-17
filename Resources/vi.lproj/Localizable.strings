@@ -387,7 +387,7 @@
 "Per account in Rules & VIPs. If none appear, allow Inbox in System Settings › Notifications." = "Theo từng tài khoản trong Quy tắc & VIP. Nếu không thấy thông báo, hãy cho phép Inbox trong Cài đặt hệ thống › Thông báo.";
 "Personal" = "Cá nhân";
 "Photos you already have. Nothing leaves the Mac." = "Ảnh bạn đã có. Không có gì rời khỏi máy Mac.";
-"Pick an account above to see its folders." = "Chọn một tài khoản ở trên để xem các thư mục của nó.";
+"Choose an account above for its own folders." = "Chọn một tài khoản ở trên để xem thư mục riêng của nó.";
 "Port" = "Cổng";
 "Previous / next mail" = "Thư trước / tiếp theo";
 "Previous month" = "Tháng trước";
@@ -1188,6 +1188,8 @@
 "Add a Subject" = "Thêm tiêu đề";
 "A subject helps the others find and sort your mail." = "Tiêu đề giúp người nhận tìm và sắp xếp thư của bạn.";
 "Add people the others won't see" = "Thêm người mà người khác không thấy";
+"Moved to Trash" = "Đã chuyển vào Thùng rác";
+"%@. Command-Z to undo." = "%@. Command-Z để hoàn tác.";
 "Load Once" = "Tải một lần";
 "Always Load from This Sender" = "Luôn tải từ người gửi này";
 "Stop Loading from This Sender" = "Ngừng tải từ người gửi này";

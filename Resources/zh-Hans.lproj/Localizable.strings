@@ -387,7 +387,7 @@
 "Per account in Rules & VIPs. If none appear, allow Inbox in System Settings › Notifications." = "在“规则与 VIP”中按账户设置。如果没有出现通知，请在“系统设置” › “通知”中允许 Inbox。";
 "Personal" = "个人";
 "Photos you already have. Nothing leaves the Mac." = "你已有的照片。任何内容都不会离开此 Mac。";
-"Pick an account above to see its folders." = "在上方选择一个账户以查看其文件夹。";
+"Choose an account above for its own folders." = "在上方选择一个账户，查看它自己的文件夹。";
 "Port" = "端口";
 "Previous / next mail" = "上一封 / 下一封邮件";
 "Previous month" = "上个月";
@@ -1188,6 +1188,8 @@
 "Add a Subject" = "添加主题";
 "A subject helps the others find and sort your mail." = "主题能帮助收件人查找和整理你的邮件。";
 "Add people the others won't see" = "添加其他人看不到的收件人";
+"Moved to Trash" = "已移到废纸篓";
+"%@. Command-Z to undo." = "%@。按 Command-Z 撤销。";
 "Load Once" = "载入一次";
 "Always Load from This Sender" = "始终载入此发件人的图片";
 "Stop Loading from This Sender" = "停止载入此发件人的图片";
