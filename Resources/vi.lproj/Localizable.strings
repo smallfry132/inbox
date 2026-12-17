@@ -1,4 +1,12 @@
 "%@ Focus · " = "Tập trung %@ · ";
+"Sign in again to %@" = "Đăng nhập lại vào %@";
+"Couldn't check %@" = "Không thể kiểm tra %@";
+"Details" = "Chi tiết";
+"Sign" = "Ký";
+"Discard" = "Bỏ";
+"Delete for Good" = "Xóa vĩnh viễn";
+"Photos" = "Ảnh";
+"Attach" = "Đính kèm";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "Đã đính kèm %@. Hầu hết máy chủ từ chối thư trên 20–25 MB.";
 "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "Khoảng %@ khi gửi; %@ chỉ nhận tối đa %@. Đính kèm ít hơn, hoặc chia sẻ tệp lớn bằng liên kết (iCloud Drive, Dropbox).";
 "%@ didn't take the request. Try again later." = "%@ không nhận yêu cầu. Hãy thử lại sau.";

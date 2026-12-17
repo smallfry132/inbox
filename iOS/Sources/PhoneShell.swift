@@ -32,7 +32,7 @@ struct PhoneBar: View {
                     switch store.place {
                     case .mail: SearchField(text: $store.query, prompt: "Search".ui, unreadOnly: $store.unreadOnly)
                     case .calendar: SearchField(text: $store.calendarQuery, prompt: "Search events".ui)
-                    case .codes: Color.clear.frame(height: 50)
+                    case .codes: Color.clear.frame(height: 1)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -47,9 +47,9 @@ struct PhoneBar: View {
         .padding(.horizontal, 14).padding(.bottom, 4)
         // What scrolls under the bar blurs away toward the bottom edge, as iOS does under its bars.
         .background(alignment: .bottom) {
-            // Light: the rows stay readable through it, only softened.
+            // Strong enough that rows under the search don't read through it as text.
             Rectangle().fill(.ultraThinMaterial)
-                .opacity(0.55)
+                .opacity(0.85)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.6), .init(color: .black, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(height: 96)
@@ -66,7 +66,8 @@ struct PlaceSwitch: View {
     @Environment(PhoneStore.self) private var store
 
     var body: some View {
-        let toCalendar = store.place != .calendar
+        // From Codes it goes back to the inbox (shown as the tray), not on to Calendar.
+        let toCalendar = store.place == .mail
         let unread = store.inboxUnread.count
         Button { withAnimation(.snappy) { store.place = toCalendar ? .calendar : .mail } } label: {
             ZStack {
@@ -91,7 +92,7 @@ struct PlaceSwitch: View {
                         .transition(.blurReplace)
                 }
             }
-            .frame(width: 50, height: 50).contentShape(Circle())
+            .frame(width: BarButton.side, height: BarButton.side).contentShape(Circle())
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: Circle())
@@ -104,11 +105,13 @@ struct BarButton: View {
     let title: String
     let icon: String
     let action: () -> Void
+    /// 50 points, grown with the text size (as far as the bar has room) so the larger icons still fit.
+    @MainActor static var side: CGFloat { min(TextSize.shared.points(50), 68) }
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.ui(size: 19, weight: .medium)).foregroundStyle(Ink.ink)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 50, height: 50).contentShape(Circle())
+                .frame(width: Self.side, height: Self.side).contentShape(Circle())
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: Circle())
@@ -146,7 +149,7 @@ struct SearchField: View {
             }
         }
         .font(.ui(size: 16))
-        .padding(.horizontal, 14).frame(height: 50)
+        .padding(.horizontal, 14).frame(height: BarButton.side)
         .glassEffect(.regular.interactive(), in: Capsule())
     }
 }

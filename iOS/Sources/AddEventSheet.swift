@@ -64,10 +64,10 @@ struct AddEventSheet: View {
                     }
                     if !allDay, !zoneRows.isEmpty {
                         card {
-                            row(Zones.name(calendar.here) + " · " + "you".ui, Zones.time(start, in: .current), bold: true)
+                            row(Zones.name(calendar.here) + " · " + "you".ui, Text(Zones.time(start, in: .current)), bold: true)
                             ForEach(zoneRows, id: \.identifier) { z in
                                 Divider().overlay(Ink.hairline)
-                                row(Zones.city(z), Zones.time(start, in: z) + (Zones.night(start, in: z) ? " · " + "night".ui : ""))
+                                row(Zones.city(z), Zones.timeText(start, in: z))
                             }
                         }
                     }
@@ -90,9 +90,10 @@ struct AddEventSheet: View {
             .navigationTitle("Add to Calendar".ui)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Cancel".ui, systemImage: "xmark") } }
+                // Words, as in compose and Settings: every sheet closes the same way.
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel".ui) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { Task { await add() } } label: { Label("Add".ui, systemImage: "checkmark") }
+                    Button("Add".ui) { Task { await add() } }
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -144,15 +145,14 @@ struct AddEventSheet: View {
     private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 10) { content() }
             .padding(16)
-            .background(Color.black.opacity(0.04), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .background(Ink.card.opacity(0.6), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Ink.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func row(_ name: String, _ value: String, bold: Bool = false) -> some View {
+    private func row(_ name: String, _ value: Text, bold: Bool = false) -> some View {
         HStack {
             Text(name).font(.ui(size: 15, weight: bold ? .semibold : .regular))
             Spacer()
-            Text(value).font(.ui(size: 15, weight: bold ? .semibold : .regular).monospacedDigit())
+            value.font(.ui(size: 15, weight: bold ? .semibold : .regular).monospacedDigit())
         }
         .foregroundStyle(bold ? Ink.ink : Ink.body)
     }
@@ -164,6 +164,8 @@ struct CodesTab: View {
     @Environment(PhoneStore.self) private var store
     /// iPhone: reached from the menu, with the menu button and the bottom bar (PhoneShell).
     var bar = false
+    /// The mail whose code was just copied.
+    @State private var copied: String?
 
     var body: some View {
         NavigationStack {
@@ -196,6 +198,13 @@ struct CodesTab: View {
                                            description: Text("Sign-in codes from your mail show up here, ready to copy.".ui))
                 }
             }
+            // The same feedback as the list and the mail: a tap felt, "Copied" for 2 s.
+            .sensoryFeedback(.success, trigger: copied) { _, now in now != nil }
+            .task(id: copied) {
+                guard copied != nil else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { copied = nil }
+            }
             .navigationTitle("Codes".ui)
             .toolbar { if bar { ToolbarItem(placement: .topBarLeading) { MenuButton() } } }
         }
@@ -205,14 +214,18 @@ struct CodesTab: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(m.from.display).font(.ui(size: 15, weight: .semibold)).foregroundStyle(expired ? Ink.muted : Ink.ink)
-                Text(code).font(.ui(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(expired ? Ink.muted : Ink.accent)
+                Text(MailRow.spaced(code)).font(.ui(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(expired ? Ink.muted : Ink.accent)
                 Text(at.formatted(.relative(presentation: .named))).font(.ui(size: 12.5)).foregroundStyle(Ink.muted)
             }
             Spacer()
-            Button("Copy".ui) { store.copy(code) }
-                .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
-                .padding(.horizontal, 16).frame(height: 36).background(expired ? Ink.muted : Ink.ink, in: Capsule())
-                .buttonStyle(.plain)
+            Button { store.copy(code); copied = m.id } label: {
+                Text(copied == m.id ? "Copied".ui : "Copy".ui)
+                    .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
+                    .padding(.horizontal, 16).frame(height: 36).background(expired ? Ink.muted : Ink.ink, in: Capsule())
+                    // 44 points to tap, the pill as it looks.
+                    .padding(.vertical, 4).contentShape(Rectangle()).padding(.vertical, -4)
+            }
+            .buttonStyle(.plain)
         }
         .padding(.vertical, 4)
     }

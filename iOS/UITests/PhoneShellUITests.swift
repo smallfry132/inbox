@@ -67,6 +67,24 @@ final class PhoneShellUITests: XCTestCase {
         }
     }
 
+    /// The inbox says in plain words which account to sign in to again, with the button right there.
+    func testExpiredSignInCardInTheList() {
+        app.terminate()
+        app.launchArguments = ["-demo", "-expired"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Sign in again to you@outlook.com"].waitForExistence(timeout: 5), "no card in the list")
+        XCTAssertTrue(app.buttons["Sign in again"].exists)
+    }
+
+    /// A mail's other actions sit behind a visible More button, not a hold on Reply.
+    func testMoreMenuInMail() {
+        app.staticTexts["Studio visit on Thursday"].firstMatch.tap()
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More button")
+        more.tap()
+        XCTAssertTrue(app.buttons["Snooze…"].waitForExistence(timeout: 3) && app.buttons["Mark as Unread"].exists && app.buttons["Remind Me"].exists)
+    }
+
     /// The search's keyboard goes away with a tap on the list.
     func testTapOutsideSearchHidesTheKeyboard() {
         let search = app.textFields["Search"].firstMatch
@@ -85,10 +103,10 @@ final class PhoneShellUITests: XCTestCase {
         row.press(forDuration: 0.8)
         let select = app.buttons["Select"].firstMatch
         XCTAssertTrue(select.waitForExistence(timeout: 3), "holding showed no menu")
-        XCTAssertTrue(app.buttons["Move to Trash"].exists && app.buttons["Reply"].exists)
+        XCTAssertTrue(app.buttons["Trash"].exists && app.buttons["Reply"].exists)
         select.tap()
         XCTAssertTrue(app.navigationBars["1 selected"].waitForExistence(timeout: 3), "Select didn't start choosing")
-        XCTAssertTrue(app.buttons["Archive"].exists && app.buttons["Delete"].exists)
+        XCTAssertTrue(app.buttons["Archive"].exists && app.buttons["Trash"].exists)
         app.buttons["Done"].firstMatch.tap()
         row.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "mara@studio.example")).firstMatch.waitForExistence(timeout: 5))

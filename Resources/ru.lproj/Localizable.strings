@@ -1,4 +1,12 @@
 "%@ Focus · " = "Фокусирование: %@ · ";
+"Sign in again to %@" = "Войдите снова в %@";
+"Couldn't check %@" = "Не удалось проверить %@";
+"Details" = "Подробности";
+"Sign" = "Подписать";
+"Discard" = "Удалить";
+"Delete for Good" = "Удалить навсегда";
+"Photos" = "Фото";
+"Attach" = "Прикрепить";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "Вложено: %@. Большинство серверов не принимают письма больше 20–25 МБ.";
 "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "Около %@ при отправке; %@ принимает не больше %@. Прикрепите меньше или поделитесь большими файлами ссылкой (iCloud Drive, Dropbox).";
 "%@ didn't take the request. Try again later." = "%@ не принимает запрос. Повторите попытку позже.";
