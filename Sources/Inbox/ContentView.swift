@@ -108,7 +108,7 @@ struct WindowExtras: ViewModifier {
             .sheet(item: Binding(get: { store.openedInvite }, set: { store.openedInvite = $0 })) { opened in
                 let i = opened.invite
                 AddEventView(found: FoundDate(text: i.title, start: i.start, allDay: i.allDay, zone: i.zone),
-                             message: nil, title0: i.title, end: i.end, location: i.location)
+                             message: nil, title0: i.title, end: i.lastDay, location: i.place, note: i.notes, url: i.join)
             }
             .onReceive(NotificationCenter.default.publisher(for: .showAddresses)) { _ in showingAddresses = true }
             // A mail to write opens in its own window; this one stays free.
@@ -1135,7 +1135,19 @@ struct MessageView: View {
                         }
                         let renewal = store.scan("renewal", m.id, body.text, body.html, empty: Renewal?.none) { Renewals.find(in: body.text) }
                         if let renewal { RenewalCard(renewal: renewal, message: m) }
-                        if answerInvites, let invite = body.calendar.flatMap(Invitation.init) {
+                        let invite = answerInvites ? body.calendar.flatMap(Invitation.init) : nil
+                        // A call link in an ordinary mail ("Join Zoom Meeting https://…"): Join, as on an invitation.
+                        if invite == nil, let join = store.scan("join", m.id, body.text, body.html, empty: URL?.none, { MeetingLink.find(in: body.text, body.html) }) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "video").foregroundStyle(Palette.muted)
+                                Text(MeetingLink.service(join)).font(size: 12.5).foregroundStyle(Palette.muted)
+                                Spacer()
+                                JoinButton(url: join)
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        if let invite {
                             InvitationCard(invite: invite, message: m)
                         } else if !bookings.isEmpty {
                             // A flight, hotel stay, table…: its own card, better than loose dates.

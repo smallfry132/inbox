@@ -130,15 +130,20 @@ struct MessageView: View {
                 let renewal = store.bodies[message.id].flatMap { Renewals.find(in: $0.text) }
                 if let renewal { renewalCard(renewal) }
                 // The same day as the renewal: its card says it already.
-                if findDates, let body = store.bodies[message.id], let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil).first,
+                if findDates, let body = store.bodies[message.id],
+                   let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil, forwarded: DateFinder.forwarded(message.subject)).first,
                    renewal.map({ !Calendar.current.isDate($0.date, inSameDayAs: found.start) }) ?? true {
-                    dateCard(found)
+                    dateCard(found, in: body.text)
                 }
                 if store.isDraft(message) {
                     PrimaryButton(title: "Continue Writing".ui, height: 48) { store.continueDraft(message) }
                 }
-                if answerInvites, let ics = store.bodies[message.id]?.calendar, let invite = Invitation(ics) {
+                let invite = answerInvites ? store.bodies[message.id]?.calendar.flatMap(Invitation.init) : nil
+                if let invite {
                     InvitationCard(invite: invite, message: message) { adding = $0 }
+                } else if let text = store.bodies[message.id]?.text, let join = MeetingLink.find(in: text) {
+                    // A call link in an ordinary mail: Join, as on an invitation.
+                    JoinButton(url: join)
                 }
                 if let body = store.bodies[message.id] {
                     // Mailing lists: leave in one tap, the way the mail itself says how.
@@ -401,11 +406,13 @@ struct MessageView: View {
     }
 
     /// "A date in this mail · Wed 17 Dec, 15:00" → Add to Calendar.
-    private func dateCard(_ found: FoundDate) -> some View {
+    private func dateCard(_ found: FoundDate, in text: String) -> some View {
         Button {
             let first = message.from.name.split(separator: " ").first.map(String.init) ?? message.from.email
+            // The call in the mail, if any: its link on the event, its dial-in numbers in the notes.
             adding = AddEventSheet.Proposal(title: message.subject, start: found.start, allDay: found.allDay, zone: found.zone,
-                                            sender: String(format: "%@'s mail".ui, first))
+                                            sender: String(format: "%@'s mail".ui, first), end: found.end,
+                                            notes: MeetingLink.dialIn(in: text), url: MeetingLink.find(in: text))
         } label: {
             // With large text the words give way to the date; VoiceOver reads the whole of it anyway.
             let date = Text(found.allDay ? found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))

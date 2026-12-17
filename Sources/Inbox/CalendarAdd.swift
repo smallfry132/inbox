@@ -16,7 +16,9 @@ struct DateChips: View {
     @State private var adding: FoundDate?
 
     var body: some View {
-        let found = store.scan(bulk ? "dates-bulk" : "dates", message.id, text, nil, empty: [FoundDate]()) { [text, bulk] in DateFinder.find(in: text, bulk: bulk) }.filter { d in except.map { !Calendar.current.isDate($0, inSameDayAs: d.start) } ?? true }
+        let found = store.scan(bulk ? "dates-bulk" : "dates", message.id, text, nil, empty: [FoundDate]()) { [text, bulk, forwarded = DateFinder.forwarded(message.subject)] in
+            DateFinder.find(in: text, bulk: bulk, forwarded: forwarded)
+        }.filter { d in except.map { !Calendar.current.isDate($0, inSameDayAs: d.start) } ?? true }
         if !found.isEmpty {
             HStack(spacing: 8) {
                 Image(systemName: "calendar").foregroundStyle(Palette.muted)
@@ -37,7 +39,8 @@ struct DateChips: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .sheet(item: Binding(get: { adding.map { Identified(date: $0) } }, set: { adding = $0?.date })) { item in
-                AddEventView(found: item.date, message: message)
+                // The call in the mail, if any: its link on the event, its dial-in numbers in the notes.
+                AddEventView(found: item.date, message: message, end: item.date.end, note: MeetingLink.dialIn(in: text), url: MeetingLink.find(in: text))
             }
         }
     }
@@ -158,6 +161,8 @@ struct AddEventView: View {
     var note: String? = nil
     /// "From Airbnb <…>, “subject”" in the notes; a booking's own details say enough.
     var mentionMail = true
+    /// The call to join, set as the event's URL.
+    var url: URL? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var start = Date()
@@ -233,6 +238,7 @@ struct AddEventView: View {
             event.endDate = allDay ? max(start, lastDay) : start.addingTimeInterval(TimeInterval(minutes * 60))
             if let zone = found.zone, !allDay { event.timeZone = zone }
             event.location = location
+            event.url = url
             // A place with coordinates: Calendar shows it on a map, its address under its name.
             if let location, let address, let geo = try? await CLGeocoder().geocodeAddressString(address).first?.location {
                 let place = EKStructuredLocation(title: location)

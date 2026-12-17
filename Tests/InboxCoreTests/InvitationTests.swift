@@ -169,6 +169,8 @@ extension InvitationTests {
         #expect(google.join?.host == "meet.google.com")
         let html = try #require(Invitation(Self.ics("DTSTART:20271217T150000Z\nX-ALT-DESC;FMTTYPE=text/html:<a href=\"https://us02web.zoom.us/j/123\">Join</a>")))
         #expect(html.join?.path == "/j/123")
-        #expect(try #require(Invitation(Self.outlook)).join?.host == "teams.microsoft.com")
+        let outlook = try #require(Invitation(Self.outlook))
+        #expect(outlook.join?.host == "teams.microsoft.com")
+        #expect(outlook.place == nil)   // the location was only the Teams link
     }
 }

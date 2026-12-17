@@ -124,12 +124,15 @@ final class PhoneCalendar {
     }
 
     /// i8 · Saved with where it came from in the notes, so the event can say "From Mara's mail".
-    func add(title: String, start: Date, end: Date, allDay: Bool, zone: TimeZone?, calendar id: String?, alert: Bool, from sender: String?, location: String? = nil) throws {
-        let notes = sender.map { Self.fromPrefix + $0 }
+    func add(title: String, start: Date, end: Date, allDay: Bool, zone: TimeZone?, calendar id: String?, alert: Bool, from sender: String?,
+             location: String? = nil, notes more: String? = nil, url: URL? = nil) throws {
+        // The "From Inbox:" line first: fromMail reads it from there.
+        let lines = [sender.map { Self.fromPrefix + $0 }, more].compactMap { $0 }
+        let notes = lines.isEmpty ? nil : lines.joined(separator: "\n")
         if demo {
             let cal = writable.first { $0.id == id } ?? writable[0]
             demoEvents.append(Event(id: UUID().uuidString, title: title, start: start, end: end, allDay: allDay, calendar: cal.title, calendarID: cal.id,
-                                    color: cal.color, location: location, notes: notes, alarmMinutes: alert ? 15 : nil))
+                                    color: cal.color, location: location, url: url, notes: notes, alarmMinutes: alert ? 15 : nil))
             revision += 1
             return
         }
@@ -142,6 +145,7 @@ final class PhoneCalendar {
         e.calendar = id.flatMap { store.calendar(withIdentifier: $0) } ?? store.defaultCalendarForNewEvents
         e.notes = notes
         e.location = location
+        e.url = url
         if alert { e.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
         try store.save(e, span: .thisEvent, commit: true)
     }

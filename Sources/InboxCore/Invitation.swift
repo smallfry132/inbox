@@ -112,6 +112,9 @@ public struct Invitation: Equatable, Sendable {
         return max(start, Calendar.current.date(byAdding: .day, value: -1, to: end) ?? end)
     }
 
+    /// Where it is, unless the location is only the call link (Teams and Zoom put it there).
+    public var place: String? { location.flatMap { MeetingLink.find(in: $0) == nil ? $0 : nil } }
+
     /// Asked for an answer: a REQUEST you're not the organizer of.
     public func wantsAnswer(from me: String) -> Bool {
         method == .request && organizer.map { $0.email.lowercased() != me.lowercased() && !$0.email.isEmpty } == true
