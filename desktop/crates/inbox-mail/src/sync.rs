@@ -49,6 +49,8 @@ pub enum Event {
     Calendar { calendars: Vec<(String, caldav::Calendar)>, events: Vec<(String, caldav::Event)>, problems: Vec<String> },
     /// An event was added or removed: ask for the range again.
     CalendarChanged,
+    /// A company domain's mail servers are Microsoft 365's (its MX): sign in with Microsoft, not a password.
+    SignsInWithMicrosoft { domain: String },
 }
 
 /// What the window can do to a mail.
@@ -279,6 +281,17 @@ impl Engine {
     }
 
     /// Signs in with Microsoft in the browser; `Added` or `AddFailed` follows.
+    /// Asks the domain's MX records whether its mail is Microsoft 365's; `Event::SignsInWithMicrosoft` if so.
+    /// Only the domain is asked about, of the system's own resolver.
+    pub fn check_domain(&self, domain: String) {
+        let shared = self.shared.clone();
+        self.runtime.spawn(async move {
+            if crate::oauth::OAuth::for_mx(&crate::oauth::mx_hosts(&domain).await).is_some_and(|o| o.id == "microsoft") {
+                let _ = shared.events.send(Event::SignsInWithMicrosoft { domain });
+            }
+        });
+    }
+
     pub fn add_microsoft(&self, address: String) {
         let shared = self.shared.clone();
         self.runtime.spawn(async move {

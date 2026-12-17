@@ -104,6 +104,10 @@ struct Adding {
     password: Entity<InputState>,
     /// Set once the address is known: which provider, and whether it signs in with Microsoft.
     provider: Option<Provider>,
+    /// A company domain whose MX is Microsoft 365's: it signs in with Microsoft too.
+    microsoft_domain: Option<String>,
+    /// The last domain asked about, so typing doesn't ask again for each letter.
+    asked: Option<String>,
     waiting: bool,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
@@ -240,6 +244,7 @@ impl Shell {
             Ok("screener") => shell.go(Place::Screener, cx),
             Ok("feed") => shell.go(Place::Feed, cx),
             Ok("settings") => shell.open_settings(window, cx),
+            Ok("add") => shell.start_adding(window, cx),
             Ok("snooze") => shell.snooze_open = true,
             Ok("calendar") => {
                 shell.go(Place::Calendar, cx);
@@ -330,6 +335,9 @@ impl Shell {
                     }
                 }
                 Event::Calendar { calendars, events, problems } => self.show_calendar(calendars, events, problems),
+                Event::SignsInWithMicrosoft { domain } => {
+                    if let Some(a) = &mut self.adding { a.microsoft_domain = Some(domain); }
+                }
                 Event::CalendarChanged => self.load_calendar(),
                 Event::SendFailed { subject, text, retrying } => {
                     let then = if retrying { "Inbox tries again in a moment." } else { "It waits in the outbox." };
@@ -1177,12 +1185,20 @@ impl Shell {
                 if let Some(a) = &mut this.adding {
                     a.provider = Provider::detect(&typed);
                     a.error = None;
+                    // An own domain may be Microsoft 365 behind its MX (a company's mail).
+                    let domain = typed.rsplit_once('@').map(|(_, d)| d.trim().to_lowercase()).filter(|d| d.contains('.') && !d.ends_with('.'));
+                    if a.provider.as_ref().is_some_and(|p| p.id == "custom") && domain != a.asked {
+                        if let Some(d) = domain.clone() {
+                            this.engine.check_domain(d);
+                        }
+                        a.asked = domain;
+                    }
                 }
                 cx.notify();
             }
         });
         email.update(cx, |s, cx| s.focus(window, cx));
-        self.adding = Some(Adding { email, password, provider: None, waiting: false, error: None, _subscriptions: vec![watch] });
+        self.adding = Some(Adding { email, password, provider: None, microsoft_domain: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
         cx.notify();
     }
 
@@ -1196,7 +1212,8 @@ impl Shell {
         };
         adding.waiting = true;
         adding.error = None;
-        if provider.id == "outlook" {
+        let domain = address.rsplit_once('@').map(|(_, d)| d.to_lowercase());
+        if provider.id == "outlook" || (adding.microsoft_domain.is_some() && adding.microsoft_domain == domain) {
             self.engine.add_microsoft(address);
         } else {
             let password = adding.password.read(cx).value().replace(' ', "");
@@ -1434,7 +1451,8 @@ impl Shell {
     /// The account card over the window: address, then the sign-in that provider takes.
     fn adding_card(&self, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = self.adding.as_ref()?;
-        let microsoft = a.provider.as_ref().is_some_and(|p| p.id == "outlook");
+        let typed_domain = a.email.read(cx).value().rsplit_once('@').map(|(_, d)| d.trim().to_lowercase());
+        let microsoft = a.provider.as_ref().is_some_and(|p| p.id == "outlook") || (a.microsoft_domain.is_some() && a.microsoft_domain == typed_domain);
         let button = |id: &'static str, label: String, primary: bool| {
             div().id(id).role(A11y::Button).aria_label(label.clone()).h(px(32.)).px(px(16.)).rounded(px(8.)).flex().items_center().justify_center()
                 .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
