@@ -73,3 +73,15 @@ import Testing
         #expect(parse("Call in morgen 9 Uhr").location == nil)
     }
 }
+
+extension QuickEntryTests {
+    /// "3pm EST" is New York's 3pm, and "EST" isn't part of the title.
+    @Test func writtenZone() {
+        let e = parse("Call 3pm-4pm EST")
+        #expect(e.title == "Call")
+        #expect(e.start == ISO8601DateFormatter().date(from: "2026-12-14T20:00:00Z"))
+        #expect(e.end == ISO8601DateFormatter().date(from: "2026-12-14T21:00:00Z"))
+        #expect(e.zone?.identifier == "America/New_York")
+        #expect(parse("Lunch at ABC 13 Uhr").zone == nil)
+    }
+}

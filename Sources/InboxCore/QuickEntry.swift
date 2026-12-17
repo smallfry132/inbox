@@ -10,6 +10,8 @@ public struct QuickEvent: Equatable, Sendable {
     public var end: Date?
     public var allDay: Bool
     public var location: String?
+    /// The zone written with the time ("3pm EST"); start and end are already in it.
+    public var zone: TimeZone? = nil
 
     /// Something besides the title was understood.
     public var understood: Bool { start != nil || location != nil }
@@ -83,6 +85,25 @@ public enum QuickEntry {
         }
         if let t0 = time, t0.h > 23 || t0.m > 59 { time = nil; endTime = nil }
 
+        // ── The zone written with the time: "3pm EST", "14 Uhr MEZ", "(UTC+9)".
+        var zone: TimeZone?
+        if time != nil, let re = try? NSRegularExpression(pattern: #"(?:\s|^)\(?((?:UTC|GMT)\s?[+\-−]\s?\d{1,2}(?::?\d{2})?|\p{Lu}{2,4})\)?(?=\s|[,.]|$)"#) {
+            let ns = s as NSString
+            for m in re.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+                guard let z = DateFinder.zone(in: ns.substring(with: m.range(at: 1))) else { continue }
+                zone = z
+                s = ns.replacingCharacters(in: m.range, with: " ")
+                break
+            }
+        }
+        var zoned = calendar
+        if let zone { zoned.timeZone = zone }
+        // The day as counted here, the clock as written in its zone.
+        func at(_ t: (h: Int, m: Int), _ base: Date) -> Date? {
+            let d = calendar.dateComponents([.year, .month, .day], from: base)
+            return zoned.date(from: DateComponents(year: d.year, month: d.month, day: d.day, hour: t.h, minute: t.m))
+        }
+
         // ── How long: "für 2 Stunden", "for 30 min", "1,5h".
         if let g = take(#"(?:\s|^)(?:für|for)?\s*(\d+(?:[.,]\d+)?)\s*(h|std\.?|stunden?|hours?|hrs?|min\.?|minuten?|minutes?|mins?)(?=\s|[,.]|$)"#),
            let n = Double((g[1] ?? "").replacingOccurrences(of: ",", with: ".")) {
@@ -107,17 +128,17 @@ public enum QuickEntry {
             return out
         }
 
-        var out = QuickEvent(title: clean(s), start: nil, end: nil, allDay: false, location: location)
+        var out = QuickEvent(title: clean(s), start: nil, end: nil, allDay: false, location: location, zone: zone)
         guard day != nil || time != nil else { return out }
         if let time {
             // A time without a day: today, or tomorrow once it's past. A range still running ("19 bis 23 Uhr"
             // typed at 20:00) stays today.
             var base = day ?? today
-            var start = calendar.date(bySettingHour: time.h, minute: time.m, second: 0, of: base)!
-            let running = endTime.flatMap { calendar.date(bySettingHour: $0.h, minute: $0.m, second: 0, of: base) }.map { $0 > now || $0 <= start } ?? false
-            if day == nil, start < now, !running { base = calendar.date(byAdding: .day, value: 1, to: base)!; start = calendar.date(bySettingHour: time.h, minute: time.m, second: 0, of: base)! }
+            var start = at(time, base)!
+            let running = endTime.flatMap { at($0, base) }.map { $0 > now || $0 <= start } ?? false
+            if day == nil, start < now, !running { base = calendar.date(byAdding: .day, value: 1, to: base)!; start = at(time, base)! }
             out.start = start
-            if let endTime, var end = calendar.date(bySettingHour: endTime.h, minute: endTime.m, second: 0, of: base) {
+            if let endTime, var end = at(endTime, base) {
                 if end <= start { end = calendar.date(byAdding: .day, value: 1, to: end)! } // "22-1 Uhr"
                 out.end = end
             } else {

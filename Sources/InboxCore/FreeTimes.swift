@@ -45,7 +45,16 @@ public enum FreeTimes {
         timeStyle.locale = locale; timeStyle.timeZone = zone
         return days.map { d in
             d.day.formatted(dayStyle) + ": " + d.slots.map { $0.start.formatted(timeStyle) + " – " + $0.end.formatted(timeStyle) }.joined(separator: ", ")
+                + " (\(abbreviation(zone, d.day)))"   // the zone, for a reader somewhere else
         }.joined(separator: "\n")
+    }
+
+    /// "CET", "EST", "GMT+9". Foundation writes Europe's zones as "GMT+1"; British English names them "CET".
+    static func abbreviation(_ zone: TimeZone, _ date: Date) -> String {
+        let short = zone.abbreviation(for: date) ?? ""
+        guard short.hasPrefix("GMT+") || short.hasPrefix("GMT-") else { return short }
+        return zone.localizedName(for: zone.isDaylightSavingTime(for: date) ? .shortDaylightSaving : .shortStandard,
+                                  locale: Locale(identifier: "en_GB")) ?? short
     }
 
     /// The working hours to offer: the calendar's own day range when it's narrowed, otherwise 9 to 18.
