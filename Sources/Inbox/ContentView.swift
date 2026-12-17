@@ -888,6 +888,10 @@ struct MessageView: View {
     @State private var folded = false
     @State private var detailsHeight: CGFloat = 0
     @State private var showThread = false
+    /// The reader's width: under `wideEnough`, the subject takes a row of its own under the buttons
+    /// instead of being squeezed to a few letters beside them.
+    @State private var readerWidth: CGFloat = 1000
+    private var wideEnough: Bool { readerWidth >= 700 }
     @AppStorage("findDates") private var findDates = true
     @AppStorage("answerInvites") private var answerInvites = true
 
@@ -903,6 +907,10 @@ struct MessageView: View {
     }
 
     var body: some View {
+        reader.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { readerWidth = $0 }
+    }
+
+    @ViewBuilder private var reader: some View {
         if store.multi {
             PickedPane()
         } else if let id = store.selectedMessage, let m = store.message(id) {
@@ -911,7 +919,8 @@ struct MessageView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        actions(m, titleSize: 17).padding(.top, -20)
+                        actions(m, titleSize: wideEnough ? 17 : nil).padding(.top, -20)
+                        if !wideEnough { subject(m, size: 20) }
                         details(m)
                         if let body = store.bodies[m.id] {
                             let thread = store.conversation(of: m).filter { $0.id != m.id }
@@ -953,7 +962,8 @@ struct MessageView: View {
         let thread = store.conversation(of: m).filter { $0.id != m.id }
         return VStack(alignment: .leading, spacing: 12 * (1 - fold) + 6) {
             // Folded: the subject goes up beside the buttons, one row for both.
-            actions(m, titleSize: folded ? 15 : 17)
+            actions(m, titleSize: wideEnough ? (folded ? 15 : 17) : nil)
+            if !wideEnough { subject(m, size: folded ? 15 : 20) }
             details(m)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if fold == 0 { detailsHeight = $0 } }
                 .frame(height: fold == 0 ? nil : detailsHeight * (1 - fold), alignment: .top)
@@ -1112,6 +1122,8 @@ struct MessageView: View {
                                 TranslateControls(id: m.id, text: body.text, html: body.html, state: translation)
                             }
                         }
+                        // Whole, always: in a narrow window the sender's lines wrap instead of "Verified" becoming "V".
+                        .fixedSize()
                     }
                     if !store.phishing(m).isEmpty { PhishingCard(signs: store.phishing(m), sender: m.from.email) }
                     if let until = store.snoozed[m.id] {

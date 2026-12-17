@@ -69,4 +69,14 @@ import Testing
         // Ordinary words with a dot stay: a domain, a file, a version.
         #expect(MailPreview.clean("See example.com, report.pdf and .NET 8 on node.js") == "See example.com, report.pdf and .NET 8 on node.js")
     }
+
+    /// Seen in a real list: Airbnb's "%opentrack% https://…", GitHub's "( https://github.com/… )",
+    /// name.com's "[Name.com Logo](https://…)". The preview shows the words, not the links.
+    @Test func linksAndUnfilledPlaceholdersLeaveThePreview() {
+        #expect(MailPreview.text("%opentrack% https://www.airbnb.example/track?x=1\nYour receipt for the stay") == "Your receipt for the stay")
+        #expect(MailPreview.text("( https://github.com/education )\nBuild skills this winter") == "Build skills this winter")
+        #expect(MailPreview.text("[Name.com Logo](https://www.name.example/logo.png)\nFlash sale on domains") == "Flash sale on domains")
+        #expect(MailPreview.text("Read more at https://example.com/a now") == "Read more at now")
+    }
 }
+

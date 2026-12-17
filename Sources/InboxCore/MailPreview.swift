@@ -96,6 +96,16 @@ public enum MailPreview {
         return out
     }
 
+    /// What reads as noise in two preview lines: bare links, "( https://… )", an image's "[Logo](https://…)",
+    /// and placeholders a mailing tool left unfilled ("%opentrack%"). The mail itself keeps them.
+    static func withoutLinks(_ line: String) -> String {
+        var s = line
+        for pattern in [#"\[[^\]]*\]\(\s*https?://[^)]*\)"#, #"\(\s*https?://[^)\s]*\s*\)"#, #"<?https?://\S+>?"#, #"%[A-Za-z_]+%"#] {
+            s = s.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        return s.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "()[]|·-")))
+    }
+
     public static func text(_ body: String, limit: Int = 200) -> String {
         var words: [String] = []
         var length = 0
@@ -106,7 +116,8 @@ public enum MailPreview {
             if line.hasPrefix("On "), line.hasSuffix("wrote:") { break }
             if line.hasPrefix("Am "), line.contains(" schrieb"), line.hasSuffix(":") { break }
             if line.isEmpty || line.hasPrefix(">") { continue }
-            let folded = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let folded = withoutLinks(line).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if folded.isEmpty { continue }
             words.append(folded)
             length += folded.count + 1
             if length > limit { break }
