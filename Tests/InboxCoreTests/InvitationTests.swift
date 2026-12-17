@@ -130,3 +130,47 @@ import Foundation
         #expect(String(decoding: (try? m.rfc822()) ?? Data(), as: UTF8.self).contains("method=COUNTER"))
     }
 }
+
+extension InvitationTests {
+    static func ics(_ lines: String, zone: String = "") -> String {
+        "BEGIN:VCALENDAR\nMETHOD:REQUEST\n\(zone)BEGIN:VEVENT\nUID:1\nSUMMARY:Sync\n\(lines)\nEND:VEVENT\nEND:VCALENDAR\n"
+    }
+    func utc(_ s: String) -> Date? { ISO8601DateFormatter().date(from: s) }
+
+    /// Outlook's Windows zone names beyond the common few, its legacy "(UTC+01:00) …" names, and its own VTIMEZONE.
+    @Test func outlookZones() throws {
+        let israel = try #require(Invitation(Self.ics("DTSTART;TZID=Israel Standard Time:20271217T150000")))
+        #expect(israel.zone?.identifier == "Asia/Jerusalem" && israel.start == utc("2027-12-17T13:00:00Z"))
+        let legacy = try #require(Invitation(Self.ics("DTSTART;TZID=\"(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna\":20271217T150000")))
+        #expect(legacy.start == utc("2027-12-17T14:00:00Z") && legacy.zone != nil)
+        let own = "BEGIN:VTIMEZONE\nTZID:Custom Zone\nBEGIN:DAYLIGHT\nTZOFFSETTO:+0630\nEND:DAYLIGHT\nBEGIN:STANDARD\nTZOFFSETTO:+0530\nEND:STANDARD\nEND:VTIMEZONE\n"
+        let custom = try #require(Invitation(Self.ics("DTSTART;TZID=Custom Zone:20271217T150000", zone: own)))
+        #expect(custom.start == utc("2027-12-17T09:30:00Z"))
+        #expect(Invitation.windows.values.filter { TimeZone(identifier: $0) == nil }.isEmpty)
+    }
+
+    /// DTEND of an all-day event is the day after (RFC 5545): a one-day event stays one day.
+    @Test func allDayEndIsExclusive() throws {
+        let i = try #require(Invitation(Self.ics("DTSTART;VALUE=DATE:20261228\nDTEND;VALUE=DATE:20261229")))
+        let last = try #require(i.lastDay)
+        #expect(i.allDay && Calendar.current.isDate(last, inSameDayAs: i.start))
+        let two = try #require(Invitation(Self.ics("DTSTART;VALUE=DATE:20261228\nDTEND;VALUE=DATE:20261230")))
+        let twoLast = try #require(two.lastDay)
+        #expect(Calendar.current.component(.day, from: twoLast) == 29)
+        let timed = try #require(Invitation(Self.ics("DTSTART:20261228T100000Z\nDTEND:20261228T110000Z")))
+        #expect(timed.lastDay == timed.end)
+    }
+
+    /// The call link where Teams, Google and Outlook's HTML put it, when nothing else names it.
+    @Test func joinLinkFromExtensions() throws {
+        let teams = try #require(Invitation(Self.ics("DTSTART:20271217T150000Z\nURL:https://example.com/event\nX-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ameeting/0")))
+        #expect(teams.join?.host == "teams.microsoft.com")
+        let google = try #require(Invitation(Self.ics("DTSTART:20271217T150000Z\nX-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij")))
+        #expect(google.join?.host == "meet.google.com")
+        let html = try #require(Invitation(Self.ics("DTSTART:20271217T150000Z\nX-ALT-DESC;FMTTYPE=text/html:<a href=\"https://us02web.zoom.us/j/123\">Join</a>")))
+        #expect(html.join?.path == "/j/123")
+        let outlook = try #require(Invitation(Self.outlook))
+        #expect(outlook.join?.host == "teams.microsoft.com")
+        #expect(outlook.place == nil)   // the location was only the Teams link
+    }
+}

@@ -47,7 +47,7 @@ import Testing
     }
 
     @Test func dateWithoutTimeIsAllDay() {
-        let found = DateFinder.find(in: "Please send the slides by 22 December 2026.", now: now, calendar: berlin)
+        let found = DateFinder.find(in: "The workshop is on 22 December 2026.", now: now, calendar: berlin)
         #expect(found.first?.allDay == true)
     }
 
@@ -94,5 +94,86 @@ import Testing
         #expect(DateFinder.hasTime("tomorrow at 3pm"))
         #expect(DateFinder.hasTime("Donnerstag um 15 Uhr"))
         #expect(!DateFinder.hasTime("on 22 December"))
+    }
+}
+
+extension DateFinderTests {
+    func one(_ s: String, forwarded: Bool = false) -> FoundDate? {
+        let found = DateFinder.find(in: s, now: now, calendar: berlin, forwarded: forwarded)
+        return found.count == 1 ? found[0] : nil
+    }
+
+    /// German dates the detector doesn't read on an English Mac.
+    @Test func germanDatesAndTimes() {
+        #expect(one("Termin am 18.12. um 14:30 Uhr")?.start == utc("2026-12-18T13:30:00Z"))
+        let range = one("morgen 10-11 Uhr")
+        #expect(range?.start == utc("2026-12-05T09:00:00Z") && range?.end == utc("2026-12-05T10:00:00Z"))
+        #expect(one("übermorgen um 15 Uhr")?.start == utc("2026-12-06T14:00:00Z"))
+        #expect(one("Mittwoch, 23. Dezember 2026 um 9:00")?.start == utc("2026-12-23T08:00:00Z"))
+        #expect(one("Am Montag, den 21.12. ab 13 Uhr")?.start == utc("2026-12-21T12:00:00Z"))
+        #expect(one("Dienstag 14 Uhr MEZ")?.start == utc("2026-12-08T13:00:00Z"))
+        #expect(one("Dienstag 14 Uhr MEZ")?.zone?.identifier == "Europe/Berlin")
+        #expect(one("5.1. 9 Uhr")?.start == utc("2027-01-05T08:00:00Z"))
+        #expect(one("18.12.2026 um 14:30 Uhr")?.start == utc("2026-12-18T13:30:00Z"))
+        #expect(one("18.12.2026 um 14:30 Uhr")?.allDay == false)
+        // A greeting is no day.
+        #expect(DateFinder.find(in: "Guten Morgen Anna, wie geht's?", now: now, calendar: berlin).isEmpty)
+        #expect(one("Guten Morgen, passt Montag um 10 Uhr?")?.start == utc("2026-12-07T09:00:00Z"))
+    }
+
+    @Test func dottedDatesAreNotTimes() {
+        #expect(!DateFinder.hasTime("18.12.2026"))
+        #expect(!DateFinder.hasTime("am 18.12."))
+        #expect(DateFinder.hasTime("um 14.30 Uhr"))
+    }
+
+    /// A forwarded meeting keeps its date; the old mail below a reply's quote still doesn't count.
+    @Test func forwardedMeetings() {
+        let gmail = """
+            FYI
+
+            ---------- Forwarded message ---------
+            From: Mara <mara@example.com>
+            Date: Wed, 2 Dec 2026 at 09:12
+            Subject: Workshop
+
+            The workshop is on 17 December 2026 at 14:00.
+            """
+        #expect(one(gmail)?.start == utc("2026-12-17T13:00:00Z"))
+        let outlook = """
+            See below.
+
+            From: Mara
+            Sent: Wednesday, 2 December 2026 09:12
+            Subject: Workshop
+
+            The workshop is on 17 December 2026 at 14:00.
+
+            From: Jo
+            Sent: Tuesday, 1 December 2026 08:00
+            Subject: Old
+
+            Old plan: 20 December 2026 at 10:00
+            """
+        #expect(one(outlook, forwarded: true)?.start == utc("2026-12-17T13:00:00Z"))
+        #expect(DateFinder.find(in: outlook, now: now, calendar: berlin).isEmpty)
+        #expect(DateFinder.forwarded("WG: Workshop") && DateFinder.forwarded("Fwd: x") && !DateFinder.forwarded("Re: x"))
+    }
+
+    @Test func byIsADeadline() {
+        #expect(DateFinder.find(in: "Please reply by Friday 18 December.", now: now, calendar: berlin).isEmpty)
+    }
+
+    /// "2:00 – 3:30 PM": an hour and a half, not one.
+    @Test func rangesKeepTheirLength() {
+        let pt = one("Dec 21, 2:00 – 3:30 PM PT")
+        #expect(pt?.start == utc("2026-12-21T22:00:00Z") && pt?.end == utc("2026-12-21T23:30:00Z"))
+        let cet = one("Join us Monday 21 December 2026, 14:00 to 15:30 (CET)")
+        #expect(cet.map { $0.end?.timeIntervalSince($0.start) } == 5400)
+    }
+
+    /// One meeting in three zones is one date, on the day written after them.
+    @Test func oneMeetingInSeveralZones() {
+        #expect(one("10am PT / 1pm ET / 7pm CET on Monday 21 Dec")?.start == utc("2026-12-21T18:00:00Z"))
     }
 }

@@ -14,7 +14,7 @@ struct InvitationCard: View {
 
     var body: some View {
         let me = store.account(message.accountID)?.email ?? ""
-        let join = MeetingLink.find(in: invite.url, invite.location, invite.notes)
+        let join = invite.join
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 0) {
@@ -30,7 +30,7 @@ struct InvitationCard: View {
                         if invite.repeats { Image(systemName: "repeat").font(size: 11).foregroundStyle(Palette.muted).help("Repeats") }
                     }
                     Text(when).font(size: 12.5).foregroundStyle(Palette.muted)
-                    if let place = invite.location, MeetingLink.find(in: place) == nil {
+                    if let place = invite.place {
                         Text(place).font(size: 12.5).foregroundStyle(Palette.muted).lineLimit(2)
                     }
                     if let o = invite.organizer {
@@ -38,13 +38,7 @@ struct InvitationCard: View {
                     }
                 }
                 Spacer()
-                if let join, invite.method != .cancel {
-                    Button { LinkOpener.open(join) } label: { Label("Join Meeting", systemImage: "video.fill") }
-                        .buttonStyle(.plain).font(size: 12, weight: .semibold)
-                        .padding(.horizontal, 14).frame(height: 28)
-                        .background(Palette.ground, in: Capsule())
-                        .help(MeetingLink.service(join))
-                }
+                if let join, invite.method != .cancel { JoinButton(url: join) }
             }
             if invite.method == .cancel {
                 Label("The organizer cancelled this. Remove it from your calendar if it's there.", systemImage: "xmark.circle")
@@ -100,8 +94,8 @@ struct InvitationCard: View {
             ProposeTimeSheet(invite: invite, account: message.accountID, inReplyTo: message.messageID.isEmpty ? nil : message.messageID)
         }
         .sheet(isPresented: $adding) {
-            AddEventView(found: FoundDate(text: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone),
-                         message: message, title0: invite.title, end: invite.end, location: invite.location)
+            AddEventView(found: FoundDate(text: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone), message: message,
+                         title0: invite.title, end: invite.lastDay, location: invite.place, note: invite.notes, url: invite.join)
         }
     }
 
@@ -117,5 +111,18 @@ struct InvitationCard: View {
             s += " · \(DateChips.written(invite.start, in: zone))"
         }
         return s
+    }
+}
+
+/// Join Meeting: the call link of an invitation or of a mail.
+struct JoinButton: View {
+    let url: URL
+
+    var body: some View {
+        Button { LinkOpener.open(url) } label: { Label("Join Meeting", systemImage: "video.fill") }
+            .buttonStyle(.plain).font(size: 12, weight: .semibold)
+            .padding(.horizontal, 14).frame(height: 28)
+            .background(Palette.ground, in: Capsule())
+            .help(MeetingLink.service(url))
     }
 }

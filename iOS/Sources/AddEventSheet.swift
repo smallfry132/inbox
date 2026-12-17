@@ -12,6 +12,13 @@ struct AddEventSheet: View {
         var zone: TimeZone?
         /// "Mara's mail", for the event's notes.
         var sender: String?
+        /// A written range's end, or an all-day event's last day.
+        var end: Date? = nil
+        var location: String? = nil
+        /// More for the notes: an invitation's description, a call's dial-in numbers.
+        var notes: String? = nil
+        /// The call to join, set as the event's URL.
+        var url: URL? = nil
     }
 
     @Environment(PhoneCalendar.self) private var calendar
@@ -92,8 +99,9 @@ struct AddEventSheet: View {
             .onAppear {
                 title = proposal.title
                 start = proposal.start
-                end = proposal.allDay ? proposal.start : proposal.start.addingTimeInterval(3600)
+                end = proposal.end ?? (proposal.allDay ? proposal.start : proposal.start.addingTimeInterval(3600))
                 allDay = proposal.allDay
+                location = proposal.location ?? ""
                 calendarID = calendar.defaultCalendar
             }
         }
@@ -123,8 +131,10 @@ struct AddEventSheet: View {
         guard calendar.allowed else { error = "Inbox needs access to Calendar to add this. You can allow it in Settings › Apps › Inbox.".ui; return }
         do {
             let name = quick.map { $0.understood && !$0.title.isEmpty ? $0.title : title } ?? title
-            try calendar.add(title: name, start: start, end: allDay ? start : end, allDay: allDay, zone: proposal.zone,
-                             calendar: calendarID, alert: alert, from: proposal.sender, location: location.isEmpty ? nil : location)
+            // All day: through the last day, which may be later than the first (a two-day workshop).
+            try calendar.add(title: name, start: start, end: allDay ? max(start, end) : end, allDay: allDay, zone: proposal.zone,
+                             calendar: calendarID, alert: alert, from: proposal.sender, location: location.isEmpty ? nil : location,
+                             notes: proposal.notes, url: proposal.url)
             dismiss()
         } catch {
             self.error = error.localizedDescription

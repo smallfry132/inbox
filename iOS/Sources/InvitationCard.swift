@@ -22,25 +22,31 @@ struct InvitationCard: View {
                 Text(String(format: "%@ %@, the organizer's time".ui, Zones.city(zone), Zones.time(invite.start, in: zone)))
                     .font(.ui(size: 13)).foregroundStyle(Ink.muted)
             }
-            if let place = invite.location, !place.isEmpty {
+            // A Teams or Zoom link as the location is the Join button below, not a place.
+            if let place = invite.place, !place.isEmpty {
                 Label(place, systemImage: "mappin").font(.ui(size: 14)).foregroundStyle(Ink.body).lineLimit(2)
             }
             if let organizer = invite.organizer {
                 Label(organizer.display, systemImage: "person").font(.ui(size: 14)).foregroundStyle(Ink.muted)
             }
-            if invite.method == .request {
-                HStack(spacing: 8) {
-                    choice(.accepted, "Accept".ui)
-                    choice(.tentative, "Maybe".ui)
-                    choice(.declined, "Decline".ui)
+            if invite.method == .cancel {
+                Text("The organizer cancelled this. If it's in your calendar, delete it there.".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
+            } else {
+                // Only asked of an attendee: the organizer's own copy has nothing to answer.
+                if invite.wantsAnswer(from: store.account(message.accountID)?.email ?? "") {
+                    HStack(spacing: 8) {
+                        choice(.accepted, "Accept".ui)
+                        choice(.tentative, "Maybe".ui)
+                        choice(.declined, "Decline".ui)
+                    }
                 }
+                if let join = invite.join { JoinButton(url: join) }
                 Button { add(.init(title: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone,
-                                   sender: invite.organizer.map { String(format: "%@'s mail".ui, $0.name.split(separator: " ").first.map(String.init) ?? $0.email) })) } label: {
+                                   sender: invite.organizer.map { String(format: "%@'s mail".ui, $0.name.split(separator: " ").first.map(String.init) ?? $0.email) },
+                                   end: invite.lastDay, location: invite.place, notes: invite.notes, url: invite.join)) } label: {
                     Label("Add to Calendar".ui, systemImage: "calendar.badge.plus").font(.ui(size: 14, weight: .semibold))
                 }
                 .buttonStyle(.plain).foregroundStyle(Ink.ink)
-            } else if invite.method == .cancel {
-                Text("The organizer cancelled this. If it's in your calendar, delete it there.".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
@@ -71,5 +77,13 @@ struct InvitationCard: View {
         .buttonStyle(.plain)
         .disabled(invite.organizer == nil)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// "Join in Zoom": the call link of an invitation or of a mail.
+struct JoinButton: View {
+    let url: URL
+    var body: some View {
+        PrimaryButton(title: String(format: "Join in %@".ui, MeetingLink.service(url)), height: 44) { UIApplication.shared.open(url) }
     }
 }

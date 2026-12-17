@@ -9,9 +9,11 @@ public struct FoundDate: Equatable, Sendable {
     public var allDay: Bool
     /// The zone written next to it, when there was one.
     public var zone: TimeZone?
+    /// The end, when a range was written ("2:00 – 3:30 PM").
+    public var end: Date?
 
-    public init(text: String, start: Date, allDay: Bool, zone: TimeZone?) {
-        self.text = text; self.start = start; self.allDay = allDay; self.zone = zone
+    public init(text: String, start: Date, allDay: Bool, zone: TimeZone?, end: Date? = nil) {
+        self.text = text; self.start = start; self.allDay = allDay; self.zone = zone; self.end = end
     }
 }
 
@@ -20,7 +22,7 @@ public struct FoundDate: Equatable, Sendable {
 public enum DateFinder {
     /// Words right before a date that make it a reference, not something to put in a calendar:
     /// "as of Dec 6", "Stand: 5.12.", "issued on", "expires", "valid until", "seit".
-    static let notAnEvent = #"(as of|as at|stand|dated|issued( on)?|since|seit|vom|expires?( on)?|expiry( date)?|valid (until|through|thru)|gültig (bis|ab)|effective( from)?|(last )?updated( on)?|posted( on)?|ordered( on)?|bestellt am|purchased( on)?|statement (date|for)|summary (as of|for))\s*[:,]?\s*$"#
+    static let notAnEvent = #"(as of|as at|stand|dated|issued( on)?|since|seit|vom|expires?( on)?|expiry( date)?|valid (until|through|thru)|gültig (bis|ab)|effective( from)?|(last )?updated( on)?|posted( on)?|ordered( on)?|bestellt am|purchased( on)?|statement (date|for)|summary (as of|for)|sent|gesendet|by|bis)\s*[:,]?\s*$"#
 
     /// `bulk`: a newsletter or other mass mail (it has an unsubscribe header). Its dates without
     /// a time are nearly always offers and balances, so only dates with a time are kept there.
@@ -33,16 +35,23 @@ public enum DateFinder {
         #"^[ \t]*(from|von):[^\n]*\n[ \t]*(sent|gesendet|date|datum):"#,
     ].joined(separator: "|"), options: [.caseInsensitive, .anchorsMatchLines])
 
-    public static func find(in text: String, now: Date = Date(), calendar: Calendar = .current, bulk: Bool = false) -> [FoundDate] {
+    /// `forwarded`: a Fwd/WG mail; the mail it passes on, below Outlook's first From/Sent block, counts too.
+    public static func find(in text: String, now: Date = Date(), calendar: Calendar = .current, bulk: Bool = false,
+                            forwarded: Bool = false) -> [FoundDate] {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return [] }
         // Only what's new in this mail: up to its quoted history, and no "> " lines.
         let all = text as NSString
-        let cut = quoteStart.firstMatch(in: text, range: NSRange(location: 0, length: all.length))?.range.location ?? all.length
+        let cut = historyStart(in: text, forwarded: forwarded)
         let fresh = all.substring(to: cut).components(separatedBy: "\n").filter { !$0.hasPrefix(">") }.joined(separator: "\n")
         let text = fresh
         let ns = text as NSString
-        var out: [FoundDate] = []
-        for match in detector.matches(in: text, range: NSRange(location: 0, length: min(ns.length, 20_000))) {
+        let lines = text.components(separatedBy: "\n")
+        var starts: [Int] = [], at = 0
+        for l in lines { starts.append(at); at += (l as NSString).length + 1 }
+        func line(_ r: NSRange) -> Int { starts.lastIndex { $0 <= r.location } ?? 0 }
+        let matches = detector.matches(in: text, range: NSRange(location: 0, length: min(ns.length, 20_000))).filter { $0.date != nil }
+        var out: [(line: Int, date: FoundDate)] = []
+        for (i, match) in matches.enumerated() {
             guard var date = match.date else { continue }
             let written = ns.substring(with: match.range)
             date = dayFirst(written, date, calendar: calendar)
@@ -51,28 +60,85 @@ public enum DateFinder {
             let before = ns.substring(with: NSRange(location: max(0, match.range.location - 28),
                                                     length: min(28, match.range.location)))
             if before.range(of: notAnEvent, options: [.regularExpression, .caseInsensitive]) != nil { continue }
-            guard hasDay(written) else { continue }
-            let allDay = !hasTime(written)
-            if bulk, allDay { continue }
             // The few words after the date may name its zone.
             let tail = ns.substring(with: NSRange(location: match.range.upperBound,
                                                   length: min(24, ns.length - match.range.upperBound)))
             let writtenZone = match.timeZone ?? Self.zone(in: written) ?? Self.zone(in: tail)
-            if let zone = writtenZone, match.timeZone == nil, !allDay {
+            // The detector reads a clock time in the zone it found, else in the Mac's.
+            var clock = calendar
+            clock.timeZone = match.timeZone ?? .current
+            let row = line(match.range)
+            if !hasDay(written) {
+                // "10am PT / 1pm ET / 7pm CET on Monday 21 Dec": a time with only a zone takes the day written on its line.
+                let others = Array(matches[(i + 1)...]) + matches[..<i].reversed()
+                guard let zone = writtenZone, hasTime(written),
+                      let other = others.first(where: { line($0.range) == row && hasDay(ns.substring(with: $0.range)) }),
+                      let otherDate = other.date else { continue }
+                var there = calendar
+                there.timeZone = other.timeZone ?? .current
+                let day = there.dateComponents([.year, .month, .day], from: otherDate)
+                let time = clock.dateComponents([.hour, .minute], from: date)
+                date = Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: zone, year: day.year, month: day.month, day: day.day,
+                                                                                  hour: time.hour, minute: time.minute)) ?? date
+            } else if let zone = writtenZone, match.timeZone == nil, hasTime(written) {
                 // The detector read the clock time as the Mac's; read it again in the written zone.
-                var local = calendar
-                local.timeZone = .current
-                var c = local.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+                var c = clock.dateComponents([.year, .month, .day, .hour, .minute], from: date)
                 c.timeZone = zone
                 date = Calendar(identifier: .gregorian).date(from: c) ?? date
             }
-            // Only what's still ahead (from an hour ago), and each once.
-            guard date > now.addingTimeInterval(-3600), !out.contains(where: { $0.start == date }) else { continue }
+            let allDay = !hasTime(written)
+            if bulk, allDay { continue }
             let named = writtenZone != nil && Self.zone(in: written) == nil && match.timeZone == nil
-            out.append(FoundDate(text: written + (named ? zoneWords(in: tail) : ""), start: date, allDay: allDay, zone: writtenZone))
-            if out.count == 5 { break }
+            out.append((row, FoundDate(text: written + (named ? zoneWords(in: tail) : ""), start: date, allDay: allDay, zone: writtenZone,
+                                       end: match.duration > 0 ? date.addingTimeInterval(match.duration) : nil)))
         }
-        return out
+        // German lines the detector doesn't read ("Termin am 18.12. um 14:30 Uhr"): QuickEntry's rules, line by line.
+        for (row, l) in lines.enumerated() where !out.contains(where: { $0.line == row && !$0.date.allDay }) {
+            guard let found = german(l, now: now, calendar: calendar) else { continue }
+            out.removeAll { $0.line == row }
+            out.insert((row, found), at: out.firstIndex { $0.line > row } ?? out.count)
+        }
+        // Only what's still ahead (from an hour ago), and each once: one meeting written in three zones is one date.
+        var kept: [FoundDate] = []
+        for (_, d) in out where d.start > now.addingTimeInterval(-3600) && !kept.contains(where: { $0.start == d.start }) {
+            kept.append(d)
+            if kept.count == 5 { break }
+        }
+        return kept
+    }
+
+    /// Where the quoted history starts. A forward isn't history: Gmail's "Forwarded message" line and the
+    /// header below it, or in a Fwd/WG mail Outlook's first From/Sent block, have the forwarded mail after them.
+    static func historyStart(in text: String, forwarded: Bool) -> Int {
+        let ns = text as NSString
+        var skip = forwarded ? 1 : 0
+        for m in quoteStart.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let s = ns.substring(with: m.range).lowercased()
+            if s.contains("forwarded") || s.contains("weitergeleitet") { skip = 1; continue }
+            if skip > 0, s.range(of: #"^\s*(-|from:|von:)"#, options: .regularExpression) != nil { skip -= 1; continue }
+            return m.range.location
+        }
+        return ns.length
+    }
+
+    /// "Fwd:", "WG:", "TR:": a forwarded mail.
+    public static func forwarded(_ subject: String) -> Bool {
+        subject.range(of: #"^\s*(fwd?|wg|tr):"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    static let germanCue = try! NSRegularExpression(
+        pattern: #"\b(übermorgen|morgen|heute|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b|\b\d{1,2}\.\s*(\d{1,2}\.|januar|jänner|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)"#,
+        options: .caseInsensitive)
+
+    /// A German day and time on one line, read by QuickEntry's rules. Only with a day word and a time:
+    /// QuickEntry reads loosely, and a line without both is rarely an appointment.
+    static func german(_ line: String, now: Date, calendar: Calendar) -> FoundDate? {
+        guard line.count < 300, hasTime(line),
+              germanCue.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)) != nil else { return nil }
+        // "Guten Morgen" greets; it isn't tomorrow.
+        let q = QuickEntry.parse(line.replacingOccurrences(of: "guten morgen", with: " ", options: .caseInsensitive), now: now, calendar: calendar)
+        guard let start = q.start, !q.allDay else { return nil }
+        return FoundDate(text: line.trimmingCharacters(in: .whitespaces), start: start, allDay: false, zone: q.zone, end: q.end)
     }
 
     /// Something that names a day, not only a clock time ("10:00-14:00" is opening hours), and
@@ -115,14 +181,17 @@ public enum DateFinder {
     static func hasDay(_ s: String) -> Bool {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if t == "hier" { return false }
-        let words = t.replacingOccurrences(of: #"\b(am|pm|uhr|h)\b"#, with: "", options: .regularExpression)
+        // "10am PT": a zone is no day either.
+        let words = t.replacingOccurrences(of: #"(\b|(?<=\d))(am|pm|uhr|h)\b"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: zoneWord, with: "", options: .regularExpression)
         return words.rangeOfCharacter(from: .letters) != nil
             || t.range(of: #"\d{1,2}[./]\d{1,2}"#, options: .regularExpression) != nil
     }
 
     static func hasTime(_ s: String) -> Bool {
         // "at 10" and "um 10" are a time too: without this, "Thursday at 10" read as a day.
-        s.range(of: #"\d{1,2}[:.]\d{2}|\b\d{1,2}\s?(am|pm|a\.m\.|p\.m\.|h)\b|\b(at|um|ab|à)\s+\d{1,2}\b|\bUhr\b|\bnoon\b|\bmidnight\b"#,
+        // "14:30" and "14.30", but not "18.12." (a day and month).
+        s.range(of: #"(?<![\d.])\d{1,2}(:\d{2}|\.\d{2}(?![.\d]))|\b\d{1,2}\s?(am|pm|a\.m\.|p\.m\.|h)\b|\b(at|um|ab|à)\s+\d{1,2}\b|\bUhr\b|\bnoon\b|\bmidnight\b"#,
                 options: [.regularExpression, .caseInsensitive]) != nil
     }
 
@@ -142,6 +211,8 @@ public enum DateFinder {
         "MST": "America/Denver", "MDT": "America/Denver", "PST": "America/Los_Angeles", "PDT": "America/Los_Angeles",
         "PT": "America/Los_Angeles", "ET": "America/New_York", "AEST": "Australia/Sydney", "AEDT": "Australia/Sydney",
     ]
+
+    static let zoneWord = #"\b("# + abbreviations.keys.map { $0.lowercased() }.joined(separator: "|") + #")\b"#
 
     /// "UTC+9", "GMT-5", "CET", "Tokyo time", "по московскому времени".
     static func zone(in s: String) -> TimeZone? {

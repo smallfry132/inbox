@@ -29,7 +29,7 @@ import Testing
     @Test func writtenOut() {
         let days = [FreeTimes.Day(day: at(15, 0), slots: [DateInterval(start: at(15, 9), end: at(15, 11))])]
         let en = FreeTimes.text(days, locale: Locale(identifier: "en_GB"), zone: cal.timeZone)
-        #expect(en == "Tue 15 Dec: 9:00 – 11:00")
+        #expect(en == "Tue 15 Dec: 9:00 – 11:00 (CET)")   // the zone, for a reader elsewhere
         #expect(FreeTimes.hours(dayStart: 0, dayEnd: 24) == WorkHours(start: 9, end: 18))
         #expect(FreeTimes.hours(dayStart: 8, dayEnd: 17) == WorkHours(start: 8, end: 17))
     }
