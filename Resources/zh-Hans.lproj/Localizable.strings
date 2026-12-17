@@ -1196,6 +1196,10 @@
 "Add a Subject" = "添加主题";
 "A subject helps the others find and sort your mail." = "主题能帮助收件人查找和整理你的邮件。";
 "Add people the others won't see" = "添加其他人看不到的收件人";
+"Fill" = "填入";
+"Types the code into the field you're in" = "把验证码输入到你当前所在的输入框";
+"Types the code into the field you're in. Needs Inbox under Privacy & Security › Accessibility; until then it copies." = "把验证码输入到你当前所在的输入框。需要在“隐私与安全性 › 辅助功能”中允许 Inbox；在此之前会改为拷贝。";
+"Fill Code" = "填入验证码";
 "Moved to Trash" = "已移到废纸篓";
 "%@. Command-Z to undo." = "%@。按 Command-Z 撤销。";
 "Load Once" = "载入一次";
