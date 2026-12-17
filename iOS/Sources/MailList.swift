@@ -44,8 +44,7 @@ struct MailList: View {
                 ScheduledRow().listRowSeparatorTint(Ink.hairline)
             }
             ForEach(Array(store.errors.keys.sorted()), id: \.self) { id in
-                Label("\(id): \((store.errors[id] ?? "").ui)", systemImage: "exclamationmark.triangle")
-                    .font(.footnote).foregroundStyle(.red)
+                AccountErrorCard(id: id).listRowSeparator(.hidden)
             }
             ForEach(store.visible) { m in
                 let row = MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
@@ -98,8 +97,13 @@ struct MailList: View {
                 }
             }
             if store.visible.isEmpty {
-                Text(store.refreshing ? "Checking for mail…".ui : !store.query.isEmpty ? "Nothing found.".ui : store.unreadOnly ? "No unread mail.".ui : "No mail.".ui)
-                    .foregroundStyle(Ink.muted).frame(maxWidth: .infinity).padding(.top, 40).listRowSeparator(.hidden)
+                // As on Codes: the system's empty state, a picture and a word.
+                Group {
+                    if store.refreshing { ProgressView("Checking for mail…".ui).frame(maxWidth: .infinity).padding(.top, 40) }
+                    else if !store.query.isEmpty { ContentUnavailableView.search(text: store.query) }
+                    else { ContentUnavailableView(store.unreadOnly ? "No unread mail.".ui : "No mail.".ui, systemImage: "tray") }
+                }
+                .foregroundStyle(Ink.muted).listRowSeparator(.hidden)
             }
           }
           // The theme's ground under every row (a chosen one, on the iPad, keeps its own).
@@ -146,7 +150,7 @@ struct MailList: View {
                 Button { act { store.archive($0) } } label: { Label("Archive".ui, systemImage: "archivebox") }.disabled(picked.isEmpty)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button(role: .destructive) { act { store.delete($0) } } label: { Label("Delete".ui, systemImage: "trash") }
+                Button(role: .destructive) { act { store.delete($0) } } label: { Label("Trash".ui, systemImage: "trash") }
                     .tint(.red).disabled(picked.isEmpty)
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -222,7 +226,7 @@ struct MailList: View {
             }
         }
         Divider()
-        Button(role: .destructive) { store.delete(m) } label: { Label("Move to Trash".ui, systemImage: "trash") }
+        Button(role: .destructive) { store.delete(m) } label: { Label("Trash".ui, systemImage: "trash") }
     }
 
     /// One swipe button. Delete is red, always.
@@ -266,19 +270,29 @@ struct AccountChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("All".ui, id: nil, name: "All inboxes".ui)
+                // The provider's name ("iCloud", "Gmail") by the account's colour; the address when two share a provider.
                 // Read out as "iCloud account", not as the address spelled letter by letter.
-                ForEach(store.accounts) { a in chip(a.provider.mark, id: a.id, name: String(format: "%@ account".ui, a.provider.name)) }
+                ForEach(store.accounts) { a in
+                    let shared = store.accounts.filter { $0.provider.name == a.provider.name }.count > 1
+                    chip(shared ? a.email : a.provider.name, id: a.id, name: String(format: "%@ account".ui, shared ? a.email : a.provider.name),
+                         color: store.accountColor(a.id))
+                }
             }
         }
     }
 
-    private func chip(_ text: String, id: String?, name: String) -> some View {
+    private func chip(_ text: String, id: String?, name: String, color: Color? = nil) -> some View {
         let on = store.selectedAccount == id
         return Button { store.selectedAccount = id } label: {
-            Text(text).font(.ui(size: 13, weight: .semibold))
+            HStack(spacing: 6) {
+                if let color { Circle().fill(color).frame(width: 8, height: 8) }
+                Text(text).font(.ui(size: 13, weight: .semibold)).lineLimit(1)
+            }
                 .foregroundStyle(on ? Ink.onInk : Ink.muted)
                 .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 34)
                 .background(on ? Ink.ink : Ink.chip, in: Capsule())
+                // 44 points to tap, the 34-pt capsule as it looks.
+                .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -366,12 +380,21 @@ struct MailRow: View {
                                 .padding(.vertical, 9).contentShape(Rectangle()).padding(.vertical, -9)
                         }
                         .buttonStyle(PressStyle())
+                        .sensoryFeedback(.success, trigger: copied) { _, now in now }
+                        // Back to "Copy" after a moment, as in the mail and on Codes.
+                        .task(id: copied) {
+                            guard copied else { return }
+                            try? await Task.sleep(for: .seconds(2))
+                            if !Task.isCancelled { copied = false }
+                        }
                     }
                     .padding(.leading, 12).padding(.trailing, 3).frame(height: 32)
                     .background(Ink.chip, in: Capsule())
                     .padding(.top, 4)
                 }
             }
+            // Every row's separator starts under the text, wherever iOS would guess otherwise.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
@@ -400,7 +423,7 @@ enum SwipeAction: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .archive: "Archive".ui
-        case .delete: "Delete".ui
+        case .delete: "Trash".ui
         case .read: "Read / Unread".ui
         case .snooze: "Snooze".ui
         case .none: "Nothing".ui
@@ -622,6 +645,8 @@ struct NoticeBanner: View {
         }
         .padding(.top, 6)
         .animation(.snappy, value: store.notice)
+        // VoiceOver says it too: it's gone before focus could ever reach it.
+        .onChange(of: store.notice) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
         .allowsHitTesting(false)
     }
 }

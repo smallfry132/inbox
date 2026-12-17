@@ -16,8 +16,10 @@ struct MessageView: View {
     private static let pullToNext: CGFloat = 110
     /// The hint's height plus a little air above it.
     private static let hintHeight: CGFloat = 82
-    /// HTML mail from edge to edge, no rounded card around it. False: the card with the 20-pt margins, as before.
-    static let edgeToEdge = true
+    /// HTML mail from edge to edge in light mode. In dark mode it stays light (MailWeb), so it gets the
+    /// rounded card with the 20-pt margins: a card on the dark page, not a glaring white band.
+    private var edgeToEdge: Bool { scheme == .light }
+    @Environment(\.colorScheme) private var scheme
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
@@ -99,7 +101,8 @@ struct MessageView: View {
                     }
                     // S/MIME: recognised here; iOS gives apps no way to check or open it, the Mac does.
                     if let smime = body?.smime {
-                        Label(smime.kind == .encrypted ? "Encrypted".ui : "Signed".ui, systemImage: smime.kind == .encrypted ? "lock.fill" : "signature")
+                        // A seal, not the squiggle: that one is Sign this PDF.
+                        Label(smime.kind == .encrypted ? "Encrypted".ui : "Signed".ui, systemImage: smime.kind == .encrypted ? "lock.fill" : "checkmark.seal")
                             .font(.ui(size: 13, weight: .medium)).foregroundStyle(Ink.muted)
                             .padding(.horizontal, 12).frame(height: 34)
                             .background(Ink.chip, in: Capsule())
@@ -152,9 +155,9 @@ struct MessageView: View {
                     if let html = shown {
                         MailWeb(html: html, allowRemote: remoteAlways || remoteHere, height: $webHeight)
                             .frame(height: webHeight)
-                            .clipShape(RoundedRectangle(cornerRadius: Self.edgeToEdge ? 0 : 16, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: edgeToEdge ? 0 : 16, style: .continuous))
                             // Out over the page's 20-pt margins: the whole width for the mail.
-                            .padding(.horizontal, Self.edgeToEdge ? -20 : 0)
+                            .padding(.horizontal, edgeToEdge ? -20 : 0)
                     } else if body.smime?.kind == .encrypted, body.text.isEmpty {
                         Label("Encrypted with S/MIME. Open it in Inbox on your Mac, with your certificate.".ui, systemImage: "lock.fill")
                             .font(.ui(size: 15)).foregroundStyle(Ink.muted)
@@ -168,7 +171,8 @@ struct MessageView: View {
                             Button { Task { await openAttachment(name) } } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: "paperclip").foregroundStyle(Ink.muted)
-                                    Text(name).font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(1)
+                                    // Two lines: next to Sign, a long name wraps rather than being cut.
+                                    Text(name).font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink).lineLimit(2)
                                     Spacer(minLength: 4)
                                     if loadingAttachment == name { ProgressView().controlSize(.small) }
                                 }
@@ -181,8 +185,8 @@ struct MessageView: View {
                             // A form to sign: signed and answered without leaving Inbox.
                             if name.lowercased().hasSuffix(".pdf") {
                                 Button { Task { await startSigning(name) } } label: {
-                                    Image(systemName: "signature").font(.ui(size: 17)).foregroundStyle(Ink.ink)
-                                        .frame(width: 44, height: 44)
+                                    Label("Sign".ui, systemImage: "signature").font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
+                                        .padding(.horizontal, 14).frame(minHeight: 44)
                                         .background(Ink.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
@@ -262,10 +266,10 @@ struct MessageView: View {
                 if store.canArchive(message) {
                     Button { store.archive(message); dismiss() } label: { Label("Archive".ui, systemImage: "archivebox") }
                 }
-                Button { store.delete(message); dismiss() } label: { Label("Move to Trash".ui, systemImage: "trash") }
+                Button { store.delete(message); dismiss() } label: { Label("Trash".ui, systemImage: "trash") }
                 Spacer()
+                // The rest in plain sight, not behind a hold on Reply.
                 Menu {
-                    Button { store.reply(message, all: false) } label: { Label("Reply".ui, systemImage: "arrowshape.turn.up.left") }
                     Button { store.reply(message, all: true) } label: { Label("Reply All".ui, systemImage: "arrowshape.turn.up.left.2") }
                     Button { store.forward(message) } label: { Label("Forward".ui, systemImage: "arrowshape.turn.up.right") }
                     Divider()
@@ -273,10 +277,9 @@ struct MessageView: View {
                     Button { snoozing = message } label: { Label("Snooze…".ui, systemImage: "moon.zzz") }
                     RemindMenu(message: message)
                 } label: {
-                    Label("Reply".ui, systemImage: "arrowshape.turn.up.left")
-                } primaryAction: {
-                    store.reply(message, all: false)
+                    Label("More".ui, systemImage: "ellipsis.circle")
                 }
+                Button { store.reply(message, all: false) } label: { Label("Reply".ui, systemImage: "arrowshape.turn.up.left") }
             }
         }
     }
@@ -341,11 +344,15 @@ struct MessageView: View {
             Spacer(minLength: 6)
             if unsubscribing { ProgressView().controlSize(.small) }
             else if !left {
-                Button("Unsubscribe".ui) {
+                Button {
                     unsubscribing = true
                     Task { leaving = await store.unsubscribe(message); unsubscribing = false }
+                } label: {
+                    // 44 points to tap, the word as it looks.
+                    Text("Unsubscribe".ui).font(.ui(size: 13, weight: .semibold))
+                        .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+                        .padding(.horizontal, -8).padding(.vertical, -12)
                 }
-                .font(.ui(size: 13, weight: .semibold))
             }
         }
         .padding(12)
@@ -414,27 +421,20 @@ struct MessageView: View {
                                             sender: String(format: "%@'s mail".ui, first), end: found.end,
                                             notes: MeetingLink.dialIn(in: text), url: MeetingLink.find(in: text))
         } label: {
-            // With large text the words give way to the date; VoiceOver reads the whole of it anyway.
-            let date = Text(found.allDay ? found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                            : found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
-                .font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
-                .lineLimit(1).fixedSize()
-                .padding(.horizontal, 12).frame(minHeight: 30).background(Ink.ground, in: Capsule())
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
-                    Text("A date in this mail".ui).font(.ui(size: 14)).foregroundStyle(Ink.muted).lineLimit(1).fixedSize()
-                    Spacer(minLength: 6)
-                    date
+            // The action on its own line above the date, so neither gives way at any text size.
+            HStack(spacing: 10) {
+                Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add to Calendar".ui).font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                    Text(found.allDay ? found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                         : found.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                        .font(.ui(size: 14)).foregroundStyle(Ink.muted)
                 }
-                HStack(spacing: 10) {
-                    Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.muted)
-                    Spacer(minLength: 6)
-                    date
-                }
+                Spacer(minLength: 0)
             }
-            .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
+            .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(format: "Add to Calendar: %@".ui, found.text))
@@ -476,6 +476,13 @@ struct MessageView: View {
             PrimaryButton(title: copied ? "Copied".ui : "Copy code".ui) {
                 store.copyCode(code, from: message)
                 copied = true
+            }
+            .sensoryFeedback(.success, trigger: copied) { _, now in now }
+            // Back to "Copy code" after a moment, as in the list and on Codes.
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { copied = false }
             }
             Text("Leaves the clipboard after 90 seconds.".ui).font(.ui(size: 12)).foregroundStyle(Ink.muted)
         }
@@ -558,7 +565,8 @@ struct IconChip: ViewModifier {
         content.font(.ui(size: 15, weight: .medium)).foregroundStyle(Ink.ink)
             .frame(width: 34, height: 34)
             .background(Ink.chip, in: Circle())
-            .contentShape(Circle())
+            // 44 points to tap, the 34-pt circle as it looks.
+            .padding(5).contentShape(Rectangle()).padding(-5)
             .buttonStyle(.plain)
     }
 }

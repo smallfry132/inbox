@@ -31,49 +31,13 @@ struct AccountsView: View {
         NavigationStack {
             List {
               Group {
-                Section {
-                    ThemePicker()
-                        .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-                    Picker("Appearance".ui, selection: $appearance) {
-                        Text("Automatic".ui).tag("system"); Text("Light".ui).tag("light"); Text("Dark".ui).tag("dark")
-                    }
-                    .pickerStyle(.segmented)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Text size".ui)
-                            Spacer()
-                            Text(text.scale.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Ink.muted).monospacedDigit()
-                        }
-                        Slider(value: $text.scale, in: 0.85...1.3, step: 0.05) {
-                            Text("Text size".ui)
-                        } minimumValueLabel: { Image(systemName: "textformat.size.smaller") } maximumValueLabel: { Image(systemName: "textformat.size.larger") }
-                        .tint(Ink.accent)
-                    }
-                } header: {
-                    Text("Theme".ui)
-                } footer: {
-                    Text("Each theme has a light and a dark look, following your iPhone. Verified stays green in every one.".ui)
-                }
+                // Accounts first: what people come to Settings for most; the look further down.
+                accountsSection
                 Section {
                     TextField("Your name".ui, text: Binding(get: { store.myName }, set: { store.myName = $0 }))
                         .textContentType(.name)
                 } header: {
                     Text("Your name".ui)
-                }
-                Section {
-                    ForEach(store.accounts) { a in
-                        NavigationLink {
-                            AccountDetail(account: a)
-                        } label: {
-                            AccountRow(account: a)
-                        }
-                    }
-                    .onDelete { offsets in for i in offsets { store.remove(store.accounts[i]) } }
-                    Button("Add an account".ui) { adding = true }
-                } header: {
-                    Text("Accounts".ui)
-                } footer: {
-                    Text("Passwords stay in this iPhone's keychain.".ui)
                 }
                 Section {
                     Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(Ink.accent)
@@ -155,6 +119,7 @@ struct AccountsView: View {
                 } header: {
                     Text("Calendar".ui)
                 }
+                themeSection
                 Section {
                     Picker("Keep mail on this iPhone".ui, selection: $keepMail) {
                         ForEach(PhoneStore.Keep.allCases) { Text($0.title).tag($0.rawValue) }
@@ -183,6 +148,50 @@ struct AccountsView: View {
         }
     }
 
+    private var accountsSection: some View {
+        Section {
+            ForEach(store.accounts) { a in
+                NavigationLink {
+                    AccountDetail(account: a)
+                } label: {
+                    AccountRow(account: a)
+                }
+            }
+            .onDelete { offsets in for i in offsets { store.remove(store.accounts[i]) } }
+            Button("Add an account".ui) { adding = true }
+        } header: {
+            Text("Accounts".ui)
+        } footer: {
+            Text("Passwords stay in this iPhone's keychain.".ui).foregroundStyle(Ink.muted)
+        }
+    }
+
+    private var themeSection: some View {
+        Section {
+            ThemePicker()
+                .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+            Picker("Appearance".ui, selection: $appearance) {
+                Text("Automatic".ui).tag("system"); Text("Light".ui).tag("light"); Text("Dark".ui).tag("dark")
+            }
+            .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Text size".ui)
+                    Spacer()
+                    Text(text.scale.formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Ink.muted).monospacedDigit()
+                }
+                Slider(value: $text.scale, in: 0.85...1.3, step: 0.05) {
+                    Text("Text size".ui)
+                } minimumValueLabel: { Image(systemName: "textformat.size.smaller") } maximumValueLabel: { Image(systemName: "textformat.size.larger") }
+                .tint(Ink.accent)
+            }
+        } header: {
+            Text("Theme".ui)
+        } footer: {
+            Text("Each theme has a light and a dark look, following your iPhone. Verified stays green in every one.".ui)
+        }
+    }
+
     private func swipePicker(_ title: String, _ value: Binding<SwipeAction>) -> some View {
         Picker(title, selection: value) {
             ForEach(SwipeAction.allCases) { Text($0.title).tag($0) }
@@ -191,12 +200,10 @@ struct AccountsView: View {
     }
 }
 
-/// An account in Settings; once its provider's sign-in has run out, why, and Sign in again.
+/// An account in Settings; once its sign-in is refused, why, and Sign in again.
 struct AccountRow: View {
     @Environment(PhoneStore.self) private var store
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     let account: Account
-    @State private var working = false
     @State private var error: String?
 
     var body: some View {
@@ -205,21 +212,41 @@ struct AccountRow: View {
             VStack(alignment: .leading) {
                 Text(account.email)
                 Text(account.provider.name).font(.footnote).foregroundStyle(.secondary)
-                rest
+                if store.refusals.refused.contains(account.id) {
+                    if let text = error ?? store.errors[account.id] { Text(text.ui).font(.footnote).foregroundStyle(.red) }
+                    SignInAgainButton(account: account, error: $error).buttonStyle(.borderless)
+                }
             }
         }
     }
+}
 
-    @ViewBuilder private var rest: some View {
-        if let oauth = OAuth.all.first(where: { $0.id == account.oauth }), store.refusals.refused.contains(account.id) {
-            if let text = error ?? store.errors[account.id] { Text(text.ui).font(.footnote).foregroundStyle(.red) }
-            Button("Sign in again".ui) { Task { await signInAgain(with: oauth) } }
-                .buttonStyle(.borderless).disabled(working)
+/// Sign in again: the provider's page for an OAuth account, else its (app) password asked for again.
+/// The account and its mail stay as they are.
+struct SignInAgainButton: View {
+    @Environment(PhoneStore.self) private var store
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    let account: Account
+    @Binding var error: String?
+    @State private var working = false
+    @State private var asking = false
+    @State private var password = ""
+
+    var body: some View {
+        Button("Sign in again".ui) {
+            if let oauth = OAuth.all.first(where: { $0.id == account.oauth }) { Task { await signIn(with: oauth) } } else { asking = true }
+        }
+        .disabled(working)
+        .alert(String(format: "Sign in again to %@".ui, account.email), isPresented: $asking) {
+            SecureField(account.provider.id == "custom" ? "Password or app password".ui : "App password".ui, text: $password)
+            Button("Cancel".ui, role: .cancel) { password = "" }
+            Button("Sign in again".ui) { Task { await keep(password) } }
+        } message: {
+            Text(account.provider.appPasswordHelp)
         }
     }
 
-    /// The provider's page again, for the same address; the account and its mail stay as they are.
-    private func signInAgain(with oauth: OAuth) async {
+    private func signIn(with oauth: OAuth) async {
         working = true
         error = nil
         defer { working = false }
@@ -232,6 +259,46 @@ struct AccountRow: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// The new password, checked with the server before it replaces the old one in the keychain.
+    private func keep(_ typed: String) async {
+        working = true
+        error = nil
+        defer { working = false; password = "" }
+        // App passwords are often shown in groups of four ("abcd efgh …"), as when adding the account.
+        let pass = account.provider.id == "custom" ? typed : typed.replacingOccurrences(of: " ", with: "")
+        do { try await store.signInAgain(account, refreshToken: pass) } catch { self.error = error.localizedDescription }
+    }
+}
+
+/// An account in trouble, at the top of the list: in plain words, what to do; the server's own text under Details.
+struct AccountErrorCard: View {
+    @Environment(PhoneStore.self) private var store
+    let id: String
+    @State private var error: String?
+    @State private var details = false
+
+    var body: some View {
+        let account = store.account(id)
+        let refused = store.refusals.refused.contains(id)
+        let said = (error ?? store.errors[id] ?? "").ui
+        VStack(alignment: .leading, spacing: 8) {
+            Label(refused ? String(format: "Sign in again to %@".ui, account?.email ?? id) : String(format: "Couldn't check %@".ui, account?.email ?? id),
+                  systemImage: refused ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
+                .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
+            if refused, let account {
+                SignInAgainButton(account: account, error: $error)
+                    .font(.ui(size: 15, weight: .semibold)).buttonStyle(.borderedProminent).tint(Ink.ink).foregroundStyle(Ink.onInk)
+            }
+            DisclosureGroup("Details".ui, isExpanded: $details) {
+                Text(said).font(.ui(size: 13)).foregroundStyle(Ink.muted).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.ui(size: 13)).tint(Ink.muted)
+        }
+        .padding(14)
+        .background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

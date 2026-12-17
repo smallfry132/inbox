@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import InboxCore
 
 /// Writing: a new mail, a reply (quote below), a forward, or one taken back with Undo.
@@ -34,6 +35,11 @@ struct ComposeView: View {
     @State private var confirmNoSubject = false
     @State private var noSubjectOK = false
     @State private var sendingAt: Date?
+    /// Files going with the mail: a forward's, a signed PDF, or added here from Photos or Files.
+    @State private var attachments: [URL] = []
+    @State private var pickingPhotos = false
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var importing = false
 
     /// The address field being typed in, if any.
     private var addressField: Binding<String>? {
@@ -93,12 +99,18 @@ struct ComposeView: View {
                         }
                         .accessibilityLabel("Suggested people".ui)
                     }
-                    TextField("Subject".ui, text: $subject).focused($field, equals: .subject)
+                    // Wraps at large text instead of hiding the end of a long subject.
+                    TextField("Subject".ui, text: oneLine($subject), axis: .vertical).focused($field, equals: .subject)
                 }
-                if let files = start.message.attachments, !files.isEmpty {
-                    Section {
-                        ForEach(files, id: \.self) { Label($0.lastPathComponent, systemImage: "paperclip").foregroundStyle(Ink.ink) }
-                    }
+                Section {
+                    ForEach(attachments, id: \.self) { Label($0.lastPathComponent, systemImage: "paperclip").foregroundStyle(Ink.ink) }
+                        .onDelete { attachments.remove(atOffsets: $0) }
+                    Menu {
+                        Button("Photos".ui, systemImage: "photo.on.rectangle") { pickingPhotos = true }
+                        Button("Files".ui, systemImage: "folder") { importing = true }
+                    } label: { Label("Attach".ui, systemImage: "paperclip") }
+                } footer: {
+                    if let tooBig { Text(tooBig).foregroundStyle(.red) }
                 }
                 Section {
                     TextEditor(text: $text, selection: $selection)
@@ -131,7 +143,7 @@ struct ComposeView: View {
                             if store.canSaveDraft(account) {
                                 Button("Save Draft".ui) { Task { await saveDraft() } }
                             }
-                            Button("Delete Draft".ui, role: .destructive) { dismiss() }
+                            Button("Discard".ui, role: .destructive) { dismiss() }
                             Button("Keep Writing".ui, role: .cancel) {}
                         }
                 }
@@ -152,10 +164,18 @@ struct ComposeView: View {
                     } label: {
                         Label("Send".ui, systemImage: "arrow.up")
                     } primaryAction: { attempt() }
-                    .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty || tooBig != nil)
                 }
             }
             .onAppear(perform: fill)
+            .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .images)
+            .onChange(of: photos) { _, items in if !items.isEmpty { Task { await attach(items) } } }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                switch result {
+                case .success(let urls): urls.forEach(attach)
+                case .failure(let e): error = e.localizedDescription
+                }
+            }
             .confirmationDialog("Send without a subject?".ui, isPresented: $confirmNoSubject, titleVisibility: .visible) {
                 Button("Send Without Subject".ui) { noSubjectOK = true; attempt(at: sendingAt) }
                 Button("Add a Subject".ui, role: .cancel) { field = .subject }
@@ -193,16 +213,73 @@ struct ComposeView: View {
     private func row(_ label: String, _ value: Binding<String>, _ which: Field) -> some View {
         HStack {
             Text(label).foregroundStyle(Ink.muted)
-            TextField("", text: value)
+            // Wraps at large text, so the whole list of people stays readable.
+            TextField("", text: oneLine(value), axis: .vertical)
+                .accessibilityLabel(label)
                 .textContentType(.emailAddress).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($field, equals: which)
         }
     }
 
+    /// A wrapping field's Return would type a line break into an address or subject: kept out.
+    private func oneLine(_ value: Binding<String>) -> Binding<String> {
+        Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.replacingOccurrences(of: "\n", with: "") })
+    }
+
+    /// Photos as JPEG (HEIC doesn't open everywhere), each copied next to the mail until it's sent.
+    private func attach(_ items: [PhotosPickerItem]) async {
+        photos = []
+        for item in items {
+            let name = "Photo \(attachments.count + 1).jpg"
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadUnknown) }
+                let file = try Self.outgoing(name)
+                try (UIImage(data: data)?.jpegData(compressionQuality: 0.85) ?? data).write(to: file, options: [.atomic, .completeFileProtection])
+                attachments.append(file)
+            } catch {
+                self.error = String(format: "Couldn't attach %@: %@".ui, name, error.localizedDescription)
+            }
+        }
+    }
+
+    /// A file from Files, copied while iOS lets Inbox read it.
+    private func attach(_ url: URL) {
+        let allowed = url.startAccessingSecurityScopedResource()
+        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let file = try Self.outgoing(url.lastPathComponent)
+            try FileManager.default.copyItem(at: url, to: file)
+            attachments.append(file)
+        } catch {
+            self.error = String(format: "Couldn't attach %@: %@".ui, url.lastPathComponent, error.localizedDescription)
+        }
+    }
+
+    /// A folder of its own in Outgoing, where a signed PDF waits too (PhoneStore.reply(to:with:)).
+    private static func outgoing(_ name: String) throws -> URL {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Inbox/Outgoing/\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent(MIME.safeFileName(name))
+    }
+
+    /// Over the sending account's limit (iCloud's 20 MB…), as sent: why it can't go, as on the Mac.
+    /// Its server would refuse it only after it left the Outbox, so Send waits until it's smaller.
+    private var tooBig: String? {
+        guard !attachments.isEmpty, let provider = store.account(account)?.provider, let limit = provider.maxMailBytes else { return nil }
+        let bytes = attachments.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        let sent = Provider.sentSize(attachments: bytes, text: text.utf8.count)
+        guard sent > limit else { return nil }
+        let mb = { (n: Int) in ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
+        return String(format: "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox).".ui,
+                      mb(sent), provider.name, mb(limit))
+    }
+
     private func fill() {
         let m = start.message
         account = start.account
+        attachments = m.attachments ?? []
         to = m.to.map(Self.typed).joined(separator: ", ")
         cc = m.cc.map(Self.typed).joined(separator: ", ")
         bcc = m.bcc.map(Self.typed).joined(separator: ", ")
@@ -220,6 +297,7 @@ struct ComposeView: View {
     private var written: Bool {
         text != start.message.body || subject != start.message.subject
             || to != start.message.to.map(Self.typed).joined(separator: ", ")
+            || attachments != (start.message.attachments ?? [])
     }
 
     /// The mail as it stands in the sheet.
@@ -232,6 +310,7 @@ struct ComposeView: View {
         message.bcc = AddressList.parse(bcc)
         message.subject = subject
         message.body = text
+        message.attachments = attachments.isEmpty ? nil : attachments
         return message
     }
 

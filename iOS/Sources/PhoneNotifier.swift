@@ -13,7 +13,7 @@ enum PhoneNotifier {
         let center = UNUserNotificationCenter.current()
         center.delegate = delegate
         let copy = UNNotificationAction(identifier: "copy", title: "Copy Code".ui, options: [], icon: UNNotificationActionIcon(systemImageName: "doc.on.doc"))
-        let delete = UNNotificationAction(identifier: "delete", title: "Delete".ui, options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "trash"))
+        let delete = UNNotificationAction(identifier: "delete", title: "Trash".ui, options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "trash"))
         center.setNotificationCategories([
             UNNotificationCategory(identifier: codeCategory, actions: [copy, delete], intentIdentifiers: []),
             UNNotificationCategory(identifier: mailCategory, actions: [], intentIdentifiers: []),

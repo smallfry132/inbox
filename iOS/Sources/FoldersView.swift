@@ -92,7 +92,7 @@ struct FolderView: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if folder.role == .trash {
                         Button(role: .destructive) { store.delete(m); mail.removeAll { $0.id == m.id } } label: {
-                            Label("Delete".ui, systemImage: "trash")
+                            Label("Delete for Good".ui, systemImage: "trash")
                         }
                         .tint(.red)
                     }

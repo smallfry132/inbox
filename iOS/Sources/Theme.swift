@@ -96,8 +96,11 @@ struct Avatar: View {
     @AppStorage("websiteIcons") private var websiteIcons = false
 
     var body: some View {
+        // Grows a little with the text size (the initials more), so large text doesn't sit in a small circle.
+        let size = min(TextSize.shared.points(size), size * 1.3)
         Text(initials)
-            .font(.system(size: size * 0.35, weight: .semibold))
+            .font(.ui(size: self.size * 0.35, weight: .semibold))
+            .lineLimit(1).minimumScaleFactor(0.6)
             .foregroundStyle(Ink.body)
             .frame(width: size, height: size)
             .background(Ink.chip, in: Circle())

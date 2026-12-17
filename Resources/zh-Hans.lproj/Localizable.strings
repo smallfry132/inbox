@@ -1,4 +1,12 @@
 "%@ Focus · " = "%@专注模式 · ";
+"Sign in again to %@" = "重新登录 %@";
+"Couldn't check %@" = "无法检查 %@";
+"Details" = "详细信息";
+"Sign" = "签名";
+"Discard" = "放弃";
+"Delete for Good" = "永久删除";
+"Photos" = "照片";
+"Attach" = "添加附件";
 "%@ attached. Most servers refuse mail over 20–25 MB." = "已附加 %@。大多数服务器会拒收超过 20–25 MB 的邮件。";
 "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox)." = "发送时约 %@；%@ 最多接受 %@。请少附一些，或用链接分享大文件（iCloud 云盘、Dropbox）。";
 "%@ didn't take the request. Try again later." = "%@ 没有接受请求。请稍后再试。";
