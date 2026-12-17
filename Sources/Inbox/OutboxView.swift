@@ -20,6 +20,7 @@ struct UndoToast: View {
                         if let back = store.undo(item.id) { store.composing = ComposeRequest(account: back.account, message: back.message, sign: false) }
                     }
                     .keyboardShortcut("z", modifiers: .command)
+                    .fixedSize()
                     .buttonStyle(.plain)
                     .font(size: 12.5, weight: .semibold)
                     .padding(.horizontal, 12).frame(height: 28)
@@ -58,6 +59,8 @@ struct RemovalToast: View {
                     .padding(.horizontal, 12).frame(height: 28)
                     .background(Palette.ground.opacity(0.18), in: Capsule())
             }
+            // Its own width: squeezed by the reader, "Undo" became "Un…".
+            .fixedSize()
             .foregroundStyle(Palette.ground)
             .padding(.leading, 16).padding(.trailing, 6)
             .frame(minHeight: 40)
