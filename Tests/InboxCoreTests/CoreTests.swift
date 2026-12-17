@@ -67,6 +67,35 @@ import Testing
         #expect(Provider.detect("x@hotmail.com") == .outlook)
         #expect(Provider.detect("x@yahoo.co.uk") == .yahoo)
         #expect(Provider.detect("x@ya.ru") == .yandex)
+        #expect(Provider.detect("x@gmx.de") == .gmx)
+        #expect(Provider.detect("x@gmx.com")?.imapHost == "imap.gmx.com")
+        #expect(Provider.detect("x@web.de") == .webde)
+        #expect(Provider.detect("x@magenta.de") == .tonline)
+        #expect(Provider.detect("x@posteo.net") == .posteo)
+        #expect(Provider.detect("x@mailbox.org") == .mailboxOrg)
+        #expect(Provider.detect("x@aol.de") == .aol)
+        #expect(Provider.detect("x@zohomail.com") == .zoho)
+        #expect(Provider.detect("x@zoho.eu")?.smtpHost == "smtp.zoho.eu")
+        #expect(Provider.detect("x@zoho.eu")?.id == "zoho")
+    }
+
+    /// Made-up hosts in the shapes each provider's MX takes.
+    @Test func findsTheProviderBehindAnOwnDomain() {
+        #expect(Provider.forMX(["alt1.aspmx.l.google.com"])?.name == "Google Workspace")
+        #expect(Provider.forMX(["smtp.google.com."])?.id == "gmail")
+        #expect(Provider.forMX(["mx02.mail.icloud.com"])?.id == "icloud")
+        #expect(Provider.forMX(["in9-smtp.messagingengine.com"]) == .fastmail)
+        #expect(Provider.forMX(["mx.yandex.net"]) == .yandex)
+        #expect(Provider.forMX(["mxext7.mailbox.org"]) == .mailboxOrg)
+        #expect(Provider.forMX(["mx9.posteo.de"]) == .posteo)
+        #expect(Provider.forMX(["mx01.kundenserver.de"]) == .ionos)
+        #expect(Provider.forMX(["mx00.ionos.co.uk"])?.imapHost == "imap.ionos.co.uk")
+        #expect(Provider.forMX(["MX.ZOHO.EU"])?.imapHost == "imappro.zoho.eu")
+        #expect(Provider.forMX(["mx2.zoho.com.au"])?.smtpHost == "smtppro.zoho.com.au")
+        #expect(Provider.forMX(["mx.zoho.com"])?.id == "zoho")
+        // Look-alikes and everything else stay with the guess; Microsoft 365 is OAuth's.
+        #expect(Provider.forMX(["mx.notgoogle.com", "zoho.example.org", "contoso.mail.protection.outlook.com"]) == nil)
+        #expect(Provider.forMX([]) == nil)
     }
 
     @Test func guessesCustomDomains() {
