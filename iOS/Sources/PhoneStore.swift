@@ -461,8 +461,7 @@ final class PhoneStore {
         // Settings › Codes: off, no chips, cards or code notifications.
         guard UserDefaults.standard.object(forKey: "findCodes") as? Bool ?? true else { return nil }
         if let known = codes[m.id] { return known }
-        let body = bodies[m.id] ?? (demo ? nil : db.body(of: m))
-        let code = CodeDetector.find(subject: m.subject, body: body?.text ?? "", bulk: body?.unsubscribe != nil)
+        let code = CodeDetector.find(subject: m.subject, in: bodies[m.id] ?? (demo ? nil : db.body(of: m)))
         codes[m.id] = code
         return code
     }
@@ -498,7 +497,7 @@ final class PhoneStore {
     }
 
     func copy(_ code: String) {
-        UIPasteboard.general.setItems([[UTType.plainText.identifier: code.replacingOccurrences(of: " ", with: "")]],
+        UIPasteboard.general.setItems([[UTType.plainText.identifier: code.filter { $0 != " " && $0 != "-" }]],
                                       options: [.expirationDate: Date().addingTimeInterval(90), .localOnly: true])
     }
 

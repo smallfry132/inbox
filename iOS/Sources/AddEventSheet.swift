@@ -148,7 +148,8 @@ struct AddEventSheet: View {
     }
 }
 
-/// Codes from recent mail, newest first, each a tap from the clipboard.
+/// Codes from recent mail, newest first, each a tap from the clipboard;
+/// those past a code's life (Glance.codeLife) greyed under "Older".
 struct CodesTab: View {
     @Environment(PhoneStore.self) private var store
     /// iPhone: reached from the menu, with the menu button and the bottom bar (PhoneShell).
@@ -156,26 +157,22 @@ struct CodesTab: View {
 
     var body: some View {
         NavigationStack {
-            let recent = store.messages.filter { $0.mailbox == "INBOX" && $0.date > Date().addingTimeInterval(-7 * 86_400) }
-                .compactMap { m in store.code(for: m).map { (m, $0) } }
+            let now = Date()
+            // When it arrived here, as the Glance counts it; the Date header can be off.
+            let recent = store.messages.filter { $0.mailbox == "INBOX" && $0.date > now.addingTimeInterval(-7 * 86_400) }
+                .compactMap { m in store.code(for: m).map { (m, $0, m.received ?? m.date) } }
+                .sorted { $0.2 > $1.2 }
+            let fresh = recent.filter { now.timeIntervalSince($0.2) < Glance.codeLife }
+            let older = recent.filter { now.timeIntervalSince($0.2) >= Glance.codeLife }
             List {
               Group {
-                ForEach(recent, id: \.0.id) { m, code in
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(m.from.display).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
-                            Text(code).font(.ui(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(Ink.accent)
-                            Text(m.date.formatted(.relative(presentation: .named))).font(.ui(size: 12.5)).foregroundStyle(Ink.muted)
-                        }
-                        Spacer()
-                        Button("Copy".ui) { store.copy(code) }
-                            .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
-                            .padding(.horizontal, 16).frame(height: 36).background(Ink.ink, in: Capsule())
-                            .buttonStyle(.plain)
+                ForEach(fresh, id: \.0.id) { m, code, at in row(m, code, at, expired: false) }
+                if !older.isEmpty {
+                    Section("Older".ui) {
+                        ForEach(older, id: \.0.id) { m, code, at in row(m, code, at, expired: true) }
                     }
-                    .padding(.vertical, 4)
                 }
-                          }
+              }
               .listRowBackground(Ink.card)
             }
             .scrollContentBackground(.hidden)
@@ -192,6 +189,22 @@ struct CodesTab: View {
             .navigationTitle("Codes".ui)
             .toolbar { if bar { ToolbarItem(placement: .topBarLeading) { MenuButton() } } }
         }
+    }
+
+    private func row(_ m: MessageSummary, _ code: String, _ at: Date, expired: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(m.from.display).font(.ui(size: 15, weight: .semibold)).foregroundStyle(expired ? Ink.muted : Ink.ink)
+                Text(code).font(.ui(size: 24, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(expired ? Ink.muted : Ink.accent)
+                Text(at.formatted(.relative(presentation: .named))).font(.ui(size: 12.5)).foregroundStyle(Ink.muted)
+            }
+            Spacer()
+            Button("Copy".ui) { store.copy(code) }
+                .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
+                .padding(.horizontal, 16).frame(height: 36).background(expired ? Ink.muted : Ink.ink, in: Capsule())
+                .buttonStyle(.plain)
+        }
+        .padding(.vertical, 4)
     }
 }
 

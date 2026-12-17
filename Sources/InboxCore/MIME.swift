@@ -175,11 +175,12 @@ public enum MIME {
 
     static func stripHTML(_ html: String) -> String {
         var s = html.replacingOccurrences(of: #"(?is)<(script|style|head)[^>]*>.*?</\1>"#, with: "", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"(?i)<br\s*/?>|</p>|</div>|</tr>|</h\d>"#, with: "\n", options: .regularExpression)
+        // Table cells and list items apart: "<td>Your code</td><td>738201</td>" isn't "code738201".
+        s = s.replacingOccurrences(of: #"(?i)<br\s*/?>|</p>|</div>|</tr>|</h\d>|</td>|</th>|</li>"#, with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-        for (k, v) in ["&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'"] {
-            s = s.replacingOccurrences(of: k, with: v)
-        }
+        // Every entity (&#58; too), no-break spaces as spaces, zero-width spaces gone.
+        s = HTMLText.decode(s).replacingOccurrences(of: "\u{00A0}", with: " ")
+        s.unicodeScalars.removeAll { ["\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}"].contains($0) }
         return s.replacingOccurrences(of: #"\n[ \t]*\n[\s]*"#, with: "\n\n", options: .regularExpression)
     }
 

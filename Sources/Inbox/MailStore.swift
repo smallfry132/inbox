@@ -644,9 +644,10 @@ final class MailStore {
 
     /// The sign-in code in a message: from its body once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
+        // Settings › Codes off: no chips, Copy Code or notch, as on the iPhone.
+        guard setting("findCodes", true) else { return nil }
         if let cached = codes[m.id] { return cached }
-        let body = bodies[m.id] ?? db.body(of: m)
-        let code = CodeDetector.find(subject: m.subject, body: body?.text ?? "", bulk: body?.unsubscribe != nil)
+        let code = CodeDetector.find(subject: m.subject, in: bodies[m.id] ?? db.body(of: m))
         codes[m.id] = code
         return code
     }
@@ -901,7 +902,8 @@ final class MailStore {
     /// Copies a code, hidden from clipboard managers and gone after 90 s;
     /// with "Delete after copying" on, the mail goes to Trash.
     func copyCode(_ code: String, from id: String) {
-        Clipboard.copyConcealed(code)
+        // Written "591 204" or "4821-9037"; pasted into one field as digits.
+        Clipboard.copyConcealed(code.filter { $0 != " " && $0 != "-" })
         Notifier.withdraw(id)
         // Delete after use, as Apple does: to Trash (never for good), a little later,
         // so the code can be pasted first and the mail doesn't vanish while it's read.
@@ -1995,7 +1997,9 @@ final class MailStore {
     /// Bodies of a few new mails that sound like codes, so the chip shows
     /// in the list without opening them. Not marked read.
     private func prefetchCodes() async {
-        let keywords = ["code", "verif", "sign-in", "login", "код", "kod"]
+        guard setting("findCodes", true) else { return }
+        // The detector's own words, so PIN, TAN, OTP, 验证码, Mã, Anmeldung… count too.
+        let keywords = CodeDetector.strong + CodeDetector.weak
         let candidates = messages.filter { m in
             m.mailbox == "INBOX" && !m.seen && bodies[m.id] == nil && db.body(of: m) == nil &&
             Date().timeIntervalSince(m.date) < 3600 &&
