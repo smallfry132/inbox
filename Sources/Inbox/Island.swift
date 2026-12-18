@@ -65,6 +65,19 @@ final class Island {
         scheduleHide(after: 1.5)
     }
 
+    /// Types the code into the field the person is in. Without Accessibility permission it copies instead,
+    /// and macOS asks for the permission (the next code then fills).
+    func fillCode() {
+        guard let item else { return }
+        guard CodeTyper.allowed else {
+            copyCode()
+            CodeTyper.ask()
+            return
+        }
+        dismiss()
+        Task { await CodeTyper.type(item.code) }
+    }
+
     private func scheduleHide(after seconds: Double) {
         hideTask?.cancel()
         hideTask = Task {
@@ -139,8 +152,12 @@ struct IslandView: View {
                                 Text(item.code).font(.system(size: 22, weight: .semibold, design: .monospaced)).kerning(1)
                             }
                             HStack(spacing: 6) {
-                                Button(island.copied ? "Copied" : "Copy") { island.copyCode() }
+                                Button("Fill") { island.fillCode() }
                                     .buttonStyle(IslandButton(primary: true))
+                                    .help(CodeTyper.allowed ? "Types the code into the field you're in".ui
+                                          : "Types the code into the field you're in. Needs Inbox under Privacy & Security › Accessibility; until then it copies.".ui)
+                                Button(island.copied ? "Copied" : "Copy") { island.copyCode() }
+                                    .buttonStyle(IslandButton(primary: false))
                                 Button("Open") { island.show(item); island.dismiss() }
                                     .buttonStyle(IslandButton(primary: false))
                                 Button("Delete") { island.delete(item); island.dismiss() }
@@ -160,6 +177,7 @@ struct IslandView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(String(format: "Sign-in code from %@: %@".ui, item.sender, item.code))
                 // Copy, Open and Delete show on hover only; for VoiceOver they're actions here.
+                .accessibilityAction(named: "Fill Code") { island.fillCode() }
                 .accessibilityAction(named: "Copy Code") { island.copyCode(); AccessibilityNotification.Announcement("Copied".ui).post() }
                 .accessibilityAction(named: "Open") { island.show(item) }
                 .accessibilityAction(named: "Delete") { island.delete(item) }

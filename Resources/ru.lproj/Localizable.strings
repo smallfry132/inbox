@@ -18,6 +18,7 @@
 "%@ of %@ mails…" = "Писем: %1$@ из %2$@…";
 "%@ · %@ · %@" = "%@ · %@ · %@";
 "%@ · IMAP" = "%@ · IMAP";
+"%@ (own domain) · IMAP" = "%@ (свой домен) · IMAP";
 "%@ · checking…" = "%@ · проверка…";
 "%@ · live" = "%@ · на связи";
 "%@ · offline" = "%@ · офлайн";
@@ -1196,6 +1197,10 @@
 "Add a Subject" = "Добавить тему";
 "A subject helps the others find and sort your mail." = "Тема помогает получателям найти и разобрать ваше письмо.";
 "Add people the others won't see" = "Добавить людей, которых не увидят другие";
+"Fill" = "Вставить";
+"Types the code into the field you're in" = "Вводит код в поле, где вы сейчас находитесь";
+"Types the code into the field you're in. Needs Inbox under Privacy & Security › Accessibility; until then it copies." = "Вводит код в поле, где вы сейчас находитесь. Нужен доступ для Inbox в разделе «Конфиденциальность и безопасность › Универсальный доступ»; до этого код копируется.";
+"Fill Code" = "Вставить код";
 "Moved to Trash" = "Перемещено в корзину";
 "%@. Command-Z to undo." = "%@. Command-Z — отменить.";
 "Load Once" = "Загрузить один раз";

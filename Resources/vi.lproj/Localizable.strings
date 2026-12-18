@@ -18,6 +18,7 @@
 "%@ of %@ mails…" = "%@ / %@ thư…";
 "%@ · %@ · %@" = "%@ · %@ · %@";
 "%@ · IMAP" = "%@ · IMAP";
+"%@ (own domain) · IMAP" = "%@ (tên miền riêng) · IMAP";
 "%@ · checking…" = "%@ · đang kiểm tra…";
 "%@ · live" = "%@ · trực tuyến";
 "%@ · offline" = "%@ · ngoại tuyến";
@@ -1196,6 +1197,10 @@
 "Add a Subject" = "Thêm tiêu đề";
 "A subject helps the others find and sort your mail." = "Tiêu đề giúp người nhận tìm và sắp xếp thư của bạn.";
 "Add people the others won't see" = "Thêm người mà người khác không thấy";
+"Fill" = "Điền";
+"Types the code into the field you're in" = "Gõ mã vào ô bạn đang nhập";
+"Types the code into the field you're in. Needs Inbox under Privacy & Security › Accessibility; until then it copies." = "Gõ mã vào ô bạn đang nhập. Cần bật Inbox trong Quyền riêng tư & Bảo mật › Trợ năng; trước đó mã sẽ được sao chép.";
+"Fill Code" = "Điền mã";
 "Moved to Trash" = "Đã chuyển vào Thùng rác";
 "%@. Command-Z to undo." = "%@. Command-Z để hoàn tác.";
 "Load Once" = "Tải một lần";

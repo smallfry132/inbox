@@ -324,11 +324,16 @@ struct AddAccountView: View {
     /// Once a server is typed, a new guess from the address no longer overwrites it.
     @State private var hostEdited = false
 
-    private var provider: Provider? { Provider.detect(email) }
+    private var guessed: Provider? { Provider.detect(email) }
+    /// An address on a domain Inbox doesn't know by name: its MX may still give the provider away.
+    private var ownDomain: Bool { guessed?.id == "custom" }
+    private var provider: Provider? { ownDomain ? foundProvider ?? guessed : guessed }
     private var isCustom: Bool { provider?.id == "custom" }
     /// A provider's own sign-in found from the domain's mail servers (Microsoft 365, Zoho or Yandex 360 on a company domain).
     @State private var foundOAuth: OAuth?
-    private var oauth: OAuth? { provider.flatMap { OAuth.forProvider($0.id) } ?? (isCustom ? foundOAuth : nil) }
+    /// The provider hosting the domain, found from its mail servers (Google Workspace, iCloud, …).
+    @State private var foundProvider: Provider?
+    private var oauth: OAuth? { provider.flatMap { OAuth.forProvider($0.id) } ?? (ownDomain ? foundOAuth : nil) }
 
     var body: some View {
         NavigationStack {
@@ -339,14 +344,23 @@ struct AddAccountView: View {
                         .textContentType(.emailAddress).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onChange(of: email) { _, _ in guess() }
-                        .task(id: isCustom ? email.split(separator: "@").last.map(String.init) : nil) {
+                        .task(id: ownDomain ? email.split(separator: "@").last.map(String.init) : nil) {
                             foundOAuth = nil
-                            guard isCustom, let domain = email.split(separator: "@").last.map(String.init), domain.contains(".") else { return }
+                            if foundProvider != nil { foundProvider = nil; guess() }  // another domain: back to the guess
+                            guard ownDomain, let domain = email.split(separator: "@").last.map(String.init), domain.contains(".") else { return }
                             try? await Task.sleep(for: .milliseconds(400))  // not on every key typed
                             guard !Task.isCancelled else { return }
-                            let found = OAuth.forMX(await MX.hosts(domain))
-                            if !Task.isCancelled { foundOAuth = found }
+                            let hosts = await MX.hosts(domain)
+                            guard !Task.isCancelled else { return }
+                            foundOAuth = OAuth.forMX(hosts)
+                            foundProvider = Provider.forMX(hosts)
+                            guess()
                         }
+                    if let found = foundProvider, ownDomain {
+                        // Why the servers below aren't a guess; Google Workspace says "own domain" by its name.
+                        Text(found.id == "gmail" ? String(format: "%@ · IMAP".ui, found.name) : String(format: "%@ (own domain) · IMAP".ui, found.name))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let oauth {
                         // No password at all: the provider's own sign-in instead of the field.
                         Button(String(format: "Sign in with %@".ui, oauth.name)) { Task { await signIn(with: oauth) } }

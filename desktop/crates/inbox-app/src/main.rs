@@ -108,6 +108,8 @@ struct Adding {
     /// A company domain whose MX is a provider's with its own sign-in (Microsoft 365, Zoho,
     /// Yandex 360): the domain and that sign-in's id.
     oauth_domain: Option<(String, String)>,
+    /// An own domain whose MX is a known provider's (Google Workspace, iCloud, …), and that provider.
+    hosted: Option<(String, Provider)>,
     /// The last domain asked about, so typing doesn't ask again for each letter.
     asked: Option<String>,
     waiting: bool,
@@ -352,6 +354,9 @@ impl Shell {
                 Event::Calendar { calendars, events, problems } => self.show_calendar(calendars, events, problems),
                 Event::SignsInWith { domain, oauth } => {
                     if let Some(a) = &mut self.adding { a.oauth_domain = Some((domain, oauth)); }
+                }
+                Event::HostedBy { domain, provider } => {
+                    if let Some(a) = &mut self.adding { a.hosted = Some((domain, provider)); }
                 }
                 Event::CalendarChanged => self.load_calendar(),
                 Event::SendFailed { subject, text, retrying } => {
@@ -1213,7 +1218,7 @@ impl Shell {
             }
         });
         email.update(cx, |s, cx| s.focus(window, cx));
-        self.adding = Some(Adding { email, password, provider: None, oauth_domain: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
+        self.adding = Some(Adding { email, password, provider: None, oauth_domain: None, hosted: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
         cx.notify();
     }
 
@@ -1227,6 +1232,8 @@ impl Shell {
         };
         adding.waiting = true;
         adding.error = None;
+        let domain = address.rsplit_once('@').map(|(_, d)| d.to_lowercase());
+        let provider = adding.hosted.clone().filter(|(d, _)| Some(d) == domain.as_ref()).map_or(provider, |(_, p)| p);
         if let Some(oauth) = adding.sign_in_with(&address) {
             self.engine.add_signed_in(oauth, address);
         } else {
@@ -1465,7 +1472,10 @@ impl Shell {
     /// The account card over the window: address, then the sign-in that provider takes.
     fn adding_card(&self, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = self.adding.as_ref()?;
-        let oauth = a.sign_in_with(&a.email.read(cx).value());
+        let typed = a.email.read(cx).value().to_string();
+        let oauth = a.sign_in_with(&typed);
+        let typed_domain = typed.rsplit_once('@').map(|(_, d)| d.trim().to_lowercase());
+        let hosted = a.hosted.as_ref().filter(|(d, _)| Some(d) == typed_domain.as_ref()).map(|(_, p)| p);
         let button = |id: &'static str, label: String, primary: bool| {
             div().id(id).role(A11y::Button).aria_label(label.clone()).h(px(32.)).px(px(16.)).rounded(px(8.)).flex().items_center().justify_center()
                 .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
@@ -1485,8 +1495,11 @@ impl Shell {
         if let Some(o) = &oauth {
             card = card.child(div().text_size(px(12.)).text_color(p.muted)
                 .child(format!("{0}'s page opens in your browser. Inbox gets a sign-in for your mail only; your password stays with {0}.", o.name)));
-        } else if let Some(provider) = &a.provider {
-            card = card.child(Input::new(&a.password))
+        } else if let Some(provider) = hosted.or(a.provider.as_ref()) {
+            // Why these servers and not a guess; Google Workspace says "own domain" by its name.
+            let found = hosted.map(|h| if h.id == "gmail" { format!("{} · IMAP", h.name) } else { format!("{} (own domain) · IMAP", h.name) });
+            card = card.children(found.map(|f| div().text_size(px(12.)).text_color(p.muted).child(f)))
+                .child(Input::new(&a.password))
                 .child(div().text_size(px(12.)).text_color(p.muted).child(provider.app_password_help.clone()));
         }
         if let Some(error) = &a.error {

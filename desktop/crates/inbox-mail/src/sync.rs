@@ -52,6 +52,8 @@ pub enum Event {
     /// A company domain's mail servers are a provider's with its own sign-in (its MX: Microsoft 365,
     /// Zoho, Yandex 360): sign in with that (`OAuth::named(oauth)`), not a password.
     SignsInWith { domain: String, oauth: String },
+    /// An own domain's mail servers (its MX) are a known provider's (Google Workspace, iCloud, …): its servers, not a guess.
+    HostedBy { domain: String, provider: inbox_core::provider::Provider },
 }
 
 /// What the window can do to a mail.
@@ -281,13 +283,17 @@ impl Engine {
         Some(item.message)
     }
 
-    /// Asks the domain's MX records whether its mail is a provider's with its own sign-in;
-    /// `Event::SignsInWith` if so. Only the domain is asked about, of the system's own resolver.
+    /// Asks the domain's MX records whose its mail is: `Event::SignsInWith` for a provider with its
+    /// own sign-in (Microsoft 365, Zoho, Yandex 360), else `Event::HostedBy` for another provider
+    /// Inbox knows. Only the domain is asked about, of the system's own resolver.
     pub fn check_domain(&self, domain: String) {
         let shared = self.shared.clone();
         self.runtime.spawn(async move {
-            if let Some(o) = OAuth::for_mx(&crate::oauth::mx_hosts(&domain).await) {
+            let hosts = crate::oauth::mx_hosts(&domain).await;
+            if let Some(o) = OAuth::for_mx(&hosts) {
                 let _ = shared.events.send(Event::SignsInWith { domain, oauth: o.id.into() });
+            } else if let Some(provider) = inbox_core::provider::Provider::for_mx(&hosts) {
+                let _ = shared.events.send(Event::HostedBy { domain, provider });
             }
         });
     }

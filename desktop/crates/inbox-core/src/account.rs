@@ -81,7 +81,7 @@ impl Account {
 
     /// Its provider; a "custom" one (or an id this build doesn't know) is guessed from the address.
     pub fn provider(&self) -> Option<Provider> {
-        [Provider::icloud(), Provider::gmail(), Provider::outlook(), Provider::yahoo(), Provider::yandex(), Provider::fastmail()]
+        Provider::all()
             .into_iter()
             .find(|p| p.id == self.provider_id)
             .or_else(|| Provider::detect(&self.email))

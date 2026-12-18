@@ -37,12 +37,39 @@ public struct Provider: Sendable, Equatable {
         imapHost: "imap.fastmail.com", imapPort: 993, smtpHost: "smtp.fastmail.com", smtpPort: 465,
         appPasswordHelp: "Settings › Privacy & Security › App passwords", appPasswordURL: URL(string: "https://www.fastmail.help/hc/en-us/articles/360058752854"))
 
-    // shortcut: minimal Zoho preset so its sign-in has a provider; the full one (help text, size) lands with the Zoho preset branch.
+    // Servers below from the Mozilla ISPDB (autoconfig.thunderbird.net) and each provider's help pages.
+    public static let gmx = Provider(id: "gmx", name: "GMX", mark: "GMX",
+        imapHost: "imap.gmx.net", imapPort: 993, smtpHost: "mail.gmx.net", smtpPort: 465,
+        appPasswordHelp: "Turn on IMAP first: GMX › E-Mail settings › POP3/IMAP › Allow POP3 and IMAP access. With two-factor authentication on, use an application-specific password.", appPasswordURL: URL(string: "https://hilfe.gmx.net/pop-imap/einschalten.html"))
+    /// GMX outside Germany, Austria and Switzerland has its own servers.
+    static let gmxCom = Provider(id: "gmx", name: "GMX", mark: "GMX",
+        imapHost: "imap.gmx.com", imapPort: 993, smtpHost: "mail.gmx.com", smtpPort: 465,
+        appPasswordHelp: "Turn on IMAP first: GMX › Email › Settings › POP3 & IMAP › Enable access via POP3 and IMAP. With two-factor authentication on, use an application-specific password.", appPasswordURL: URL(string: "https://support.gmx.com/pop-imap/toggle.html"))
+    public static let webde = Provider(id: "webde", name: "WEB.DE", mark: "W",
+        imapHost: "imap.web.de", imapPort: 993, smtpHost: "smtp.web.de", smtpPort: 465,
+        appPasswordHelp: "Turn on IMAP first: WEB.DE › E-Mail settings › POP3/IMAP › Allow POP3 and IMAP access. With two-factor authentication on, use an application-specific password.", appPasswordURL: URL(string: "https://hilfe.web.de/pop-imap/einschalten.html"))
+    public static let tonline = Provider(id: "tonline", name: "T-Online", mark: "T",
+        imapHost: "secureimap.t-online.de", imapPort: 993, smtpHost: "securesmtp.t-online.de", smtpPort: 465,
+        appPasswordHelp: "Use your E-Mail-Passwort, set in the Telekom customer centre: the password for the website and webmail doesn't work in mail apps.", appPasswordURL: URL(string: "https://www.telekom.de/hilfe/apps-dienste/e-mail/programme/passwort-verwalten"))
+    /// Own domains hosted at IONOS, found by their MX; the servers follow the country (imap.ionos.de, .com, .co.uk, …).
+    public static let ionos = Provider(id: "ionos", name: "IONOS", mark: "I",
+        imapHost: "imap.ionos.de", imapPort: 993, smtpHost: "smtp.ionos.de", smtpPort: 465,
+        appPasswordHelp: "Your mailbox password, as set in the IONOS control panel.", appPasswordURL: URL(string: "https://www.ionos.de/hilfe/e-mail/allgemeine-themen/serverinformationen-fuer-imap-pop3-und-smtp/"))
+    public static let posteo = Provider(id: "posteo", name: "Posteo", mark: "P",
+        imapHost: "posteo.de", imapPort: 993, smtpHost: "posteo.de", smtpPort: 465,
+        appPasswordHelp: "Your Posteo password: Posteo has no app passwords.", appPasswordURL: URL(string: "https://posteo.de/en/help"))
+    public static let mailboxOrg = Provider(id: "mailboxorg", name: "mailbox.org", mark: "m",
+        imapHost: "imap.mailbox.org", imapPort: 993, smtpHost: "smtp.mailbox.org", smtpPort: 465,
+        appPasswordHelp: "Your mailbox.org password; with two-factor authentication on, an app password: All settings › Security › Email app-passwords.", appPasswordURL: URL(string: "https://kb.mailbox.org/en/private/security-and-privacy/application-passwords-for-external-programs/"))
+    public static let aol = Provider(id: "aol", name: "AOL", mark: "A",
+        imapHost: "imap.aol.com", imapPort: 993, smtpHost: "smtp.aol.com", smtpPort: 465,
+        appPasswordHelp: "AOL account › Account Security › Generate app password.", appPasswordURL: URL(string: "https://login.aol.com/account/security"))
+    /// zoho.com personal mail; zoho.eu and own domains (paid plans: imappro.) are the same on other servers.
     public static let zoho = Provider(id: "zoho", name: "Zoho", mark: "Z",
         imapHost: "imap.zoho.com", imapPort: 993, smtpHost: "smtp.zoho.com", smtpPort: 465,
-        appPasswordHelp: "Zoho Mail › Settings › Security › App passwords. Turn on IMAP access first", appPasswordURL: URL(string: "https://accounts.zoho.com/home#security/app_password"))
+        appPasswordHelp: "Turn on IMAP first: Zoho Mail › Settings › Mail Accounts › IMAP Access. With two-factor authentication on, use an app-specific password.", appPasswordURL: URL(string: "https://www.zoho.com/mail/help/imap-access.html"))
 
-    public static let known: [Provider] = [icloud, gmail, outlook, yahoo, yandex, fastmail, zoho]
+    public static let known: [Provider] = [icloud, gmail, outlook, yahoo, yandex, fastmail, gmx, webde, tonline, ionos, posteo, mailboxOrg, aol, zoho]
 
     private static let domains: [String: Provider] = [
         "icloud.com": icloud, "me.com": icloud, "mac.com": icloud,
@@ -51,12 +78,14 @@ public struct Provider: Sendable, Equatable {
         "yahoo.com": yahoo, "ymail.com": yahoo, "rocketmail.com": yahoo,
         "yandex.ru": yandex, "yandex.com": yandex, "ya.ru": yandex, "yandex.by": yandex, "yandex.kz": yandex,
         "fastmail.com": fastmail, "fastmail.fm": fastmail,
-        "zoho.com": zoho, "zohomail.com": zoho,
+        "gmx.de": gmx, "gmx.net": gmx, "gmx.at": gmx, "gmx.ch": gmx, "gmx.com": gmxCom,
+        "web.de": webde, "t-online.de": tonline, "magenta.de": tonline,
+        "posteo.de": posteo, "posteo.net": posteo, "mailbox.org": mailboxOrg, "aol.com": aol, "aol.de": aol,
+        "zoho.com": zoho, "zohomail.com": zoho, "zoho.eu": zoho.on("imap.zoho.eu", "smtp.zoho.eu"),
     ]
 
-    /// The provider for an address, or a guess at imap./smtp. on its domain.
-    /// shortcut: no DNS (MX/SRV) or Mozilla ISPDB lookup yet, so Google
-    /// Workspace and custom domains fall to the guess; add autoconfig later.
+    /// The provider for an address, or a guess at imap./smtp. on its domain
+    /// (which `forMX` may then swap for the provider hosting that domain).
     public static func detect(_ address: String) -> Provider? {
         let parts = address.lowercased().trimmingCharacters(in: .whitespaces).split(separator: "@")
         guard parts.count == 2, !parts[0].isEmpty, parts[1].contains(".") else { return nil }
@@ -67,13 +96,44 @@ public struct Provider: Sendable, Equatable {
                         imapHost: "imap.\(domain)", imapPort: 993, smtpHost: "smtp.\(domain)", smtpPort: 465,
                         appPasswordHelp: "Your provider's security settings")
     }
+
+    /// The provider an own domain's mail servers (MX) give away, nil when none is known.
+    /// Microsoft 365 isn't here: `OAuth.forMX` signs it in, and goes first.
+    public static func forMX(_ hosts: [String]) -> Provider? {
+        for host in hosts.map({ $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")) }) {
+            func on(_ domain: String) -> Bool { host == domain || host.hasSuffix("." + domain) }
+            // "mx.zoho.eu" → "eu" for "zoho", if it's one of `regions`.
+            func region(_ brand: String, _ regions: [String]) -> String? { regions.first { on("\(brand).\($0)") } }
+            if on("google.com") || on("googlemail.com") {
+                return gmail.on(gmail.imapHost, gmail.smtpHost, name: "Google Workspace")
+            }
+            if on("mail.icloud.com") {
+                return icloud.on(icloud.imapHost, icloud.smtpHost, help: "Under Server settings, the user name is your iCloud Mail address (…@icloud.com), not this one. App-specific passwords: account.apple.com › Sign-In and Security.")
+            }
+            if on("messagingengine.com") { return fastmail }
+            if on("yandex.net") || on("yandex.ru") { return yandex }
+            if on("mailbox.org") { return mailboxOrg }
+            if on("posteo.de") { return posteo }
+            if on("kundenserver.de") { return ionos }
+            if let r = region("ionos", ["de", "com", "co.uk", "fr", "es", "it", "mx"]) { return ionos.on("imap.ionos.\(r)", "smtp.ionos.\(r)") }
+            // IMAP on an own domain takes a paid plan, whose servers are imappro./smtppro.
+            if let r = region("zoho", ["com.au", "com", "eu", "in", "jp"]) { return zoho.on("imappro.zoho.\(r)", "smtppro.zoho.\(r)") }
+        }
+        return nil
+    }
+
+    /// The same provider on other servers (a region), or under another name or help.
+    func on(_ imap: String, _ smtp: String, name: String? = nil, help: String? = nil) -> Provider {
+        Provider(id: id, name: name ?? self.name, mark: mark, imapHost: imap, imapPort: imapPort, smtpHost: smtp, smtpPort: smtpPort,
+                 appPasswordHelp: help ?? appPasswordHelp, appPasswordURL: appPasswordURL)
+    }
 }
 
 extension Provider {
     /// The biggest mail its outgoing server takes, as sent; nil when it isn't known (an own server).
-    /// iCloud 20 MB, Gmail and Yahoo 25 MB, Outlook.com 20 MB, Yandex 30 MB, Fastmail 70 MB.
+    /// iCloud 20 MB, Gmail, Yahoo and AOL 25 MB, Outlook.com 20 MB, Yandex 30 MB, Fastmail 70 MB.
     public var maxMailBytes: Int? {
-        ["icloud": 20, "gmail": 25, "outlook": 20, "yahoo": 25, "yandex": 30, "fastmail": 70][id].map { $0 * 1_000_000 }
+        ["icloud": 20, "gmail": 25, "outlook": 20, "yahoo": 25, "aol": 25, "yandex": 30, "fastmail": 70][id].map { $0 * 1_000_000 }
     }
 
     /// A mail's size as sent: attachments grow by a third (base64, in lines of 76), plus the text and headers.
