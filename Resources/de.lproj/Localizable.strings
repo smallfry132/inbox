@@ -18,6 +18,7 @@
 "%@ of %@ mails…" = "%@ von %@ E-Mails…";
 "%@ · %@ · %@" = "%@ · %@ · %@";
 "%@ · IMAP" = "%@ · IMAP";
+"%@ (own domain) · IMAP" = "%@ (eigene Domain) · IMAP";
 "%@ · checking…" = "%@ · wird geprüft…";
 "%@ · live" = "%@ · live";
 "%@ · offline" = "%@ · offline";

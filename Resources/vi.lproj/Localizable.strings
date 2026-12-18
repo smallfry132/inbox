@@ -18,6 +18,7 @@
 "%@ of %@ mails…" = "%@ / %@ thư…";
 "%@ · %@ · %@" = "%@ · %@ · %@";
 "%@ · IMAP" = "%@ · IMAP";
+"%@ (own domain) · IMAP" = "%@ (tên miền riêng) · IMAP";
 "%@ · checking…" = "%@ · đang kiểm tra…";
 "%@ · live" = "%@ · trực tuyến";
 "%@ · offline" = "%@ · ngoại tuyến";

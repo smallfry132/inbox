@@ -106,6 +106,8 @@ struct Adding {
     provider: Option<Provider>,
     /// A company domain whose MX is Microsoft 365's: it signs in with Microsoft too.
     microsoft_domain: Option<String>,
+    /// An own domain whose MX is a known provider's (Google Workspace, iCloud, …), and that provider.
+    hosted: Option<(String, Provider)>,
     /// The last domain asked about, so typing doesn't ask again for each letter.
     asked: Option<String>,
     waiting: bool,
@@ -337,6 +339,9 @@ impl Shell {
                 Event::Calendar { calendars, events, problems } => self.show_calendar(calendars, events, problems),
                 Event::SignsInWithMicrosoft { domain } => {
                     if let Some(a) = &mut self.adding { a.microsoft_domain = Some(domain); }
+                }
+                Event::HostedBy { domain, provider } => {
+                    if let Some(a) = &mut self.adding { a.hosted = Some((domain, provider)); }
                 }
                 Event::CalendarChanged => self.load_calendar(),
                 Event::SendFailed { subject, text, retrying } => {
@@ -1198,7 +1203,7 @@ impl Shell {
             }
         });
         email.update(cx, |s, cx| s.focus(window, cx));
-        self.adding = Some(Adding { email, password, provider: None, microsoft_domain: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
+        self.adding = Some(Adding { email, password, provider: None, microsoft_domain: None, hosted: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
         cx.notify();
     }
 
@@ -1213,6 +1218,7 @@ impl Shell {
         adding.waiting = true;
         adding.error = None;
         let domain = address.rsplit_once('@').map(|(_, d)| d.to_lowercase());
+        let provider = adding.hosted.clone().filter(|(d, _)| Some(d) == domain.as_ref()).map_or(provider, |(_, p)| p);
         if provider.id == "outlook" || (adding.microsoft_domain.is_some() && adding.microsoft_domain == domain) {
             self.engine.add_microsoft(address);
         } else {
@@ -1469,8 +1475,12 @@ impl Shell {
             .shadow_lg().flex().flex_col().gap(px(14.))
             .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child("Add an account"))
             .child(Input::new(&a.email));
-        if let Some(provider) = a.provider.as_ref().filter(|_| !microsoft) {
-            card = card.child(Input::new(&a.password))
+        let hosted = a.hosted.as_ref().filter(|(d, _)| Some(d) == typed_domain.as_ref()).map(|(_, p)| p);
+        if let Some(provider) = hosted.or(a.provider.as_ref()).filter(|_| !microsoft) {
+            // Why these servers and not a guess; Google Workspace says "own domain" by its name.
+            let found = hosted.map(|h| if h.id == "gmail" { format!("{} · IMAP", h.name) } else { format!("{} (own domain) · IMAP", h.name) });
+            card = card.children(found.map(|f| div().text_size(px(12.)).text_color(p.muted).child(f)))
+                .child(Input::new(&a.password))
                 .child(div().text_size(px(12.)).text_color(p.muted).child(provider.app_password_help.clone()));
         } else if microsoft {
             card = card.child(div().text_size(px(12.)).text_color(p.muted)
