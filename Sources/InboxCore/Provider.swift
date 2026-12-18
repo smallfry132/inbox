@@ -37,7 +37,12 @@ public struct Provider: Sendable, Equatable {
         imapHost: "imap.fastmail.com", imapPort: 993, smtpHost: "smtp.fastmail.com", smtpPort: 465,
         appPasswordHelp: "Settings › Privacy & Security › App passwords", appPasswordURL: URL(string: "https://www.fastmail.help/hc/en-us/articles/360058752854"))
 
-    public static let known: [Provider] = [icloud, gmail, outlook, yahoo, yandex, fastmail]
+    // shortcut: minimal Zoho preset so its sign-in has a provider; the full one (help text, size) lands with the Zoho preset branch.
+    public static let zoho = Provider(id: "zoho", name: "Zoho", mark: "Z",
+        imapHost: "imap.zoho.com", imapPort: 993, smtpHost: "smtp.zoho.com", smtpPort: 465,
+        appPasswordHelp: "Zoho Mail › Settings › Security › App passwords. Turn on IMAP access first", appPasswordURL: URL(string: "https://accounts.zoho.com/home#security/app_password"))
+
+    public static let known: [Provider] = [icloud, gmail, outlook, yahoo, yandex, fastmail, zoho]
 
     private static let domains: [String: Provider] = [
         "icloud.com": icloud, "me.com": icloud, "mac.com": icloud,
@@ -46,6 +51,7 @@ public struct Provider: Sendable, Equatable {
         "yahoo.com": yahoo, "ymail.com": yahoo, "rocketmail.com": yahoo,
         "yandex.ru": yandex, "yandex.com": yandex, "ya.ru": yandex, "yandex.by": yandex, "yandex.kz": yandex,
         "fastmail.com": fastmail, "fastmail.fm": fastmail,
+        "zoho.com": zoho, "zohomail.com": zoho,
     ]
 
     /// The provider for an address, or a guess at imap./smtp. on its domain.

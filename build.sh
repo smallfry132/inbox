@@ -60,6 +60,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>InboxMicrosoftClientID</key><string>${INBOX_MICROSOFT_CLIENT_ID:-}</string>
+  <key>InboxYandexClientID</key><string>${INBOX_YANDEX_CLIENT_ID:-}</string>
+  <key>InboxZohoClientID</key><string>${INBOX_ZOHO_CLIENT_ID:-}</string>
+  <key>InboxZohoClientSecret</key><string>${INBOX_ZOHO_CLIENT_SECRET:-}</string>
   <key>SUFeedURL</key><string>https://inbox-rosy-nine.vercel.app/appcast.xml</string>
   <key>SUPublicEDKey</key><string>+6HxFlkqiZGF3WNnqk82tlo+mLMf2A7YVgAvyNw9NG0=</string>
   <key>SUEnableAutomaticChecks</key><true/>

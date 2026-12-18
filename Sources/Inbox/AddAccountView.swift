@@ -26,9 +26,9 @@ struct AddAccountView: View {
 
     private var provider: Provider? { Provider.detect(email) }
     private var isCustom: Bool { provider?.id == "custom" }
-    /// A provider's own sign-in found from the domain's mail servers (Microsoft 365 on a company domain).
+    /// A provider's own sign-in found from the domain's mail servers (Microsoft 365, Zoho or Yandex 360 on a company domain).
     @State private var foundOAuth: OAuth?
-    /// Outlook.com by its address, Microsoft 365 by its MX: the sign-in that takes the place of the password.
+    /// Outlook.com, Yandex or Zoho by the address, a company domain by its MX: the sign-in that takes the place of the password.
     private var oauth: OAuth? { provider.flatMap { OAuth.forProvider($0.id) } ?? (isCustom ? foundOAuth : nil) }
 
     var body: some View {

@@ -46,6 +46,11 @@ impl Provider {
         known("yandex", "Yandex", "Я", "imap.yandex.com", "smtp.yandex.com", 465,
               "id.yandex.ru › Security › App passwords. Turn on IMAP in Yandex Mail settings first", Some("https://id.yandex.ru/security/app-passwords"))
     }
+    // shortcut: minimal Zoho preset so its sign-in has a provider; the full one lands with the Zoho preset branch.
+    pub fn zoho() -> Self {
+        known("zoho", "Zoho", "Z", "imap.zoho.com", "smtp.zoho.com", 465,
+              "Zoho Mail › Settings › Security › App passwords. Turn on IMAP access first", Some("https://accounts.zoho.com/home#security/app_password"))
+    }
     pub fn fastmail() -> Self {
         known("fastmail", "Fastmail", "F", "imap.fastmail.com", "smtp.fastmail.com", 465,
               "Settings › Privacy & Security › App passwords", Some("https://www.fastmail.help/hc/en-us/articles/360058752854"))
@@ -65,6 +70,7 @@ impl Provider {
             "yahoo.com" | "ymail.com" | "rocketmail.com" => Self::yahoo(),
             "yandex.ru" | "yandex.com" | "ya.ru" | "yandex.by" | "yandex.kz" => Self::yandex(),
             "fastmail.com" | "fastmail.fm" => Self::fastmail(),
+            "zoho.com" | "zohomail.com" => Self::zoho(),
             d if d.starts_with("yahoo.") => Self::yahoo(),
             d => Provider {
                 id: "custom".into(), name: d.into(), mark: d.chars().take(1).collect::<String>().to_uppercase(),

@@ -49,8 +49,9 @@ pub enum Event {
     Calendar { calendars: Vec<(String, caldav::Calendar)>, events: Vec<(String, caldav::Event)>, problems: Vec<String> },
     /// An event was added or removed: ask for the range again.
     CalendarChanged,
-    /// A company domain's mail servers are Microsoft 365's (its MX): sign in with Microsoft, not a password.
-    SignsInWithMicrosoft { domain: String },
+    /// A company domain's mail servers are a provider's with its own sign-in (its MX: Microsoft 365,
+    /// Zoho, Yandex 360): sign in with that (`OAuth::named(oauth)`), not a password.
+    SignsInWith { domain: String, oauth: String },
 }
 
 /// What the window can do to a mail.
@@ -280,22 +281,22 @@ impl Engine {
         Some(item.message)
     }
 
-    /// Signs in with Microsoft in the browser; `Added` or `AddFailed` follows.
-    /// Asks the domain's MX records whether its mail is Microsoft 365's; `Event::SignsInWithMicrosoft` if so.
-    /// Only the domain is asked about, of the system's own resolver.
+    /// Asks the domain's MX records whether its mail is a provider's with its own sign-in;
+    /// `Event::SignsInWith` if so. Only the domain is asked about, of the system's own resolver.
     pub fn check_domain(&self, domain: String) {
         let shared = self.shared.clone();
         self.runtime.spawn(async move {
-            if crate::oauth::OAuth::for_mx(&crate::oauth::mx_hosts(&domain).await).is_some_and(|o| o.id == "microsoft") {
-                let _ = shared.events.send(Event::SignsInWithMicrosoft { domain });
+            if let Some(o) = OAuth::for_mx(&crate::oauth::mx_hosts(&domain).await) {
+                let _ = shared.events.send(Event::SignsInWith { domain, oauth: o.id.into() });
             }
         });
     }
 
-    pub fn add_microsoft(&self, address: String) {
+    /// Signs in with the provider in the browser; `Added` or `AddFailed` follows.
+    pub fn add_signed_in(&self, oauth: OAuth, address: String) {
         let shared = self.shared.clone();
         self.runtime.spawn(async move {
-            let event = match OAuth::microsoft().sign_in(&address, &Http).await {
+            let event = match oauth.sign_in(&address, &Http).await {
                 Ok((account, refresh)) => match shared.secrets.save(account.id(), &refresh) {
                     Ok(()) => Event::Added(account),
                     Err(e) => Event::AddFailed(format!("Couldn't keep the sign-in in the keyring: {e}")),

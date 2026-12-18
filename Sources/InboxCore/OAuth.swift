@@ -9,18 +9,30 @@ import Foundation
 public struct OAuth: Sendable {
     public let id: String
     public let name: String
-    /// Where /authorize and /token live.
+    /// Where /authorize (`authorizePath`) and /token live.
     let endpoint: String
     let scopes: String
     let clientIDKey: String
     /// The app registration both apps ship with, unless Info.plist names another.
-    let builtInClientID: String?
+    var builtInClientID: String?
     /// Providers (Provider.id) whose addresses always sign in this way.
     let providerIDs: [String]
     /// MX hosts that give away a domain this provider serves (a company's own domain).
     let mxSuffixes: [String]
-    /// The account, with its servers, for the address that signed in.
-    let account: @Sendable (String) -> Account
+    /// The account, with its servers, for the address that signed in and its data center's domain (`regions`).
+    let makeAccount: @Sendable (_ email: String, _ region: String) -> Account
+    /// What the sign-in page is asked besides PKCE: choosing the account, a refresh token.
+    var extra: [(String, String)] = []
+    var authorizePath = "authorize"
+    /// The Info.plist key of a client secret, for a provider whose /token wants one even with PKCE
+    /// (Zoho). It ships inside the app, so it's no secret: PKCE is what guards the code. Without it
+    /// the provider isn't offered.
+    var clientSecretKey: String?
+    /// Where the signed-in address is asked, for a provider without an ID token (Yandex).
+    var userInfo: String?
+    /// Data centers: the `location` the sign-in page comes back with, and the domain of its
+    /// accounts and mail servers (Zoho). Empty: one place for everyone.
+    var regions: [String: String] = [:]
 
     /// Microsoft Entra, "personal and work accounts", a public client with the redirect below
     /// under "Mobile and desktop applications". Outlook.com and Microsoft 365 share the servers.
@@ -29,26 +41,79 @@ public struct OAuth: Sendable {
         scopes: "offline_access openid email https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
         clientIDKey: "InboxMicrosoftClientID", builtInClientID: "f1027c76-203c-4f6a-b684-d1e350ce1b5e", providerIDs: ["outlook"],
         mxSuffixes: ["mail.protection.outlook.com", "mx.microsoft"],
-        account: { Account(email: $0, provider: .outlook, smtpHost: "smtp.office365.com", smtpPort: 587, oauth: "microsoft") })
+        makeAccount: { email, _ in Account(email: email, provider: .outlook, smtpHost: "smtp.office365.com", smtpPort: 587, oauth: "microsoft") },
+        extra: [("prompt", "select_account")])
 
-    public static let all = [microsoft]
+    /// Yandex ID, an app "for user authorization" with Email address and the mail rights; PKCE
+    /// without a secret. No ID token: the address comes from login.yandex.ru. Yandex 360 domains by MX.
+    public static let yandex = OAuth(
+        id: "yandex", name: "Yandex", endpoint: "https://oauth.yandex.com/",
+        scopes: "login:email mail:imap_full mail:smtp",
+        clientIDKey: "InboxYandexClientID", builtInClientID: nil, providerIDs: ["yandex"],
+        mxSuffixes: ["mx.yandex.net", "mx.yandex.ru"],
+        makeAccount: { email, _ in Account(email: email, provider: .yandex, oauth: "yandex") },
+        extra: [("force_confirm", "yes")], userInfo: "https://login.yandex.ru/info?format=json")
+
+    /// Zoho's data centers (accounts.zoho.com/oauth/serverinfo): the sign-in starts at .com and
+    /// says where the account lives; /token and the mail servers are that one's.
+    static let zohoRegions = ["us": "zoho.com", "eu": "zoho.eu", "in": "zoho.in", "au": "zoho.com.au", "jp": "zoho.jp",
+                              "ca": "zohocloud.ca", "sa": "zoho.sa", "uk": "zoho.uk", "ae": "zoho.ae", "sg": "zoho.sg"]
+
+    /// Zoho Accounts, a "Mobile-based" client with multi-DC on. Its /token wants the client secret
+    /// even with PKCE. Personal addresses use imap.zoho.*, an organization's own domain imappro.zoho.*.
+    public static let zoho = OAuth(
+        id: "zoho", name: "Zoho", endpoint: "https://accounts.zoho.com/oauth/v2/",
+        scopes: "openid,email,ZOHOMAIL.PROTOCOL.IMAP,ZOHOMAIL.PROTOCOL.SMTP",
+        clientIDKey: "InboxZohoClientID", builtInClientID: nil, providerIDs: ["zoho"],
+        mxSuffixes: Array(zohoRegions.values),
+        makeAccount: { email, region in
+            let domain = email.split(separator: "@").last.map(String.init) ?? ""
+            let pro = domain == "zoho.com" || domain.hasPrefix("zohomail.") ? "" : "pro"
+            return Account(email: email, provider: .zoho, imapHost: "imap\(pro).\(region)", smtpHost: "smtp\(pro).\(region)", smtpPort: 465, oauth: "zoho")
+        },
+        extra: [("access_type", "offline"), ("prompt", "consent")], authorizePath: "auth",
+        clientSecretKey: "InboxZohoClientSecret", regions: zohoRegions)
+
+    public static let all = [microsoft, yandex, zoho]
 
     /// Caught by the sign-in sheet, never opened.
     public static let callbackScheme = "io.github.smallfry132.inbox"
     static let redirect = callbackScheme + "://oauth"
 
+    /// Info.plist's app registration, else the built-in one; none while a secret it needs is missing.
     public var clientID: String? {
-        (Bundle.main.object(forInfoDictionaryKey: clientIDKey) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? builtInClientID
+        guard clientSecretKey == nil || clientSecret != nil else { return nil }
+        return Self.plist(clientIDKey) ?? builtInClientID
+    }
+
+    var clientSecret: String? { clientSecretKey.flatMap(Self.plist) }
+
+    static func plist(_ key: String) -> String? {
+        (Bundle.main.object(forInfoDictionaryKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// The account for an address with this provider's servers, in `region` (a `regions` domain) if it has them.
+    public func account(_ email: String, region: String = "") -> Account {
+        makeAccount(email, region.isEmpty ? regions["us"] ?? "" : region)
+    }
+
+    /// The data center an account signed in at, from its mail server's name.
+    func region(of account: Account) -> String {
+        regions.values.first { account.imapHost.hasSuffix("." + $0) } ?? regions["us"] ?? ""
+    }
+
+    func tokenURL(region: String) -> URL {
+        URL(string: regions.isEmpty ? endpoint + "token" : "https://accounts.\(region)/oauth/v2/token")!
     }
 
     /// The sign-in for a provider's addresses (Outlook.com), if this copy of Inbox has one.
-    public static func forProvider(_ providerID: String) -> OAuth? {
-        all.first { $0.providerIDs.contains(providerID) && $0.clientID != nil }
+    public static func forProvider(_ providerID: String, in list: [OAuth] = all) -> OAuth? {
+        list.first { $0.providerIDs.contains(providerID) && $0.clientID != nil }
     }
 
     /// The sign-in for a domain whose mail servers (MX) are a provider's, if this copy has one.
-    public static func forMX(_ hosts: [String]) -> OAuth? {
-        all.first { o in o.clientID != nil && o.serves(hosts) }
+    public static func forMX(_ hosts: [String], in list: [OAuth] = all) -> OAuth? {
+        list.first { o in o.clientID != nil && o.serves(hosts) }
     }
 
     func serves(_ hosts: [String]) -> Bool {
@@ -68,11 +133,11 @@ public struct OAuth: Sendable {
         let verifier = Self.random()
         let challenge = Self.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
         let state = Self.random()
-        var c = URLComponents(string: endpoint + "authorize")!
+        var c = URLComponents(string: endpoint + authorizePath)!
         c.queryItems = [.init(name: "client_id", value: clientID), .init(name: "response_type", value: "code"),
                         .init(name: "redirect_uri", value: Self.redirect), .init(name: "scope", value: scopes),
                         .init(name: "code_challenge", value: challenge), .init(name: "code_challenge_method", value: "S256"),
-                        .init(name: "state", value: state), .init(name: "prompt", value: "select_account")]
+                        .init(name: "state", value: state)] + extra.map { .init(name: $0.0, value: $0.1) }
         if address.contains("@") { c.queryItems!.append(.init(name: "login_hint", value: address.trimmingCharacters(in: .whitespaces))) }
         return SignIn(url: c.url!, clientID: clientID, verifier: verifier, state: state)
     }
@@ -86,13 +151,17 @@ public struct OAuth: Sendable {
         let value = { (name: String) in items.first { $0.name == name }?.value }
         if let error = value("error_description") ?? value("error") { throw failure(error) }
         guard value("state") == signIn.state, let code = value("code") else { throw failure("The sign-in page came back without a code.") }
+        // Only a data center Inbox knows gets the code (and the secret): the page's own `accounts-server` isn't trusted.
+        guard let region = regions.isEmpty ? "" : regions[value("location") ?? "us"] else {
+            throw failure("The sign-in page came back from an unknown data center.")
+        }
         let t = try await token(["client_id": signIn.clientID, "grant_type": "authorization_code", "code": code,
-                                 "redirect_uri": Self.redirect, "code_verifier": signIn.verifier, "scope": scopes])
-        guard let refresh = t.refresh_token, let email = t.id_token.flatMap(Self.address) else {
+                                 "redirect_uri": Self.redirect, "code_verifier": signIn.verifier, "scope": scopes], region: region)
+        guard let refresh = t.refresh_token, let email = try await signedIn(t) else {
             throw failure("\(name) didn't say which address signed in.")
         }
         let typed = address.trimmingCharacters(in: .whitespaces)
-        var account = account(typed.contains("@") ? typed : email)
+        var account = account(typed.contains("@") ? typed : email, region: region)
         account.username = email
         await Self.cache.keep(account.id, access: t.access_token, expires: t.expires_in, refresh: refresh)
         return (account, refresh)
@@ -123,7 +192,7 @@ public struct OAuth: Sendable {
         if let fresh = await cache.access(account.id) { return fresh }
         guard let clientID = o.clientID else { throw o.failure("This copy of Inbox has no \(o.name) sign-in.") }
         return try await cache.fresh(account.id, refreshToken: refreshToken) { old in
-            try await o.token(["client_id": clientID, "grant_type": "refresh_token", "scope": o.scopes, "refresh_token": old])
+            try await o.token(["client_id": clientID, "grant_type": "refresh_token", "scope": o.scopes, "refresh_token": old], region: o.region(of: account))
         }
     }
 
@@ -161,8 +230,10 @@ public struct OAuth: Sendable {
         let id_token: String?
     }
 
-    func token(_ form: [String: String]) async throws -> Token {
-        var request = URLRequest(url: URL(string: endpoint + "token")!)
+    func token(_ form: [String: String], region: String = "") async throws -> Token {
+        var form = form
+        form["client_secret"] = clientSecret
+        var request = URLRequest(url: tokenURL(region: region))
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         // Only unreserved characters stay as they are: "+", "&" and "=" mean something in a form.
@@ -170,8 +241,23 @@ public struct OAuth: Sendable {
         request.httpBody = Data(form.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: plain)!)" }
             .joined(separator: "&").utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
+        // Zoho answers an error with 200 too.
+        guard (response as? HTTPURLResponse)?.statusCode == 200, let t = try? JSONDecoder().decode(Token.self, from: data) else {
+            throw refusal(data)
+        }
+        return t
+    }
+
+    /// The address that signed in: the ID token's, else the provider's user info (Yandex's `default_email`).
+    func signedIn(_ t: Token) async throws -> String? {
+        if let email = t.id_token.flatMap(Self.address) { return email }
+        guard let userInfo else { return nil }
+        var request = URLRequest(url: URL(string: userInfo)!)
+        request.setValue("OAuth \(t.access_token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw refusal(data) }
-        return try JSONDecoder().decode(Token.self, from: data)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return (json?["default_email"] as? String).flatMap { $0.contains("@") ? $0.lowercased() : nil }
     }
 
     /// A token endpoint's error answer (RFC 6749 §5.2).
@@ -180,7 +266,7 @@ public struct OAuth: Sendable {
         // The first line is the reason; the rest are trace and correlation ids.
         let said = (json?["error_description"] as? String)?.components(separatedBy: .newlines).first
         var f = failure(said ?? "the token request failed.")
-        f.signInAgain = ["invalid_grant", "interaction_required"].contains(json?["error"] as? String ?? "")
+        f.signInAgain = ["invalid_grant", "interaction_required", "invalid_code"].contains(json?["error"] as? String ?? "")
         f.code = [json?["error"] as? String, said?.range(of: #"AADSTS\d+"#, options: .regularExpression).map { String(said![$0]) }]
             .compactMap { $0 }.joined(separator: " ")
         return f
@@ -306,7 +392,7 @@ public struct SignInRefusals: Sendable {
 }
 
 extension IMAPClient {
-    /// SASL XOAUTH2, as Google and Microsoft take it over IMAP and SMTP.
+    /// SASL XOAUTH2, as Google, Microsoft, Yandex and Zoho take it over IMAP and SMTP.
     static func xoauth2(user: String, token: String) -> String {
         Data("user=\(user)\u{1}auth=Bearer \(token)\u{1}\u{1}".utf8).base64EncodedString()
     }

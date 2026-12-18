@@ -18,6 +18,13 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Sign-in app registrations (docs/oauth-setup.md): empty unless the build sets them; empty means not offered. -->
+	<key>InboxYandexClientID</key>
+	<string>$(INBOX_YANDEX_CLIENT_ID)</string>
+	<key>InboxZohoClientID</key>
+	<string>$(INBOX_ZOHO_CLIENT_ID)</string>
+	<key>InboxZohoClientSecret</key>
+	<string>$(INBOX_ZOHO_CLIENT_SECRET)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

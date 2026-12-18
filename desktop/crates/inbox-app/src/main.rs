@@ -22,6 +22,7 @@ use inbox_core::organize::rules::{MailRule, RuleAction, RuleField};
 use inbox_core::outgoing::MailTemplate;
 use inbox_core::organize::screener::{Screener, Verdict};
 use inbox_core::{Address, MessageSummary, Provider, Role, reading};
+use inbox_mail::oauth::OAuth;
 use inbox_mail::secrets::Keyring;
 use inbox_mail::{Action, Engine, Event};
 use palette::{Palette, metrics as m};
@@ -98,19 +99,33 @@ struct Square {
     email: String,
 }
 
-/// Adding an account: the address first, then Microsoft's sign-in or an app password.
+/// Adding an account: the address first, then the provider's own sign-in or an app password.
 struct Adding {
     email: Entity<InputState>,
     password: Entity<InputState>,
-    /// Set once the address is known: which provider, and whether it signs in with Microsoft.
+    /// Set once the address is known: which provider, and whether it has its own sign-in.
     provider: Option<Provider>,
-    /// A company domain whose MX is Microsoft 365's: it signs in with Microsoft too.
-    microsoft_domain: Option<String>,
+    /// A company domain whose MX is a provider's with its own sign-in (Microsoft 365, Zoho,
+    /// Yandex 360): the domain and that sign-in's id.
+    oauth_domain: Option<(String, String)>,
     /// The last domain asked about, so typing doesn't ask again for each letter.
     asked: Option<String>,
     waiting: bool,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
+}
+
+impl Adding {
+    /// The provider's own sign-in that takes the password's place for `address`: Outlook.com,
+    /// Yandex, Zoho by the address, a company domain by its MX. None if this copy has none for it.
+    fn sign_in_with(&self, address: &str) -> Option<OAuth> {
+        let domain = address.rsplit_once('@').map(|(_, d)| d.trim().to_lowercase());
+        let provider = Provider::detect(address)?;
+        OAuth::for_provider(&provider.id).or_else(|| {
+            let (_, id) = self.oauth_domain.as_ref().filter(|(d, _)| provider.id == "custom" && Some(d) == domain.as_ref())?;
+            OAuth::named(id)
+        })
+    }
 }
 
 /// The settings card: what's typed, kept when Done is pressed.
@@ -335,8 +350,8 @@ impl Shell {
                     }
                 }
                 Event::Calendar { calendars, events, problems } => self.show_calendar(calendars, events, problems),
-                Event::SignsInWithMicrosoft { domain } => {
-                    if let Some(a) = &mut self.adding { a.microsoft_domain = Some(domain); }
+                Event::SignsInWith { domain, oauth } => {
+                    if let Some(a) = &mut self.adding { a.oauth_domain = Some((domain, oauth)); }
                 }
                 Event::CalendarChanged => self.load_calendar(),
                 Event::SendFailed { subject, text, retrying } => {
@@ -1185,7 +1200,7 @@ impl Shell {
                 if let Some(a) = &mut this.adding {
                     a.provider = Provider::detect(&typed);
                     a.error = None;
-                    // An own domain may be Microsoft 365 behind its MX (a company's mail).
+                    // An own domain may be Microsoft 365, Zoho or Yandex 360 behind its MX (a company's mail).
                     let domain = typed.rsplit_once('@').map(|(_, d)| d.trim().to_lowercase()).filter(|d| d.contains('.') && !d.ends_with('.'));
                     if a.provider.as_ref().is_some_and(|p| p.id == "custom") && domain != a.asked {
                         if let Some(d) = domain.clone() {
@@ -1198,7 +1213,7 @@ impl Shell {
             }
         });
         email.update(cx, |s, cx| s.focus(window, cx));
-        self.adding = Some(Adding { email, password, provider: None, microsoft_domain: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
+        self.adding = Some(Adding { email, password, provider: None, oauth_domain: None, asked: None, waiting: false, error: None, _subscriptions: vec![watch] });
         cx.notify();
     }
 
@@ -1212,9 +1227,8 @@ impl Shell {
         };
         adding.waiting = true;
         adding.error = None;
-        let domain = address.rsplit_once('@').map(|(_, d)| d.to_lowercase());
-        if provider.id == "outlook" || (adding.microsoft_domain.is_some() && adding.microsoft_domain == domain) {
-            self.engine.add_microsoft(address);
+        if let Some(oauth) = adding.sign_in_with(&address) {
+            self.engine.add_signed_in(oauth, address);
         } else {
             let password = adding.password.read(cx).value().replace(' ', "");
             if password.is_empty() {
@@ -1451,17 +1465,16 @@ impl Shell {
     /// The account card over the window: address, then the sign-in that provider takes.
     fn adding_card(&self, p: Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = self.adding.as_ref()?;
-        let typed_domain = a.email.read(cx).value().rsplit_once('@').map(|(_, d)| d.trim().to_lowercase());
-        let microsoft = a.provider.as_ref().is_some_and(|p| p.id == "outlook") || (a.microsoft_domain.is_some() && a.microsoft_domain == typed_domain);
+        let oauth = a.sign_in_with(&a.email.read(cx).value());
         let button = |id: &'static str, label: String, primary: bool| {
             div().id(id).role(A11y::Button).aria_label(label.clone()).h(px(32.)).px(px(16.)).rounded(px(8.)).flex().items_center().justify_center()
                 .bg(if primary { p.ink } else { p.wash }).text_color(if primary { p.ground } else { p.ink })
                 .text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(label)
         };
         let action = if a.waiting {
-            if microsoft { "Waiting for Microsoft in your browser…" } else { "Signing in…" }.to_string()
-        } else if microsoft {
-            "Sign in with Microsoft".into()
+            oauth.as_ref().map_or("Signing in…".into(), |o| format!("Waiting for {} in your browser…", o.name))
+        } else if let Some(o) = &oauth {
+            format!("Sign in with {}", o.name)
         } else {
             "Add Account".into()
         };
@@ -1469,12 +1482,12 @@ impl Shell {
             .shadow_lg().flex().flex_col().gap(px(14.))
             .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(p.ink).child("Add an account"))
             .child(Input::new(&a.email));
-        if let Some(provider) = a.provider.as_ref().filter(|_| !microsoft) {
+        if let Some(o) = &oauth {
+            card = card.child(div().text_size(px(12.)).text_color(p.muted)
+                .child(format!("{0}'s page opens in your browser. Inbox gets a sign-in for your mail only; your password stays with {0}.", o.name)));
+        } else if let Some(provider) = &a.provider {
             card = card.child(Input::new(&a.password))
                 .child(div().text_size(px(12.)).text_color(p.muted).child(provider.app_password_help.clone()));
-        } else if microsoft {
-            card = card.child(div().text_size(px(12.)).text_color(p.muted)
-                .child("Microsoft's page opens in your browser. Inbox gets a sign-in for your mail only; your password stays with Microsoft."));
         }
         if let Some(error) = &a.error {
             card = card.child(div().text_size(px(12.)).text_color(red()).child(error.clone()));

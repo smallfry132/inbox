@@ -5,7 +5,8 @@
 //!
 //! The Mac catches the sign-in page's redirect with its own URL scheme; Windows and Linux can't
 //! register one easily, so here the page comes back to a one-shot listener on
-//! `http://localhost:<port>` (Microsoft's loopback redirect for desktop apps).
+//! `http://localhost:<port>`: any free port for Microsoft, which ignores it; Yandex and Zoho
+//! match the registered redirect exactly, so theirs is a fixed one (`LOOPBACK_PORT`).
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -43,9 +44,34 @@ pub struct OAuth {
     provider_ids: &'static [&'static str],
     /// MX hosts that give away a domain this provider serves (a company's own domain).
     mx_suffixes: &'static [&'static str],
-    /// The account, with its servers, for the address that signed in.
-    account: fn(&str) -> Account,
+    /// The account, with its servers, for the address that signed in and its data center's domain (`regions`).
+    account: fn(&str, &str) -> Account,
+    /// What the sign-in page is asked besides PKCE: choosing the account, a refresh token.
+    extra: &'static [(&'static str, &'static str)],
+    authorize_path: &'static str,
+    /// The environment variable of a client secret, for a provider whose /token wants one even
+    /// with PKCE (Zoho). It ships with the app, so it's no secret: PKCE is what guards the code.
+    /// Without it the provider isn't offered.
+    client_secret_env: Option<&'static str>,
+    /// Where the signed-in address is asked, for a provider without an ID token (Yandex).
+    user_info: Option<&'static str>,
+    /// Data centers: the `location` the sign-in page comes back with, and the domain of its
+    /// accounts and mail servers (Zoho). Empty: one place for everyone.
+    regions: &'static [(&'static str, &'static str)],
+    /// The localhost port the page comes back to: 0 for any free one.
+    loopback_port: u16,
 }
+
+/// The redirect registered with Yandex and Zoho for Windows and Linux: `http://localhost:47615`.
+pub const LOOPBACK_PORT: u16 = 47615;
+
+/// Zoho's data centers (accounts.zoho.com/oauth/serverinfo): the sign-in starts at .com and says
+/// where the account lives; /token and the mail servers are that one's.
+const ZOHO_REGIONS: &[(&str, &str)] = &[
+    ("us", "zoho.com"), ("eu", "zoho.eu"), ("in", "zoho.in"), ("au", "zoho.com.au"), ("jp", "zoho.jp"),
+    ("ca", "zohocloud.ca"), ("sa", "zoho.sa"), ("uk", "zoho.uk"), ("ae", "zoho.ae"), ("sg", "zoho.sg"),
+];
+const ZOHO_MX: &[&str] = &["zoho.com", "zoho.eu", "zoho.in", "zoho.com.au", "zoho.jp", "zohocloud.ca", "zoho.sa", "zoho.uk", "zoho.ae", "zoho.sg"];
 
 /// One sign-in: the page to show, and what's needed to finish it.
 #[derive(Clone, Debug)]
@@ -96,6 +122,8 @@ pub type PostFuture<'a> = Pin<Box<dyn Future<Output = Result<(u16, Vec<u8>), Str
 pub trait TokenEndpoint: Send + Sync {
     /// The status and body, or why nothing came back.
     fn post<'a>(&'a self, url: &'a str, form: &'a [(&'a str, String)]) -> PostFuture<'a>;
+    /// A GET with this Authorization header (a provider's user info): the status and body.
+    fn get<'a>(&'a self, url: &'a str, authorization: &'a str) -> PostFuture<'a>;
 }
 
 /// ureq's TLS: rustls with ring as IMAP has it (no cmake or NASM); its post-quantum gap is why it's deprecated.
@@ -110,28 +138,31 @@ pub(crate) fn tls() -> ureq::tls::TlsConfig {
 /// The real thing: ureq over rustls (ring, Mozilla's roots, as IMAP), on a blocking thread.
 pub struct Http;
 
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+    ureq::Agent::config_builder().tls_config(tls()).http_status_as_error(false).timeout_global(Some(Duration::from_secs(30))).build().into()
+});
+
+/// The status and body of a request, on a blocking thread.
+async fn blocking(call: impl FnOnce() -> Result<ureq::http::Response<ureq::Body>, ureq::Error> + Send + 'static) -> Result<(u16, Vec<u8>), String> {
+    tokio::task::spawn_blocking(move || {
+        let mut response = call().map_err(|e| e.to_string())?;
+        let body = response.body_mut().read_to_vec().map_err(|e| e.to_string())?;
+        Ok((response.status().as_u16(), body))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 impl TokenEndpoint for Http {
     fn post<'a>(&'a self, url: &'a str, form: &'a [(&'a str, String)]) -> PostFuture<'a> {
         let url = url.to_string();
         let form: Vec<(String, String)> = form.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
-        Box::pin(async move {
-            tokio::task::spawn_blocking(move || {
-                static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
-                    ureq::Agent::config_builder()
-                        .tls_config(tls())
-                        .http_status_as_error(false)
-                        .timeout_global(Some(Duration::from_secs(30)))
-                        .build()
-                        .into()
-                });
-                let mut response = AGENT.post(&url).send_form(form).map_err(|e| e.to_string())?;
-                let status = response.status().as_u16();
-                let body = response.body_mut().read_to_vec().map_err(|e| e.to_string())?;
-                Ok((status, body))
-            })
-            .await
-            .map_err(|e| e.to_string())?
-        })
+        Box::pin(blocking(move || AGENT.post(&url).send_form(form)))
+    }
+
+    fn get<'a>(&'a self, url: &'a str, authorization: &'a str) -> PostFuture<'a> {
+        let (url, authorization) = (url.to_string(), authorization.to_string());
+        Box::pin(blocking(move || AGENT.get(&url).header("Authorization", &authorization).call()))
     }
 }
 
@@ -148,42 +179,131 @@ impl OAuth {
             built_in_client_id: Some("f1027c76-203c-4f6a-b684-d1e350ce1b5e"),
             provider_ids: &["outlook"],
             mx_suffixes: &["mail.protection.outlook.com", "mx.microsoft"],
-            account: |email| {
+            account: |email, _| {
                 let mut a = Account::new(email, &Provider::outlook(), "");
                 a.smtp_host = "smtp.office365.com".into();
                 a.smtp_port = 587;
                 a.oauth = Some("microsoft".into());
                 a
             },
+            extra: &[("prompt", "select_account")],
+            authorize_path: "authorize",
+            client_secret_env: None,
+            user_info: None,
+            regions: &[],
+            loopback_port: 0,
         }
     }
 
-    pub fn all() -> [OAuth; 1] {
-        [Self::microsoft()]
+    /// Yandex ID, an app "for user authorization" with Email address and the mail rights; PKCE
+    /// without a secret. No ID token: the address comes from login.yandex.ru. Yandex 360 domains by MX.
+    pub fn yandex() -> Self {
+        OAuth {
+            id: "yandex",
+            name: "Yandex",
+            endpoint: "https://oauth.yandex.com/",
+            scopes: "login:email mail:imap_full mail:smtp",
+            client_id_env: "INBOX_YANDEX_CLIENT_ID",
+            built_in_client_id: None,
+            provider_ids: &["yandex"],
+            mx_suffixes: &["mx.yandex.net", "mx.yandex.ru"],
+            account: |email, _| Account { oauth: Some("yandex".into()), ..Account::new(email, &Provider::yandex(), "") },
+            extra: &[("force_confirm", "yes")],
+            authorize_path: "authorize",
+            client_secret_env: None,
+            user_info: Some("https://login.yandex.ru/info?format=json"),
+            regions: &[],
+            loopback_port: LOOPBACK_PORT,
+        }
     }
 
-    /// The environment's app registration, else the built-in one.
+    /// Zoho Accounts, a "Mobile-based" client with multi-DC on. Its /token wants the client
+    /// secret even with PKCE. Personal addresses use imap.zoho.*, an organization's own domain imappro.zoho.*.
+    pub fn zoho() -> Self {
+        OAuth {
+            id: "zoho",
+            name: "Zoho",
+            endpoint: "https://accounts.zoho.com/oauth/v2/",
+            scopes: "openid,email,ZOHOMAIL.PROTOCOL.IMAP,ZOHOMAIL.PROTOCOL.SMTP",
+            client_id_env: "INBOX_ZOHO_CLIENT_ID",
+            built_in_client_id: None,
+            provider_ids: &["zoho"],
+            mx_suffixes: ZOHO_MX,
+            account: |email, region| {
+                let domain = email.rsplit_once('@').map_or("", |(_, d)| d).to_lowercase();
+                let pro = if domain == "zoho.com" || domain.starts_with("zohomail.") { "" } else { "pro" };
+                let mut a = Account::new(email, &Provider::zoho(), "");
+                a.imap_host = format!("imap{pro}.{region}");
+                a.smtp_host = format!("smtp{pro}.{region}");
+                a.smtp_port = 465;
+                a.oauth = Some("zoho".into());
+                a
+            },
+            extra: &[("access_type", "offline"), ("prompt", "consent")],
+            authorize_path: "auth",
+            client_secret_env: Some("INBOX_ZOHO_CLIENT_SECRET"),
+            user_info: None,
+            regions: ZOHO_REGIONS,
+            loopback_port: LOOPBACK_PORT,
+        }
+    }
+
+    pub fn all() -> [OAuth; 3] {
+        [Self::microsoft(), Self::yandex(), Self::zoho()]
+    }
+
+    /// The environment's app registration, else the built-in one; none while a secret it needs is missing.
     pub fn client_id(&self) -> Option<String> {
-        std::env::var(self.client_id_env).ok().filter(|s| !s.is_empty()).or(self.built_in_client_id.map(Into::into))
+        if self.client_secret_env.is_some() && self.client_secret().is_none() {
+            return None;
+        }
+        env(self.client_id_env).or(self.built_in_client_id.map(Into::into))
     }
 
-    /// The sign-in for a provider's addresses (Outlook.com), if this copy of Inbox has one.
+    fn client_secret(&self) -> Option<String> {
+        self.client_secret_env.and_then(env)
+    }
+
+    /// The sign-in for a provider's addresses (Outlook.com, Yandex, Zoho), if this copy of Inbox has one.
     pub fn for_provider(provider_id: &str) -> Option<OAuth> {
-        Self::all().into_iter().find(|o| o.provider_ids.contains(&provider_id) && o.client_id().is_some())
+        Self::offered(Self::all(), |o| o.provider_ids.contains(&provider_id))
     }
 
     /// The sign-in for a domain whose mail servers (MX) are a provider's, if this copy has one.
     pub fn for_mx(hosts: &[String]) -> Option<OAuth> {
-        Self::all().into_iter().find(|o| o.client_id().is_some() && o.serves(hosts))
+        Self::offered(Self::all(), |o| o.serves(hosts))
+    }
+
+    fn offered(list: impl IntoIterator<Item = OAuth>, wanted: impl Fn(&OAuth) -> bool) -> Option<OAuth> {
+        list.into_iter().find(|o| wanted(o) && o.client_id().is_some())
+    }
+
+    /// The sign-in an account was added with.
+    pub fn named(id: &str) -> Option<OAuth> {
+        Self::all().into_iter().find(|o| o.id == id)
     }
 
     pub fn serves(&self, hosts: &[String]) -> bool {
         hosts.iter().any(|host| self.mx_suffixes.iter().any(|s| host == s || host.ends_with(&format!(".{s}"))))
     }
 
-    /// The account for an address, with this provider's servers.
+    /// The account for an address, with this provider's servers (its first data center's, if it has several).
     pub fn account(&self, email: &str) -> Account {
-        (self.account)(email)
+        self.account_in(email, "")
+    }
+
+    /// The account for an address, with the servers of `region` (a `regions` domain).
+    pub fn account_in(&self, email: &str, region: &str) -> Account {
+        (self.account)(email, if region.is_empty() { self.regions.first().map_or("", |r| r.1) } else { region })
+    }
+
+    /// The data center an account signed in at, from its mail server's name.
+    fn region_of(&self, account: &Account) -> &'static str {
+        self.regions.iter().find(|(_, d)| account.imap_host.ends_with(&format!(".{d}"))).or(self.regions.first()).map_or("", |r| r.1)
+    }
+
+    fn token_url(&self, region: &str) -> String {
+        if self.regions.is_empty() { format!("{}token", self.endpoint) } else { format!("https://accounts.{region}/oauth/v2/token") }
     }
 
     /// `address`, if typed already, fills in the provider's page; `redirect` is where it comes back.
@@ -198,15 +318,15 @@ impl OAuth {
             ("code_challenge", &challenge(&verifier)),
             ("code_challenge_method", "S256"),
             ("state", &state),
-            ("prompt", "select_account"),
         ]
         .into_iter()
+        .chain(self.extra.iter().copied())
         .map(|(k, v)| (k, v.to_string()))
         .collect::<Vec<_>>();
         if address.contains('@') {
             query.push(("login_hint", address.trim().into()));
         }
-        let url = Url::parse_with_params(&format!("{}authorize", self.endpoint), &query).expect("a fixed endpoint");
+        let url = Url::parse_with_params(&format!("{}{}", self.endpoint, self.authorize_path), &query).expect("a fixed endpoint");
         SignIn { url: url.into(), client_id: client_id.into(), verifier, state, redirect: redirect.into() }
     }
 
@@ -223,8 +343,15 @@ impl OAuth {
         let (Some(code), true) = (items.get("code"), items.get("state") == Some(&s.state)) else {
             return Err(self.failure("The sign-in page came back without a code."));
         };
+        // Only a data center Inbox knows gets the code (and the secret): the page's own `accounts-server` isn't trusted.
+        let location = items.get("location").map_or("us", String::as_str);
+        let region = match self.regions.iter().find(|(l, _)| *l == location) {
+            Some((_, domain)) => *domain,
+            None if self.regions.is_empty() => "",
+            None => return Err(self.failure("The sign-in page came back from an unknown data center.")),
+        };
         let t = self
-            .token(endpoint, &[
+            .token(endpoint, region, &[
                 ("client_id", s.client_id.clone()),
                 ("grant_type", "authorization_code".into()),
                 ("code", code.clone()),
@@ -233,11 +360,15 @@ impl OAuth {
                 ("scope", self.scopes.into()),
             ])
             .await?;
-        let (Some(refresh), Some(email)) = (t.refresh_token, t.id_token.as_deref().and_then(address_in)) else {
+        let email = match t.id_token.as_deref().and_then(address_in) {
+            Some(email) => Some(email),
+            None => self.signed_in(endpoint, &t.access_token).await?,
+        };
+        let (Some(refresh), Some(email)) = (t.refresh_token, email) else {
             return Err(self.failure(format!("{} didn't say which address signed in.", self.name)));
         };
         let typed = address.trim();
-        let mut account = self.account(if typed.contains('@') { typed } else { &email });
+        let mut account = self.account_in(if typed.contains('@') { typed } else { &email }, region);
         account.username = email;
         CACHE.keep(account.id(), &t.access_token, t.expires_in, Some(&refresh));
         Ok((account, refresh))
@@ -251,7 +382,7 @@ impl OAuth {
             return Err(self.failure(format!("This copy of Inbox has no {} sign-in.", self.name)));
         };
         // shortcut: IPv4 only; browsers fall back to it when localhost's ::1 refuses, bind ::1 too if one doesn't.
-        let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| self.failure(e.to_string()))?;
+        let listener = TcpListener::bind(("127.0.0.1", self.loopback_port)).await.map_err(|e| self.failure(e.to_string()))?;
         let port = listener.local_addr().map_err(|e| self.failure(e.to_string()))?.port();
         let s = self.start(&client_id, address, &format!("http://localhost:{port}"));
         open_browser(&s.url).map_err(|e| self.failure(format!("The browser didn't open ({e}).")))?;
@@ -277,7 +408,7 @@ impl OAuth {
     /// A valid access token for an OAuth account, refreshed when it's within five minutes of
     /// running out. A rotated refresh token replaces the old one in `secrets`.
     pub async fn access_token(account: &Account, refresh_token: &str, endpoint: &dyn TokenEndpoint, secrets: &dyn SecretStore) -> Result<String, Failure> {
-        let Some(o) = Self::all().into_iter().find(|o| Some(o.id) == account.oauth.as_deref()) else {
+        let Some(o) = account.oauth.as_deref().and_then(Self::named) else {
             return Err(Failure::new(format!("Unknown sign-in for {}.", account.email)));
         };
         if let Some(fresh) = CACHE.access(account.id()) {
@@ -286,9 +417,10 @@ impl OAuth {
         let Some(client_id) = o.client_id() else {
             return Err(o.failure(format!("This copy of Inbox has no {} sign-in.", o.name)));
         };
+        let region = o.region_of(account);
         CACHE
             .fresh(account.id(), refresh_token, secrets, move |old| async move {
-                o.token(endpoint, &[
+                o.token(endpoint, region, &[
                     ("client_id", client_id),
                     ("grant_type", "refresh_token".into()),
                     ("scope", o.scopes.into()),
@@ -323,24 +455,38 @@ impl OAuth {
         Failure::new(format!("{} sign-in: {text}", self.name))
     }
 
-    async fn token(&self, endpoint: &dyn TokenEndpoint, form: &[(&str, String)]) -> Result<Token, Failure> {
-        let url = format!("{}token", self.endpoint);
-        let (status, body) = endpoint.post(&url, form).await.map_err(|e| self.failure(e))?;
+    async fn token(&self, endpoint: &dyn TokenEndpoint, region: &str, form: &[(&str, String)]) -> Result<Token, Failure> {
+        let mut form = form.to_vec();
+        form.extend(self.client_secret().map(|s| ("client_secret", s)));
+        let (status, body) = endpoint.post(&self.token_url(region), &form).await.map_err(|e| self.failure(e))?;
+        // Zoho answers an error with 200 too.
         if status != 200 {
             return Err(self.refusal(&body));
         }
-        serde_json::from_slice(&body).map_err(|_| self.failure("the token answer couldn't be read."))
+        serde_json::from_slice(&body).map_err(|_| self.refusal(&body))
     }
 
-    /// A token endpoint's error answer (RFC 6749 §5.2). Only `invalid_grant` and
-    /// `interaction_required` mean signing in again; anything else (Exchange's bad moments) passes.
+    /// The address that signed in, asked of the provider's user info (Yandex's `default_email`).
+    async fn signed_in(&self, endpoint: &dyn TokenEndpoint, access: &str) -> Result<Option<String>, Failure> {
+        let Some(url) = self.user_info else { return Ok(None) };
+        let (status, body) = endpoint.get(url, &format!("OAuth {access}")).await.map_err(|e| self.failure(e))?;
+        if status != 200 {
+            return Err(self.refusal(&body));
+        }
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+        Ok(json["default_email"].as_str().filter(|e| e.contains('@')).map(str::to_lowercase))
+    }
+
+    /// A token endpoint's error answer (RFC 6749 §5.2). Only `invalid_grant`,
+    /// `interaction_required` and Zoho's `invalid_code` mean signing in again; anything else
+    /// (Exchange's bad moments) passes.
     fn refusal(&self, body: &[u8]) -> Failure {
         let json: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
         let error = json["error"].as_str();
         // The first line is the reason; the rest are trace and correlation ids.
         let said = json["error_description"].as_str().and_then(|d| d.split(['\r', '\n']).next());
         let mut f = self.failure(said.unwrap_or("the token request failed."));
-        f.sign_in_again = matches!(error, Some("invalid_grant" | "interaction_required"));
+        f.sign_in_again = matches!(error, Some("invalid_grant" | "interaction_required" | "invalid_code"));
         f.code = [error.map(String::from), said.and_then(aadsts)].into_iter().flatten().collect::<Vec<_>>().join(" ");
         f
     }
@@ -364,6 +510,10 @@ fn address_in(id_token: &str) -> Option<String> {
     let claims: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1].trim_end_matches('=')).ok()?).ok()?;
     let email = claims.get("email").or(claims.get("preferred_username"))?.as_str()?;
     email.contains('@').then(|| email.to_lowercase())
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|s| !s.is_empty())
 }
 
 fn random() -> String {
@@ -471,7 +621,8 @@ impl Cache {
     pub fn keep(&self, account: &str, access: &str, expires_in: u64, refresh: Option<&str>) {
         let mut tokens = self.tokens.lock().unwrap();
         let refresh = refresh.map(String::from).or_else(|| tokens.get(account).and_then(|h| h.refresh.clone()));
-        let until = Instant::now() + Duration::from_secs(expires_in.saturating_sub(300));
+        // Yandex's tokens last a year or more: a day in memory is plenty, and no Instant overflows.
+        let until = Instant::now() + Duration::from_secs(expires_in.min(86_400).saturating_sub(300));
         tokens.insert(account.into(), Held { access: access.into(), until, refresh });
     }
 
@@ -574,6 +725,34 @@ mod tests {
         fn post<'a>(&'a self, _: &'a str, form: &'a [(&'a str, String)]) -> PostFuture<'a> {
             self.2.lock().unwrap().push(form.iter().map(|(k, v)| (k.to_string(), v.clone())).collect());
             Box::pin(async move { Ok((self.0, self.1.as_bytes().to_vec())) })
+        }
+
+        fn get<'a>(&'a self, _: &'a str, authorization: &'a str) -> PostFuture<'a> {
+            self.2.lock().unwrap().push(vec![("authorization".into(), authorization.into())]);
+            Box::pin(async move { Ok((self.0, self.1.as_bytes().to_vec())) })
+        }
+    }
+
+    /// Answers by URL with 200 and a body (404 for others), and keeps each request: its URL and
+    /// its form, or for a GET its Authorization.
+    #[derive(Default)]
+    struct ByUrl(Vec<(&'static str, &'static str)>, Mutex<Vec<(String, HashMap<String, String>)>>);
+
+    impl ByUrl {
+        fn answer(&self, url: &str, sent: HashMap<String, String>) -> PostFuture<'_> {
+            self.1.lock().unwrap().push((url.into(), sent));
+            let found = self.0.iter().find(|(u, _)| *u == url).map(|(_, body)| *body);
+            Box::pin(async move { Ok(found.map_or((404, vec![]), |b| (200, b.as_bytes().to_vec()))) })
+        }
+    }
+
+    impl TokenEndpoint for ByUrl {
+        fn post<'a>(&'a self, url: &'a str, form: &'a [(&'a str, String)]) -> PostFuture<'a> {
+            self.answer(url, form.iter().map(|(k, v)| (k.to_string(), v.clone())).collect())
+        }
+
+        fn get<'a>(&'a self, url: &'a str, authorization: &'a str) -> PostFuture<'a> {
+            self.answer(url, HashMap::from([("authorization".to_string(), authorization.to_string())]))
         }
     }
 
@@ -866,5 +1045,149 @@ mod tests {
         let f = OAuth::microsoft().refusal(br#"{"error":"invalid_grant","error_description":"AADSTS50173: The grant for anna@contoso.com expired."}"#);
         assert_eq!(OAuth::loggable(&f), "OAuth.Failure(invalid_grant AADSTS50173)");
         assert_eq!(OAuth::loggable(&ImapError::TimedOut), "TimedOut");
+    }
+
+    #[test]
+    fn yandex_page_asks_for_mail_and_the_address_with_pkce() {
+        let s = OAuth::yandex().start("y1", "ivan@yandex.ru", "http://localhost:47615");
+        assert!(s.url.starts_with("https://oauth.yandex.com/authorize?"));
+        let items = query(&s.url);
+        assert_eq!(items["scope"], "login:email mail:imap_full mail:smtp");
+        assert_eq!(items["code_challenge"], challenge(&s.verifier));
+        assert_eq!(items["code_challenge_method"], "S256");
+        assert_eq!(items["redirect_uri"], "http://localhost:47615");
+        assert_eq!((items["force_confirm"].as_str(), items.get("prompt")), ("yes", None));
+        assert_eq!(items["login_hint"], "ivan@yandex.ru");
+        assert_eq!(OAuth::yandex().loopback_port, LOOPBACK_PORT);
+        assert_eq!(OAuth::microsoft().loopback_port, 0);
+    }
+
+    #[test]
+    fn zoho_page_asks_for_imap_and_smtp_offline_with_pkce() {
+        let s = OAuth::zoho().start("1000.Z", "", "http://localhost:47615");
+        assert!(s.url.starts_with("https://accounts.zoho.com/oauth/v2/auth?"));
+        let items = query(&s.url);
+        assert_eq!(items["scope"], "openid,email,ZOHOMAIL.PROTOCOL.IMAP,ZOHOMAIL.PROTOCOL.SMTP");
+        assert_eq!((items["access_type"].as_str(), items["prompt"].as_str()), ("offline", "consent"));
+        assert_eq!(items["code_challenge"], challenge(&s.verifier));
+        assert!(!items.contains_key("login_hint"));
+    }
+
+    /// Zoho's servers follow the data center; an organization's own domain is on the "pro" ones.
+    #[test]
+    fn zoho_accounts_live_in_their_data_center() {
+        let z = OAuth::zoho();
+        let eu = z.account_in("Anna@zohomail.eu", "zoho.eu");
+        assert_eq!((eu.imap_host.as_str(), eu.smtp_host.as_str(), eu.smtp_port, eu.oauth.as_deref(), eu.provider_id.as_str()), ("imap.zoho.eu", "smtp.zoho.eu", 465, Some("zoho"), "zoho"));
+        let org = z.account_in("anna@zylker.com", "zoho.com.au");
+        assert_eq!((org.imap_host.as_str(), org.smtp_host.as_str()), ("imappro.zoho.com.au", "smtppro.zoho.com.au"));
+        assert_eq!(z.account("anna@zoho.com").imap_host, "imap.zoho.com");
+        // A refresh goes back to the data center the account signed in at.
+        assert_eq!(z.region_of(&org), "zoho.com.au");
+        assert_eq!(z.token_url(z.region_of(&eu)), "https://accounts.zoho.eu/oauth/v2/token");
+        assert_eq!(z.region_of(&z.account_in("a@zohocloud.ca", "zohocloud.ca")), "zohocloud.ca");
+        assert_eq!(OAuth::yandex().token_url(""), "https://oauth.yandex.com/token");
+        let y = OAuth::yandex().account("ivan@yandex.ru");
+        assert_eq!((y.imap_host.as_str(), y.smtp_host.as_str(), y.smtp_port, y.oauth.as_deref()), ("imap.yandex.com", "smtp.yandex.com", 465, Some("yandex")));
+        assert_eq!(xoauth2_text("ivan@yandex.ru", "y0_A"), "user=ivan@yandex.ru\u{1}auth=Bearer y0_A\u{1}\u{1}");
+    }
+
+    fn xoauth2_text(user: &str, token: &str) -> String {
+        String::from_utf8(base64::engine::general_purpose::STANDARD.decode(crate::imap::xoauth2(user, token)).unwrap()).unwrap()
+    }
+
+    /// Nothing registered: neither is offered, and the password way stays. Registered, both are,
+    /// by address and by MX; Zoho only with its secret.
+    #[test]
+    fn yandex_and_zoho_are_offered_only_with_a_registration() {
+        if ["INBOX_YANDEX_CLIENT_ID", "INBOX_ZOHO_CLIENT_ID", "INBOX_ZOHO_CLIENT_SECRET"].iter().any(|v| std::env::var(v).is_ok()) {
+            return;
+        }
+        assert!(OAuth::yandex().client_id().is_none() && OAuth::zoho().client_id().is_none());
+        assert!(OAuth::for_provider("yandex").is_none() && OAuth::for_provider("zoho").is_none());
+        assert!(OAuth::for_mx(&["mx.zoho.eu".into()]).is_none() && OAuth::for_mx(&["mx.yandex.net".into()]).is_none());
+
+        let yandex = OAuth { built_in_client_id: Some("y1"), ..OAuth::yandex() };
+        let mut zoho = OAuth { built_in_client_id: Some("1000.Z"), ..OAuth::zoho() };
+        // Registered, but the secret Zoho's /token wants isn't there: still not offered.
+        assert!(zoho.client_id().is_none() && OAuth::offered([zoho.clone()], |o| o.provider_ids.contains(&"zoho")).is_none());
+        zoho.client_secret_env = None;
+        let pick = |f: &dyn Fn(&OAuth) -> bool| OAuth::offered([OAuth::microsoft(), yandex.clone(), zoho.clone()], f).map(|o| o.id);
+        let mx = |hosts: &[&str]| { let hosts: Vec<String> = hosts.iter().map(|h| h.to_string()).collect(); pick(&|o| o.serves(&hosts)) };
+        assert_eq!(pick(&|o| o.provider_ids.contains(&"yandex")), Some("yandex"));
+        assert_eq!(pick(&|o| o.provider_ids.contains(&"zoho")), Some("zoho"));
+        assert_eq!(mx(&["mx2.zoho.com", "mx3.zoho.com"]), Some("zoho"));
+        assert_eq!(mx(&["mx.zoho.com.au"]), Some("zoho"));
+        assert_eq!(mx(&["mx.yandex.net"]), Some("yandex"));
+        assert_eq!(mx(&["contoso-com.mail.protection.outlook.com"]), Some("microsoft"));
+        assert_eq!(mx(&["mx.zoho.com.evil.example", "aspmx.l.google.com"]), None);
+        assert_eq!(Provider::detect("anna@zohomail.com").map(|p| p.id), Some("zoho".into()));
+        assert_eq!(OAuth::named("zoho").map(|o| o.name), Some("Zoho"));
+    }
+
+    /// Zoho's page says the account lives in the EU: the code goes to accounts.zoho.eu with the
+    /// verifier, and the account is on zoho.eu's servers. The address is the ID token's.
+    #[tokio::test]
+    async fn zoho_finishes_at_the_accounts_data_center() {
+        let o = OAuth::zoho();
+        let s = o.start("1000.Z", "", "http://localhost:47615");
+        let body = format!(
+            r#"{{"access_token":"1000.a","refresh_token":"1000.r","api_domain":"https://www.zohoapis.eu","token_type":"Bearer","expires_in":3600,"id_token":"{}"}}"#,
+            id_token(r#"{"email":"Anna@Zylker.eu"}"#)
+        );
+        let endpoint = ByUrl(vec![("https://accounts.zoho.eu/oauth/v2/token", Box::leak(body.into_boxed_str()))], Mutex::default());
+        let callback = format!("http://localhost/?state={}&code=c0de&location=eu&accounts-server=https%3A%2F%2Faccounts.zoho.eu", s.state);
+        let (account, refresh) = o.finish(&s, &callback, "", &endpoint).await.unwrap();
+        assert_eq!((account.email.as_str(), account.username.as_str(), refresh.as_str()), ("anna@zylker.eu", "anna@zylker.eu", "1000.r"));
+        assert_eq!((account.imap_host.as_str(), account.smtp_host.as_str()), ("imappro.zoho.eu", "smtppro.zoho.eu"));
+        let sent = endpoint.1.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        let form = &sent[0].1;
+        assert_eq!((form["grant_type"].as_str(), form["code"].as_str(), form["redirect_uri"].as_str()), ("authorization_code", "c0de", "http://localhost:47615"));
+        assert_eq!(form["code_verifier"], s.verifier);
+        OAuth::forget("anna@zylker.eu");
+    }
+
+    /// A data center Inbox doesn't know never gets the code, whatever `accounts-server` says.
+    #[tokio::test]
+    async fn zoho_refuses_an_unknown_data_center() {
+        let o = OAuth::zoho();
+        let s = o.start("1000.Z", "", "http://localhost:47615");
+        let endpoint = ByUrl::default();
+        let callback = format!("http://localhost/?state={}&code=c&location=xx&accounts-server=https%3A%2F%2Fevil.example", s.state);
+        assert!(o.finish(&s, &callback, "", &endpoint).await.is_err());
+        assert!(endpoint.1.lock().unwrap().is_empty());
+    }
+
+    /// Yandex has no ID token: the address is asked of login.yandex.ru with the new token, without a secret.
+    #[tokio::test]
+    async fn yandex_asks_who_signed_in() {
+        let o = OAuth::yandex();
+        let s = o.start("y1", "ivan@ya.ru", "http://localhost:47615");
+        let endpoint = ByUrl(vec![
+            ("https://oauth.yandex.com/token", r#"{"access_token":"y0_A","refresh_token":"1:r","token_type":"bearer","expires_in":124234123534}"#),
+            ("https://login.yandex.ru/info?format=json", r#"{"login":"ivan","default_email":"Ivan@yandex.ru","emails":["ivan@yandex.ru"]}"#),
+        ], Mutex::default());
+        let callback = format!("http://localhost/?code=42&state={}", s.state);
+        let (account, refresh) = o.finish(&s, &callback, "ivan@ya.ru", &endpoint).await.unwrap();
+        assert_eq!((account.email.as_str(), account.username.as_str(), refresh.as_str(), account.oauth.as_deref()), ("ivan@ya.ru", "ivan@yandex.ru", "1:r", Some("yandex")));
+        // A token for years: kept, and no overflow.
+        assert_eq!(CACHE.access("ivan@ya.ru").as_deref(), Some("y0_A"));
+        let sent = endpoint.1.lock().unwrap();
+        assert_eq!(sent.iter().map(|(u, _)| u.as_str()).collect::<Vec<_>>(), ["https://oauth.yandex.com/token", "https://login.yandex.ru/info?format=json"]);
+        assert_eq!(sent[0].1["code_verifier"], s.verifier);
+        assert!(!sent[0].1.contains_key("client_secret"));
+        assert_eq!(sent[1].1["authorization"], "OAuth y0_A");
+        OAuth::forget("ivan@ya.ru");
+    }
+
+    /// Zoho says no with a 200; a dead refresh token there is `invalid_code`.
+    #[tokio::test]
+    async fn zoho_refusals_are_refusals() {
+        let o = OAuth::zoho();
+        assert!(o.refusal(br#"{"error":"invalid_code"}"#).sign_in_again);
+        let endpoint = ByUrl(vec![("https://accounts.zoho.in/oauth/v2/token", r#"{"error":"invalid_code"}"#)], Mutex::default());
+        let e = o.token(&endpoint, "zoho.in", &[("grant_type", "refresh_token".into()), ("refresh_token", "1000.dead".into())]).await.unwrap_err();
+        assert!(e.sign_in_again && e.code == "invalid_code");
     }
 }

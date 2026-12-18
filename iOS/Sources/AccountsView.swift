@@ -303,7 +303,7 @@ struct AccountErrorCard: View {
 }
 
 /// An address and an app password: the provider is found from the address. Where the provider
-/// has its own sign-in (Outlook.com, Microsoft 365 by its MX), that takes the password's place.
+/// has its own sign-in (Outlook.com, Yandex, Zoho; a company domain by its MX), that takes the password's place.
 struct AddAccountView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -326,7 +326,7 @@ struct AddAccountView: View {
 
     private var provider: Provider? { Provider.detect(email) }
     private var isCustom: Bool { provider?.id == "custom" }
-    /// A provider's own sign-in found from the domain's mail servers (Microsoft 365 on a company domain).
+    /// A provider's own sign-in found from the domain's mail servers (Microsoft 365, Zoho or Yandex 360 on a company domain).
     @State private var foundOAuth: OAuth?
     private var oauth: OAuth? { provider.flatMap { OAuth.forProvider($0.id) } ?? (isCustom ? foundOAuth : nil) }
 
