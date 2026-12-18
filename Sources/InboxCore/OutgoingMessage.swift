@@ -20,6 +20,8 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
     /// Files sent along, read when the mail goes out. Optional so Outbox
     /// items saved before attachments existed still load.
     public var attachments: [URL]?
+    /// The text formatted (RichText.html), sent beside `body` as text/html; nil: plain text only.
+    public var html: String?
 
     public init(from: Address, to: [Address], cc: [Address] = [], bcc: [Address] = [], subject: String, body: String,
                 inReplyTo: String? = nil, references: [String] = [], messageID: String? = nil) {
@@ -82,13 +84,15 @@ public struct OutgoingMessage: Codable, Equatable, Sendable {
         if !references.isEmpty { h.append("References: \(references.map(Self.clean).joined(separator: " "))") }
         h.append("MIME-Version: 1.0")
         let text = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(body))\r\n"
-        var content = text
+        // Most preferred last: the formatted text over the plain, an invitation over both.
+        var alternatives = [text]
+        if let html { alternatives.append("Content-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n\(Self.base64(html))\r\n") }
         if let calendarReply {
             // Calendar apps read the text/calendar part; everyone else, the text.
-            let calendar = "Content-Type: text/calendar; charset=utf-8; method=\(Self.method(of: calendarReply))\r\n"
-                + "Content-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n"
-            content = Self.multipart("alternative", [text, calendar])
+            alternatives.append("Content-Type: text/calendar; charset=utf-8; method=\(Self.method(of: calendarReply))\r\n"
+                + "Content-Transfer-Encoding: base64\r\n\r\n\(Self.base64(calendarReply))\r\n")
         }
+        var content = alternatives.count == 1 ? text : Self.multipart("alternative", alternatives)
         let files = try (attachments ?? []).map(Self.attachmentPart)
         if !files.isEmpty { content = Self.multipart("mixed", [content] + files) }
         return Data((h.joined(separator: "\r\n") + "\r\n" + content).utf8)

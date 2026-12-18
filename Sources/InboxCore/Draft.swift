@@ -28,7 +28,7 @@ public struct Draft: Codable, Identifiable, Equatable, Sendable {
     /// untouched is no draft.
     public static func changed(_ now: OutgoingMessage, from start: OutgoingMessage) -> Bool {
         now.to != start.to || now.cc != start.cc || now.bcc != start.bcc || now.subject != start.subject
-            || now.body != start.body || (now.attachments ?? []) != (start.attachments ?? [])
+            || now.body != start.body || now.html != start.html || (now.attachments ?? []) != (start.attachments ?? [])
     }
 
     /// A draft written on another device (its raw mail from the Drafts folder), to go on writing here:
@@ -41,10 +41,12 @@ public struct Draft: Codable, Identifiable, Equatable, Sendable {
         var from = AddressList.parse(header("from")).first ?? sender
         if from.name.isEmpty { from.name = sender.name }
         let own = header("message-id").trimmingCharacters(in: .whitespaces)
-        let message = OutgoingMessage(from: from, to: AddressList.parse(header("to")), cc: AddressList.parse(header("cc")),
+        var message = OutgoingMessage(from: from, to: AddressList.parse(header("to")), cc: AddressList.parse(header("cc")),
                                       bcc: AddressList.parse(header("bcc")), subject: header("subject"), body: body.text,
                                       inReplyTo: ids("in-reply-to").first, references: ids("references"),
                                       messageID: own.isEmpty ? nil : own)
+        // Formatting written in Inbox comes back; another app's HTML doesn't (its text does).
+        if let html = body.html, RichText.parse(html) != nil { message.html = html }
         return (message, body.attachments)
     }
 }

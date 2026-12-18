@@ -17,6 +17,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      # Compose's formatting, shared with the Mac.
+      - path: ../Sources/Inbox/RichEditing.swift
       - path: ../Resources
         buildPhase: resources
         includes: ["*.lproj/**"]
