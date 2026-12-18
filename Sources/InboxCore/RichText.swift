@@ -87,6 +87,27 @@ public enum RichText {
         }
     }
 
+    /// Turning lines into a list of `kind`, or out of it when all are one: per line, what to replace
+    /// (UTF-16 offset and length in the line) with what. Quote marks stay in front.
+    public static func listEdits(_ lines: [String], _ kind: ListKind) -> [(at: Int, length: Int, insert: String)?] {
+        let parsed = lines.map { line -> (Int, (kind: ListKind, length: Int)?) in
+            let rest = quoteLevel(Substring(line)).rest
+            return (line.utf16.count - rest.utf16.count, listMarker(rest))
+        }
+        let all = parsed.allSatisfy { $0.1?.kind == kind }
+        return parsed.enumerated().map { i, p in
+            if all { return (p.0, p.1!.length, "") }
+            return (p.0, p.1?.length ?? 0, kind == .bullet ? "• " : "\(i + 1). ")
+        }
+    }
+
+    /// One quote level more (`by` 1) or less (-1) for a line.
+    public static func quoteEdit(_ line: String, by: Int) -> (at: Int, length: Int, insert: String)? {
+        if by > 0 { return (0, 0, "> ") }
+        guard line.hasPrefix(">") else { return nil }
+        return (0, line.hasPrefix("> ") ? 2 : 1, "")
+    }
+
     // MARK: HTML
 
     /// Clean, inline-styled HTML for the text/html part.

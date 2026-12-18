@@ -323,6 +323,7 @@ final class MailStore {
     }
 
     private func writeDrafts() {
+        guard !Self.demo else { return }  // made-up drafts never into the real Drafts.json
         try? FileManager.default.createDirectory(at: Self.draftsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(drafts).write(to: Self.draftsFile, options: .atomic)
     }

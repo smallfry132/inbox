@@ -1116,6 +1116,18 @@ final class PhoneStore {
             refusals.refused.insert(outlook.id)
             errors[outlook.id] = SignInRefusals.text(outlook, IMAPError.refused("NO AUTHENTICATE failed."))
         }
+        // `-compose`: a formatted made-up draft open, to show the formatting bar.
+        if ProcessInfo.processInfo.arguments.contains("-compose") {
+            let lines = [RichParagraph([RichRun("Hi Mara,")]), RichParagraph([]),
+                         RichParagraph([RichRun("The "), RichRun("studio visit", RichStyle(bold: true)), RichRun(" is "),
+                                        RichRun("Thursday", RichStyle(underline: true, color: "#0040dd")), RichRun(":")]),
+                         RichParagraph([RichRun("• bring the "), RichRun("floor plan", RichStyle(italic: true))]),
+                         RichParagraph([RichRun("• "), RichRun("samples", RichStyle(font: "Georgia", size: 18))])]
+            var draft = OutgoingMessage(from: Address(name: "", email: "you@icloud.com"), to: [Address(name: "Mara Lindqvist", email: "mara@studio.example")],
+                                        subject: "Studio visit", body: lines.map(\.text).joined(separator: "\n"))
+            draft.html = RichText.html(lines)
+            composing = Compose(account: accounts[0].id, message: draft, sign: false)
+        }
         let now = Date()
         func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
                   mailbox: String = "INBOX", id: String = "", replyTo: String? = nil, html: String? = nil, calendar: String? = nil) {

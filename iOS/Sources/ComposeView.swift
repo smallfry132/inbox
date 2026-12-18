@@ -15,8 +15,11 @@ struct ComposeView: View {
     @State private var bcc = ""
     @State private var subject = ""
     @State private var text = ""
+    /// The text formatted, as HTML; nil while it's plain.
+    @State private var html: String?
+    @State private var editor = RichEditor(normal: 16)
     /// A reply's cursor at the very start, above the quote.
-    @State private var selection: TextSelection?
+    @State private var focusBody = false
     @State private var error: String?
     /// Days after sending to remind you if nobody answered; 0: don't.
     @State private var followUp = 0
@@ -113,10 +116,9 @@ struct ComposeView: View {
                     if let tooBig { Text(tooBig).foregroundStyle(.red) }
                 }
                 Section {
-                    TextEditor(text: $text, selection: $selection)
-                        .focused($field, equals: .body)
+                    FormatBar(editor: editor)
+                    RichTextEditor(text: $text, html: $html, editor: editor, focused: $focusBody)
                         .frame(minHeight: 280)
-                        .font(.ui(size: 16))
                     Button {
                         Task {
                             guard let free = await calendar.freeTimesText() else { error = "No free hours found in the next working days, or Calendar isn't allowed.".ui; return }
@@ -269,7 +271,7 @@ struct ComposeView: View {
     private var tooBig: String? {
         guard !attachments.isEmpty, let provider = store.account(account)?.provider, let limit = provider.maxMailBytes else { return nil }
         let bytes = attachments.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-        let sent = Provider.sentSize(attachments: bytes, text: text.utf8.count)
+        let sent = Provider.sentSize(attachments: bytes, text: text.utf8.count + (html?.utf8.count ?? 0))
         guard sent > limit else { return nil }
         let mb = { (n: Int) in ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
         return String(format: "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox).".ui,
@@ -285,9 +287,10 @@ struct ComposeView: View {
         bcc = m.bcc.map(Self.typed).joined(separator: ", ")
         subject = m.subject
         text = start.sign ? OutgoingMessage.signed(m.body, store.signature(start.account)) : m.body
-        selection = TextSelection(insertionPoint: text.startIndex)
+        html = m.html
+        editor.load(text: text, html: html)
         // A reply starts in the text, above the quote; a new mail at To.
-        field = m.to.isEmpty ? .to : .body
+        if m.to.isEmpty { field = .to } else { focusBody = true }
         people = store.people()
     }
 
@@ -295,7 +298,7 @@ struct ComposeView: View {
 
     /// Anything typed beyond what the sheet opened with (a reply's quote alone isn't worth keeping).
     private var written: Bool {
-        text != start.message.body || subject != start.message.subject
+        text != start.message.body || html != start.message.html || subject != start.message.subject
             || to != start.message.to.map(Self.typed).joined(separator: ", ")
             || attachments != (start.message.attachments ?? [])
     }
@@ -310,6 +313,7 @@ struct ComposeView: View {
         message.bcc = AddressList.parse(bcc)
         message.subject = subject
         message.body = text
+        message.html = html
         message.attachments = attachments.isEmpty ? nil : attachments
         return message
     }

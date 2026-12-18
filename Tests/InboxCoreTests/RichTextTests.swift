@@ -89,6 +89,26 @@ import Testing
     }
 }
 
+@Suite struct RichLineEditTests {
+    @Test func listsOnAndOff() {
+        let on = RichText.listEdits(["milk", "> eggs", "1. bread"], .bullet)
+        #expect(on.map { $0!.at } == [0, 2, 0])
+        #expect(on.map { $0!.length } == [0, 0, 3])
+        #expect(on.map { $0!.insert } == ["• ", "• ", "• "])
+        #expect(RichText.listEdits(["a", "b"], .number).map { $0!.insert } == ["1. ", "2. "])
+        let off = RichText.listEdits(["• a", "> • b"], .bullet)
+        #expect(off.map { $0!.insert } == ["", ""])
+        #expect(off.map { $0!.at } == [0, 2])
+    }
+
+    @Test func quoteLevels() {
+        #expect(RichText.quoteEdit("x", by: 1)! == (0, 0, "> "))
+        #expect(RichText.quoteEdit("> x", by: -1)! == (0, 2, ""))
+        #expect(RichText.quoteEdit(">", by: -1)! == (0, 1, ""))
+        #expect(RichText.quoteEdit("x", by: -1) == nil)
+    }
+}
+
 @Suite struct RichMailTests {
     let me = Address(name: "", email: "me@icloud.com")
     let html = RichText.html([RichParagraph([RichRun("Hi", RichStyle(bold: true))])])

@@ -18,6 +18,13 @@ struct ComposeView: View {
     @State private var bcc = ""
     @State private var subject = ""
     @State private var text = ""
+    /// The text formatted, as HTML; nil while it's plain.
+    @State private var html: String?
+    @State private var editor = RichEditor(normal: 14 * (UserDefaults.standard.object(forKey: "textScale") as? Double ?? 1))
+    /// "Aa": the formatting bar shown or folded away.
+    @AppStorage("composeFormatBar") private var showFormat = true
+    /// Puts the cursor in the text (a reply, a template); the text view isn't a SwiftUI focus field.
+    @State private var focusBody = false
     @State private var error: String?
     /// The ";;word" being typed, for the snippet strip.
     @State private var typing: (word: String, start: Int, length: Int)?
@@ -45,7 +52,7 @@ struct ComposeView: View {
     private var draftID: String { request.message.messageID }
     private var isDraft: Bool { store.drafts.contains { $0.id == draftID } }
     /// Everything that's typed, to save a second after it last changed.
-    private var typed: String { [sender.email, to, cc, bcc, subject, text, attachments.map(\.path).joined()].joined(separator: "\u{1}") }
+    private var typed: String { [sender.email, to, cc, bcc, subject, text, html ?? "", attachments.map(\.path).joined()].joined(separator: "\u{1}") }
 
     enum Field { case to, cc, bcc, subject, body }
 
@@ -171,18 +178,15 @@ struct ComposeView: View {
             }
             .padding(.horizontal, 20)
 
-            TextEditor(text: $text).accessibilityLabel("Message")
-                .font(size: 14)
-                .scrollContentBackground(.hidden)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 12)
-                .focused($focus, equals: .body)
-                .onChange(of: text) { old, new in typing = SnippetTyping.token(old: old, new: new) }
-                .onKeyPress(.tab) {
-                    guard let first = snippetMatches.first else { return .ignored }
-                    insert(first)
-                    return .handled
-                }
+            FormatBar(editor: editor, shown: showFormat)
+            if showFormat { Divider().overlay(Palette.hairline) }
+            RichTextEditor(text: $text, html: $html, editor: editor, focused: focusBody,
+                           onFocus: { focusBody = false }) {
+                guard let first = snippetMatches.first else { return false }
+                insert(first)
+                return true
+            }
+            .onChange(of: text) { old, new in typing = SnippetTyping.token(old: old, new: new) }
 
             if typing != nil {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -230,6 +234,10 @@ struct ComposeView: View {
                         .font(size: 11.5).foregroundStyle(Palette.muted)
                 }
                 Spacer()
+                Button { showFormat.toggle() } label: { Text(verbatim: "Aa").font(size: 13, weight: .medium) }
+                    .buttonStyle(.borderless)
+                    .help(showFormat ? "Hide Formatting".ui : "Show Formatting".ui)
+                    .accessibilityLabel(showFormat ? "Hide Formatting".ui : "Show Formatting".ui)
                 Menu {
                     ForEach(store.templates) { t in Button(t.name) { apply(t) } }
                     if !store.templates.isEmpty { Divider() }
@@ -383,7 +391,7 @@ struct ComposeView: View {
         let at = FreeTimes.insertionPoint(in: text)
         let before = text[..<at]
         text.insert(contentsOf: (before.isEmpty || before.hasSuffix("\n") ? "" : "\n") + FreeTimes.text(days) + "\n", at: at)
-        focus = .body
+        focusBody = true
     }
 
     /// A template's text above what's there (the signature, a quote); its subject if there's none yet.
@@ -391,7 +399,7 @@ struct ComposeView: View {
         let first = AddressList.parse(to).first.map { $0.name.split(separator: " ").first.map(String.init) ?? "" } ?? ""
         if subject.isEmpty { subject = MailTemplate.fill(t.subject, firstName: first, date: Date()) }
         text = MailTemplate.fill(t.body, firstName: first, date: Date()) + text
-        focus = .body
+        focusBody = true
     }
 
     private func attach(_ urls: [URL]) {
@@ -413,7 +421,7 @@ struct ComposeView: View {
     /// only after it left the Outbox, so Send waits until it's smaller.
     private var tooBig: String? {
         guard !attachments.isEmpty, let provider = store.account(sender.account)?.provider, let limit = provider.maxMailBytes else { return nil }
-        let sent = Provider.sentSize(attachments: Self.bytes(of: attachments), text: text.utf8.count)
+        let sent = Provider.sentSize(attachments: Self.bytes(of: attachments), text: text.utf8.count + (html?.utf8.count ?? 0))
         guard sent > limit else { return nil }
         let mb = { (n: Int) in ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
         return String(format: "About %@ as sent; %@ takes at most %@. Attach less, or share big files as a link (iCloud Drive, Dropbox).".ui,
@@ -469,8 +477,10 @@ struct ComposeView: View {
         bcc = m.bcc.map(Self.typed).joined(separator: ", ")
         subject = m.subject
         text = request.sign ? OutgoingMessage.signed(m.body, store.signature(request.account, email: sender.email)) : m.body
+        html = m.html
+        editor.load(text: text, html: html)
         // A reply starts at the top of the text; a new mail or a forward at To.
-        focus = m.to.isEmpty ? .to : .body
+        if m.to.isEmpty { focus = .to } else { focusBody = true }
     }
 
     static func typed(_ a: Address) -> String {
@@ -491,6 +501,7 @@ struct ComposeView: View {
         message.bcc = AddressList.parse(bcc)
         message.subject = subject
         message.body = text
+        message.html = html
         return message
     }
 
