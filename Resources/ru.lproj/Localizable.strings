@@ -1197,6 +1197,9 @@
 "Add a Subject" = "Добавить тему";
 "A subject helps the others find and sort your mail." = "Тема помогает получателям найти и разобрать ваше письмо.";
 "Add people the others won't see" = "Добавить людей, которых не увидят другие";
+"Save…" = "Сохранить…";
+"Save %@ to your Mac" = "Сохранить %@ на Mac";
+"Couldn't save %@: %@" = "Не удалось сохранить %@: %@";
 "Fill" = "Вставить";
 "Types the code into the field you're in" = "Вводит код в поле, где вы сейчас находитесь";
 "Types the code into the field you're in. Needs Inbox under Privacy & Security › Accessibility; until then it copies." = "Вводит код в поле, где вы сейчас находитесь. Нужен доступ для Inbox в разделе «Конфиденциальность и безопасность › Универсальный доступ»; до этого код копируется.";

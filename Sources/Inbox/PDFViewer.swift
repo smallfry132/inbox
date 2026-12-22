@@ -49,7 +49,10 @@ struct PDFViewerView: View {
                 }
             }
             ToolbarItemGroup {
-                // Four in sight; find, print and zoom in the ⋯ menu (and on their keys, below).
+                // In sight: save, Preview, sign, share; find, print and zoom in the ⋯ menu (and on their keys, below).
+                Button { save() } label: { Label("Save…", systemImage: "arrow.down.circle") }
+                    .help(String(format: "Save %@ to your Mac".ui, file.name))
+                    .keyboardShortcut("s", modifiers: .command)
                 Button { openInPreview() } label: { Label("Open in Preview", systemImage: "arrow.up.forward.app") }
                     .help("Open in Preview".ui)
                 if let m = store.message(file.messageID) {
@@ -137,6 +140,23 @@ struct PDFViewerView: View {
     private func print() {
         guard let document, let op = document.printOperation(for: NSPrintInfo.shared, scalingMode: .pageScaleToFit, autoRotate: true) else { return }
         if let window = NSApp.keyWindow { op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
+    }
+
+    /// A copy where the person picks, Downloads first, as Save in Mail; the file in Inbox's cache stays.
+    private func save() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = file.name
+        panel.allowedContentTypes = [.pdf]
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        do {
+            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+            try FileManager.default.copyItem(at: file.url, to: target)
+            NSWorkspace.shared.activateFileViewerSelecting([target])
+        } catch {
+            store.notice = String(format: "Couldn't save %@: %@".ui, file.name, error.localizedDescription)
+        }
     }
 
     private func openInPreview() {

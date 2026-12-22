@@ -1197,6 +1197,9 @@
 "Add a Subject" = "Betreff hinzufügen";
 "A subject helps the others find and sort your mail." = "Ein Betreff hilft den anderen, deine Mail zu finden und einzuordnen.";
 "Add people the others won't see" = "Personen hinzufügen, die die anderen nicht sehen";
+"Save…" = "Sichern …";
+"Save %@ to your Mac" = "%@ auf dem Mac sichern";
+"Couldn't save %@: %@" = "%@ konnte nicht gesichert werden: %@";
 "Fill" = "Einfügen";
 "Types the code into the field you're in" = "Tippt den Code in das Feld, in dem du gerade bist";
 "Types the code into the field you're in. Needs Inbox under Privacy & Security › Accessibility; until then it copies." = "Tippt den Code in das Feld, in dem du gerade bist. Braucht Inbox unter Datenschutz & Sicherheit › Bedienungshilfen; bis dahin wird kopiert.";
