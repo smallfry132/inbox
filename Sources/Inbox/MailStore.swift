@@ -139,7 +139,31 @@ final class MailStore {
         searchExtras = found.filter { !inMemory.contains($0.id) }
     }
 
+    /// Everything the list is worked out from. Unchanged arrays, sets and dictionaries compare by their storage,
+    /// so checking it costs next to nothing; any change (a mail read, a folder listed) makes a new copy.
+    private struct VisibleInputs: Equatable {
+        var messages: [MessageSummary], extras: [MessageSummary], filter: String, searchIDs: Set<String>?
+        var account: String?, focus: FocusProfile?, place: Place, snoozed: [String: Date], resurfaced: [String: Date]
+        var searchTrash: Bool, folders: [Folder], screener: Screener, screenOn: Bool
+        var firstSeen: [String: Date], knownPeople: Set<String>
+    }
+    @ObservationIgnored private var visibleCache: (inputs: VisibleInputs, list: [MessageSummary])?
+
+    /// The list, worked out again only when what it's made from changes: the window asks for it many
+    /// times per redraw, and filtering every mail each time held up moving through the list.
+    /// Reading the inputs here also keeps the views that ask watching all of them, as before.
     var visibleMessages: [MessageSummary] {
+        let inputs = VisibleInputs(messages: messages, extras: searchExtras, filter: filter, searchIDs: searchIDs,
+                                   account: selectedAccount, focus: focus, place: place, snoozed: snoozed, resurfaced: resurfaced,
+                                   searchTrash: searchTrash, folders: folders, screener: screener, screenOn: screenOn,
+                                   firstSeen: firstSeen, knownPeople: knownPeople)
+        if let cache = visibleCache, cache.inputs == inputs { return cache.list }
+        let list = filteredMessages()
+        visibleCache = (inputs, list)
+        return list
+    }
+
+    private func filteredMessages() -> [MessageSummary] {
         // Search covers every mailbox; otherwise the list is what the place holds.
         let q = query
         // Searching, one of each mail: Gmail's All Mail holds the inbox's again.
