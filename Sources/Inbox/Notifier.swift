@@ -8,7 +8,12 @@ enum Notifier {
     static let codeCategory = "code"
     static let mailCategory = "mail"
 
+    /// The notification centre aborts the app when the bundle has no identity (run without a bundle, or from
+    /// a half-built one): then Inbox runs without notifications.
+    static var available: Bool { Bundle.main.bundleIdentifier != nil }
+
     static func setUp(delegate: UNUserNotificationCenterDelegate) {
+        guard available else { return }
         let center = UNUserNotificationCenter.current()
         center.delegate = delegate
         let copy = UNNotificationAction(identifier: "copy", title: "Copy Code".ui)
@@ -22,12 +27,14 @@ enum Notifier {
 
     /// Whether macOS lets Inbox notify: allowed, off, or not asked yet.
     static func status() async -> UNAuthorizationStatus {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        guard available else { return .denied }
+        return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
     /// Asks again (only shows a prompt if never answered); true when allowed.
     static func ask() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        guard available else { return false }
+        return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
     /// To check that notifications arrive at all.
@@ -74,11 +81,13 @@ enum Notifier {
     }
 
     static func withdraw(_ id: String) {
+        guard available else { return }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
     }
 
     private static func post(_ content: UNNotificationContent, id: String) {
         // Logged as an error, which macOS keeps: a refusal (notifications off) was silent before.
+        guard available else { return }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
             if let error { log.error("notification refused: \(String(describing: error), privacy: .public)") }
         }
