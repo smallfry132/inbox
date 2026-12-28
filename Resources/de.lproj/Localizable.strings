@@ -1256,3 +1256,15 @@
 "The selected text" = "Der markierte Text";
 "Save All…" = "Alle sichern …";
 "Save %lld attachments to…" = "%lld Anhänge sichern in …";
+
+/* Invitations in the calendar */
+"The organizer cancelled this." = "Der Organisator hat das abgesagt.";
+"Remove from Calendar" = "Aus dem Kalender entfernen";
+"Cancelled. It's no longer in your calendar." = "Abgesagt. Es ist nicht mehr in deinem Kalender.";
+"Update in Calendar" = "Im Kalender aktualisieren";
+"In Calendar" = "Im Kalender";
+"New time: %@" = "Neue Zeit: %@";
+"New place: %@" = "Neuer Ort: %@";
+"No place anymore" = "Kein Ort mehr";
+"Now called %@" = "Heißt jetzt %@";
+"Changed by the organizer" = "Vom Organisator geändert";

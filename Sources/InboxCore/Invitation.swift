@@ -1,7 +1,8 @@
 import Foundation
 
-/// An invitation sent by mail (iMIP, RFC 6047): the first VEVENT of a
-/// text/calendar part, and the REPLY that answers it.
+/// An invitation sent by mail (iMIP, RFC 6047): the series' VEVENT of a
+/// text/calendar part (or its only one), the changed occurrences sent
+/// along, and the REPLY that answers it.
 public struct Invitation: Equatable, Sendable {
     public enum Method: String, Sendable { case request = "REQUEST", cancel = "CANCEL", publish = "PUBLISH", reply = "REPLY", other }
     public enum Answer: String, Sendable, CaseIterable { case accepted = "ACCEPTED", tentative = "TENTATIVE", declined = "DECLINED" }
@@ -24,6 +25,12 @@ public struct Invitation: Equatable, Sendable {
     /// Attendees by address, with how each answered.
     public var attendees: [(email: String, status: String)]
     public var repeats: Bool
+    /// The RRULE, when it's one a calendar can keep as written; nil for none, or one it can't.
+    public var recurrence: Recurrence?
+    /// The series' changed occurrences sent along: the other VEVENTs with this UID and a RECURRENCE-ID.
+    public var exceptions: [Invitation] = []
+    /// One occurrence of a series: which one (its RECURRENCE-ID, the time it had).
+    public var occurrence: Date?
     /// The event's own lines, kept to write the reply from.
     var dtstartLine: String
     var recurrenceID: String?
@@ -51,6 +58,7 @@ public struct Invitation: Equatable, Sendable {
         self.organizer = organizer
         attendees = []
         repeats = false
+        occurrence = recurrenceID
         dtstartLine = allDay ? "DTSTART;VALUE=DATE:\(Self.day(start))" : "DTSTART:\(Self.utc(start))"
         self.recurrenceID = recurrenceID.map { "RECURRENCE-ID:\(Self.utc($0))" }
     }
@@ -59,28 +67,38 @@ public struct Invitation: Equatable, Sendable {
     public init?(_ ics: String) {
         // Unfold (RFC 5545 §3.1): a line starting with a space or tab continues the one before.
         let text = ics.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: #"\n[ \t]"#, with: "", options: .regularExpression)
-        var method = Method.other, props: [(name: String, params: [String: String], value: String, line: String)] = []
-        var inEvent = false, depth = 0, done = false
+        var method = Method.other, events: [[Prop]] = [], event: [Prop]?, depth = 0
         // The sender's own VTIMEZONEs, for a TZID no table knows: their standard offset.
         var offsets: [String: TimeZone] = [:], zoneID: String?, standard = false
-        for line in text.split(separator: "\n").map(String.init) where !done {
+        for line in text.split(separator: "\n").map(String.init) {
             let upper = line.uppercased()
             if upper.hasPrefix("METHOD:") { method = Method(rawValue: String(upper.dropFirst(7)).trimmingCharacters(in: .whitespaces)) ?? .other }
-            if upper == "BEGIN:VEVENT" { inEvent = true; continue }
-            if !inEvent {
+            if upper == "BEGIN:VEVENT", event == nil { event = []; depth = 0; continue }
+            guard event != nil else {
                 if upper.hasPrefix("TZID:") { zoneID = String(line.dropFirst(5)); standard = false }
                 if upper == "BEGIN:STANDARD" { standard = true }
                 if upper == "BEGIN:DAYLIGHT" { standard = false }
                 if upper.hasPrefix("TZOFFSETTO:"), let id = zoneID, standard || offsets[id] == nil, let z = Self.offset(String(line.dropFirst(11))) {
                     offsets[id] = z
                 }
+                continue
             }
-            guard inEvent else { continue }
             if upper.hasPrefix("BEGIN:") { depth += 1; continue }      // VALARM inside the event
-            if upper.hasPrefix("END:") { if depth == 0 { done = true } else { depth -= 1 }; continue }
+            if upper.hasPrefix("END:") { if depth == 0 { events.append(event!); event = nil } else { depth -= 1 }; continue }
             guard depth == 0, let p = Self.property(line) else { continue }
-            props.append((p.name, p.params, p.value, line))
+            event!.append((p.name, p.params, p.value, line))
         }
+        // The series, wherever it is: Outlook may send a changed occurrence before it.
+        let master = events.firstIndex { !$0.contains { $0.name == "RECURRENCE-ID" } } ?? 0
+        guard events.indices.contains(master), let me = Self(method: method, props: events[master], zones: offsets) else { return nil }
+        self = me
+        exceptions = events.indices.filter { $0 != master }.compactMap { Self(method: method, props: events[$0], zones: offsets) }
+            .filter { $0.uid == uid && $0.occurrence != nil }
+    }
+
+    typealias Prop = (name: String, params: [String: String], value: String, line: String)
+
+    private init?(method: Method, props: [Prop], zones offsets: [String: TimeZone]) {
         func first(_ n: String) -> (params: [String: String], value: String, line: String)? {
             props.first { $0.name == n }.map { ($0.params, $0.value, $0.line) }
         }
@@ -101,9 +119,13 @@ public struct Invitation: Equatable, Sendable {
                                 url, location, notes, first("X-ALT-DESC")?.value)
         organizer = first("ORGANIZER").map { Address(name: Self.unquote($0.params["CN"] ?? ""), email: Self.mailto($0.value)) }
         attendees = props.filter { $0.name == "ATTENDEE" }.map { (Self.mailto($0.value).lowercased(), $0.params["PARTSTAT"] ?? "NEEDS-ACTION") }
-        repeats = first("RRULE") != nil
+        let rule = first("RRULE")?.value
+        repeats = rule != nil
+        recurrence = rule.flatMap { Recurrence($0, start: start.date, zone: start.zone, zones: offsets) }
         dtstartLine = dtstart.line
-        recurrenceID = first("RECURRENCE-ID")?.line
+        let rid = first("RECURRENCE-ID")
+        recurrenceID = rid?.line
+        occurrence = rid.flatMap { Self.date($0.value, params: $0.params, zones: offsets)?.date }
     }
 
     /// The end to put in a calendar: an all-day event's DTEND is the day after its last (RFC 5545), so one day back.

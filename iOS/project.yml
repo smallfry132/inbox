@@ -19,6 +19,8 @@ targets:
       - path: Sources
       # Compose's formatting, shared with the Mac.
       - path: ../Sources/Inbox/RichEditing.swift
+      # An invitation in Calendar: its rule, its fields, its later changes.
+      - path: ../Sources/Inbox/InvitationEvent.swift
       - path: ../Resources
         buildPhase: resources
         includes: ["*.lproj/**"]

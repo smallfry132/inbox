@@ -1256,3 +1256,15 @@
 "The selected text" = "所选文本";
 "Save All…" = "存储全部…";
 "Save %lld attachments to…" = "将 %lld 个附件存储到…";
+
+/* Invitations in the calendar */
+"The organizer cancelled this." = "组织者已取消此活动。";
+"Remove from Calendar" = "从日历中移除";
+"Cancelled. It's no longer in your calendar." = "已取消，已不在你的日历中。";
+"Update in Calendar" = "在日历中更新";
+"In Calendar" = "已在日历中";
+"New time: %@" = "新时间：%@";
+"New place: %@" = "新地点：%@";
+"No place anymore" = "不再有地点";
+"Now called %@" = "现名为“%@”";
+"Changed by the organizer" = "组织者已更改";

@@ -27,6 +27,13 @@ final class CalendarModel {
     /// Demo mode: made-up calendars (by group) and events, in memory only. Your calendar is never read or written.
     private var demoGroups: [(title: String, calendars: [EKCalendar])] = []
     private var demoEvents: [EKEvent] = []
+    /// Demo mode: its events by the ids handed out for them (they have no EventKit identifier).
+    private var demoIDs: [String: EKEvent] = [:]
+    /// Invitations put in the calendar from this Mac, by UID (Invitation.savedKey). Demo: in memory only.
+    var saved: [String: Invitation.Saved] = MailStore.demo ? [:]
+        : (try? JSONDecoder().decode([String: Invitation.Saved].self, from: UserDefaults.standard.data(forKey: "savedInvitations") ?? Data())) ?? [:] {
+        didSet { if !MailStore.demo { UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: "savedInvitations") } }
+    }
     static let days = 30
     private var watching = false
 
@@ -104,6 +111,70 @@ extension CalendarModel {
         guard MailStore.demo else { try events.remove(e, span: span, commit: true); return }
         demoEvents.removeAll { $0 === e }
         load()
+    }
+
+    // MARK: Invitations
+
+    struct Refused: LocalizedError { let errorDescription: String? }
+
+    /// Adding needs only write-only access; changing or removing what was added needs Full Access
+    /// (without it EventKit can't find any event, not even its own). Asked only when it's needed.
+    private func access(full: Bool) async throws {
+        if MailStore.demo { return }
+        let status = EKEventStore.authorizationStatus(for: .event)
+        if status == .fullAccess || (!full && status == .writeOnly) { return }
+        let ok = full ? (try? await events.requestFullAccessToEvents()) ?? false : (try? await events.requestWriteOnlyAccessToEvents()) ?? false
+        if full, ok { allowed = true; denied = false; load() }
+        guard ok else {
+            throw Refused(errorDescription: full
+                ? "Calendar access is off for Inbox. Turn it on in System Settings › Privacy & Security › Calendars, under Full Access.".ui
+                : "Inbox isn't allowed to add to Calendar. Turn it on in System Settings › Privacy & Security › Calendars.".ui)
+        }
+    }
+
+    /// The event saved from an invitation (the series, or that occurrence); nil when it's gone.
+    private func find(_ id: String, at occurrence: Date?) async throws -> EKEvent? {
+        // The demo's events don't repeat: no occurrence to find.
+        if MailStore.demo { return occurrence == nil ? demoIDs[id].flatMap { e in demoEvents.contains { $0 === e } ? e : nil } : nil }
+        try await access(full: true)
+        return events.event(id, at: occurrence)
+    }
+
+    /// The id kept for an event in `saved`: EventKit's, or in demo mode one handed out here.
+    func remember(_ e: EKEvent) -> String {
+        guard MailStore.demo else { return e.eventIdentifier ?? "" }
+        if let id = demoIDs.first(where: { $0.value === e })?.key { return id }
+        let id = UUID().uuidString
+        demoIDs[id] = e
+        return id
+    }
+
+    /// Accept, Maybe, Update in Calendar: the invitation into the default calendar, or onto the
+    /// event saved from it before (the whole series, or the one occurrence the mail is about).
+    func keep(_ i: Invitation) async throws {
+        let meaning = i.meaning(in: saved)
+        guard meaning != .current, meaning != .cancellation else { return }
+        let known = (saved[i.savedKey] ?? saved[i.uid]).flatMap { $0.removed == true ? nil : $0 }
+        var found: EKEvent?
+        if let known { found = try await find(known.event, at: i.occurrence) }
+        // An occurrence of a series that isn't there (any more): nothing to put it on.
+        if let known, found == nil, i.occurrence != nil { saved[i.savedKey] = .init(event: known.event, of: i); return }
+        if found == nil { try await access(full: false) }
+        let event = found ?? EKEvent(eventStore: events)
+        event.fill(i)
+        if found == nil {
+            event.calendar = defaultCalendar
+            if UserDefaults.standard.object(forKey: "eventAlert") as? Bool ?? true, !i.allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
+        }
+        try save(event, span: found == nil ? .thisEvent : EKEvent.span(i))
+        saved[i.savedKey] = .init(event: remember(event), of: i)
+    }
+
+    /// Decline, Remove from Calendar: the event saved from it goes (the series, or that occurrence).
+    func drop(_ i: Invitation) async throws {
+        guard let known = saved[i.savedKey] ?? saved[i.uid], known.removed != true else { return }
+        if let e = try await find(known.event, at: i.occurrence) { try remove(e, span: EKEvent.span(i)) }
+        saved[i.savedKey] = .init(event: known.event, of: i, removed: true)
     }
 
     /// Work, Home and Holidays with a week of made-up events around today.
