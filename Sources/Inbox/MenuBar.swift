@@ -129,7 +129,9 @@ extension Live {
     static func windowClosed() {
         DispatchQueue.main.async {
             // Any real window still open (Settings too) keeps the Dock icon.
-            guard keepsRunning, !NSApp.windows.contains(where: { !($0 is NSPanel) && $0.canBecomeMain && $0.isVisible }) else { return }
+            // A minimised window, or Inbox hidden with ⌘H, isn't "visible" but is still there: the icon stays.
+            guard keepsRunning, !NSApp.isHidden,
+                  !NSApp.windows.contains(where: { !($0 is NSPanel) && $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }) else { return }
             NSApp.setActivationPolicy(.accessory)
         }
     }

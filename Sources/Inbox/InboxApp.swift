@@ -98,7 +98,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.activate()
         Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "")?.apply()
         AppDelegate.tidyAppMenu()
-        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            // Only a real window closing can take Inbox off the Dock: not the menu bar's popover or a panel.
+            guard let w = note.object as? NSWindow, !(w is NSPanel), w.canBecomeMain else { return }
             MainActor.assumeIsolated { Live.windowClosed() }
         }
         // SwiftUI rebuilds the menu now and then; tidy it again when it does.
