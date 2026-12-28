@@ -253,12 +253,12 @@ final class PhoneShellUITests: XCTestCase {
     /// The switch goes to Calendar and back; the title opens the month and closes it again.
     func testCalendarSwitchAndMonth() {
         app.buttons["Calendar"].firstMatch.tap()
-        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026"))
+        let days = app.buttons.matching(Self.dayLabel)
         XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
         // Week or month as left last time (it's remembered): the title switches to the other.
         let week = days.count == 7
         XCTAssertTrue(week || days.count >= 28)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "December")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.month(.wide)))).firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: week ? "count >= 28" : "count == 7"), evaluatedWith: days)], timeout: 3)
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Inbox")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Select"].firstMatch.waitForExistence(timeout: 3), "the switch didn't go back to Mail")
@@ -334,22 +334,28 @@ final class PhoneShellUITests: XCTestCase {
     }
 
     /// Pinch anywhere on the calendar: out from the week to the month, in (twice: names, dots) back to the week.
+    /// A modest pinch is enough (1.25× out, 0.8× in); a tiny one (1.05×) changes nothing.
     func testPinchBetweenWeekAndMonth() {
         app.buttons["Calendar"].firstMatch.tap()
-        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026"))
+        let days = app.buttons.matching(Self.dayLabel)
         XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
         let page = app.scrollViews.firstMatch
         // From wherever it was left: in until it's the week.
-        for _ in 0..<3 where days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.4, velocity: -1); sleep(1) }
+        for _ in 0..<3 where days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.8, velocity: -0.6); sleep(1) }
         XCTAssertEqual(days.count, 7, "pinching in didn't come back to the week")
-        page.pinch(withScale: 2.2, velocity: 1)
+        page.pinch(withScale: 1.05, velocity: 0.2); sleep(1)
+        XCTAssertEqual(days.count, 7, "a tiny pinch opened the month")
+        page.pinch(withScale: 1.25, velocity: 0.6)
         wait(for: [expectation(for: NSPredicate(format: "count >= 28"), evaluatedWith: days)], timeout: 3)
         sleep(1)   // the month settles
         // On the month itself, as fingers would: from names (if they were left on) to dots, then to the week.
-        days.element(boundBy: 10).pinch(withScale: 0.4, velocity: -1); sleep(1)
-        if days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.4, velocity: -1); sleep(1) }
+        days.element(boundBy: 10).pinch(withScale: 0.8, velocity: -0.6); sleep(1)
+        if days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.8, velocity: -0.6); sleep(1) }
         wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
     }
+
+    /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
+    private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 
     /// A tap on a mail's picture starts choosing, with that mail picked; the mail doesn't open.
     func testTapPictureToSelect() {
@@ -446,7 +452,7 @@ final class PhoneShellUITests: XCTestCase {
         comfortable.tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Studio visit on Thursday"].firstMatch.waitForExistence(timeout: 5))
-        app.staticTexts["Studio visit on Thursday"].firstMatch.pinch(withScale: 0.4, velocity: -1)
+        app.staticTexts["Studio visit on Thursday"].firstMatch.pinch(withScale: 0.8, velocity: -0.6)   // a modest pinch is enough
         sleep(1)
         openSettings()
         for _ in 0..<6 where !comfortable.isHittable { app.swipeUp() }

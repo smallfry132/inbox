@@ -369,7 +369,7 @@ struct UndoToast: View {
                 .padding(.horizontal, 18).frame(height: 50)
                 .glassEffect(.regular, in: Capsule())
                 .padding(.horizontal, 16).padding(.bottom, 70)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(Motion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .accessibilityElement(children: .combine)
             }
         }

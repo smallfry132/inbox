@@ -96,7 +96,8 @@ struct FormatBar: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
-                Button { shown.toggle() } label: {
+                // Next turn of the run loop: inside the Form row's own tap handling the change had no animation.
+                Button { DispatchQueue.main.async { withAnimation(Motion.quick) { shown.toggle() } } } label: {
                     Text(verbatim: "Aa").font(.ui(size: 16, weight: .semibold)).frame(minWidth: 36, minHeight: 36)
                         .background(shown ? Ink.chip : .clear, in: Capsule())
                 }

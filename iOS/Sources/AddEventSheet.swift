@@ -207,7 +207,7 @@ struct CodesTab: View {
             .task(id: copied) {
                 guard copied != nil else { return }
                 try? await Task.sleep(for: .seconds(2))
-                if !Task.isCancelled { copied = nil }
+                if !Task.isCancelled { withAnimation(Motion.quick) { copied = nil } }
             }
             .navigationTitle("Codes".ui)
             .toolbar { if bar { ToolbarItem(placement: .topBarLeading) { MenuButton() } } }
@@ -222,8 +222,8 @@ struct CodesTab: View {
                 Text(at.formatted(.relative(presentation: .named))).font(.ui(size: 12.5)).foregroundStyle(Ink.muted)
             }
             Spacer()
-            Button { store.copy(code); copied = m.id } label: {
-                Text(copied == m.id ? "Copied".ui : "Copy".ui)
+            Button { store.copy(code); withAnimation(Motion.quick) { copied = m.id } } label: {
+                Text(copied == m.id ? "Copied".ui : "Copy".ui).contentTransition(.interpolate)
                     .font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.onInk)
                     .padding(.horizontal, 16).frame(height: 36).background(expired ? Ink.muted : Ink.ink, in: Capsule())
                     // 44 points to tap, the pill as it looks.

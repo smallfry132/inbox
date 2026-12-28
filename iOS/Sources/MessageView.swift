@@ -612,8 +612,9 @@ struct MessagePager: View {
         MessageView(message: current, next: next) {
             if let next { go(next, from: .bottom) }
         }
-        .id(current.id)
+        // Inside the page's identity: the page leaving keeps where the finger left it as it fades (no swing back).
         .offset(x: drag)
+        .id(current.id)
         .gesture(MailSwipe(canGo: { $0 < 0 ? next != nil : previous != nil }) { dx in
             // A little of the finger's way, so it's clear something will happen; none with Reduce Motion.
             if !reduceMotion { drag = dx * 0.3 }
@@ -621,7 +622,7 @@ struct MessagePager: View {
             let far = abs(dx) > 90 || abs(speed) > 700
             if far, dx < 0, let next { go(next, from: .trailing) }
             else if far, dx > 0, let previous { go(previous, from: .leading) }
-            withAnimation(.snappy) { drag = 0 }
+            else { withAnimation(Motion.quick) { drag = 0 } }
         })
         // The swipe's way for VoiceOver (Next mail is MessageView's own).
         .accessibilityAction(named: "Previous mail".ui) { if let previous { go(previous, from: .leading) } }
@@ -629,15 +630,18 @@ struct MessagePager: View {
         .onAppear { store.reading = current.id }
         .onChange(of: current.id) { _, id in store.reading = id }
         .onDisappear { if store.reading == current.id { store.reading = nil } }
-        // The page left behind goes at once: read to its end, it's a web view as tall as the whole mail,
-        // and sliding that away is what made the jump stutter. Only the next one slides in.
-        .transition(.asymmetric(insertion: reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity), removal: .identity))
+        // The page left behind fades at once: read to its end, it's a web view as tall as the whole mail,
+        // and sliding that away is what made the jump stutter. Only the next one slides in. (Removal
+        // .identity kept the old page fully drawn under the new one for the whole slide.)
+        .transition(.asymmetric(insertion: reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity),
+                                removal: AnyTransition.opacity.animation(Motion.fade)))
     }
 
     private func go(_ m: MessageSummary, from edge: Edge) {
         self.edge = edge
         if edge != .bottom { store.buzz(.selection) }   // the pull has its own tap at the line
-        withAnimation(.snappy) { current = m }
+        // The new page starts from its edge with no offset; the old one keeps its own (see .offset above).
+        withAnimation(Motion.or(Motion.nav)) { current = m; drag = 0 }
     }
 }
 
