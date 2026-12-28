@@ -137,8 +137,8 @@ struct RootView: View {
             ZStack(alignment: .bottom) { UndoToast(); RemovalToast() }
                 .animation(.snappy, value: store.removal?.id)
         }
-        // A long swipe that archives or deletes: a light tap.
-        .sensoryFeedback(.impact(weight: .light), trigger: store.removal?.id) { _, now in now != nil }
+        // Archive, Trash, star, read, snooze, send, undo: the store says which (PhoneStore.buzz).
+        .sensoryFeedback(trigger: store.haptic) { _, now in now?.feedback }
     }
 }
 

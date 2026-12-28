@@ -238,6 +238,9 @@ struct MessageView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: pull >= Self.pullToNext) { _, now in now && next != nil }
+        // Dark mode keeps HTML mail light (MailWeb): under the soft edge the bar's white icons sat on white and
+        // vanished. The hard edge puts a dark band behind the bar, so it reads over light mail and dark alike.
+        .scrollEdgeEffectStyle(scheme == .dark ? .hard : .automatic, for: .bottom)
         .background(Ink.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
@@ -263,25 +266,44 @@ struct MessageView: View {
         .task { await store.open(message) }
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
-                if store.canArchive(message) {
-                    Button { store.archive(message); dismiss() } label: { Label("Archive".ui, systemImage: "archivebox") }
-                }
-                Button { store.delete(message); dismiss() } label: { Label("Trash".ui, systemImage: "trash") }
-                Spacer()
-                // The rest in plain sight, not behind a hold on Reply.
-                Menu {
-                    Button { store.reply(message, all: true) } label: { Label("Reply All".ui, systemImage: "arrowshape.turn.up.left.2") }
-                    Button { store.forward(message) } label: { Label("Forward".ui, systemImage: "arrowshape.turn.up.right") }
-                    Divider()
-                    Button { store.toggleSeen(message); dismiss() } label: { Label("Mark as Unread".ui, systemImage: "envelope.badge") }
-                    Button { snoozing = message } label: { Label("Snooze…".ui, systemImage: "moon.zzz") }
-                    RemindMenu(message: message)
-                } label: {
-                    Label("More".ui, systemImage: "ellipsis.circle")
-                }
-                Button { store.reply(message, all: false) } label: { Label("Reply".ui, systemImage: "arrowshape.turn.up.left") }
+                // Settings › Left-handed: the same bar mirrored, Reply under the left thumb.
+                if leftHanded { replyAndMore; Spacer(); removeButtons } else { removeButtons; Spacer(); replyAndMore }
             }
         }
+    }
+
+    @AppStorage("leftHanded") private var leftHanded = false
+
+    @ViewBuilder private var removeButtons: some View {
+        if leftHanded { trashButton }
+        if store.canArchive(message) {
+            Button { store.archive(message); dismiss() } label: { Label("Archive".ui, systemImage: "archivebox") }
+        }
+        if !leftHanded { trashButton }
+    }
+
+    private var trashButton: some View {
+        Button { store.delete(message); dismiss() } label: { Label("Trash".ui, systemImage: "trash") }
+    }
+
+    @ViewBuilder private var replyAndMore: some View {
+        if leftHanded { replyButton }
+        // The rest in plain sight, not behind a hold on Reply.
+        Menu {
+            Button { store.reply(message, all: true) } label: { Label("Reply All".ui, systemImage: "arrowshape.turn.up.left.2") }
+            Button { store.forward(message) } label: { Label("Forward".ui, systemImage: "arrowshape.turn.up.right") }
+            Divider()
+            Button { store.toggleSeen(message); dismiss() } label: { Label("Mark as Unread".ui, systemImage: "envelope.badge") }
+            Button { snoozing = message } label: { Label("Snooze…".ui, systemImage: "moon.zzz") }
+            RemindMenu(message: message)
+        } label: {
+            Label("More".ui, systemImage: "ellipsis.circle")
+        }
+        if !leftHanded { replyButton }
+    }
+
+    private var replyButton: some View {
+        Button { store.reply(message, all: false) } label: { Label("Reply".ui, systemImage: "arrowshape.turn.up.left") }
     }
 
     /// "Jo and you", "Mara, Jo and you".
@@ -571,24 +593,106 @@ struct IconChip: ViewModifier {
     }
 }
 
-/// A mail from the list, and the ones below it: pulling past a mail's end opens the next in place.
+/// A mail from the list, and the ones around it: pulling past a mail's end opens the next in place,
+/// a sideways swipe the next (to the left) or the previous (to the right).
 struct MessagePager: View {
     @Environment(PhoneStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State var current: MessageSummary
+    /// Where the coming mail slides in from: below after the pull, the side the swipe went.
+    @State private var edge: Edge = .bottom
+    /// How far a sideways swipe has moved the mail while the finger is down.
+    @State private var drag: CGFloat = 0
 
     var body: some View {
         let list = store.visible
-        let next = list.firstIndex { $0.id == current.id }.flatMap { i in list.indices.contains(i + 1) ? list[i + 1] : nil }
+        let i = list.firstIndex { $0.id == current.id }
+        let next = i.flatMap { list.indices.contains($0 + 1) ? list[$0 + 1] : nil }
+        let previous = i.flatMap { list.indices.contains($0 - 1) ? list[$0 - 1] : nil }
         MessageView(message: current, next: next) {
-            if let next { withAnimation(.snappy) { current = next } }
+            if let next { go(next, from: .bottom) }
         }
         .id(current.id)
+        .offset(x: drag)
+        .gesture(MailSwipe(canGo: { $0 < 0 ? next != nil : previous != nil }) { dx in
+            // A little of the finger's way, so it's clear something will happen; none with Reduce Motion.
+            if !reduceMotion { drag = dx * 0.3 }
+        } ended: { dx, speed in
+            let far = abs(dx) > 90 || abs(speed) > 700
+            if far, dx < 0, let next { go(next, from: .trailing) }
+            else if far, dx > 0, let previous { go(previous, from: .leading) }
+            withAnimation(.snappy) { drag = 0 }
+        })
+        // The swipe's way for VoiceOver (Next mail is MessageView's own).
+        .accessibilityAction(named: "Previous mail".ui) { if let previous { go(previous, from: .leading) } }
         // Which mail is open: with Unread Only on, a mail read here stays listed until it's left.
         .onAppear { store.reading = current.id }
         .onChange(of: current.id) { _, id in store.reading = id }
         .onDisappear { if store.reading == current.id { store.reading = nil } }
         // The page left behind goes at once: read to its end, it's a web view as tall as the whole mail,
         // and sliding that away is what made the jump stutter. Only the next one slides in.
-        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .identity))
+        .transition(.asymmetric(insertion: reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity), removal: .identity))
+    }
+
+    private func go(_ m: MessageSummary, from edge: Edge) {
+        self.edge = edge
+        if edge != .bottom { store.buzz(.selection) }   // the pull has its own tap at the line
+        withAnimation(.snappy) { current = m }
+    }
+}
+
+/// A sideways pan anywhere on an open mail but its leading edge, which stays the system's back swipe.
+/// The mail's HTML never scrolls sideways (MailWeb fits it to the width), so there is no scrolling to fight.
+/// UIKit's pan rather than SwiftUI's drag: it starts only when sideways, and the page keeps scrolling beside it.
+struct MailSwipe: UIGestureRecognizerRepresentable {
+    /// Whether there's a mail that way (negative: to the left, the next). If not, the swipe isn't taken,
+    /// so iOS's back swipe from inside the page still works.
+    var canGo: (CGFloat) -> Bool
+    var changed: (CGFloat) -> Void
+    var ended: (_ distance: CGFloat, _ speed: CGFloat) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { context.coordinator.canGo = canGo }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(canGo: canGo) }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let dx = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .changed: changed(dx)
+        case .ended: ended(dx, pan.velocity(in: pan.view).x)
+        case .cancelled, .failed: ended(0, 0)
+        default: break
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var canGo: (CGFloat) -> Bool
+        init(canGo: @escaping (CGFloat) -> Bool) { self.canGo = canGo }
+
+        // shortcut: assumes left-to-right (all of Inbox's languages are); mirror the edge and directions if an RTL one comes.
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer, let window = pan.view?.window else { return false }
+            let v = pan.velocity(in: window)
+            let start = pan.location(in: window).x - pan.translation(in: window).x
+            return start > 30 && abs(v.x) > abs(v.y) * 1.5 && canGo(v.x)
+        }
+
+        // The page scrolls up and down beside it.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            other.view is UIScrollView
+        }
+
+        // iOS's back swipe from inside the page (not only the edge) waits until this one has said no.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard let view = g.view else { return false }
+            let nav = sequence(first: view as UIResponder, next: \.next).lazy.compactMap { $0 as? UINavigationController }.first
+            return other === nav?.interactiveContentPopGestureRecognizer
+        }
     }
 }
