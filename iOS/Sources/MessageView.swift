@@ -132,21 +132,22 @@ struct MessageView: View {
                 }
                 if !signs.isEmpty { phishingCard(signs) }
                 if let code = store.code(for: message) { codeCard(code) }
-                let renewal = store.bodies[message.id].flatMap { Renewals.find(in: $0.text) }
+                let renewal = store.bodies[message.id].flatMap { b in store.scan("renewal", message.id, b.text) { Renewals.find(in: b.text) } }
                 if let renewal { renewalCard(renewal) }
                 // The same day as the renewal: its card says it already.
                 if findDates, let body = store.bodies[message.id],
-                   let found = DateFinder.find(in: body.text, bulk: body.unsubscribe != nil, forwarded: DateFinder.forwarded(message.subject)).first,
+                   let found = store.scan("date", message.id, body.text, {
+                       DateFinder.find(in: body.text, bulk: body.unsubscribe != nil, forwarded: DateFinder.forwarded(message.subject)).first }),
                    renewal.map({ !Calendar.current.isDate($0.date, inSameDayAs: found.start) }) ?? true {
                     dateCard(found, in: body.text)
                 }
                 if store.isDraft(message) {
                     PrimaryButton(title: "Continue Writing".ui, height: 48) { store.continueDraft(message) }
                 }
-                let invite = answerInvites ? store.bodies[message.id]?.calendar.flatMap(Invitation.init) : nil
+                let invite = answerInvites ? store.bodies[message.id]?.calendar.flatMap { ics in store.scan("invite", message.id, ics) { Invitation(ics) } } : nil
                 if let invite {
                     InvitationCard(invite: invite, message: message) { adding = $0 }
-                } else if let text = store.bodies[message.id]?.text, let join = MeetingLink.find(in: text) {
+                } else if let text = store.bodies[message.id]?.text, let join = store.scan("join", message.id, text, { MeetingLink.find(in: text) }) {
                     // A call link in an ordinary mail: Join, as on an invitation.
                     JoinButton(url: join)
                 }

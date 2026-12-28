@@ -859,6 +859,21 @@ final class PhoneStore {
     private(set) var previewRevision = 0
     @ObservationIgnored private var textless: Set<String> = []
 
+    /// What the open mail's view finds in its text (a renewal, dates, a call link, an invitation, the language),
+    /// kept per mail, text and day. The view is redrawn often while it scrolls; a profile on a real iPhone
+    /// showed these scans running again each time (Apple's data detector alone took most of a second in 30).
+    @ObservationIgnored private var scans: [String: Any] = [:]
+    private final class Found<T> { let value: T; init(_ value: T) { self.value = value } }
+
+    func scan<T>(_ kind: String, _ id: String, _ text: String, _ work: () -> T) -> T {
+        let key = "\(kind)|\(id)|\(text.utf8.count)|\(Int(Date().timeIntervalSince1970 / 86_400))"
+        if let known = scans[key] as? Found<T> { return known.value }
+        if scans.count > 400 { scans.removeAll() }
+        let value = work()
+        scans[key] = Found(value)
+        return value
+    }
+
     func preview(_ m: MessageSummary) -> String? {
         if let p = previews[m.id] { return p.isEmpty ? nil : p }
         // No text kept yet: remembered, or every redraw of the list asked the database again for each such row.
