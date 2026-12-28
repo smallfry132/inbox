@@ -69,8 +69,8 @@ struct MailList: View {
                                   // The picture, as in Gmail: a tap starts choosing, with this mail picked.
                                   pick: selecting ? nil : { withAnimation(Motion.or(Motion.quick)) { store.selecting = true; picked = [m.id] } })
                 Group {
-                    if selecting {
-                        // Choosing: a tap ticks it; the picture turns into the tick, nothing moves aside.
+                    if selecting, selection != nil {
+                        // iPad, choosing: a tap ticks it; the picture turns into the tick, nothing moves aside.
                         Button {
                             if picked.contains(m.id) { picked.remove(m.id) } else { picked.insert(m.id) }
                         } label: { row.contentShape(Rectangle()) }
@@ -85,7 +85,20 @@ struct MailList: View {
                             .listRowBackground(selection.wrappedValue == m.id
                                 ? RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.chip).padding(.horizontal, 6) : nil)
                     } else {
+                        // iPhone: the same row in and out of choosing. Swapping it for a button rebuilt every row,
+                        // and a scrolled list jumped back to the top on Select. Choosing lays a tap area over it.
                         NavigationLink(value: m.id) { row }.navigationLinkIndicatorVisibility(.hidden)
+                            .accessibilityHidden(selecting)
+                            .overlay {
+                                if selecting {
+                                    Button {
+                                        if picked.contains(m.id) { picked.remove(m.id) } else { picked.insert(m.id) }
+                                    } label: { Color.clear.contentShape(Rectangle()) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(m.from.display), \(m.subject)")
+                                    .accessibilityAddTraits(picked.contains(m.id) ? .isSelected : [])
+                                }
+                            }
                     }
                 }
                 .listRowSeparatorTint(Ink.hairline)
