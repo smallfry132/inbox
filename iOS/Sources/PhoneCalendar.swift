@@ -44,6 +44,11 @@ final class PhoneCalendar {
     private(set) var groups: [Group] = []
     private(set) var revision = 0
     private var demoEvents: [Event] = []
+    /// Invitations put in the calendar from this iPhone, by UID (Invitation.savedKey). Demo: in memory only.
+    var saved: [String: Invitation.Saved] = ProcessInfo.processInfo.arguments.contains("-demo") ? [:]
+        : (try? JSONDecoder().decode([String: Invitation.Saved].self, from: UserDefaults.standard.data(forKey: "savedInvitations") ?? Data())) ?? [:] {
+        didSet { if !demo { UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: "savedInvitations") } }
+    }
 
     /// Calendars turned off here, only in Inbox.
     var hidden: Set<String> = Set((UserDefaults.standard.string(forKey: "hiddenCalendars") ?? "").split(separator: ",").map(String.init)) {
@@ -124,17 +129,20 @@ final class PhoneCalendar {
     }
 
     /// i8 · Saved with where it came from in the notes, so the event can say "From Mara's mail".
+    /// Returns the event's identifier. `recurrence`: an invitation's series.
+    @discardableResult
     func add(title: String, start: Date, end: Date, allDay: Bool, zone: TimeZone?, calendar id: String?, alert: Bool, from sender: String?,
-             location: String? = nil, notes more: String? = nil, url: URL? = nil) throws {
+             location: String? = nil, notes more: String? = nil, url: URL? = nil, recurrence: Recurrence? = nil) throws -> String {
         // The "From Inbox:" line first: fromMail reads it from there.
         let lines = [sender.map { Self.fromPrefix + $0 }, more].compactMap { $0 }
         let notes = lines.isEmpty ? nil : lines.joined(separator: "\n")
         if demo {
             let cal = writable.first { $0.id == id } ?? writable[0]
-            demoEvents.append(Event(id: UUID().uuidString, title: title, start: start, end: end, allDay: allDay, calendar: cal.title, calendarID: cal.id,
-                                    color: cal.color, location: location, url: url, notes: notes, alarmMinutes: alert ? 15 : nil))
+            let event = Event(id: UUID().uuidString, title: title, start: start, end: end, allDay: allDay, calendar: cal.title, calendarID: cal.id,
+                              color: cal.color, location: location, url: url, notes: notes, alarmMinutes: alert ? 15 : nil)
+            demoEvents.append(event)
             revision += 1
-            return
+            return event.id
         }
         let e = EKEvent(eventStore: store)
         e.title = title
@@ -147,7 +155,60 @@ final class PhoneCalendar {
         e.location = location
         e.url = url
         if alert { e.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
+        if let recurrence { e.recurrenceRules = [EKRecurrenceRule(recurrence)] }
         try store.save(e, span: .thisEvent, commit: true)
+        return e.eventIdentifier ?? ""
+    }
+
+    // MARK: Invitations
+
+    struct Refused: LocalizedError { let errorDescription: String? }
+
+    /// Accept, Maybe, Update in Calendar: the invitation into the default calendar, or onto the
+    /// event saved from it before (the whole series, or the one occurrence the mail is about).
+    func keep(_ i: Invitation) async throws {
+        let meaning = i.meaning(in: saved)
+        guard meaning != .current, meaning != .cancellation else { return }
+        if !demo, !allowed { await ask() }
+        guard demo || allowed else { throw Refused(errorDescription: "Inbox needs access to Calendar to add this. You can allow it in Settings › Apps › Inbox.".ui) }
+        let known = (saved[i.savedKey] ?? saved[i.uid]).flatMap { $0.removed == true ? nil : $0 }
+        let alert = UserDefaults.standard.object(forKey: "eventAlert") as? Bool ?? true
+        if demo {
+            // The demo's events don't repeat: an occurrence has nothing to go on.
+            if let known, i.occurrence != nil { saved[i.savedKey] = .init(event: known.event, of: i); return }
+            let old = demoEvents.first { $0.id == known?.event }
+            demoEvents.removeAll { $0.id == old?.id }
+            let id = try add(title: i.title, start: i.start, end: i.allDay ? max(i.start, i.lastDay ?? i.start) : i.end ?? i.start.addingTimeInterval(3600),
+                             allDay: i.allDay, zone: i.zone, calendar: old?.calendarID ?? defaultCalendar, alert: alert && !i.allDay, from: nil,
+                             location: i.place, notes: i.notes, url: i.join)
+            saved[i.savedKey] = .init(event: id, of: i)
+            return
+        }
+        let found = known.flatMap { store.event($0.event, at: i.occurrence) }
+        // An occurrence of a series that isn't there (any more): nothing to put it on.
+        if let known, found == nil, i.occurrence != nil { saved[i.savedKey] = .init(event: known.event, of: i); return }
+        let e = found ?? EKEvent(eventStore: store)
+        e.fill(i)
+        if found == nil {
+            e.calendar = store.defaultCalendarForNewEvents
+            if alert, !i.allDay { e.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
+        }
+        try store.save(e, span: found == nil ? .thisEvent : EKEvent.span(i), commit: true)
+        saved[i.savedKey] = .init(event: e.eventIdentifier ?? "", of: i)
+        revision += 1
+    }
+
+    /// Decline, Remove from Calendar: the event saved from it goes (the series, or that occurrence).
+    func drop(_ i: Invitation) async throws {
+        guard let known = saved[i.savedKey] ?? saved[i.uid], known.removed != true else { return }
+        if demo {
+            if i.occurrence == nil { demoEvents.removeAll { $0.id == known.event }; revision += 1 }
+        } else {
+            if !allowed { await ask() }
+            guard allowed else { throw Refused(errorDescription: "Inbox needs access to Calendar to add this. You can allow it in Settings › Apps › Inbox.".ui) }
+            if let e = store.event(known.event, at: i.occurrence) { try store.remove(e, span: EKEvent.span(i), commit: true); revision += 1 }
+        }
+        saved[i.savedKey] = .init(event: known.event, of: i, removed: true)
     }
 
     /// The next working days' free hours, written out for a mail ("Tue 15 Dec: 9:00 – 11:00, 14:00 – 18:00").

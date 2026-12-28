@@ -19,6 +19,8 @@ struct AddEventSheet: View {
         var notes: String? = nil
         /// The call to join, set as the event's URL.
         var url: URL? = nil
+        /// From an invitation: its series' rule goes along, and the event is remembered for its later mails.
+        var invite: Invitation? = nil
     }
 
     @Environment(PhoneCalendar.self) private var calendar
@@ -133,9 +135,11 @@ struct AddEventSheet: View {
         do {
             let name = quick.map { $0.understood && !$0.title.isEmpty ? $0.title : title } ?? title
             // All day: through the last day, which may be later than the first (a two-day workshop).
-            try calendar.add(title: name, start: start, end: allDay ? max(start, end) : end, allDay: allDay, zone: proposal.zone,
-                             calendar: calendarID, alert: alert, from: proposal.sender, location: location.isEmpty ? nil : location,
-                             notes: proposal.notes, url: proposal.url)
+            let invite = proposal.invite
+            let id = try calendar.add(title: name, start: start, end: allDay ? max(start, end) : end, allDay: allDay, zone: proposal.zone,
+                                      calendar: calendarID, alert: alert, from: proposal.sender, location: location.isEmpty ? nil : location,
+                                      notes: proposal.notes, url: proposal.url, recurrence: invite?.occurrence == nil ? invite?.recurrence : nil)
+            if let invite { calendar.saved[invite.savedKey] = .init(event: id, of: invite) }
             dismiss()
         } catch {
             self.error = error.localizedDescription

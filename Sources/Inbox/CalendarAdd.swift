@@ -163,6 +163,8 @@ struct AddEventView: View {
     var mentionMail = true
     /// The call to join, set as the event's URL.
     var url: URL? = nil
+    /// From an invitation: its series' rule goes along, and the event is remembered for its later mails.
+    var invite: Invitation? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var start = Date()
@@ -248,6 +250,7 @@ struct AddEventView: View {
             let from = mentionMail ? message.map { "From \($0.from.display) <\($0.from.email)>, \u{201C}\($0.subject)\u{201D}" } : nil
             event.notes = [note, from].compactMap { $0 }.joined(separator: "\n")
             if alert, !allDay { event.addAlarm(EKAlarm(relativeOffset: -15 * 60)) }
+            if let invite, invite.occurrence == nil, let r = invite.recurrence { event.recurrenceRules = [EKRecurrenceRule(r)] }
             if MailStore.demo {
                 event.calendar = CalendarModel.shared.defaultCalendar
                 try CalendarModel.shared.save(event, span: .thisEvent)
@@ -255,6 +258,7 @@ struct AddEventView: View {
                 event.calendar = events.defaultCalendarForNewEvents
                 try events.save(event, span: .thisEvent)
             }
+            if let invite { CalendarModel.shared.saved[invite.savedKey] = .init(event: CalendarModel.shared.remember(event), of: invite) }
             dismiss()
         } catch {
             self.error = error.localizedDescription

@@ -1254,3 +1254,15 @@
 "Text" = "Văn bản";
 "Address" = "Địa chỉ";
 "The selected text" = "Văn bản đã chọn";
+
+/* Invitations in the calendar */
+"The organizer cancelled this." = "Người tổ chức đã huỷ sự kiện này.";
+"Remove from Calendar" = "Xoá khỏi Lịch";
+"Cancelled. It's no longer in your calendar." = "Đã huỷ. Sự kiện không còn trong lịch của bạn.";
+"Update in Calendar" = "Cập nhật trong Lịch";
+"In Calendar" = "Đã có trong Lịch";
+"New time: %@" = "Thời gian mới: %@";
+"New place: %@" = "Địa điểm mới: %@";
+"No place anymore" = "Không còn địa điểm";
+"Now called %@" = "Tên mới: %@";
+"Changed by the organizer" = "Người tổ chức đã thay đổi";

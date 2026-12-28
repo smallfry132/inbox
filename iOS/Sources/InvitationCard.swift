@@ -11,8 +11,12 @@ struct InvitationCard: View {
     var add: (AddEventSheet.Proposal) -> Void
     @State private var answer: Invitation.Answer?
     @State private var error: String?
+    @Environment(PhoneCalendar.self) private var calendar
 
     var body: some View {
+        // What this mail means for what's in your calendar from an earlier one.
+        let meaning = invite.meaning(in: calendar.saved)
+        let known = calendar.saved[invite.savedKey] ?? calendar.saved[invite.uid]
         VStack(alignment: .leading, spacing: 10) {
             Label(invite.method == .cancel ? "Cancelled".ui : "Invitation".ui, systemImage: invite.method == .cancel ? "calendar.badge.minus" : "calendar")
                 .font(.ui(size: 13, weight: .semibold)).foregroundStyle(invite.method == .cancel ? .red : Ink.muted)
@@ -30,8 +34,25 @@ struct InvitationCard: View {
                 Label(organizer.display, systemImage: "person").font(.ui(size: 14)).foregroundStyle(Ink.muted)
             }
             if invite.method == .cancel {
-                Text("The organizer cancelled this. If it's in your calendar, delete it there.".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
+                if meaning == .cancellation {
+                    Button { file { try await calendar.drop(invite) } } label: {
+                        Label("Remove from Calendar".ui, systemImage: "calendar.badge.minus").font(.ui(size: 14, weight: .semibold))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.red)
+                } else if known?.removed == true {
+                    Text("Cancelled. It's no longer in your calendar.".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
+                } else {
+                    Text("The organizer cancelled this. If it's in your calendar, delete it there.".ui).font(.ui(size: 13)).foregroundStyle(Ink.muted)
+                }
             } else {
+                if case .update(let changes) = meaning {
+                    Label(Invitation.Change.text(changes), systemImage: "arrow.triangle.2.circlepath")
+                        .font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                    Button { file { try await calendar.keep(invite) } } label: {
+                        Label("Update in Calendar".ui, systemImage: "calendar.badge.checkmark").font(.ui(size: 14, weight: .semibold))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Ink.ink)
+                }
                 // Only asked of an attendee: the organizer's own copy has nothing to answer.
                 if invite.wantsAnswer(from: store.account(message.accountID)?.email ?? "") {
                     HStack(spacing: 8) {
@@ -41,12 +62,16 @@ struct InvitationCard: View {
                     }
                 }
                 if let join = invite.join { JoinButton(url: join) }
-                Button { add(.init(title: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone,
-                                   sender: invite.organizer.map { String(format: "%@'s mail".ui, $0.name.split(separator: " ").first.map(String.init) ?? $0.email) },
-                                   end: invite.lastDay, location: invite.place, notes: invite.notes, url: invite.join)) } label: {
-                    Label("Add to Calendar".ui, systemImage: "calendar.badge.plus").font(.ui(size: 14, weight: .semibold))
+                if meaning == .new || known?.removed == true {
+                    Button { add(.init(title: invite.title, start: invite.start, allDay: invite.allDay, zone: invite.zone,
+                                       sender: invite.organizer.map { String(format: "%@'s mail".ui, $0.name.split(separator: " ").first.map(String.init) ?? $0.email) },
+                                       end: invite.lastDay, location: invite.place, notes: invite.notes, url: invite.join, invite: invite)) } label: {
+                        Label("Add to Calendar".ui, systemImage: "calendar.badge.plus").font(.ui(size: 14, weight: .semibold))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Ink.ink)
+                } else if meaning == .current {
+                    Label("In Calendar".ui, systemImage: "checkmark").font(.ui(size: 14)).foregroundStyle(Ink.muted)
                 }
-                .buttonStyle(.plain).foregroundStyle(Ink.ink)
             }
             if let error { Text(error).font(.footnote).foregroundStyle(.red) }
         }
@@ -63,11 +88,20 @@ struct InvitationCard: View {
         return day + ", " + (invite.start..<end).formatted(.interval.hour().minute())
     }
 
+    /// A change to your calendar; what went wrong (no access) shows on the card.
+    private func file(_ work: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do { try await work(); error = nil } catch { self.error = error.localizedDescription }
+        }
+    }
+
     private func choice(_ a: Invitation.Answer, _ title: String) -> some View {
         let on = answer == a
         return Button {
             do { try store.answer(invite, in: message, with: a); answer = a; error = nil }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = error.localizedDescription; return }
+            // Your own answer: into the calendar, or out of it on Decline.
+            file { if a == .declined { try await calendar.drop(invite) } else { try await calendar.keep(invite) } }
         } label: {
             Text(title).font(.ui(size: 14, weight: .semibold))
                 .foregroundStyle(on ? Ink.onInk : Ink.ink)

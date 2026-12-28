@@ -1254,3 +1254,15 @@
 "Text" = "Текст";
 "Address" = "Адрес";
 "The selected text" = "Выделенный текст";
+
+/* Invitations in the calendar */
+"The organizer cancelled this." = "Организатор отменил это.";
+"Remove from Calendar" = "Удалить из календаря";
+"Cancelled. It's no longer in your calendar." = "Отменено. В вашем календаре этого больше нет.";
+"Update in Calendar" = "Обновить в календаре";
+"In Calendar" = "В календаре";
+"New time: %@" = "Новое время: %@";
+"New place: %@" = "Новое место: %@";
+"No place anymore" = "Место больше не указано";
+"Now called %@" = "Теперь называется «%@»";
+"Changed by the organizer" = "Изменено организатором";
