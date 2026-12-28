@@ -1340,7 +1340,9 @@ final class MailStore {
     @ObservationIgnored private var phishingSigns: [String: [String]] = [:]
 
     /// The sender iCloud's Hide My Email relayed this for, when it vouched for them.
-    func relayed(_ m: MessageSummary) -> String? { bodies[m.id]?.auth?.relayedFrom }
+    /// The real sender behind Hide My Email: from the mail's checks, else read from the relay address itself
+    /// (older mails were kept without the checks).
+    func relayed(_ m: MessageSummary) -> String? { bodies[m.id]?.auth?.relayedFrom ?? HideMyEmail.sender(of: m.from.email) }
 
     /// Who really sent it: the relayed sender, else From.
     func realSender(_ m: MessageSummary) -> String { relayed(m) ?? m.from.email }
@@ -1412,14 +1414,26 @@ final class MailStore {
     /// Senders whose mail loads its images by itself ("Always Load Images from …"). Tracking pixels stay out.
     private(set) var imageSenders: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "imageSenders") ?? [])
 
-    func loadImages(from email: String, _ on: Bool = true) {
-        if on { imageSenders.insert(email.lowercased()) } else { imageSenders.remove(email.lowercased()) }
-        UserDefaults.standard.set(Array(imageSenders), forKey: "imageSenders")
-    }
 
     /// This mail's images may load: asked for once, or its sender is always allowed.
     func imagesAllowed(_ id: String) -> Bool {
-        remoteAllowed.contains(id) || (!imageSenders.isEmpty && message(id).map { imageSenders.contains(realSender($0).lowercased()) } == true)
+        remoteAllowed.contains(id) || (!imageSenders.isEmpty && message(id).map(imagesFrom) == true)
+    }
+
+    /// Both ways a sender can show: the real one behind Hide My Email (known once a mail's checks are read)
+    /// and the From address. Older mails kept without those checks show only the relay address, so one alone
+    /// missed them.
+    private func senderKeys(_ m: MessageSummary) -> Set<String> {
+        Set([realSender(m), m.from.email].map { $0.lowercased() }.filter { !$0.isEmpty })
+    }
+
+    /// This mail's sender is one whose images always load.
+    func imagesFrom(_ m: MessageSummary) -> Bool { !imageSenders.isDisjoint(with: senderKeys(m)) }
+
+    /// Always (or no longer) load images from this mail's sender, under every address it shows.
+    func loadImages(from m: MessageSummary, _ on: Bool = true) {
+        if on { imageSenders.formUnion(senderKeys(m)) } else { imageSenders.subtract(senderKeys(m)) }
+        UserDefaults.standard.set(Array(imageSenders), forKey: "imageSenders")
     }
 
     /// Senders you said are genuine: no phishing warning for them again.

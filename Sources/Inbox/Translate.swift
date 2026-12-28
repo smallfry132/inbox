@@ -80,8 +80,9 @@ struct TranslateControls: View {
         let language = store.scan("language", id, text, html, empty: String?.none) { [text] in MailLanguage.detect(text) }
         let offer = offered(language)
         let hasRemote = store.scan("remote", id, text, html, empty: false) { [html] in html.map(MailHTML.hasRemoteContent) ?? false }
-        let sender = store.message(id).map { store.realSender($0) }
-        let bySender = sender.map { store.imageSenders.contains($0.lowercased()) } ?? false
+        let message = store.message(id)
+        let sender = message.map { store.realSender($0) }
+        let bySender = message.map(store.imagesFrom) ?? false
         let remote = hasRemote && !alwaysLoad && !store.imagesAllowed(id)
         HStack(spacing: 8) {
             if remote {
@@ -96,7 +97,7 @@ struct TranslateControls: View {
                         Menu {
                             Button("Load Once".ui) { loadImages() }
                             Button("Always Load from This Sender".ui) {
-                                store.loadImages(from: sender)
+                                if let message { store.loadImages(from: message) }
                                 store.notice = String(format: "Images from %@ load by themselves now. Tracking pixels stay out.".ui, sender)
                             }
                         } label: {
@@ -111,7 +112,7 @@ struct TranslateControls: View {
             } else if hasRemote, bySender, !alwaysLoad, let sender {
                 // Loaded because the sender is always allowed: the way back.
                 Menu {
-                    Button("Stop Loading from This Sender".ui) { store.loadImages(from: sender, false) }
+                    Button("Stop Loading from This Sender".ui) { if let message { store.loadImages(from: message, false) } }
                 } label: {
                     Image(systemName: "photo.fill").font(size: 13)
                 }
