@@ -23,14 +23,14 @@ struct InboxPhoneApp: App {
                 .onChange(of: store.messages) { GlanceLink.shared.publish() }
         }
         .onChange(of: phase) { _, now in
-            if now == .background { Self.scheduleRefresh(next: store.nextScheduled); GlanceLink.shared.publish() }
+            if now == .background { Self.scheduleRefresh(next: store.nextScheduled); GlanceLink.shared.publishNow() }
         }
         // i4 · "When iPhone allows": iOS wakes Inbox now and then, it checks and notifies.
         .backgroundTask(.appRefresh(Self.refreshTask)) {
             Self.scheduleRefresh(next: await store.nextScheduled)
             await store.sendDue()
             await store.refresh()
-            await GlanceLink.shared.publish()
+            await GlanceLink.shared.publishNow()
         }
     }
 

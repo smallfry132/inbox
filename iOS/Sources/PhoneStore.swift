@@ -37,13 +37,16 @@ final class PhoneStore {
     /// The search field at the bottom: sender and subject here, the full text in the cache.
     var query = ""
     private var folders: [Folder] = []
-    private var codes: [String: String?] = [:]
+    /// Not observed: rows read it and fill it as they draw; observed, each row caching its code made every
+    /// visible row draw again. `previewRevision` tells the list when codes worked out ahead have landed.
+    @ObservationIgnored private var codes: [String: String?] = [:]
     /// `-demo`: made-up accounts and mail, for screenshots; nothing is saved or sent.
     let demo = ProcessInfo.processInfo.arguments.contains("-demo")
 
     private let db: MailDB
     /// The store's file, for the reader that warms the rows (nil while the store is in memory).
     @ObservationIgnored private var dbPath: String?
+    var storePath: String? { demo ? nil : dbPath }
     private static let accountsKey = "accounts"
 
     init() {
@@ -475,8 +478,10 @@ final class PhoneStore {
     /// The sign-in code in a mail: from its text once fetched, else its subject.
     func code(for m: MessageSummary) -> String? {
         // Settings › Codes: off, no chips, cards or code notifications.
-        guard UserDefaults.standard.object(forKey: "findCodes") as? Bool ?? true else { return nil }
+        guard CodesSetting.on else { return nil }
         if let known = codes[m.id] { return known }
+        // Being worked out ahead (warmRows): the row waits for that instead of reading its mail on the main thread.
+        if warming, bodies[m.id] == nil { return nil }
         let code = CodeDetector.find(subject: m.subject, in: bodies[m.id] ?? (demo ? nil : db.body(of: m)))
         codes[m.id] = code
         return code
@@ -1303,4 +1308,15 @@ final class PhoneStore {
             throw error
         }
     }
+}
+
+/// Settings › Codes › Find codes, read once and kept in step: every row asks for it at every draw, and
+/// asking UserDefaults each time showed up in the profile of a scrolling list.
+@MainActor
+private enum CodesSetting {
+    static var on: Bool { _ = watch; return value }
+    private static var value = read()
+    private static func read() -> Bool { UserDefaults.standard.object(forKey: "findCodes") as? Bool ?? true }
+    private static let watch: NSObjectProtocol = NotificationCenter.default.addObserver(
+        forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { value = read() } }
 }

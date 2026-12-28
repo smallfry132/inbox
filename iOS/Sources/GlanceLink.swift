@@ -11,6 +11,11 @@ final class GlanceLink: NSObject {
     static let shared = GlanceLink()
     weak var calendar: PhoneCalendar?
     private var last: Glance?
+    /// The trips found in each mail (by id), scanned once off the main thread. Scanning 120 mails' text and
+    /// HTML at every publish, on the main thread, was a third of the work while the list scrolled.
+    private var trips: [String: [Reservation]] = [:]
+    private var scanning = false
+    private var pending: Task<Void, Never>?
 
     /// At launch, before any scene: the Watch can wake Inbox in the background.
     func activate() {
@@ -19,9 +24,22 @@ final class GlanceLink: NSObject {
         WCSession.default.activate()
     }
 
-    /// After anything that changes the inbox: the widgets reload only when what they show changed.
+    /// After anything that changes the inbox. Changes come in bursts (a refresh, marking read while scrolling):
+    /// one publish a moment after the last of them, not one each.
     func publish() {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { self?.publishNow() }
+        }
+    }
+
+    /// At once: going to the background, or woken there, there is no "a moment later".
+    /// The widgets reload only when what they show changed.
+    func publishNow() {
+        pending?.cancel()
         guard let store = PhoneStore.live else { return }
+        scanTrips(store)
         let glance = Self.make(store, calendar: calendar)
         guard glance != last else { return }
         last = glance
@@ -59,21 +77,43 @@ final class GlanceLink: NSObject {
             Glance.Account(mark: a.provider.mark, color: store.accountColors[a.id].map(UInt32.init) ?? store.defaultColor(a.id),
                            unread: unread.filter { $0.accountID == a.id }.count)
         }
-        glance.trip = nextTrip(store, now: now)
+        glance.trip = shared.nextTrip(store, now: now)
         return glance
     }
 
-    /// The soonest flight, train or bus ahead, from the newest mails whose text is kept.
-    /// shortcut: reads up to 120 recent mails at each publish; keep found trips in the store if it shows up slow.
-    private static func nextTrip(_ store: PhoneStore, now: Date) -> Glance.Trip? {
-        let recent = store.messages.filter { now.timeIntervalSince($0.date) < 90 * 86_400 }.prefix(120)
-        var found: [Reservation] = []
-        for m in recent {
-            if let html = store.cachedHTML(m) { found += Reservations.find(inHTML: html) }
-            if let text = store.cachedText(m) { found += Reservations.flights(inText: text) }
-        }
+    private static func recent(_ store: PhoneStore, now: Date) -> [MessageSummary] {
+        Array(store.messages.filter { now.timeIntervalSince($0.date) < 90 * 86_400 }.prefix(120))
+    }
+
+    /// The soonest flight, train or bus ahead, from the newest mails already scanned (scanTrips).
+    private func nextTrip(_ store: PhoneStore, now: Date) -> Glance.Trip? {
+        let found = Self.recent(store, now: now).flatMap { trips[$0.id] ?? [] }
         guard let t = found.filter({ [.flight, .train, .bus].contains($0.kind) && $0.start > now }).min(by: { $0.start < $1.start }) else { return nil }
         return Glance.Trip(kind: t.kind.rawValue, title: t.title, start: t.start, place: t.location)
+    }
+
+    /// Reads the recent mails not scanned yet over a read-only connection, off the main thread, then
+    /// publishes again with what it found.
+    private func scanTrips(_ store: PhoneStore) {
+        guard !scanning, let path = store.storePath else { return }
+        let fresh = Self.recent(store, now: Date()).filter { trips[$0.id] == nil }
+        guard !fresh.isEmpty else { return }
+        scanning = true
+        Task {
+            let found = await Task.detached(priority: .utility) { () -> [String: [Reservation]] in
+                guard let reader = MailDB.reader(path: path) else { return [:] }
+                var out: [String: [Reservation]] = [:]
+                for m in fresh {
+                    // A mail without its text yet isn't recorded: it's scanned once the text is here.
+                    guard let body = reader.body(of: m) else { continue }
+                    out[m.id] = (body.html.map(Reservations.find(inHTML:)) ?? []) + Reservations.flights(inText: body.text)
+                }
+                return out
+            }.value
+            trips.merge(found) { _, new in new }
+            scanning = false
+            if found.values.contains(where: { !$0.isEmpty }) { publishNow() }
+        }
     }
 
     private func sendToWatch(_ glance: Glance) {
@@ -93,7 +133,7 @@ final class GlanceLink: NSObject {
         switch ask["do"] as? String {
         case "read":
             await store.open(m)
-            publish()
+            publishNow()
             return ["text": String((store.cachedText(m) ?? "").prefix(4_000))]
         // No undo on the wrist: straight to the server, as a notification's Delete.
         case "archive": store.archive(m); store.commitRemovalNow()
@@ -106,25 +146,25 @@ final class GlanceLink: NSObject {
             do { try store.queue(reply, account: account.id) } catch { return ["error": error.localizedDescription] }
         default: break
         }
-        publish()
+        publishNow()
         return [:]
     }
 
     /// The Watch opened: whatever is newest, then send it.
     private func publishFresh() {
         last = nil
-        Task { await PhoneStore.live?.refresh(); publish() }
+        Task { await PhoneStore.live?.refresh(); publishNow() }
     }
 }
 
 extension GlanceLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in self.last = nil; self.publish() }
+        Task { @MainActor in self.last = nil; self.publishNow() }
     }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in self.last = nil; self.publish() }
+        Task { @MainActor in self.last = nil; self.publishNow() }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
