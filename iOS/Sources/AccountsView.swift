@@ -5,8 +5,10 @@ import InboxCore
 /// i6 · Settings: your name, accounts, codes, opening mail, about.
 struct AccountsView: View {
     @Environment(PhoneStore.self) private var store
+    @Environment(PhoneCalendar.self) private var calendar
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    @State private var showingZones = false
     @AppStorage("photosFromContacts") private var fromContacts = false
     @AppStorage("listLines") private var listLines = 4
     @AppStorage("listDensity") private var density = ListDensity.comfortable
@@ -142,6 +144,17 @@ struct AccountsView: View {
                 }
                 Section {
                     Toggle("Show weekends".ui, isOn: $weekends).tint(Ink.accent)
+                    // Set once and left alone: here, not in the menu beside the inboxes.
+                    Button { showingZones = true } label: {
+                        HStack {
+                            Text("Time zones".ui).foregroundStyle(Ink.ink)
+                            Spacer()
+                            Text(String(format: "%lld zones".ui, calendar.zones.count + 1)).foregroundStyle(Ink.muted)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Ink.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 } header: {
                     Text("Calendar".ui)
                 }
@@ -171,6 +184,7 @@ struct AccountsView: View {
             .navigationTitle("Settings".ui)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
             .sheet(isPresented: $adding) { AddAccountView() }
+            .sheet(isPresented: $showingZones) { ZonesView() }
         }
     }
 

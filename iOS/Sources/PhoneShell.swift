@@ -262,7 +262,6 @@ struct SideMenu: View {
                     row("Codes".ui, icon: "number", on: store.place == .codes) { go(.codes) }
                     Divider().overlay(Ink.hairline).padding(.vertical, 8).padding(.horizontal, 12)
                     row("Calendars".ui, icon: "square.stack") { open(.calendars) }
-                    row(String(format: "%lld zones".ui, calendar.zones.count + 1), icon: "globe") { open(.zones) }
                 }
                 .padding(.horizontal, 8)
             }

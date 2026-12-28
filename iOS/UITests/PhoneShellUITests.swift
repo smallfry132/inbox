@@ -211,12 +211,19 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Studio visit on Thursday"].firstMatch.exists, "their mail isn't listed")
     }
 
+    /// Time zones live in Settings › Calendar (they were in the menu): Menu, Settings, down to the row.
+    private func openTimeZones() {
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch.tap()
+        let zones = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch
+        for _ in 0..<8 where !zones.isHittable { app.swipeUp() }
+        XCTAssertTrue(zones.waitForExistence(timeout: 3), "no Time zones row in Settings")
+        zones.tap()
+    }
+
     /// Time zones are found by country too.
     func testTimeZoneByCountry() {
-        app.buttons["Menu"].firstMatch.tap()
-        let zones = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch
-        XCTAssertTrue(zones.waitForExistence(timeout: 3))
-        zones.tap()
+        openTimeZones()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -522,8 +529,7 @@ final class PhoneShellUITests: XCTestCase {
 
     /// Time zones: Edit shows handles that reorder; swipe deletes; airports find cities.
     func testTimeZonesReorderSwipeAndAirports() {
-        app.buttons["Menu"].firstMatch.tap()
-        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
+        openTimeZones()
         let tokyo = app.staticTexts["Tokyo · TYO"].firstMatch, york = app.staticTexts["New York · NYC"].firstMatch
         XCTAssertTrue(tokyo.waitForExistence(timeout: 5) && york.exists)
         let yorkFirst = york.frame.minY < tokyo.frame.minY
@@ -534,7 +540,8 @@ final class PhoneShellUITests: XCTestCase {
         handle.press(forDuration: 0.6, thenDragTo: top)
         let swapped = NSPredicate { _, _ in (york.frame.minY < tokyo.frame.minY) != yorkFirst }
         wait(for: [expectation(for: swapped, evaluatedWith: nil)], timeout: 3)
-        app.buttons["Done"].firstMatch.tap()
+        // The zones sheet's own Done: Settings, under it, has one too.
+        app.navigationBars["Time zones"].buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 3))
 
         york.swipeLeft()
@@ -554,13 +561,13 @@ final class PhoneShellUITests: XCTestCase {
 
     /// Your own city: Hamburg instead of the zone's Berlin, on the first clock.
     func testHomeCity() {
-        app.buttons["Menu"].firstMatch.tap()
-        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
+        openTimeZones()
         let home = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "this iPhone")).firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 5), "no home row")
         home.tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4), "picking home didn't open the search with its keyboard")
         field.typeText("HAM")
         let hamburg = app.staticTexts["Hamburg"].firstMatch
         XCTAssertTrue(hamburg.waitForExistence(timeout: 3), "HAM found no Hamburg")
@@ -571,8 +578,7 @@ final class PhoneShellUITests: XCTestCase {
 
     /// A town without an airport comes from Apple Maps, with its zone (needs the network).
     func testTimeZoneForATownWithoutAirport() {
-        app.buttons["Menu"].firstMatch.tap()
-        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch.tap()
+        openTimeZones()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
