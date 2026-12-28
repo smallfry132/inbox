@@ -75,7 +75,13 @@ struct RootView: View {
                     // mail or an event is open, or mails are being chosen.
                     .safeAreaInset(edge: .bottom) {
                         let open = store.place == .mail ? !path.isEmpty : store.place == .calendar ? !store.calendarPath.isEmpty : false
-                        if !open, !store.selecting { PhoneBar() }
+                        // Goes and comes back with the push and pop, rather than popping in at the end.
+                        VStack {
+                            if !open, !store.selecting {
+                                PhoneBar().transition(Motion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                            }
+                        }
+                        .animation(Motion.or(Motion.nav), value: open || store.selecting)
                     }
                     SideMenu()
                 }
@@ -135,7 +141,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             ZStack(alignment: .bottom) { UndoToast(); RemovalToast() }
-                .animation(.snappy, value: store.removal?.id)
+                .animation(Motion.or(Motion.nav), value: store.removal?.id)
         }
         // Archive, Trash, star, read, snooze, send, undo: the store says which (PhoneStore.buzz).
         .sensoryFeedback(trigger: store.haptic) { _, now in now?.feedback }

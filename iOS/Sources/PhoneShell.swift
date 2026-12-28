@@ -14,7 +14,7 @@ enum PhoneSheet: String, Identifiable { case settings, folders, calendars, zones
 struct MenuButton: View {
     @Environment(PhoneStore.self) private var store
     var body: some View {
-        Button { withAnimation(.snappy) { store.menuOpen = true } } label: {
+        Button { withAnimation(Motion.or(Motion.nav)) { store.menuOpen = true } } label: {
             Label("Menu".ui, systemImage: "line.3.horizontal")
         }
     }
@@ -29,7 +29,9 @@ struct PhoneBar: View {
 
     var body: some View {
         @Bindable var store = store
-        GlassEffectContainer(spacing: 10) {
+        // Spacing 0: the search's glass, stretched by a sideways swipe, never reaches out to merge with the
+        // round buttons beside it (at 10 it did); places still morph, as nothing blends at rest anyway.
+        GlassEffectContainer(spacing: 0) {
             HStack(spacing: 10) {
                 if leftHanded { action } else { PlaceSwitch() }
                 Group {
@@ -42,7 +44,7 @@ struct PhoneBar: View {
                             .task(id: flash?.name) {
                                 guard flash != nil else { return }
                                 try? await Task.sleep(for: .seconds(1.4))
-                                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { flash = nil } }
+                                if !Task.isCancelled { withAnimation(Motion.fade) { flash = nil } }
                             }
                     case .calendar: SearchField(text: $store.calendarQuery, prompt: "Search events".ui)
                     case .codes: Color.clear.frame(height: 1)
@@ -85,7 +87,7 @@ struct PhoneBar: View {
         let id = ids[i + step]
         store.show(account: id)
         let account = id.flatMap { id in store.accounts.first { $0.id == id } }
-        withAnimation(.snappy(duration: 0.32)) {
+        withAnimation(Motion.or(Motion.nav)) {
             flash = (account.map { AccountChips.name($0, in: store.accounts) } ?? "All inboxes".ui, account.map { store.accountColor($0.id) })
         }
     }
@@ -100,7 +102,7 @@ struct PlaceSwitch: View {
         // From Codes it goes back to the inbox (shown as the tray), not on to Calendar.
         let toCalendar = store.place == .mail
         let unread = store.inboxUnread.count
-        Button { withAnimation(.snappy) { store.place = toCalendar ? .calendar : .mail } } label: {
+        Button { withAnimation(Motion.or(Motion.nav)) { store.place = toCalendar ? .calendar : .mail } } label: {
             ZStack {
                 if toCalendar {
                     VStack(spacing: -2) {
@@ -184,7 +186,7 @@ struct SearchField: View {
                         Text(flash.name).font(.ui(size: 16, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.asymmetric(insertion: .move(edge: flashFromTrailing ? .trailing : .leading).combined(with: .opacity),
+                    .transition(.asymmetric(insertion: Motion.reduced ? .opacity : .move(edge: flashFromTrailing ? .trailing : .leading).combined(with: .opacity),
                                             removal: .opacity))
                     .id(flash.name)
                     .allowsHitTesting(false)
@@ -197,7 +199,7 @@ struct SearchField: View {
                     .buttonStyle(.plain).accessibilityLabel("Clear search".ui)
             }
             if let unreadOnly {
-                Button { withAnimation(.snappy) { unreadOnly.wrappedValue.toggle() } } label: {
+                Button { withAnimation(Motion.or(Motion.nav)) { unreadOnly.wrappedValue.toggle() } } label: {
                     Image(systemName: unreadOnly.wrappedValue ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                         .font(.ui(size: 20))
                         .foregroundStyle(unreadOnly.wrappedValue ? Ink.accent : Ink.muted)
@@ -234,10 +236,12 @@ struct SideMenu: View {
                     .onTapGesture { close() }
                     .transition(.opacity)
                     .accessibilityLabel("Close menu".ui).accessibilityAddTraits(.isButton)
-                panel.transition(.move(edge: .leading))
+                    .zIndex(0)
+                // Explicit order: while both leave, the dimming was drawn over the panel for a frame (a grey flash).
+                panel.transition(Motion.reduced ? .opacity : .move(edge: .leading)).zIndex(1)
             }
         }
-        .animation(.snappy, value: store.menuOpen)
+        .animation(Motion.or(Motion.nav), value: store.menuOpen)
     }
 
     private var panel: some View {
@@ -305,10 +309,12 @@ struct SideMenu: View {
     /// The menu closes first, then the place changes.
     private func go(_ place: PhonePlace) {
         close()
-        DispatchQueue.main.async { store.place = place }
+        // Cross-faded as the bar's switch does, not cut in behind the closing menu.
+        DispatchQueue.main.async { withAnimation(Motion.or(Motion.nav)) { store.place = place } }
     }
-    private func open(_ sheet: PhoneSheet) { close(); store.sheet = sheet }
-    private func close() { withAnimation(.snappy) { store.menuOpen = false } }
+    /// The menu slides away, then the sheet comes up: presented in the same moment, the menu froze open under it.
+    private func open(_ sheet: PhoneSheet) { close(); DispatchQueue.main.async { store.sheet = sheet } }
+    private func close() { withAnimation(Motion.or(Motion.nav)) { store.menuOpen = false } }
 }
 
 /// A tap anywhere but a text field puts the keyboard away (the search in the bar, mostly).

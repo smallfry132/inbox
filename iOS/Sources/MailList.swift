@@ -27,6 +27,8 @@ struct MailList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Settings › Accounts row: off, the bar's swipe (and the menu) switch accounts and the list starts higher.
     @AppStorage("accountChips") private var accountChips = true
+    /// The large title (the first row) has scrolled under the bar: the small one shows.
+    @State private var titleScrolled = false
 
     var body: some View {
         // Fetched texts arriving redraw the list with their previews.
@@ -35,6 +37,12 @@ struct MailList: View {
         List {
           Group {
             // On iPad the sidebar picks the account.
+            // iPhone: the large title and its line drawn as the list's first row, so they slide with the list to
+            // another account (the system's large title only swapped its text); see TitleRow.
+            if selection == nil {
+                TitleRow(title: heading, subtitle: selecting ? " " : subtitle, unread: store.unread)
+                    .listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+            }
             if selection == nil, store.accounts.count > 1, accountChips {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             }
@@ -59,7 +67,7 @@ struct MailList: View {
                                   code: store.code(for: m), preview: store.preview(m), copy: { store.copyCode($0, from: m) },
                                   star: selecting ? nil : { store.toggleFlagged(m) }, checked: selecting ? picked.contains(m.id) : nil,
                                   // The picture, as in Gmail: a tap starts choosing, with this mail picked.
-                                  pick: selecting ? nil : { withAnimation(.snappy) { store.selecting = true; picked = [m.id] } })
+                                  pick: selecting ? nil : { withAnimation(Motion.or(Motion.quick)) { store.selecting = true; picked = [m.id] } })
                 Group {
                     if selecting {
                         // Choosing: a tap ticks it; the picture turns into the tick, nothing moves aside.
@@ -118,9 +126,9 @@ struct MailList: View {
         }
         .listStyle(.plain)
         // Another account's inbox slides in from the side it lies on, the old one out the other way (iPhone;
-        // on the iPad the sidebar picks). With Reduce Motion it just changes.
+        // on the iPad the sidebar picks). With Reduce Motion it cross-fades.
         .id(selection == nil ? store.selectedAccount ?? "all" : "ipad")
-        .transition(reduceMotion ? .identity : .asymmetric(
+        .transition(reduceMotion ? .opacity : .asymmetric(
             insertion: .move(edge: store.accountStep > 0 ? .trailing : .leading),
             removal: .move(edge: store.accountStep > 0 ? .leading : .trailing)))
         // Room after the last mail, as after a mail's end: it scrolls up clear of the bar.
@@ -130,23 +138,30 @@ struct MailList: View {
         // Scrolling puts the search's keyboard away (a tap anywhere does too: KeyboardDismisser).
         .scrollDismissesKeyboard(.immediately)
         .sensoryFeedback(.selection, trigger: selecting) { _, now in now }
-        .navigationTitle(selecting ? String(format: "%lld selected".ui, picked.count) : title)
-        .navigationSubtitle(selecting ? "" : subtitle)
+        // Kept for VoiceOver, the back button and UI tests; on iPhone it shows only as the small title (phoneToolbar).
+        .navigationTitle(heading)
+        .navigationSubtitle(selection == nil ? "" : subtitle)
+        .navigationBarTitleDisplayMode(selection == nil ? .inline : .automatic)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, now in titleScrolled = now }
         .navigationDestination(for: String.self) { id in
             if let m = store.messages.first(where: { $0.id == id }) { MessagePager(current: m) }
         }
         .refreshable { await store.refresh(); store.buzz(.impact(weight: .light)) }
-        // A mail leaving (swipe, menu, Undo back) springs the rows together; at once with Reduce Motion.
-        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.12), value: store.visible.map(\.id))
+        // A mail leaving (swipe, menu, Undo back) springs the rows together; a fade with Reduce Motion.
+        .animation(reduceMotion ? Motion.fade : Motion.nav, value: store.visible.map(\.id))
         // UIKit's pinch: SwiftUI's own never reaches the list's rows.
+        // A modest pinch is enough: 0.9× in, 1.12× out as UIKit counts it (from where it recognised the pinch,
+        // so about a finger's 0.85× and 1.2×); a quick small one counts by where it was heading.
         .gesture(ListPinch { scale in
-            let step = scale < pinchBase * 0.8 ? 1 : scale > pinchBase * 1.25 ? -1 : 0
-            guard step != 0 else { return }
-            pinchBase = scale
-            let all = ListDensity.allCases
-            let i = all.firstIndex(of: density)! + step
-            if all.indices.contains(i) { withAnimation(reduceMotion ? nil : .snappy) { density = all[i] } }
-        } ended: { pinchBase = 1 })
+            densityStep(scale < pinchBase * 0.9 ? 1 : scale > pinchBase * 1.12 ? -1 : 0, at: scale)
+        } ended: { scale, velocity in
+            // Nothing changed yet: where the fingers were heading (0.15 s on) decides.
+            if pinchBase == 1 {
+                let ahead = scale + velocity * 0.15
+                densityStep(ahead < 0.9 ? 1 : ahead > 1.12 ? -1 : 0, at: scale)
+            }
+            pinchBase = 1
+        })
         .sensoryFeedback(.selection, trigger: density)
         .task { await store.refresh() }
         // `-select`: choosing, the first two mails picked, for screenshots.
@@ -165,11 +180,26 @@ struct MailList: View {
         .sheet(isPresented: $showingFolders) { FoldersView() }
     }
 
+    /// One density step (+1 denser), from a pinch at `scale`.
+    private func densityStep(_ step: Int, at scale: CGFloat) {
+        guard step != 0 else { return }
+        pinchBase = scale
+        let all = ListDensity.allCases
+        let i = all.firstIndex(of: density)! + step
+        if all.indices.contains(i) { withAnimation(reduceMotion ? Motion.fade : Motion.nav) { density = all[i] } }
+    }
+
     /// iPhone: the menu at the top left; while choosing, Done there and the actions at the top right.
     @ToolbarContentBuilder private var phoneToolbar: some ToolbarContent {
+        // The title's small form, once the large one (the list's first row) has scrolled away.
+        ToolbarItem(placement: .principal) {
+            Text(heading).font(.ui(size: 17, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
+                .opacity(titleScrolled ? 1 : 0).accessibilityHidden(!titleScrolled)
+                .animation(Motion.or(Motion.quick), value: titleScrolled)
+        }
         if selecting {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Done".ui) { withAnimation(.snappy) { store.selecting = false; picked = [] } }
+                Button("Done".ui) { withAnimation(Motion.or(Motion.quick)) { store.selecting = false; picked = [] } }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { act { store.archive($0) } } label: { Label("Archive".ui, systemImage: "archivebox") }.disabled(picked.isEmpty)
@@ -190,7 +220,7 @@ struct MailList: View {
             ToolbarItem(placement: .topBarLeading) { MenuButton() }
             // As in Mail: Select at the top right starts choosing (holding a mail does too).
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Select".ui) { withAnimation(.snappy) { store.selecting = true; picked = [] } }
+                Button("Select".ui) { withAnimation(Motion.or(Motion.quick)) { store.selecting = true; picked = [] } }
             }
         }
     }
@@ -200,7 +230,7 @@ struct MailList: View {
         for m in store.visible where picked.contains(m.id) { work(m) }
         if !keep {
             store.commitRemovalNow()
-            withAnimation(.snappy) { store.selecting = false; picked = [] }
+            withAnimation(Motion.or(Motion.quick)) { store.selecting = false; picked = [] }
         }
     }
 
@@ -208,13 +238,13 @@ struct MailList: View {
             ToolbarItem(placement: .topBarTrailing) {
                 // Its own round button; filled green while only unread mail shows.
                 if store.unreadOnly {
-                    Button { withAnimation(.snappy) { store.unreadOnly = false } } label: {
+                    Button { withAnimation(Motion.or(Motion.nav)) { store.unreadOnly = false } } label: {
                         Label("Unread Only".ui, systemImage: "line.3.horizontal.decrease")
                     }
                     .buttonStyle(.glassProminent).tint(Ink.accent)
                     .accessibilityValue("On".ui)
                 } else {
-                    Button { withAnimation(.snappy) { store.unreadOnly = true } } label: {
+                    Button { withAnimation(Motion.or(Motion.nav)) { store.unreadOnly = true } } label: {
                         Label("Unread Only".ui, systemImage: "line.3.horizontal.decrease")
                     }
                     .accessibilityValue("Off".ui)
@@ -246,7 +276,7 @@ struct MailList: View {
         }
         RemindMenu(message: m)
         if selection == nil {
-            Button { withAnimation(.snappy) { store.selecting = true; picked = [m.id] } } label: {
+            Button { withAnimation(Motion.or(Motion.quick)) { store.selecting = true; picked = [m.id] } } label: {
                 Label("Select".ui, systemImage: "checkmark.circle")
             }
         }
@@ -274,6 +304,8 @@ struct MailList: View {
         }
     }
 
+    private var heading: String { selecting ? String(format: "%lld selected".ui, picked.count) : title }
+
     private var title: String {
         store.selectedAccount.flatMap { store.account($0)?.provider.name } ?? "Inbox".ui
     }
@@ -284,6 +316,28 @@ struct MailList: View {
             : store.lastRefresh.map { Date().timeIntervalSince($0) < 60 ? "updated just now".ui
                 : String(format: "updated %@".ui, $0.formatted(date: .omitted, time: .shortened)) } ?? ""
         return [String(format: "%lld unread".ui, store.unread), updated].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// The inbox's large title and "4 unread · updated just now", as the list's first row: it scrolls away as a large
+/// title does (the small one then shows in the bar), reads as a header, grows with the text size, and counts.
+struct TitleRow: View {
+    let title: String
+    let subtitle: String
+    let unread: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.ui(size: 34, weight: .bold)).foregroundStyle(Ink.ink).lineLimit(1).minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle).font(.ui(size: 13)).foregroundStyle(Ink.muted).lineLimit(1)
+                .contentTransition(.numericText(value: Double(unread)))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The count and "N selected" change in place; another account slides in with the whole list.
+        .animation(Motion.or(Motion.quick), value: title)
+        .animation(Motion.or(Motion.quick), value: subtitle)
     }
 }
 
@@ -420,9 +474,10 @@ struct MailRow: View {
                             .foregroundStyle(Ink.accent)
                         Button {
                             copy(code)
-                            copied = true
+                            withAnimation(Motion.quick) { copied = true }
                         } label: {
                             Text(copied ? "Copied".ui : "Copy".ui).font(.ui(size: 12.5, weight: .semibold))
+                                .contentTransition(.interpolate)
                                 .foregroundStyle(Ink.onInk).padding(.horizontal, 12).frame(height: 26)
                                 .background(Ink.ink, in: Capsule())
                                 // 44 points to tap, the pill as it looks: a near miss mustn't open the mail.
@@ -434,7 +489,7 @@ struct MailRow: View {
                         .task(id: copied) {
                             guard copied else { return }
                             try? await Task.sleep(for: .seconds(2))
-                            if !Task.isCancelled { copied = false }
+                            if !Task.isCancelled { withAnimation(Motion.quick) { copied = false } }
                         }
                     }
                     .padding(.leading, 12).padding(.trailing, 3).frame(height: 32)
@@ -481,7 +536,8 @@ enum ListDensity: String, CaseIterable, Identifiable {
 /// A two-finger pinch on the mail list, beside its scrolling and swipes.
 struct ListPinch: UIGestureRecognizerRepresentable {
     var changed: (CGFloat) -> Void
-    var ended: () -> Void
+    /// The scale and its velocity (scale per second) as the fingers lift.
+    var ended: (CGFloat, CGFloat) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
         let pinch = UIPinchGestureRecognizer()
@@ -494,7 +550,8 @@ struct ListPinch: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ pinch: UIPinchGestureRecognizer, context: Context) {
         switch pinch.state {
         case .changed: changed(pinch.scale)
-        case .ended, .cancelled, .failed: ended()
+        case .ended: ended(pinch.scale, pinch.velocity)
+        case .cancelled, .failed: ended(1, 0)
         default: break
         }
     }
@@ -528,13 +585,13 @@ struct RemovalToast: View {
             HStack(spacing: 12) {
                 Text(r.what).font(.ui(size: 15, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 8)
-                Button("Undo".ui) { withAnimation(.snappy) { store.undoRemoval() } }
+                Button("Undo".ui) { withAnimation(Motion.or(Motion.nav)) { store.undoRemoval() } }
                     .font(.ui(size: 15, weight: .semibold))
             }
             .padding(.horizontal, 18).frame(height: 50)
             .glassEffect(.regular, in: Capsule())
             .padding(.horizontal, 16).padding(.bottom, 70)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(Motion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             .id(r.id)
             .accessibilityElement(children: .combine)
         }
@@ -722,17 +779,17 @@ struct NoticeBanner: View {
                     .font(.ui(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .glassEffect(.regular, in: Capsule())
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(Motion.reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
                     .task(id: text) {
                         try? await Task.sleep(for: .seconds(2.5))
-                        withAnimation(.snappy) { store.notice = nil }
+                        withAnimation(Motion.or(Motion.nav)) { store.notice = nil }
                     }
                     .accessibilityAddTraits(.updatesFrequently)
             }
             Spacer()
         }
         .padding(.top, 6)
-        .animation(.snappy, value: store.notice)
+        .animation(Motion.or(Motion.nav), value: store.notice)
         // VoiceOver says it too: it's gone before focus could ever reach it.
         .onChange(of: store.notice) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
         .allowsHitTesting(false)

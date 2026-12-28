@@ -32,6 +32,26 @@ enum Ink {
 }
 
 
+/// The app's motion in one place: springs with little bounce, and what they become with Reduce Motion
+/// (a short fade: nothing slides, bounces or scales across the screen, but a change is still seen).
+@MainActor
+enum Motion {
+    /// Navigation-scale changes: another account, place, week or mail.
+    static let nav = Animation.spring(duration: 0.4, bounce: 0.08)
+    /// Small controls: a label, a pill, a row of buttons.
+    static let quick = Animation.spring(duration: 0.28, bounce: 0.05)
+    /// After fingers let go of a pinch or a pull: slower and softer than a tap's change.
+    static let settle = Animation.spring(duration: 0.55, bounce: 0.06)
+    /// Reduce Motion's stand-in for all of them.
+    static let fade = Animation.easeInOut(duration: 0.2)
+
+    static var reduced: Bool { UIAccessibility.isReduceMotionEnabled }
+    /// `animation`, or the fade with Reduce Motion.
+    static func or(_ animation: Animation) -> Animation { reduced ? fade : animation }
+    /// In from `edge` (the old one out the other side), or a cross-fade with Reduce Motion.
+    static func push(from edge: Edge) -> AnyTransition { reduced ? .opacity : .push(from: edge) }
+}
+
 /// The text size: iOS's own (Settings › Display & Brightness › Text Size, or Accessibility) times Inbox's
 /// Settings › Text size. Observed, so views redraw at once when either changes.
 @Observable @MainActor

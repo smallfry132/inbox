@@ -22,7 +22,16 @@ struct CalendarTab: View {
     /// How far the month is open while a gesture or a fold is on: 0 the week, 1 the month (nil: at rest).
     @State private var unfold: Double?
     @AppStorage("monthRowHeight") private var rowHeight = 48.0
+    /// Which way the last change of day went (+1 later): the week and the day's events slide in from that side.
+    @State private var dayStep = 1
+    /// The day's events while they come in after a change of day (see dayEvents' use).
+    @State private var eventsShift: CGFloat = 0
+    @State private var eventsShown = 1.0
     private var cal: Calendar { Calendar.current }
+    /// `day`, noting which way it moves, in the same transaction as the change.
+    private var stepping: Binding<Date> {
+        Binding(get: { day }, set: { new in dayStep = new < day ? -1 : 1; day = new })
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -32,9 +41,14 @@ struct CalendarTab: View {
                     if bar {
                         header
                         // The week, or the month around it: pull down or tap the title for the month.
-                        CalendarStrip(day: $day, month: $month, pinch: $pinch, pinching: $pinching, unfold: $unfold)
+                        // Another week or month pushes in from the side it lies on (one over the other, not stacked).
+                        ZStack(alignment: .top) {
+                            CalendarStrip(day: stepping, month: $month, pinch: $pinch, pinching: $pinching, unfold: $unfold)
+                                .id(stripKey)
+                                .transition(Motion.push(from: dayStep > 0 ? .trailing : .leading))
+                        }
                     } else {
-                        WeekStrip(day: $day)
+                        WeekStrip(day: stepping)
                     }
                     ZoneChips()
                     if bar, !store.calendarQuery.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -42,18 +56,18 @@ struct CalendarTab: View {
                     } else if !calendar.allowed {
                         access
                     } else {
-                        let events = calendar.events(from: day, to: cal.date(byAdding: .day, value: 1, to: day)!)
-                        if events.isEmpty {
-                            Text(String(format: "Nothing on %@.".ui, day.formatted(.dateTime.weekday(.wide))))
-                                .font(.ui(size: 15)).foregroundStyle(Ink.muted)
-                                .frame(maxWidth: .infinity).padding(.top, 30)
-                        }
-                        let next = cal.isDateInToday(day) ? events.first { !$0.allDay && $0.end > Date() }?.id : nil
-                        ForEach(events) { e in
-                            NavigationLink(value: e) { EventCard(event: e, highlighted: e.id == next) }
-                                .buttonStyle(.plain)
-                                .modifier(EventActions(event: e))
-                        }
+                        // Another day's events slide in from its side, rather than cross-fading over the last day's.
+                        // An offset, not a new identity: with .id(day) the accessibility audit read titles as clipped.
+                        dayEvents
+                            .transaction { $0.animation = nil }   // the old day's cards go at once, no cross-fade
+                            .offset(x: eventsShift).opacity(eventsShown)
+                            .onChange(of: day) { old, new in
+                                var now = Transaction()
+                                now.disablesAnimations = true
+                                withTransaction(now) { eventsShift = Motion.reduced ? 0 : (new < old ? -40 : 40); eventsShown = 0 }
+                                // Next frame, from there to rest; set together, SwiftUI would draw only the end.
+                                DispatchQueue.main.async { withAnimation(Motion.or(Motion.nav)) { eventsShift = 0; eventsShown = 1 } }
+                            }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -101,8 +115,10 @@ struct CalendarTab: View {
             Button { store.buzz(.impact(weight: .light)); CalendarStrip.fold(to: !month, month: $month, unfold: $unfold) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(day.formatted(.dateTime.month(.wide))).font(.ui(size: 34, weight: .bold))
+                        .contentTransition(.numericText(countsDown: dayStep < 0))
                     if !cal.isDate(day, equalTo: today, toGranularity: .year) {
                         Text(day.formatted(.dateTime.year())).font(.ui(size: 34, weight: .bold)).foregroundStyle(Ink.muted)
+                            .contentTransition(.numericText(countsDown: dayStep < 0))
                     }
                     Image(systemName: "chevron.down").font(.ui(size: 17, weight: .semibold)).foregroundStyle(Ink.muted)
                         .rotationEffect(.degrees(month ? 180 : 0))
@@ -114,7 +130,7 @@ struct CalendarTab: View {
             .accessibilityHint(month ? "Shows the week".ui : "Shows the month".ui)
             Spacer()
             if !showsToday {
-                Button { withAnimation(.snappy) { day = cal.startOfDay(for: today) } } label: {
+                Button { withAnimation(Motion.or(Motion.nav)) { stepping.wrappedValue = cal.startOfDay(for: today) } } label: {
                     Text("Today".ui).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink)
                         .padding(.horizontal, 14).frame(height: 34).background(Ink.chip, in: Capsule())
                         .padding(.vertical, 5).contentShape(Rectangle()).padding(.vertical, -5)
@@ -130,18 +146,25 @@ struct CalendarTab: View {
     /// week (one switch per pinch); within the month, the rows follow the fingers from dots to names.
     private func zoom(_ magnification: CGFloat) {
         pinching = true
-        // Week ↔ month follows the fingers: open by 1.5×, closed by 0.6× (from the month's dots).
+        // Week ↔ month follows the fingers from the first movement; half a step (openBy, closeBy) commits.
         if !month, magnification > 1 || unfold != nil {
-            unfold = min(1, max(0, (magnification - 1) / 0.5))
+            unfold = min(1, max(0, (magnification - 1) / Self.openBy))
         } else if month, rowHeight < 60, magnification < 1 || unfold != nil {
             pinch = nil
-            unfold = min(1, max(0, 1 - (1 - magnification) / 0.4))
+            unfold = min(1, max(0, 1 - (1 - magnification) / Self.closeBy))
         } else if month {
-            // Past the ends it gives less and less, then springs back: a boundary you can feel.
-            let raw = (rowHeight < 60 ? 48 : Self.tallest) * magnification
+            // Dots ↔ names by the same modest pinch, not the rows' own ratio (that took 2×);
+            // past the ends it gives less and less, then springs back: a boundary you can feel.
+            let span = Self.tallest - 48
+            let raw = rowHeight < 60 ? 48 + span * (magnification - 1) / Self.openBy
+                                     : Self.tallest - span * (1 - magnification) / Self.closeBy
             pinch = raw < 48 ? 48 - Self.rubber(48 - raw) : raw > Self.tallest ? Self.tallest + Self.rubber(raw - Self.tallest) : raw
         }
     }
+
+    /// How far a pinch goes for a whole step, as UIKit counts it: from where it recognised the pinch, so a
+    /// finger's 1.2× out reads about 1.1× and 0.85× in about 0.88× (measured on the simulator's pinches).
+    static let openBy = 0.16, closeBy = 0.12
 
     /// The month's tallest rows: four names a day, and the whole month (six weeks) still on screen.
     static let tallest = 100.0
@@ -151,14 +174,18 @@ struct CalendarTab: View {
         over * dimension * c / (dimension + c * over)
     }
 
-    /// Fingers up (or the pinch cancelled): the rows rest at dots or names.
-    private func settle() {
-        if let u = unfold { CalendarStrip.fold(to: u > 0.5, month: $month, unfold: $unfold) }
+    /// Fingers up (or the pinch cancelled): the week or the month, the rows at dots or names, never between.
+    /// Where the fingers were heading counts (0.15 s on at their speed), so a quick small pinch is enough.
+    private func settle(_ velocity: CGFloat) {
+        let ahead = Double(velocity) * 0.15
+        if let u = unfold {
+            CalendarStrip.fold(to: u + ahead / (month ? Self.closeBy : Self.openBy) > 0.5, month: $month, unfold: $unfold, with: Motion.settle)
+        }
         if let p = pinch {
-            // One transaction: the rows go from where the fingers left them to dots or names, on a spring.
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                // Snaps: past halfway to names, else back to dots.
-                rowHeight = p < 74 ? 48 : Self.tallest
+            let heading = p + (Self.tallest - 48) * ahead / (rowHeight < 60 ? Self.openBy : Self.closeBy)
+            // One transaction: the rows go from where the fingers left them to dots or names, on a soft spring.
+            withAnimation(Motion.or(Motion.settle)) {
+                rowHeight = heading < 74 ? 48 : Self.tallest
                 pinch = nil
             }
         } else {
@@ -166,6 +193,31 @@ struct CalendarTab: View {
         }
         // After the strip's swipe has ended too, which this pinch also was.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false }
+    }
+
+    /// Which week (or month) the strip shows: a new one slides in. With Reduce Motion the fold cross-fades too.
+    private var stripKey: String {
+        let unit: Calendar.Component = month ? .month : .weekOfYear
+        let start = cal.dateInterval(of: unit, for: day)!.start
+        return "\(start.timeIntervalSince1970)" + (Motion.reduced ? "\(month)" : "")
+    }
+
+    /// The chosen day's events, the next one marked.
+    @ViewBuilder private var dayEvents: some View {
+        let events = calendar.events(from: day, to: cal.date(byAdding: .day, value: 1, to: day)!)
+        VStack(alignment: .leading, spacing: 16) {
+            if events.isEmpty {
+                Text(String(format: "Nothing on %@.".ui, day.formatted(.dateTime.weekday(.wide))))
+                    .font(.ui(size: 15)).foregroundStyle(Ink.muted)
+                    .frame(maxWidth: .infinity).padding(.top, 30)
+            }
+            let next = cal.isDateInToday(day) ? events.first { !$0.allDay && $0.end > Date() }?.id : nil
+            ForEach(events) { e in
+                NavigationLink(value: e) { EventCard(event: e, highlighted: e.id == next) }
+                    .buttonStyle(.plain)
+                    .modifier(EventActions(event: e))
+            }
+        }
     }
 
     /// Events a year back and a year ahead whose title, place or notes hold the search.
@@ -238,7 +290,7 @@ struct WeekStrip: View {
         HStack(spacing: 6) {
             ForEach(days, id: \.self) { d in
                 let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
-                Button { withAnimation(.snappy) { day = d } } label: {
+                Button { withAnimation(Motion.or(Motion.nav)) { day = d } } label: {
                     VStack(spacing: 3) {
                         Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.ui(size: 11)).foregroundStyle(on ? Ink.onInk.opacity(0.7) : Ink.muted)
                         Text(d.formatted(.dateTime.day())).font(.ui(size: 17, weight: .semibold).monospacedDigit())
@@ -256,7 +308,7 @@ struct WeekStrip: View {
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 24).onEnded { g in
             guard abs(g.translation.width) > abs(g.translation.height) else { return }
-            withAnimation(.snappy) { day = cal.date(byAdding: .weekOfYear, value: g.translation.width < 0 ? 1 : -1, to: day)! }
+            withAnimation(Motion.or(Motion.nav)) { day = cal.date(byAdding: .weekOfYear, value: g.translation.width < 0 ? 1 : -1, to: day)! }
         })
         .accessibilityAction(named: "Next week".ui) { day = cal.date(byAdding: .weekOfYear, value: 1, to: day)! }
         .accessibilityAction(named: "Previous week".ui) { day = cal.date(byAdding: .weekOfYear, value: -1, to: day)! }
@@ -287,16 +339,21 @@ struct CalendarStrip: View {
     private var names: Bool { month && height >= 70 }
     /// 0 at dots, 1 with names: how far the month has opened, following the fingers.
     private var detail: Double { min(1, max(0, (height - 48) / 32)) }
-    /// Opening and closing the month: a soft spring, the weeks growing out of yours.
-    static let fold = Animation.spring(duration: 0.45, bounce: 0.12)
+    /// Opening and closing the month from a tap: the weeks growing out of yours.
+    static let fold = Motion.nav
     /// 0 the week, 1 the month: where a gesture holds it, else where it rests.
     private var progress: Double { unfold ?? (month ? 1 : 0) }
 
     /// From wherever it is (mid-gesture or at rest) to the week or the month, on the fold's spring;
     /// `month` changes once it's there, so the layout never jumps.
-    static func fold(to open: Bool, month: Binding<Bool>, unfold: Binding<Double?>) {
+    static func fold(to open: Bool, month: Binding<Bool>, unfold: Binding<Double?>, with animation: Animation = fold) {
+        // Reduce Motion: no weeks growing; the strip cross-fades to the other (its id holds `month` then).
+        if Motion.reduced {
+            withAnimation(Motion.fade) { month.wrappedValue = open; unfold.wrappedValue = nil }
+            return
+        }
         if unfold.wrappedValue == nil { unfold.wrappedValue = month.wrappedValue ? 1 : 0 }
-        withAnimation(fold) { unfold.wrappedValue = open ? 1 : 0 } completion: {
+        withAnimation(animation) { unfold.wrappedValue = open ? 1 : 0 } completion: {
             month.wrappedValue = open
             unfold.wrappedValue = nil
         }
@@ -367,7 +424,7 @@ struct CalendarStrip: View {
         }
         }
         .accessibilityAction(named: names ? "Show dots".ui : "Show event names".ui) {
-            withAnimation(.snappy) { rowHeight = names ? 48 : CalendarTab.tallest }
+            withAnimation(Motion.or(Motion.settle)) { rowHeight = names ? 48 : CalendarTab.tallest }
         }
         .contentShape(Rectangle())
         // Before the page's scrolling: a swipe that starts on the strip folds the month, as in Calendar.
@@ -382,10 +439,10 @@ struct CalendarStrip: View {
                 if abs(dy) > abs(dx) {
                     // Where the swipe was heading, momentum included.
                     let heading = (month ? 1 : 0) + g.predictedEndTranslation.height / 160
-                    Self.fold(to: heading > 0.5, month: $month, unfold: $unfold)
+                    Self.fold(to: heading > 0.5, month: $month, unfold: $unfold, with: Motion.settle)
                 } else {
                     unfold = nil
-                    withAnimation(.snappy) { day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)! }
+                    withAnimation(Motion.or(Motion.nav)) { day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)! }
                 }
             })
         .accessibilityAction(named: month ? "Next month".ui : "Next week".ui) {
@@ -406,7 +463,7 @@ struct CalendarStrip: View {
         let circle = 36 - 10 * t
         let fit = max(1, Int((height - 30) / 15))
         let shown = events.count > fit ? fit - 1 : fit
-        return Button { withAnimation(.snappy) { day = d } } label: {
+        return Button { withAnimation(Motion.or(Motion.nav)) { day = d } } label: {
             VStack(spacing: 2) {
                 Text(d.formatted(.dateTime.day())).font(.ui(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
                     .scaleEffect(1 - 0.18 * t)
@@ -449,7 +506,7 @@ struct CalendarStrip: View {
         let month = false   // the week's tile; the month draws monthCell
         let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
         let number = on && month ? Ink.onInk : on ? Ink.onInk : today ? Ink.accent : (month && !inMonth ? Ink.muted : Ink.ink)
-        return Button { withAnimation(.snappy) { day = d } } label: {
+        return Button { withAnimation(Motion.or(Motion.nav)) { day = d } } label: {
             VStack(spacing: 3) {
                 if !month {
                     Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.ui(size: 11))
@@ -942,7 +999,8 @@ struct EventActions: ViewModifier {
 /// scroll view's pan, buttons): UIKit hands touches to recognizers on the views above the one touched.
 struct PinchCatcher: UIViewRepresentable {
     var changed: (CGFloat) -> Void
-    var ended: () -> Void
+    /// The pinch's velocity (scale per second) as the fingers lift; 0 if cancelled.
+    var ended: (CGFloat) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> Anchor {
@@ -961,7 +1019,7 @@ struct PinchCatcher: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var changed: (CGFloat) -> Void = { _ in }
-        var ended: () -> Void = {}
+        var ended: (CGFloat) -> Void = { _ in }
         let pinch = UIPinchGestureRecognizer()
         override init() {
             super.init()
@@ -972,7 +1030,8 @@ struct PinchCatcher: UIViewRepresentable {
         @objc func handle(_ g: UIPinchGestureRecognizer) {
             switch g.state {
             case .changed: changed(g.scale)
-            case .ended, .cancelled, .failed: ended()
+            case .ended: ended(g.velocity)
+            case .cancelled, .failed: ended(0)
             default: break
             }
         }
