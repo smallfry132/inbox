@@ -22,28 +22,46 @@ struct MenuButton: View {
 
 struct PhoneBar: View {
     @Environment(PhoneStore.self) private var store
+    /// Settings › Left-handed: write (the main action) on the left, the place switch on the right.
+    @AppStorage("leftHanded") private var leftHanded = false
+    /// The account just swiped to, named in the bar for a moment.
+    @State private var flash: String?
 
     var body: some View {
         @Bindable var store = store
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                PlaceSwitch()
+                if leftHanded { action } else { PlaceSwitch() }
                 Group {
                     switch store.place {
-                    case .mail: SearchField(text: $store.query, prompt: "Search".ui, unreadOnly: $store.unreadOnly)
+                    case .mail:
+                        // Swiped sideways: the next or previous account, in the chips' order (the chips stay the accessible way).
+                        SearchField(text: $store.query, prompt: "Search".ui, unreadOnly: $store.unreadOnly,
+                                    swipe: store.accounts.count > 1 ? { switchAccount($0) } : nil)
+                            .overlay {
+                                if let flash {
+                                    Text(flash).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
+                                        .padding(.horizontal, 14)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .background(.regularMaterial, in: Capsule())
+                                        .allowsHitTesting(false)
+                                        .transition(.opacity)
+                                        .task {
+                                            try? await Task.sleep(for: .seconds(1.2))
+                                            withAnimation(.easeOut(duration: 0.2)) { self.flash = nil }
+                                        }
+                                        .id(flash)
+                                }
+                            }
                     case .calendar: SearchField(text: $store.calendarQuery, prompt: "Search events".ui)
                     case .codes: Color.clear.frame(height: 1)
                     }
                 }
                 .frame(maxWidth: .infinity)
-                if store.place != .codes {
-                    BarButton(title: store.place == .mail ? "New Message".ui : "New Event".ui,
-                              icon: store.place == .mail ? "square.and.pencil" : "plus") {
-                        if store.place == .mail { store.newMail() } else { store.addingEvent = true }
-                    }
-                }
+                if leftHanded { PlaceSwitch() } else { action }
             }
         }
+        .sensoryFeedback(.selection, trigger: store.selectedAccount)
         .padding(.horizontal, 14).padding(.bottom, 4)
         // What scrolls under the bar blurs away toward the bottom edge, as iOS does under its bars.
         .background(alignment: .bottom) {
@@ -56,6 +74,27 @@ struct PhoneBar: View {
                 .padding(.bottom, -40)
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
+        }
+    }
+
+    /// The screen's main action: write, or a new event.
+    @ViewBuilder private var action: some View {
+        if store.place != .codes {
+            BarButton(title: store.place == .mail ? "New Message".ui : "New Event".ui,
+                      icon: store.place == .mail ? "square.and.pencil" : "plus") {
+                if store.place == .mail { store.newMail() } else { store.addingEvent = true }
+            }
+        }
+    }
+
+    /// One step along All, then each account (the chips' order); no wrap at the ends.
+    private func switchAccount(_ step: Int) {
+        let ids: [String?] = [nil] + store.accounts.map(\.id)
+        guard let i = ids.firstIndex(of: store.selectedAccount), ids.indices.contains(i + step) else { return }
+        let id = ids[i + step]
+        withAnimation(.snappy) {
+            store.selectedAccount = id
+            flash = id.flatMap { id in store.accounts.first { $0.id == id } }.map { AccountChips.name($0, in: store.accounts) } ?? "All inboxes".ui
         }
     }
 }
@@ -125,6 +164,8 @@ struct SearchField: View {
     let prompt: String
     /// The mail's unread filter, at the field's end as on the Mac: green while only unread mail shows.
     var unreadOnly: Binding<Bool>? = nil
+    /// A sideways swipe on the field: +1 to the left (next), -1 to the right.
+    var swipe: ((Int) -> Void)? = nil
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -150,6 +191,13 @@ struct SearchField: View {
         }
         .font(.ui(size: 16))
         .padding(.horizontal, 14).frame(height: BarButton.side)
+        .contentShape(Capsule())
+        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { g in
+            // Not while typing: a drag there moves the cursor. Clearly sideways, so a sloppy tap doesn't switch.
+            let dx = g.translation.width
+            guard let swipe, !focused, abs(dx) > 40, abs(dx) > abs(g.translation.height) * 2 else { return }
+            swipe(dx < 0 ? 1 : -1)
+        })
         .glassEffect(.regular.interactive(), in: Capsule())
     }
 }

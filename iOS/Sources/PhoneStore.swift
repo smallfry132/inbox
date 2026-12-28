@@ -367,6 +367,7 @@ final class PhoneStore {
 
     func snooze(_ m: MessageSummary, until: Date) {
         if let earlier = removal { commit(earlier) }
+        buzz(.success)
         snoozed[m.id] = until
         resurfaced[m.id] = nil
         saveSnooze()
@@ -667,6 +668,10 @@ final class PhoneStore {
     var sheet: PhoneSheet?
     /// Choosing mails (Select, or holding one): the bar steps aside.
     var selecting = false
+    /// The last action's haptic; RootView plays it, so every way to archive or send (swipe, menu, button) feels the same.
+    struct Haptic: Equatable { let id = UUID(); let feedback: SensoryFeedback }
+    private(set) var haptic: Haptic?
+    func buzz(_ feedback: SensoryFeedback) { haptic = Haptic(feedback: feedback) }
     /// The calendar's search, its pushed event, and New Event from the bar.
     var calendarQuery = ""
     var calendarPath: [PhoneCalendar.Event] = []
@@ -764,12 +769,14 @@ final class PhoneStore {
     func canArchive(_ m: MessageSummary) -> Bool { demo || folder(.archive, of: m.accountID) != nil }
 
     func archive(_ m: MessageSummary) {
+        buzz(.success)
         guard let target = folder(.archive, of: m.accountID)?.name else { takeOut(m, "Archived".ui) { _ in }; return }
         takeOut(m, "Archived".ui) { try await $0.move(uid: m.uid, to: target) }
     }
 
     /// To the Trash; from the Trash, or without one, gone for good.
     func delete(_ m: MessageSummary) {
+        buzz(.impact(weight: .medium))
         // The demo keeps what's deleted, so its Trash can be emptied and mail restored.
         if demo, let trash = folder(.trash, of: m.accountID)?.name, trash != m.mailbox {
             var gone = m
@@ -786,6 +793,7 @@ final class PhoneStore {
     /// The star: IMAP's \Flagged, so Mail, Gmail and the Mac see it too.
     func toggleFlagged(_ m: MessageSummary) {
         let on = !m.flagged
+        buzz(.impact(weight: .light))
         if let i = messages.firstIndex(where: { $0.id == m.id }) { messages[i].flagged = on }
         guard !demo else { return }
         db.setFlagged(m, on)
@@ -827,6 +835,7 @@ final class PhoneStore {
 
     func toggleSeen(_ m: MessageSummary) {
         let seen = !m.seen
+        buzz(.impact(weight: .light))
         if let i = messages.firstIndex(where: { $0.id == m.id }) { messages[i].seen = seen }
         guard !demo else { return }
         db.setSeen(m, seen)
@@ -864,6 +873,7 @@ final class PhoneStore {
     func undoRemoval() {
         guard let r = removal else { return }
         removal = nil
+        buzz(.impact(flexibility: .soft))
         if r.work == nil { snoozed[r.message.id] = nil; saveSnooze(); PhoneNotifier.unschedule(snooze: r.message.id); return }
         if !demo { db.upsert([r.message]) }
         messages.append(r.message)
@@ -984,6 +994,7 @@ final class PhoneStore {
         let item = OutboxItem(account: account, message: message, sendAfter: at ?? Date().addingTimeInterval(Self.undoSeconds))
         if demo { outbox.append(item) } else { db.enqueue(item); outbox = db.outbox() }
         if at != nil { PhoneNotifier.scheduled(item) }
+        buzz(.success)
         startSending()
     }
 
@@ -1025,6 +1036,7 @@ final class PhoneStore {
         if !demo { db.removeFromOutbox(id) }
         outbox.removeAll { $0.id == id }
         PhoneNotifier.unschedule(id)
+        buzz(.impact(flexibility: .soft))
         composing = Compose(account: item.account, message: item.message, sign: false)
     }
 

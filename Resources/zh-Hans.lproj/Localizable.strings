@@ -1254,3 +1254,12 @@
 "Text" = "文本";
 "Address" = "地址";
 "The selected text" = "所选文本";
+"Next mail" = "下一封邮件";
+"Previous mail" = "上一封邮件";
+"Density" = "密度";
+"Comfortable" = "宽松";
+"Compact" = "紧凑";
+"One line" = "单行";
+"Pinch the mail list to change it." = "在邮件列表上双指捏合即可更改。";
+"Left-handed" = "左手模式";
+"The bottom bars' main buttons move to the left, under your thumb." = "底部栏的主要按钮移到左侧，方便拇指操作。";

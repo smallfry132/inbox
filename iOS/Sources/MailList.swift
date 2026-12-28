@@ -20,6 +20,11 @@ struct MailList: View {
     @State private var showingFolders = false
     /// `-settings` opens it at launch, for screenshots.
     @State private var showingSettings = ProcessInfo.processInfo.arguments.contains("-settings")
+    /// Pinch to change it (in: denser), or Settings › Mail list.
+    @AppStorage("listDensity") private var density = ListDensity.comfortable
+    /// The pinch's scale at the last step, so one long pinch can go through all three.
+    @State private var pinchBase: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // Fetched texts arriving redraw the list with their previews.
@@ -122,7 +127,19 @@ struct MailList: View {
         .navigationDestination(for: String.self) { id in
             if let m = store.messages.first(where: { $0.id == id }) { MessagePager(current: m) }
         }
-        .refreshable { await store.refresh() }
+        .refreshable { await store.refresh(); store.buzz(.impact(weight: .light)) }
+        // A mail leaving (swipe, menu, Undo back) springs the rows together; at once with Reduce Motion.
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.12), value: store.visible.map(\.id))
+        // UIKit's pinch: SwiftUI's own never reaches the list's rows.
+        .gesture(ListPinch { scale in
+            let step = scale < pinchBase * 0.8 ? 1 : scale > pinchBase * 1.25 ? -1 : 0
+            guard step != 0 else { return }
+            pinchBase = scale
+            let all = ListDensity.allCases
+            let i = all.firstIndex(of: density)! + step
+            if all.indices.contains(i) { withAnimation(reduceMotion ? nil : .snappy) { density = all[i] } }
+        } ended: { pinchBase = 1 })
+        .sensoryFeedback(.selection, trigger: density)
         .task { await store.refresh() }
         // `-select`: choosing, the first two mails picked, for screenshots.
         .onAppear {
@@ -273,12 +290,16 @@ struct AccountChips: View {
                 // The provider's name ("iCloud", "Gmail") by the account's colour; the address when two share a provider.
                 // Read out as "iCloud account", not as the address spelled letter by letter.
                 ForEach(store.accounts) { a in
-                    let shared = store.accounts.filter { $0.provider.name == a.provider.name }.count > 1
-                    chip(shared ? a.email : a.provider.name, id: a.id, name: String(format: "%@ account".ui, shared ? a.email : a.provider.name),
+                    chip(Self.name(a, in: store.accounts), id: a.id, name: String(format: "%@ account".ui, Self.name(a, in: store.accounts)),
                          color: store.accountColor(a.id))
                 }
             }
         }
+    }
+
+    /// "iCloud", "Gmail"; the address when two accounts share a provider (the bar's swipe names it the same).
+    static func name(_ a: Account, in accounts: [Account]) -> String {
+        accounts.filter { $0.provider.name == a.provider.name }.count > 1 ? a.email : a.provider.name
     }
 
     private func chip(_ text: String, id: String?, name: String, color: Color? = nil) -> some View {
@@ -317,31 +338,48 @@ struct MailRow: View {
     static let gold = Color(light: 0xF4B400, dark: 0xFDD663)
     @State private var copied = false
     /// Settings › Mail list: lines per mail, 4 (sender, subject, two of text), 3 or 2.
-    @AppStorage("listLines") private var lines = 4
+    @AppStorage("listLines") private var listLines = 4
+    @AppStorage("listDensity") private var density = ListDensity.comfortable
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        // Compact: sender and subject; one line: both on one. Comfortable keeps Settings' lines per mail.
+        let lines = density == .comfortable ? listLines : 2
+        let oneLine = density == .oneLine
+        let subject = message.subject.isEmpty ? "(no subject)".ui : message.subject
+        HStack(alignment: oneLine ? .center : .top, spacing: 10) {
             // Unread: a dot and bold, never colour alone.
-            Circle().fill(message.seen ? Color.clear : Ink.ink).frame(width: 8, height: 8).padding(.top, 16)
+            Circle().fill(message.seen ? Color.clear : Ink.ink).frame(width: 8, height: 8)
+                .padding(.top, oneLine ? 0 : density == .compact ? 12 : 16)
             // Choosing: the account letter on the picture becomes the tick box; nothing else changes.
+            let size: CGFloat = density == .comfortable ? 40 : oneLine ? 26 : 32
             if let pick {
                 Button(action: pick) {
-                    Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked)
+                    Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked, size: size)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(String(format: "Select mail from %@".ui, message.from.display))
             } else {
-                Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked)
+                Avatar(initials: message.from.initials, email: message.from.email, mark: mark, markColor: markColor, ticked: checked, size: size)
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(message.from.display).font(.ui(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
+                    if oneLine {
+                        Text("\(Text(message.from.display).font(.ui(size: 15, weight: message.seen ? .regular : .semibold)))  \(Text(subject).font(.ui(size: 14)).foregroundStyle(Ink.muted))")
+                            .lineLimit(1)
+                    } else {
+                        Text(message.from.display).font(.ui(size: 16, weight: message.seen ? .regular : .semibold)).lineLimit(1)
+                    }
                     Spacer(minLength: 6)
+                    // One line has no room for the star button: starred shows, the hold menu stars.
+                    if oneLine, message.flagged {
+                        Image(systemName: "star.fill").font(.ui(size: 12)).foregroundStyle(Self.gold).accessibilityHidden(true)
+                    }
                     Text(Self.time(message.date)).font(.ui(size: 13).monospacedDigit()).foregroundStyle(Ink.muted)
                 }
+                if !oneLine {
                 HStack(alignment: .top, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(message.subject.isEmpty ? "(no subject)".ui : message.subject)
+                        Text(subject)
                             .font(.ui(size: 14, weight: message.seen ? .regular : .semibold))
                             .foregroundStyle(message.seen ? Ink.body : Ink.ink)
                             .lineLimit(preview == nil || lines == 2 ? (lines == 2 ? 1 : 2) : 1)
@@ -361,9 +399,12 @@ struct MailRow: View {
                         }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel(message.flagged ? "Remove star".ui : "Star".ui)
+                        // Compact: the star may reach into the row's air rather than make the row taller.
+                        .padding(.vertical, density == .compact ? -6 : 0)
                     } else if message.flagged {
                         Image(systemName: "star.fill").font(.ui(size: 14)).foregroundStyle(Self.gold).accessibilityHidden(true)
                     }
+                }
                 }
                 if let code {
                     HStack(spacing: 8) {
@@ -396,7 +437,7 @@ struct MailRow: View {
             // Every row's separator starts under the text, wherever iOS would guess otherwise.
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, oneLine ? 2 : density == .compact ? 4 : 6)
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: message.flagged ? "Remove star".ui : "Star".ui) { star?() }
         .accessibilityValue([message.seen ? "" : "unread".ui, message.flagged ? "starred".ui : "", code.map { String(format: "code %@".ui, $0) } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
@@ -413,6 +454,45 @@ struct MailRow: View {
     static func spaced(_ code: String) -> String {
         guard code.count == 6, code.allSatisfy(\.isNumber) else { return code }
         return String(code.prefix(3)) + " " + String(code.suffix(3))
+    }
+}
+
+/// How much of each mail the list shows (pinch on the list, or Settings › Mail list).
+enum ListDensity: String, CaseIterable, Identifiable {
+    case comfortable, compact, oneLine
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .comfortable: "Comfortable".ui
+        case .compact: "Compact".ui
+        case .oneLine: "One line".ui
+        }
+    }
+}
+
+/// A two-finger pinch on the mail list, beside its scrolling and swipes.
+struct ListPinch: UIGestureRecognizerRepresentable {
+    var changed: (CGFloat) -> Void
+    var ended: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
+        let pinch = UIPinchGestureRecognizer()
+        pinch.delegate = context.coordinator
+        return pinch
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func handleUIGestureRecognizerAction(_ pinch: UIPinchGestureRecognizer, context: Context) {
+        switch pinch.state {
+        case .changed: changed(pinch.scale)
+        case .ended, .cancelled, .failed: ended()
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 

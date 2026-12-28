@@ -9,6 +9,8 @@ struct AccountsView: View {
     @State private var adding = false
     @AppStorage("photosFromContacts") private var fromContacts = false
     @AppStorage("listLines") private var listLines = 4
+    @AppStorage("listDensity") private var density = ListDensity.comfortable
+    @AppStorage("leftHanded") private var leftHanded = false
     @AppStorage("websiteIcons") private var websiteIcons = false
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
@@ -102,6 +104,22 @@ struct AccountsView: View {
                     .pickerStyle(.segmented)
                 } header: {
                     Text("Lines per mail".ui)
+                }
+                // The pinch on the list, for whoever can't or won't pinch.
+                Section {
+                    Picker("Density".ui, selection: $density) {
+                        ForEach(ListDensity.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Density".ui)
+                } footer: {
+                    Text("Pinch the mail list to change it.".ui)
+                }
+                Section {
+                    Toggle("Left-handed".ui, isOn: $leftHanded).tint(Ink.accent)
+                } footer: {
+                    Text("The bottom bars' main buttons move to the left, under your thumb.".ui)
                 }
                 Section {
                     Picker("Undo send".ui, selection: $undoSeconds) {

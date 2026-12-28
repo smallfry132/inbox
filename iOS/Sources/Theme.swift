@@ -134,7 +134,8 @@ struct Avatar: View {
                     Text(mark)
                         .font(.ui(size: 9, weight: .bold))
                         .foregroundStyle(markColor == nil ? Ink.muted : .white)
-                        .frame(width: 17, height: 17)
+                        // Smaller on the denser list's smaller pictures (Settings › Mail list).
+                        .frame(width: min(17, self.size * 0.5), height: min(17, self.size * 0.5))
                         .background(markColor ?? Ink.chip, in: Circle())
                         .overlay(Circle().stroke(Ink.ground, lineWidth: 2))
                         .offset(x: 3, y: 3)

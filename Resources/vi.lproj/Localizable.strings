@@ -1254,3 +1254,12 @@
 "Text" = "Văn bản";
 "Address" = "Địa chỉ";
 "The selected text" = "Văn bản đã chọn";
+"Next mail" = "Thư tiếp theo";
+"Previous mail" = "Thư trước";
+"Density" = "Mật độ";
+"Comfortable" = "Thoải mái";
+"Compact" = "Gọn";
+"One line" = "Một dòng";
+"Pinch the mail list to change it." = "Chụm hoặc mở hai ngón tay trên danh sách thư để đổi.";
+"Left-handed" = "Thuận tay trái";
+"The bottom bars' main buttons move to the left, under your thumb." = "Các nút chính của thanh dưới chuyển sang trái, dưới ngón cái của bạn.";

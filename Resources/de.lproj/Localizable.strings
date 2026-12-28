@@ -1254,3 +1254,12 @@
 "Text" = "Text";
 "Address" = "Adresse";
 "The selected text" = "Der markierte Text";
+"Next mail" = "Nächste Mail";
+"Previous mail" = "Vorherige Mail";
+"Density" = "Dichte";
+"Comfortable" = "Großzügig";
+"Compact" = "Kompakt";
+"One line" = "Eine Zeile";
+"Pinch the mail list to change it." = "Zum Ändern die Mailliste mit zwei Fingern zusammenziehen oder spreizen.";
+"Left-handed" = "Linkshändig";
+"The bottom bars' main buttons move to the left, under your thumb." = "Die Hauptknöpfe der unteren Leisten wandern nach links, unter deinen Daumen.";
