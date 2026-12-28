@@ -782,6 +782,9 @@ struct CodesPane: View {
     @AppStorage("notifyCodes") private var notifyCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
     @AppStorage("deleteAfterCopy") private var deleteAfterCopy = false
+    @AppStorage("forwardCodes") private var forwardCodes = false
+    @AppStorage("forwardCodesTo") private var forwardTo = ""
+    @State private var forwardResult: String?
 
     var body: some View {
         SettingGroup(title: "Sign-in codes",
@@ -792,6 +795,20 @@ struct CodesPane: View {
             ToggleRow(icon: "eye", title: "Show the code in the notification", detail: "Off: it says a code came, not what it is",
                       isOn: $codeInNotification, indent: true, disabled: !findCodes || !notifyCodes)
             ToggleRow(icon: "trash", title: "Delete after use", detail: "After you copy a code, its mail moves to Trash 20 seconds later, as Apple does", isOn: $deleteAfterCopy, indent: true, disabled: !findCodes)
+        }
+        SettingGroup(title: "To your iPhone (experiment)",
+                     footer: forwardResult ?? "A new code is sent as an iMessage to yourself, so your iPhone gets it at once and can fill it in. It works while this Mac is awake with Inbox running. The code goes through Apple's Messages, encrypted end to end; macOS asks once whether Inbox may control Messages.") {
+            ToggleRow(icon: "iphone.and.arrow.forward", title: "Forward new codes to my iPhone", detail: "As an iMessage to the address below", isOn: $forwardCodes, top: false, disabled: !findCodes)
+            HStack(spacing: 8) {
+                TextField("Your iMessage address: phone number or Apple Account mail".ui, text: $forwardTo)
+                    .textFieldStyle(.roundedBorder).font(size: 12.5)
+                    .accessibilityLabel("Your iMessage address")
+                Button("Send a Test") {
+                    forwardResult = CodeForwarder.send(CodeForwarder.text(code: "123456", sender: "Inbox test"))?.ui ?? "Sent. Check your iPhone: does it notify, and does the code show above the keyboard?".ui
+                }
+                .disabled(forwardTo.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
         }
     }
 }

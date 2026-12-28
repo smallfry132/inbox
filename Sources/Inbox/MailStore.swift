@@ -969,6 +969,10 @@ final class MailStore {
                 if setting("notifyCodes", true), notifyLevel(m.accountID) != .off {
                     Notifier.code(code, in: m, account: name, showCode: setting("codeInNotification", true))
                 }
+                // The experiment: on to the iPhone as an iMessage to yourself. Never in demo mode.
+                if CodeForwarder.on, !Self.demo, let problem = CodeForwarder.send(CodeForwarder.text(code: code, sender: m.from.display)) {
+                    notice = String(format: "Couldn't forward the code: %@".ui, problem.ui)
+                }
             } else if setting("notifyMail", true), verdict(m) == .yes,
                       focus?.notifies(account: m.accountID, isVIP: vip, isCode: false) ?? true,
                       notifyLevel(m.accountID) == .all || (notifyLevel(m.accountID) == .vips && vip) {

@@ -85,6 +85,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSCalendarsFullAccessUsageDescription</key><string>Inbox shows your calendars next to your mail, on this Mac only.</string>
   <key>NSContactsUsageDescription</key><string>Inbox shows the photos you already have in Contacts next to their mail, on this Mac only.</string>
   <key>NSCalendarsUsageDescription</key><string>Inbox adds a date from a mail to your calendar when you ask.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Inbox sends a sign-in code to your iPhone as an iMessage to yourself, when you turn that on in Settings.</string>
   <key>NSRemindersFullAccessUsageDescription</key><string>Inbox adds a reminder for a mail when you ask, with a link back to it.</string>
 </dict>
 </plist>
