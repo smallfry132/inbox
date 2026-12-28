@@ -596,8 +596,6 @@ struct Sidebar: View {
 // MARK: List
 
 struct MessageList: View {
-    @Namespace private var selection
-    @Environment(\.accessibilityReduceMotion) private var listReduce
     @Environment(MailStore.self) private var store
     @FocusState private var searching: Bool
 
@@ -687,39 +685,24 @@ struct MessageList: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
+                        // Worked out once per redraw, not per row.
+                        let several = store.selectedAccount == nil && store.accounts.count > 1
                         ForEach(store.visibleMessages) { m in
+                            // Equatable: moving the selection redraws only the two rows it leaves and reaches.
                             MessageRow(message: m, live: !store.multi && store.selectedMessage == m.id,
                                        picked: store.multi && store.picked.contains(m.id), ticking: store.selecting,
-                                       star: store.selecting ? nil : { store.toggleFlag(m) }, preview: store.preview(m), code: store.code(for: m),
+                                       preview: store.preview(m), code: store.code(for: m),
                                        // Inside one account every mail is from it: no letter needed.
-                                       mark: store.selectedAccount == nil && store.accounts.count > 1 ? (store.account(m.accountID)?.provider.mark ?? "?") : "", selection: selection,
-                                       account: store.selectedAccount == nil && store.accounts.count > 1 ? (store.accountLabel(m.accountID), store.accountColor(m.accountID)) : nil)
+                                       mark: several ? (store.account(m.accountID)?.provider.mark ?? "?") : "",
+                                       account: several ? MessageRow.AccountTag(name: store.accountLabel(m.accountID), color: store.accountColor(m.accountID)) : nil,
+                                       tap: { searching = false })
+                                .equatable()
                                 .id(m.id)
                                 .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)),
                                                         removal: .opacity.combined(with: .scale(scale: 0.97))))
-                                .onTapGesture {
-                                    searching = false
-                                    // ⌘-click adds or removes a mail, ⇧-click takes a range, as in Mail.
-                                    let keys = NSApp.currentEvent?.modifierFlags ?? []
-                                    Task { await store.click(m.id, command: keys.contains(.command), shift: keys.contains(.shift)) }
-                                }
-                                // VoiceOver's "press" opens it too; a tap gesture alone it may not reach.
-                                .accessibilityAction { searching = false; Task { await store.open(m.id) } }
-                                .contextMenu { MessageActions(message: m) }
-                                // The context menu's everyday actions, in VoiceOver's Actions rotor.
-                                .accessibilityActions {
-                                    if let code = store.code(for: m) { Button("Copy Code") { store.copyCode(code, from: m.id) } }
-                                    Button("Archive") { store.archive(m) }
-                                    Button(store.deletesForGood(m) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(m) }
-                                    Button(m.flagged ? "Unflag" : "Flag") { store.toggleFlag(m) }
-                                    Button(m.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(m) }
-                                }
-                                .help(m.subject)
                         }
                     }
                     .padding(6)
-                    // The highlight glides from one mail to the next.
-                    .animation(Motion.glide(listReduce), value: store.selectedMessage)
                     .firstClickCounts()
                     .background(TracklessScroller.Install())
                 }
@@ -737,28 +720,39 @@ struct MessageList: View {
     }
 }
 
-struct MessageRow: View {
+/// A mail in the list. Everything it shows comes in as plain values, so with `.equatable()` a row is
+/// drawn again only when its own mail, state or look changes: not for every step through the list.
+struct MessageRow: View, Equatable {
+    struct AccountTag: Equatable { let name: String; let color: Color }
+
     let message: MessageSummary
     let live: Bool
     /// One of several chosen mails: shaded as the open one is.
     var picked = false
-    /// Select mode: a tick circle in front of every mail.
+    /// Select mode: a tick circle in front of every mail; no flag button.
     var ticking = false
-    /// Stars or unstars the mail; nil while ticking.
-    var star: (() -> Void)? = nil
     /// Two lines of its text, once it's here (MailPreview).
     var preview: String? = nil
+    let code: String?
+    let mark: String
+    /// With several accounts, which one: its colour on the picture's letter, its name for VoiceOver.
+    var account: AccountTag? = nil
+    /// Run before a click or VoiceOver's press handles the mail (the list leaves its search field).
+    var tap: () -> Void = {}
+
+    @Environment(MailStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduce
     /// Settings › Look: lines per mail in the list, 4 (sender, subject, two of text), 3 or 2.
     @AppStorage("listLines") private var lines = 4
     static let gold = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         ? NSColor(red: 0.992, green: 0.839, blue: 0.388, alpha: 1) : NSColor(red: 0.957, green: 0.706, blue: 0, alpha: 1) })
-    @Environment(\.colorScheme) private var scheme
-    let code: String?
-    let mark: String
-    let selection: Namespace.ID
-    /// With several accounts, which one: its name in its colour, at the end of the subject line.
-    var account: (name: String, color: Color)? = nil
     @State private var hovering = false
+
+    /// `tap` is left out: it does the same for every row.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.message == b.message && a.live == b.live && a.picked == b.picked && a.ticking == b.ticking
+            && a.preview == b.preview && a.code == b.code && a.mark == b.mark && a.account == b.account
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -771,14 +765,24 @@ struct MessageRow: View {
             // Choosing: the account letter on the picture becomes the tick box; nothing else changes.
             Avatar(person: message.from, size: 34, mark: mark, markColor: account?.color ?? .gray, ticked: ticking ? picked : nil)
                 .padding(.top, 2)
+            // The time ends the sender's line and the flag the subject's: subject and text get the full width.
             VStack(alignment: .leading, spacing: 2) {
-                Text(message.from.display).lineLimit(1)
-                    .font(size: 13, weight: message.seen ? .regular : .semibold)
-                    .foregroundStyle(message.seen ? Palette.ink.opacity(0.85) : Palette.ink)
-                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
-                    .font(size: 12.5, weight: message.seen ? .regular : .medium)
-                    .foregroundStyle(message.seen ? Palette.muted : Palette.ink)
-                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(message.from.display).lineLimit(1)
+                        .font(size: 13, weight: message.seen ? .regular : .semibold)
+                        .foregroundStyle(message.seen ? Palette.ink.opacity(0.85) : Palette.ink)
+                    Spacer(minLength: 0)
+                    Text(Self.time(message.date)).font(size: 11.5).foregroundStyle(Palette.muted)
+                        .lineLimit(1).fixedSize()
+                }
+                HStack(spacing: 6) {
+                    Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                        .font(size: 12.5, weight: message.seen ? .regular : .medium)
+                        .foregroundStyle(message.seen ? Palette.muted : Palette.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    flag
+                }
                 if let preview, lines > 2 {
                     Text(preview).font(size: 12).foregroundStyle(Palette.muted).lineLimit(lines - 2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -788,45 +792,59 @@ struct MessageRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Time, and the star under it (as on the iPhone): the text keeps clear of both.
-            VStack(alignment: .trailing, spacing: 6) {
-                Text(Self.time(message.date)).font(size: 11.5).foregroundStyle(Palette.muted)
-                if let star {
-                    Button(action: star) {
-                        Image(systemName: message.flagged ? "flag.fill" : "flag").font(size: 12)
-                            .foregroundStyle(message.flagged ? Color.orange : Palette.muted)
-                            .frame(width: 22, height: 22).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    // The outline only while the pointer is here; gold when on.
-                    .opacity(message.flagged || hovering ? 1 : 0)
-                    .help(message.flagged ? "Unflag" : "Flag")
-                    .accessibilityLabel(message.flagged ? "Unflag" : "Flag")
-                } else if message.flagged {
-                    Image(systemName: "flag.fill").font(size: 12).foregroundStyle(Color.orange).frame(width: 22, height: 22)
-                        .accessibilityLabel("Flagged")
-                }
-            }
         }
         .padding(.vertical, 10)
         .padding(.leading, 8)
         .padding(.trailing, 10)
         .background {
-            let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
-            if live {
-                shape.fill(Color.accentColor.opacity(0.22)).matchedGeometryEffect(id: "selection", in: selection)
-            } else if picked {
-                shape.fill(Palette.wash)
-            } else if hovering {
-                shape.fill(Palette.hover)
-            }
+            // Each row fades its own highlight in or out: a highlight gliding between rows
+            // made every row of the list update on each step.
+            RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
+                .fill(live ? Color.accentColor.opacity(0.22) : picked ? Palette.wash : hovering ? Palette.hover : .clear)
+                .animation(Motion.quick(reduce), value: live)
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onTapGesture {
+            tap()
+            // ⌘-click adds or removes a mail, ⇧-click takes a range, as in Mail.
+            let keys = NSApp.currentEvent?.modifierFlags ?? []
+            Task { await store.click(message.id, command: keys.contains(.command), shift: keys.contains(.shift)) }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(live ? [.isButton, .isSelected] : .isButton)
         // Everything the row shows, in words: unread and flagged are otherwise only a dot and an icon.
         .accessibilityLabel(Self.spoken(message, code: code, account: account?.name))
+        // VoiceOver's "press" opens it too; a tap gesture alone it may not reach.
+        .accessibilityAction { tap(); Task { await store.open(message.id) } }
+        .contextMenu { MessageActions(message: message) }
+        // The context menu's everyday actions, in VoiceOver's Actions rotor.
+        .accessibilityActions {
+            if let code { Button("Copy Code") { store.copyCode(code, from: message.id) } }
+            Button("Archive") { store.archive(message) }
+            Button(store.deletesForGood(message) ? "Delete for Good…" : "Move to Trash") { store.requestDelete(message) }
+            Button(message.flagged ? "Unflag" : "Flag") { store.toggleFlag(message) }
+            Button(message.seen ? "Mark as Unread" : "Mark as Read") { store.toggleSeen(message) }
+        }
+        .help(message.subject)
+    }
+
+    /// Flag or unflag, shown while the pointer is on the row or when flagged; while ticking, only the mark.
+    @ViewBuilder private var flag: some View {
+        if !ticking {
+            Button { store.toggleFlag(message) } label: {
+                Image(systemName: message.flagged ? "flag.fill" : "flag").font(size: 12)
+                    .foregroundStyle(message.flagged ? Color.orange : Palette.muted)
+                    .frame(width: 22, height: 16).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(message.flagged || hovering ? 1 : 0)
+            .help(message.flagged ? "Unflag" : "Flag")
+            .accessibilityLabel(message.flagged ? "Unflag" : "Flag")
+        } else if message.flagged {
+            Image(systemName: "flag.fill").font(size: 12).foregroundStyle(Color.orange).frame(width: 22, height: 16)
+                .accessibilityLabel("Flagged")
+        }
     }
 
     static func spoken(_ m: MessageSummary, code: String?, account: String? = nil) -> String {
