@@ -1254,3 +1254,5 @@
 "Text" = "文本";
 "Address" = "地址";
 "The selected text" = "所选文本";
+"Save All…" = "存储全部…";
+"Save %lld attachments to…" = "将 %lld 个附件存储到…";

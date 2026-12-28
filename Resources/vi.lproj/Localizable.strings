@@ -1254,3 +1254,5 @@
 "Text" = "Văn bản";
 "Address" = "Địa chỉ";
 "The selected text" = "Văn bản đã chọn";
+"Save All…" = "Lưu tất cả…";
+"Save %lld attachments to…" = "Lưu %lld tệp đính kèm vào…";

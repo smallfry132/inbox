@@ -1254,3 +1254,5 @@
 "Text" = "Текст";
 "Address" = "Адрес";
 "The selected text" = "Выделенный текст";
+"Save All…" = "Сохранить все…";
+"Save %lld attachments to…" = "Сохранить вложения (%lld) в…";

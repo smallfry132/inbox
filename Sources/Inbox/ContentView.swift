@@ -1189,25 +1189,7 @@ struct MessageView: View {
     /// The attachments as buttons: Quick Look, its app, Finder; Sign and Reply; Add to Wallet.
     @ViewBuilder private func attachments(_ m: MessageSummary, body: MIME.Body) -> some View {
                         ForEach(body.attachments, id: \.self) { name in
-                            // Click: Quick Look. ⌥-click: its own app.
-                            Button { store.openAttachment(name, of: m, NSEvent.modifierFlags.contains(.option) ? .open : .preview) } label: {
-                                Label(name, systemImage: AttachmentsSheet.icon(name))
-                                    .font(size: 12.5)
-                                    .padding(.horizontal, 12).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
-                                    .overlay(Capsule().strokeBorder(Palette.hairline))
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .help(String(format: "Preview %@; ⌥-click opens it in its app".ui, name))
-                            .contextMenu {
-                                Button("Quick Look") { store.openAttachment(name, of: m) }
-                                Button("Open in Its App") { store.openAttachment(name, of: m, .open) }
-                                Button("Show in Finder") { store.openAttachment(name, of: m, .reveal) }
-                                if name.lowercased().hasSuffix(".pdf") {
-                                    Divider()
-                                    Button("Sign and Reply…") { store.sign(name, of: m) }
-                                }
-                            }
+                            AttachmentChip(name: name, message: m, count: body.attachments.count)
                             // A form to sign: signed and answered without leaving Inbox.
                             if name.lowercased().hasSuffix(".pdf") {
                                 Button { store.sign(name, of: m) } label: {
@@ -1799,6 +1781,55 @@ struct OpensComposeWindows: ViewModifier {
             store.composeWindows[request.id] = request
             store.composing = nil
             openWindow(id: "compose", value: request.id)
+        }
+    }
+}
+
+/// One attachment in the reader: click previews, right-click has Save; a download glyph shows on hover.
+private struct AttachmentChip: View {
+    @Environment(MailStore.self) private var store
+    let name: String
+    let message: MessageSummary
+    let count: Int
+    @State private var hovering = false
+
+    var body: some View {
+        let m = message
+        // Click: Quick Look. ⌥-click: its own app.
+        Button { store.openAttachment(name, of: m, NSEvent.modifierFlags.contains(.option) ? .open : .preview) } label: {
+            Label(name, systemImage: AttachmentsSheet.icon(name))
+                .font(size: 12.5)
+                .padding(.horizontal, 12).frame(minHeight: 30).fixedSize(horizontal: false, vertical: true)
+                .overlay(Capsule().strokeBorder(Palette.hairline))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(String(format: "Preview %@; ⌥-click opens it in its app".ui, name))
+        .overlay(alignment: .trailing) {
+            Button { store.saveAttachment(name, of: m) } label: {
+                Image(systemName: "arrow.down.circle").font(size: 14).foregroundStyle(Palette.muted)
+                    .background(Palette.ground, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 6)
+            .opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
+            .help(String(format: "Save %@ to your Mac".ui, name))
+            .accessibilityLabel(String(format: "Save %@ to your Mac".ui, name))
+        }
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Quick Look") { store.openAttachment(name, of: m) }
+            Button("Open in Its App") { store.openAttachment(name, of: m, .open) }
+            Button("Show in Finder") { store.openAttachment(name, of: m, .reveal) }
+            Divider()
+            Button("Save…") { store.saveAttachment(name, of: m) }
+            if count > 1, let names = store.bodies[m.id]?.attachments {
+                Button("Save All…") { store.saveAllAttachments(of: m, names: names) }
+            }
+            if name.lowercased().hasSuffix(".pdf") {
+                Divider()
+                Button("Sign and Reply…") { store.sign(name, of: m) }
+            }
         }
     }
 }

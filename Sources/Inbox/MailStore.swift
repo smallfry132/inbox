@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import Network
 import Observation
 import os
@@ -301,6 +302,58 @@ final class MailStore {
             } catch {
                 notice = "Couldn't open \(name): \(error.localizedDescription)"
             }
+        }
+    }
+
+    /// A copy where the person picks, Downloads first, as the PDF window's Save; the cached file stays.
+    func saveAttachment(_ name: String, of m: MessageSummary) {
+        Task {
+            do {
+                let file = try await savedAttachment(name, of: m)
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = name
+                if let type = UTType(filenameExtension: (name as NSString).pathExtension) { panel.allowedContentTypes = [type] }
+                panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                panel.canCreateDirectories = true
+                guard panel.runModal() == .OK, let target = panel.url else { return }
+                if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+                try FileManager.default.copyItem(at: file, to: target)
+                NSWorkspace.shared.activateFileViewerSelecting([target])
+            } catch {
+                notice = String(format: "Couldn't save %@: %@".ui, name, error.localizedDescription)
+            }
+        }
+    }
+
+    /// Every attachment of a mail into one folder the person picks; a name taken gets " 2", " 3"…, nothing is overwritten.
+    func saveAllAttachments(of m: MessageSummary, names: [String]) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Save".ui
+        panel.message = String(format: "Save %lld attachments to…".ui, names.count)
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        Task {
+            var saved: [URL] = []
+            for name in names {
+                do {
+                    let file = try await savedAttachment(name, of: m)
+                    let safe = MIME.safeFileName(name)
+                    let base = (safe as NSString).deletingPathExtension, ext = (safe as NSString).pathExtension
+                    var target = folder.appendingPathComponent(safe), n = 2
+                    while FileManager.default.fileExists(atPath: target.path) {
+                        target = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
+                        n += 1
+                    }
+                    try FileManager.default.copyItem(at: file, to: target)
+                    saved.append(target)
+                } catch {
+                    notice = String(format: "Couldn't save %@: %@".ui, name, error.localizedDescription)
+                }
+            }
+            if !saved.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(saved) }
         }
     }
 

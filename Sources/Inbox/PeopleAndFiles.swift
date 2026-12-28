@@ -33,10 +33,18 @@ struct AttachmentsSheet: View {
                             Spacer()
                             Button("Show Mail") { dismiss(); store.reveal(entry.message.id) }
                                 .accessibilityLabel(String(format: "Show the mail with %@".ui, entry.name))
+                            Button("Save…") { store.saveAttachment(entry.name, of: entry.message) }
+                                .help(String(format: "Save %@ to your Mac".ui, entry.name))
+                                .accessibilityLabel(String(format: "Save %@ to your Mac".ui, entry.name))
                             Button("Preview") { store.openAttachment(entry.name, of: entry.message) }
                                 .accessibilityLabel(String(format: "Preview %@".ui, entry.name))
                         }
                         .controlSize(.small)
+                        .contextMenu {
+                            Button("Save…") { store.saveAttachment(entry.name, of: entry.message) }
+                            Button("Quick Look") { store.openAttachment(entry.name, of: entry.message) }
+                            Button("Show in Finder") { store.openAttachment(entry.name, of: entry.message, .reveal) }
+                        }
                         .padding(.horizontal, 10).padding(.vertical, 8)
                         .background(Palette.tile, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }

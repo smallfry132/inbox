@@ -1254,3 +1254,5 @@
 "Text" = "Text";
 "Address" = "Adresse";
 "The selected text" = "Der markierte Text";
+"Save All…" = "Alle sichern …";
+"Save %lld attachments to…" = "%lld Anhänge sichern in …";
