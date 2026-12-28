@@ -1197,6 +1197,10 @@
 "Add a Subject" = "Добавить тему";
 "A subject helps the others find and sort your mail." = "Тема помогает получателям найти и разобрать ваше письмо.";
 "Add people the others won't see" = "Добавить людей, которых не увидят другие";
+"Accounts row above the list" = "Строка учётных записей над списком";
+"Off, you switch accounts by swiping the search field left or right, or from the menu." = "Если выключено, учётные записи переключаются смахиванием по полю поиска влево или вправо либо из меню.";
+"Next account" = "Следующая учётная запись";
+"Previous account" = "Предыдущая учётная запись";
 "To your iPhone (experiment)" = "На iPhone (эксперимент)";
 "Forward new codes to my iPhone" = "Пересылать новые коды на мой iPhone";
 "As an iMessage to the address below" = "Как iMessage на адрес ниже";

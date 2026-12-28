@@ -25,6 +25,8 @@ struct MailList: View {
     /// The pinch's scale at the last step, so one long pinch can go through all three.
     @State private var pinchBase: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Settings › Accounts row: off, the bar's swipe (and the menu) switch accounts and the list starts higher.
+    @AppStorage("accountChips") private var accountChips = true
 
     var body: some View {
         // Fetched texts arriving redraw the list with their previews.
@@ -33,7 +35,7 @@ struct MailList: View {
         List {
           Group {
             // On iPad the sidebar picks the account.
-            if selection == nil, store.accounts.count > 1 {
+            if selection == nil, store.accounts.count > 1, accountChips {
                 AccountChips().listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             }
             if !store.waiting.isEmpty {
@@ -115,6 +117,12 @@ struct MailList: View {
           .listRowBackground(Ink.ground)
         }
         .listStyle(.plain)
+        // Another account's inbox slides in from the side it lies on, the old one out the other way (iPhone;
+        // on the iPad the sidebar picks). With Reduce Motion it just changes.
+        .id(selection == nil ? store.selectedAccount ?? "all" : "ipad")
+        .transition(reduceMotion ? .identity : .asymmetric(
+            insertion: .move(edge: store.accountStep > 0 ? .trailing : .leading),
+            removal: .move(edge: store.accountStep > 0 ? .leading : .trailing)))
         // Room after the last mail, as after a mail's end: it scrolls up clear of the bar.
         .contentMargins(.bottom, 120, for: .scrollContent)
         .scrollContentBackground(.hidden)
@@ -304,7 +312,7 @@ struct AccountChips: View {
 
     private func chip(_ text: String, id: String?, name: String, color: Color? = nil) -> some View {
         let on = store.selectedAccount == id
-        return Button { store.selectedAccount = id } label: {
+        return Button { store.show(account: id) } label: {
             HStack(spacing: 6) {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
                 Text(text).font(.ui(size: 13, weight: .semibold)).lineLimit(1)

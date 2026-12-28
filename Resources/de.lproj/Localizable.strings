@@ -1197,6 +1197,10 @@
 "Add a Subject" = "Betreff hinzufügen";
 "A subject helps the others find and sort your mail." = "Ein Betreff hilft den anderen, deine Mail zu finden und einzuordnen.";
 "Add people the others won't see" = "Personen hinzufügen, die die anderen nicht sehen";
+"Accounts row above the list" = "Account-Zeile über der Liste";
+"Off, you switch accounts by swiping the search field left or right, or from the menu." = "Aus: Du wechselst den Account, indem du über das Suchfeld nach links oder rechts wischst, oder über das Menü.";
+"Next account" = "Nächster Account";
+"Previous account" = "Vorheriger Account";
 "To your iPhone (experiment)" = "An dein iPhone (Experiment)";
 "Forward new codes to my iPhone" = "Neue Codes an mein iPhone weiterleiten";
 "As an iMessage to the address below" = "Als iMessage an die Adresse unten";

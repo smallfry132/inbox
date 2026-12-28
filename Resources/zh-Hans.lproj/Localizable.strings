@@ -1197,6 +1197,10 @@
 "Add a Subject" = "添加主题";
 "A subject helps the others find and sort your mail." = "主题能帮助收件人查找和整理你的邮件。";
 "Add people the others won't see" = "添加其他人看不到的收件人";
+"Accounts row above the list" = "列表上方的账户栏";
+"Off, you switch accounts by swiping the search field left or right, or from the menu." = "关闭后，在搜索栏上左右轻扫或通过菜单切换账户。";
+"Next account" = "下一个账户";
+"Previous account" = "上一个账户";
 "To your iPhone (experiment)" = "发送到 iPhone（实验）";
 "Forward new codes to my iPhone" = "将新验证码转发到我的 iPhone";
 "As an iMessage to the address below" = "以 iMessage 发送到下方地址";

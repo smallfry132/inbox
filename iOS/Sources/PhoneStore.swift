@@ -18,6 +18,18 @@ final class PhoneStore {
     private(set) var refreshing = false
     private(set) var lastRefresh: Date?
     var selectedAccount: String?
+    /// Which way the last account switch went along All, account 1, account 2…: +1 onward, -1 back.
+    /// The list and the bar's label slide that way.
+    private(set) var accountStep = 1
+
+    /// Shows an account's inbox (nil: all), sliding the way it lies from the one shown.
+    func show(account id: String?) {
+        let ids: [String?] = [nil] + accounts.map(\.id)
+        let (from, to) = (ids.firstIndex(of: selectedAccount) ?? 0, ids.firstIndex(of: id) ?? 0)
+        guard from != to else { return }
+        accountStep = to > from ? 1 : -1
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.32)) { selectedAccount = id }
+    }
     /// A line shown for a moment at the top: "Reminder set for Tue 15 Dec, 08:00."
     var notice: String?
     /// Message-ID of a mail you sent → when to remind you if nobody has answered it.

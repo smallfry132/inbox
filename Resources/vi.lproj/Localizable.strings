@@ -1197,6 +1197,10 @@
 "Add a Subject" = "Thêm tiêu đề";
 "A subject helps the others find and sort your mail." = "Tiêu đề giúp người nhận tìm và sắp xếp thư của bạn.";
 "Add people the others won't see" = "Thêm người mà người khác không thấy";
+"Accounts row above the list" = "Hàng tài khoản phía trên danh sách";
+"Off, you switch accounts by swiping the search field left or right, or from the menu." = "Khi tắt, bạn đổi tài khoản bằng cách vuốt ô tìm kiếm sang trái hoặc phải, hoặc từ menu.";
+"Next account" = "Tài khoản tiếp theo";
+"Previous account" = "Tài khoản trước";
 "To your iPhone (experiment)" = "Đến iPhone của bạn (thử nghiệm)";
 "Forward new codes to my iPhone" = "Chuyển mã mới đến iPhone của tôi";
 "As an iMessage to the address below" = "Dưới dạng iMessage đến địa chỉ bên dưới";

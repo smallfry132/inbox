@@ -25,7 +25,7 @@ struct PhoneBar: View {
     /// Settings › Left-handed: write (the main action) on the left, the place switch on the right.
     @AppStorage("leftHanded") private var leftHanded = false
     /// The account just swiped to, named in the bar for a moment.
-    @State private var flash: String?
+    @State private var flash: (name: String, color: Color?)?
 
     var body: some View {
         @Bindable var store = store
@@ -37,21 +37,12 @@ struct PhoneBar: View {
                     case .mail:
                         // Swiped sideways: the next or previous account, in the chips' order (the chips stay the accessible way).
                         SearchField(text: $store.query, prompt: "Search".ui, unreadOnly: $store.unreadOnly,
-                                    swipe: store.accounts.count > 1 ? { switchAccount($0) } : nil)
-                            .overlay {
-                                if let flash {
-                                    Text(flash).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
-                                        .padding(.horizontal, 14)
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        .background(.regularMaterial, in: Capsule())
-                                        .allowsHitTesting(false)
-                                        .transition(.opacity)
-                                        .task {
-                                            try? await Task.sleep(for: .seconds(1.2))
-                                            withAnimation(.easeOut(duration: 0.2)) { self.flash = nil }
-                                        }
-                                        .id(flash)
-                                }
+                                    swipe: store.accounts.count > 1 ? { switchAccount($0) } : nil,
+                                    flash: flash, flashFromTrailing: store.accountStep > 0)
+                            .task(id: flash?.name) {
+                                guard flash != nil else { return }
+                                try? await Task.sleep(for: .seconds(1.4))
+                                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { flash = nil } }
                             }
                     case .calendar: SearchField(text: $store.calendarQuery, prompt: "Search events".ui)
                     case .codes: Color.clear.frame(height: 1)
@@ -92,9 +83,10 @@ struct PhoneBar: View {
         let ids: [String?] = [nil] + store.accounts.map(\.id)
         guard let i = ids.firstIndex(of: store.selectedAccount), ids.indices.contains(i + step) else { return }
         let id = ids[i + step]
-        withAnimation(.snappy) {
-            store.selectedAccount = id
-            flash = id.flatMap { id in store.accounts.first { $0.id == id } }.map { AccountChips.name($0, in: store.accounts) } ?? "All inboxes".ui
+        store.show(account: id)
+        let account = id.flatMap { id in store.accounts.first { $0.id == id } }
+        withAnimation(.snappy(duration: 0.32)) {
+            flash = (account.map { AccountChips.name($0, in: store.accounts) } ?? "All inboxes".ui, account.map { store.accountColor($0.id) })
         }
     }
 }
@@ -166,13 +158,40 @@ struct SearchField: View {
     var unreadOnly: Binding<Bool>? = nil
     /// A sideways swipe on the field: +1 to the left (next), -1 to the right.
     var swipe: ((Int) -> Void)? = nil
+    /// The account just swiped to: shown in the field for a moment in place of the prompt, its colour dot
+    /// and name sliding in from the side the swipe came from (as the list does above).
+    var flash: (name: String, color: Color?)? = nil
+    var flashFromTrailing = true
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ink.muted)
-            TextField(prompt, text: $text).focused($focused).submitLabel(.search)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            ZStack(alignment: .leading) {
+                TextField(prompt, text: $text).focused($focused).submitLabel(.search)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    // The swipe has no VoiceOver form of its own: its two steps as actions on the field.
+                    .accessibilityActions {
+                        if let swipe {
+                            Button("Next account".ui) { swipe(1) }
+                            Button("Previous account".ui) { swipe(-1) }
+                        }
+                    }
+                    .opacity(flash == nil ? 1 : 0)
+                if let flash {
+                    HStack(spacing: 8) {
+                        if let color = flash.color { Circle().fill(color).frame(width: 9, height: 9) }
+                        Text(flash.name).font(.ui(size: 16, weight: .semibold)).foregroundStyle(Ink.ink).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.asymmetric(insertion: .move(edge: flashFromTrailing ? .trailing : .leading).combined(with: .opacity),
+                                            removal: .opacity))
+                    .id(flash.name)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)   // VoiceOver hears the new title instead
+                }
+            }
+            .clipped()
             if !text.isEmpty {
                 Button { text = ""; focused = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.muted) }
                     .buttonStyle(.plain).accessibilityLabel("Clear search".ui)
@@ -227,11 +246,11 @@ struct SideMenu: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     row("All inboxes".ui, icon: "tray.2", count: unread(nil), on: store.place == .mail && store.selectedAccount == nil) {
-                        store.selectedAccount = nil; go(.mail)
+                        store.show(account: nil); go(.mail)
                     }
                     ForEach(store.accounts) { a in
                         row(a.email, mark: a.provider.mark, count: unread(a.id), on: store.place == .mail && store.selectedAccount == a.id) {
-                            store.selectedAccount = a.id; go(.mail)
+                            store.show(account: a.id); go(.mail)
                         }
                     }
                     Divider().overlay(Ink.hairline).padding(.vertical, 8).padding(.horizontal, 12)

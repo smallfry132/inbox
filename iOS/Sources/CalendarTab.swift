@@ -98,7 +98,7 @@ struct CalendarTab: View {
         let today = Date()
         let showsToday = cal.isDate(day, equalTo: today, toGranularity: month ? .month : .weekOfYear)
         return HStack(alignment: .firstTextBaseline) {
-            Button { CalendarStrip.fold(to: !month, month: $month, unfold: $unfold) } label: {
+            Button { store.buzz(.impact(weight: .light)); CalendarStrip.fold(to: !month, month: $month, unfold: $unfold) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(day.formatted(.dateTime.month(.wide))).font(.ui(size: 34, weight: .bold))
                     if !cal.isDate(day, equalTo: today, toGranularity: .year) {
@@ -133,12 +133,12 @@ struct CalendarTab: View {
         // Week ↔ month follows the fingers: open by 1.5×, closed by 0.6× (from the month's dots).
         if !month, magnification > 1 || unfold != nil {
             unfold = min(1, max(0, (magnification - 1) / 0.5))
-        } else if month, rowHeight <= 48, magnification < 1 || unfold != nil {
+        } else if month, rowHeight < 60, magnification < 1 || unfold != nil {
             pinch = nil
             unfold = min(1, max(0, 1 - (1 - magnification) / 0.4))
         } else if month {
             // Past the ends it gives less and less, then springs back: a boundary you can feel.
-            let raw = min(rowHeight, Self.tallest) * magnification
+            let raw = (rowHeight < 60 ? 48 : Self.tallest) * magnification
             pinch = raw < 48 ? 48 - Self.rubber(48 - raw) : raw > Self.tallest ? Self.tallest + Self.rubber(raw - Self.tallest) : raw
         }
     }
@@ -157,7 +157,8 @@ struct CalendarTab: View {
         if let p = pinch {
             // One transaction: the rows go from where the fingers left them to dots or names, on a spring.
             withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                rowHeight = p < 60 ? 48 : min(Self.tallest, max(70, p))
+                // Snaps: past halfway to names, else back to dots.
+                rowHeight = p < 74 ? 48 : Self.tallest
                 pinch = nil
             }
         } else {
@@ -281,7 +282,8 @@ struct CalendarStrip: View {
     @AppStorage("calendarWeekends") private var weekends = true
     private var cal: Calendar { Calendar.current }
     /// A height saved before the cap (up to 140) shows at the cap.
-    private var height: Double { pinch ?? min(rowHeight, CalendarTab.tallest) }
+    /// At rest only dots (48) or names (the tallest): in between, the dots showed behind the names.
+    private var height: Double { pinch ?? (rowHeight < 60 ? 48 : CalendarTab.tallest) }
     private var names: Bool { month && height >= 70 }
     /// 0 at dots, 1 with names: how far the month has opened, following the fingers.
     private var detail: Double { min(1, max(0, (height - 48) / 32)) }
@@ -313,8 +315,10 @@ struct CalendarStrip: View {
         let columns = (0..<7).filter { weekends || !cal.isDateInWeekend(cal.date(byAdding: .day, value: $0, to: first)!) }
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
             .enumerated().filter { columns.contains($0.offset) }.map(\.element)
-        let p = progress
         let weekRow: CGFloat = 56
+        // Redrawn for every frame of the fold: animating `unfold` alone only cross-faded the weeks in, late
+        // (the chevron's tap had no fingers driving it frame by frame, as a pinch or a drag does).
+        FoldDriver(p: progress) { p in
         VStack(spacing: 2 * p) {
             if p > 0 {
                 HStack(spacing: 0) {
@@ -361,8 +365,9 @@ struct CalendarStrip: View {
                 }
             }
         }
+        }
         .accessibilityAction(named: names ? "Show dots".ui : "Show event names".ui) {
-            withAnimation(.snappy) { rowHeight = names ? 48 : 100 }
+            withAnimation(.snappy) { rowHeight = names ? 48 : CalendarTab.tallest }
         }
         .contentShape(Rectangle())
         // Before the page's scrolling: a swipe that starts on the strip folds the month, as in Calendar.
@@ -410,7 +415,7 @@ struct CalendarStrip: View {
                     .background(on ? Ink.ink : .clear, in: Circle())
                 ZStack(alignment: .top) {
                     Circle().fill(events.isEmpty ? .clear : Ink.muted).frame(width: 4, height: 4)
-                        .opacity(1 - t)
+                        .opacity(max(0, 1 - t / 0.35))
                     if t > 0 {
                         VStack(spacing: 2) {
                             ForEach(events.prefix(shown)) { e in
@@ -423,7 +428,7 @@ struct CalendarStrip: View {
                                 Text("+\(events.count - shown)").font(.ui(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
                             }
                         }
-                        .opacity(t)
+                        .opacity(min(1, max(0, (t - 0.4) / 0.6)))
                     }
                 }
                 Spacer(minLength: 0)
@@ -987,4 +992,12 @@ struct PinchCatcher: UIViewRepresentable {
             host.addGestureRecognizer(c.pinch)
         }
     }
+}
+
+/// Runs its content for every frame of an animated change of `p` (0 the week, 1 the month).
+private struct FoldDriver<Content: View>: View, @MainActor Animatable {
+    var p: Double
+    @ViewBuilder let content: (Double) -> Content
+    var animatableData: Double { get { p } set { p = newValue } }
+    var body: some View { content(p) }
 }

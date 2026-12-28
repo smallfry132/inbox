@@ -11,6 +11,7 @@ struct AccountsView: View {
     @AppStorage("listLines") private var listLines = 4
     @AppStorage("listDensity") private var density = ListDensity.comfortable
     @AppStorage("leftHanded") private var leftHanded = false
+    @AppStorage("accountChips") private var accountChips = true
     @AppStorage("websiteIcons") private var websiteIcons = false
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
@@ -115,6 +116,13 @@ struct AccountsView: View {
                     Text("Density".ui)
                 } footer: {
                     Text("Pinch the mail list to change it.".ui)
+                }
+                if store.accounts.count > 1 {
+                    Section {
+                        Toggle("Accounts row above the list".ui, isOn: $accountChips).tint(Ink.accent)
+                    } footer: {
+                        Text("Off, you switch accounts by swiping the search field left or right, or from the menu.".ui)
+                    }
                 }
                 Section {
                     Toggle("Left-handed".ui, isOn: $leftHanded).tint(Ink.accent)
