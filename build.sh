@@ -32,9 +32,12 @@ mkdir -p "$APP/Contents/Resources/en.lproj"
 # The icon: an Icon Composer file (Icon/Inbox.icon), so macOS draws its
 # light, dark and tinted looks itself instead of darkening a flat picture.
 # actool also writes Inbox.icns for macOS before 26.
-xcrun actool Icon/Inbox.icon --compile "$APP/Contents/Resources" --platform macosx \
+# Absolute paths: actool hands the work to a shared service that resolves a relative path in the
+# folder it was first started from (another checkout), fails there, and the app got no icon.
+xcrun actool "$PWD/Icon/Inbox.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx \
   --minimum-deployment-target 14.0 --app-icon Inbox \
   --output-partial-info-plist "$(mktemp -d)/icon.plist" >/dev/null
+[ -f "$APP/Contents/Resources/Inbox.icns" ] || { echo "error: the app icon wasn't built (actool)" >&2; exit 1; }
 
 VERSION="$(cat VERSION)"
 cat > "$APP/Contents/Info.plist" <<PLIST
