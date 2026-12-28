@@ -11,7 +11,9 @@ struct MessageView: View {
     var next: MessageSummary? = nil
     var openNext: () -> Void = {}
     /// How far past the end the page is pulled (points), and whether that's far enough.
-    @State private var pull: CGFloat = 0
+    /// How far the mail's end is pulled up. In an object of its own: as plain state, every frame of a pull
+    /// (and of the bounce at a mail's end) redrew the whole mail view, cards and date search included.
+    @State private var pulling = PullState()
     @State private var holding: Task<Void, Never>?
     private static let pullToNext: CGFloat = 110
     /// The hint's height plus a little air above it.
@@ -206,41 +208,28 @@ struct MessageView: View {
         // and holding there (or letting go) opens it.
         .overlay(alignment: .bottom) {
             // Only in the space the pull opens: it hangs just under the mail's end and follows it.
-            if let next, pull > Self.hintHeight {
-                VStack(spacing: 4) {
-                    Image(systemName: pull >= Self.pullToNext ? "arrow.up.circle.fill" : "arrow.up.circle").font(.ui(size: 22))
-                    Text(pull >= Self.pullToNext ? "Hold or let go for the next mail".ui : "Pull for the next mail".ui).font(.ui(size: 13, weight: .semibold))
-                    Text(next.subject.isEmpty ? "(no subject)".ui : next.subject).font(.ui(size: 13)).lineLimit(1)
-                }
-                .foregroundStyle(Ink.muted)
-                .frame(maxWidth: .infinity).padding(.horizontal, 20)
-                .frame(height: Self.hintHeight - 12)
-                .padding(.bottom, pull - Self.hintHeight)
-                .opacity(min(1, (pull - Self.hintHeight) / 30))
-                .allowsHitTesting(false)
-            }
+            if let next { PullHint(state: pulling, subject: next.subject, hintHeight: Self.hintHeight) }
         }
         .accessibilityAction(named: "Next mail".ui) { if next != nil { openNext() } }
         .onScrollGeometryChange(for: CGFloat.self) { g in
             // How far the bottom is pulled past the end (a short mail's end is the screen's).
             g.contentOffset.y + g.containerSize.height - max(g.contentSize.height, g.containerSize.height) + g.contentInsets.bottom
-        } action: { _, now in pull = max(0, now) }
+        } action: { _, now in pulling.set(max(0, now), line: Self.pullToNext) }
         .onScrollPhaseChange { old, new in
-            if old == .interacting, new != .interacting, next != nil, pull >= Self.pullToNext { openNext() }
+            if old == .interacting, new != .interacting, next != nil, pulling.past { openNext() }
         }
         // Held past the line for a moment: the next mail, without letting go.
-        .onChange(of: pull >= Self.pullToNext) { _, past in
+        .onChange(of: pulling.past) { _, past in
             holding?.cancel()
             guard past, next != nil else { return }
             holding = Task {
                 try? await Task.sleep(for: .milliseconds(450))
-                if !Task.isCancelled, pull >= Self.pullToNext { openNext() }
+                if !Task.isCancelled, pulling.past { openNext() }
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: pull >= Self.pullToNext) { _, now in now && next != nil }
-        // Dark mode keeps HTML mail light (MailWeb): under the soft edge the bar's white icons sat on white and
-        // vanished. The hard edge puts a dark band behind the bar, so it reads over light mail and dark alike.
-        .scrollEdgeEffectStyle(scheme == .dark ? .hard : .automatic, for: .bottom)
+        .sensoryFeedback(.impact(weight: .light), trigger: pulling.past) { _, now in now && next != nil }
+        // No band behind the bottom bar (a milky strip across the mail): the glass buttons float over the mail.
+        .scrollEdgeEffectHidden(true, for: .bottom)
         .background(Ink.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         // The mail's own Archive, Trash and Reply take the bottom; the tabs step aside, as in Mail.
@@ -697,6 +686,43 @@ struct MailSwipe: UIGestureRecognizerRepresentable {
             guard let view = g.view else { return false }
             let nav = sequence(first: view as UIResponder, next: \.next).lazy.compactMap { $0 as? UINavigationController }.first
             return other === nav?.interactiveContentPopGestureRecognizer
+        }
+    }
+}
+
+/// How far a mail's end is pulled up, and whether that is past the line that opens the next mail.
+/// The mail view reads only `past` (it changes twice a pull); the hint alone follows `amount` frame by frame.
+@MainActor @Observable
+final class PullState {
+    private(set) var amount: CGFloat = 0
+    private(set) var past = false
+
+    func set(_ value: CGFloat, line: CGFloat) {
+        if value != amount { amount = value }
+        if (value >= line) != past { past = value >= line }
+    }
+}
+
+/// "Pull for the next mail", in the space the pull opens under the mail's end.
+private struct PullHint: View {
+    let state: PullState
+    let subject: String
+    let hintHeight: CGFloat
+
+    var body: some View {
+        let pull = state.amount
+        if pull > hintHeight {
+            VStack(spacing: 4) {
+                Image(systemName: state.past ? "arrow.up.circle.fill" : "arrow.up.circle").font(.ui(size: 22))
+                Text(state.past ? "Hold or let go for the next mail".ui : "Pull for the next mail".ui).font(.ui(size: 13, weight: .semibold))
+                Text(subject.isEmpty ? "(no subject)".ui : subject).font(.ui(size: 13)).lineLimit(1)
+            }
+            .foregroundStyle(Ink.muted)
+            .frame(maxWidth: .infinity).padding(.horizontal, 20)
+            .frame(height: hintHeight - 12)
+            .padding(.bottom, pull - hintHeight)
+            .opacity(min(1, (pull - hintHeight) / 30))
+            .allowsHitTesting(false)
         }
     }
 }
