@@ -29,6 +29,19 @@ import SQLite3
         #expect(db.uidsWithBody(account: "b") == [3])
     }
 
+    /// A second, read-only connection sees what the first wrote (the iPhone warms its list's rows with it).
+    @Test func aReaderReadsBesideTheStore() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("reader-\(UUID().uuidString).sqlite").path
+        defer { for ext in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + ext) } }
+        let db = try MailDB(path: path)
+        let one = message(1, subject: "A")
+        db.upsert([one])
+        db.saveBody(MIME.Body(text: "hello there", attachments: []), for: one)
+        let reader = try #require(MailDB.reader(path: path))
+        #expect(reader.body(of: one)?.text == "hello there")
+        #expect(MailDB.reader(path: ":memory:") == nil)
+    }
+
     @Test func upsertUpdatesFlagsWithoutDuplicates() throws {
         let db = try MailDB(path: ":memory:")
         db.upsert([message(1, subject: "Hi")])

@@ -9,6 +9,21 @@ public final class MailDB {
 
     public struct Failure: Error, CustomStringConvertible { public let description: String }
 
+    /// A second, read-only connection to the same file, for reading bodies off the main thread (the store is
+    /// in WAL mode, so it reads beside the writer). Nil for a store in memory or one that can't be opened.
+    public static func reader(path: String) -> MailDB? {
+        guard path != ":memory:" else { return nil }
+        var handle: OpaquePointer?
+        guard sqlite3_open_v2(path, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
+            sqlite3_close(handle)
+            return nil
+        }
+        sqlite3_busy_timeout(handle, 2000)
+        return MailDB(readOnly: handle)
+    }
+
+    private init(readOnly handle: OpaquePointer?) { db = handle }
+
     public init(path: String) throws {
         if path != ":memory:" {
             try FileManager.default.createDirectory(at: URL(fileURLWithPath: path).deletingLastPathComponent(),

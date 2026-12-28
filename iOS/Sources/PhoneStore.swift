@@ -42,13 +42,16 @@ final class PhoneStore {
     let demo = ProcessInfo.processInfo.arguments.contains("-demo")
 
     private let db: MailDB
+    /// The store's file, for the reader that warms the rows (nil while the store is in memory).
+    @ObservationIgnored private var dbPath: String?
     private static let accountsKey = "accounts"
 
     init() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // shortcut: a database that can't open falls back to memory; the Mac shows an error instead.
-        db = (try? MailDB(path: dir.appendingPathComponent("mail.sqlite").path)) ?? (try! MailDB(path: ":memory:"))
+        let path = dir.appendingPathComponent("mail.sqlite").path
+        if let opened = try? MailDB(path: path) { db = opened; dbPath = path } else { db = try! MailDB(path: ":memory:") }
         Self.live = self
         if demo { loadDemo(); return }
         // Once: mail kept as "Ã¤" soup before the charset fix is fetched and read again.
@@ -521,6 +524,37 @@ final class PhoneStore {
             .sorted { $0.date > $1.date }
         learnFirstSeen()
         settleFollowUps()
+        warmRows()
+    }
+
+    /// The preview lines and codes of the inbox, worked out ahead over a read-only connection off the main
+    /// thread. Without this, each row scrolling into view read its mail's whole text from the database twice
+    /// and ran the preview and code rules on it, on the main thread: scrolling a real inbox stuttered.
+    @ObservationIgnored private var warming = false
+    private func warmRows() {
+        guard !demo, !warming, let path = dbPath else { return }
+        let cold = messages.filter { previews[$0.id] == nil && bodies[$0.id] == nil && !textless.contains($0.id) }
+        guard !cold.isEmpty else { return }
+        warming = true
+        Task {
+            let found = await Task.detached(priority: .utility) { () -> [String: (preview: String, code: String?)] in
+                guard let reader = MailDB.reader(path: path) else { return [:] }
+                var out: [String: (preview: String, code: String?)] = [:]
+                for m in cold {
+                    guard let body = reader.body(of: m) else { continue }
+                    out[m.id] = (MailPreview.text(body.text), CodeDetector.find(subject: m.subject, in: body))
+                }
+                return out
+            }.value
+            for (id, row) in found {
+                if previews[id] == nil { previews[id] = row.preview }
+                if codes[id] == nil { codes[id] = .some(row.code) }
+            }
+            // The rest have no text here yet: not asked again row by row.
+            for m in cold where found[m.id] == nil { textless.insert(m.id) }
+            warming = false
+            if !found.isEmpty { previewRevision += 1 }
+        }
     }
 
     /// Answered (a mail in reply, from someone else) or long past: no reminder any more.
@@ -839,8 +873,9 @@ final class PhoneStore {
         let raws = (try? await Self.fetchRaws(account, password: password, uids: missing.map(\.uid))) ?? [:]
         // Parsed off the main thread: 25 mails' MIME held the list up while it scrolled.
         let parsed = await Task.detached(priority: .utility) { raws.mapValues { MIME.body(of: $0) } }.value
-        for m in missing { if let body = parsed[m.uid] { db.saveBody(body, for: m); previews[m.id] = nil; textless.remove(m.id) } }
+        for m in missing { if let body = parsed[m.uid] { db.saveBody(body, for: m); previews[m.id] = nil; codes[m.id] = nil; textless.remove(m.id) } }
         previewRevision += 1
+        warmRows()
     }
 
     nonisolated private static func fetchRaws(_ account: Account, password: String, uids: [UInt32]) async throws -> [UInt32: Data] {
