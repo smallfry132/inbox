@@ -970,7 +970,7 @@ final class MailStore {
                     Notifier.code(code, in: m, account: name, showCode: setting("codeInNotification", true))
                 }
                 // The experiment: on to the iPhone as an iMessage to yourself. Never in demo mode.
-                if CodeForwarder.on, !Self.demo, let problem = CodeForwarder.send(CodeForwarder.text(code: code, sender: m.from.display)) {
+                if CodeForwarder.on, !Self.demo, let problem = CodeForwarder.send(CodeForwarder.text(code: code, sender: m.from.display, site: Leaks.site(realSender(m)))) {
                     notice = String(format: "Couldn't forward the code: %@".ui, problem.ui)
                 }
             } else if setting("notifyMail", true), verdict(m) == .yes,

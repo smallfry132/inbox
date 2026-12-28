@@ -804,7 +804,7 @@ struct CodesPane: View {
                     .textFieldStyle(.roundedBorder).font(size: 12.5)
                     .accessibilityLabel("Your iMessage address")
                 Button("Send a Test") {
-                    forwardResult = CodeForwarder.send(CodeForwarder.text(code: "123456", sender: "Inbox test"))?.ui ?? "Sent. Check your iPhone: does it notify, and does the code show above the keyboard?".ui
+                    forwardResult = CodeForwarder.send(CodeForwarder.text(code: "123456", sender: "Inbox test", site: "example.com"))?.ui ?? "Sent. Check your iPhone: does it notify, and does the code show above the keyboard?".ui
                 }
                 .disabled(forwardTo.trimmingCharacters(in: .whitespaces).isEmpty)
             }

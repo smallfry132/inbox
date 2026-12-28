@@ -10,10 +10,16 @@ enum CodeForwarder {
     /// Your own iMessage address: the phone number or Apple Account mail your iPhone receives iMessages at.
     static var address: String { (UserDefaults.standard.string(forKey: "forwardCodesTo") ?? "").trimmingCharacters(in: .whitespaces) }
 
-    /// "Your GitHub code is 482913": the wording iOS reads a code from.
-    static func text(code: String, sender: String) -> String {
+    /// "Your GitHub code is 482913", then Apple's line for a code that belongs to a site, "@github.com #482913":
+    /// iOS reads the code from that line and offers it on that site (and apps tied to it).
+    /// `site`: the sender's domain; without one, only the sentence.
+    static func text(code: String, sender: String, site: String = "") -> String {
         let plain = code.filter { $0.isLetter || $0.isNumber }
-        return sender.isEmpty ? "Your code is \(plain)" : "Your \(sender) code is \(plain)"
+        let sentence = sender.isEmpty ? "Your code is \(plain)" : "Your \(sender) code is \(plain)"
+        let domain = site.lowercased()
+        // A real domain only: letters, digits, dots and hyphens, with a dot in it.
+        guard domain.contains("."), domain.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }) else { return sentence }
+        return "\(sentence)\n\n@\(domain) #\(plain)"
     }
 
     /// nil when Messages took it; otherwise what went wrong, to show.
