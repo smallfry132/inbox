@@ -517,7 +517,7 @@ final class PhoneStore {
     private func reload() {
         guard !demo else { return }
         let known = Set(accounts.map(\.id))
-        messages = db.messages().filter { known.contains($0.accountID) && $0.mailbox == "INBOX" }
+        messages = db.messages().filter { known.contains($0.accountID) && $0.mailbox == "INBOX" && !takingOut.contains($0.id) }
             .sorted { $0.date > $1.date }
         learnFirstSeen()
         settleFollowUps()
@@ -634,7 +634,9 @@ final class PhoneStore {
             if let validity = fetched.validity, db.resetIfChanged(account: account.id, uidValidity: validity) {
                 bodies = bodies.filter { !$0.key.hasPrefix("\(account.id)/INBOX/") }
             }
-            db.upsert(fetched.list)
+            // Archived or deleted a moment ago: the server may not have done it yet (the undo seconds, then the
+            // move itself), and its list would bring the mail back for a refresh.
+            db.upsert(fetched.list.filter { !takingOut.contains($0.id) })
             _ = db.deleteMissing(account: account.id, from: fetched.list.map(\.uid).min() ?? 0, present: Set(fetched.list.map(\.uid)))
             errors[account.id] = nil
             refusals.signedIn(account.id)
@@ -816,10 +818,13 @@ final class PhoneStore {
     @ObservationIgnored private var previews: [String: String] = [:]
     /// Rises when fetched texts arrive, so the list shows their previews.
     private(set) var previewRevision = 0
+    @ObservationIgnored private var textless: Set<String> = []
 
     func preview(_ m: MessageSummary) -> String? {
         if let p = previews[m.id] { return p.isEmpty ? nil : p }
-        guard let text = cachedText(m) else { return nil }
+        // No text kept yet: remembered, or every redraw of the list asked the database again for each such row.
+        if textless.contains(m.id), bodies[m.id] == nil { return nil }
+        guard let text = cachedText(m) else { textless.insert(m.id); return nil }
         let p = MailPreview.text(text)
         previews[m.id] = p
         return p.isEmpty ? nil : p
@@ -827,10 +832,14 @@ final class PhoneStore {
 
     /// The newest mails' text, fetched once over one connection without marking them read.
     private func prefetchBodies(_ account: Account, password: String) async {
-        let missing = messages.filter { $0.accountID == account.id && $0.mailbox == "INBOX" && db.body(of: $0) == nil }.prefix(25).map { $0 }
+        // One query for which texts are here (asking per mail read and decoded every body, on the main thread).
+        let have = db.uidsWithBody(account: account.id)
+        let missing = messages.filter { $0.accountID == account.id && $0.mailbox == "INBOX" && !have.contains($0.uid) }.prefix(25).map { $0 }
         guard !missing.isEmpty else { return }
         let raws = (try? await Self.fetchRaws(account, password: password, uids: missing.map(\.uid))) ?? [:]
-        for m in missing { if let raw = raws[m.uid] { db.saveBody(MIME.body(of: raw), for: m); previews[m.id] = nil } }
+        // Parsed off the main thread: 25 mails' MIME held the list up while it scrolled.
+        let parsed = await Task.detached(priority: .utility) { raws.mapValues { MIME.body(of: $0) } }.value
+        for m in missing { if let body = parsed[m.uid] { db.saveBody(body, for: m); previews[m.id] = nil; textless.remove(m.id) } }
         previewRevision += 1
     }
 
@@ -863,12 +872,15 @@ final class PhoneStore {
         let work: (@Sendable (IMAPClient) async throws -> Void)?
     }
     private(set) var removal: Removal?
+    /// Mail archived or deleted here that the server may still list: a refresh mustn't show it again.
+    @ObservationIgnored private var takingOut: Set<String> = []
     static let removalSeconds: Double = 4
 
     /// Out of the list at once; to the server after the undo seconds (if Inbox closes before, the
     /// mail simply stays where it was); back if the server says no.
     private func takeOut(_ m: MessageSummary, _ what: String, _ work: @escaping @Sendable (IMAPClient) async throws -> Void) {
         if let earlier = removal { commit(earlier) }
+        takingOut.insert(m.id)
         messages.removeAll { $0.id == m.id }
         let r = Removal(message: m, what: what, work: work)
         removal = r
@@ -885,6 +897,7 @@ final class PhoneStore {
     func undoRemoval() {
         guard let r = removal else { return }
         removal = nil
+        takingOut.remove(r.message.id)
         buzz(.impact(flexibility: .soft))
         if r.work == nil { snoozed[r.message.id] = nil; saveSnooze(); PhoneNotifier.unschedule(snooze: r.message.id); return }
         if !demo { db.upsert([r.message]) }
@@ -898,10 +911,15 @@ final class PhoneStore {
         let m = r.message
         Task {
             do { try await onServer(m, work) } catch {
+                takingOut.remove(m.id)
                 db.upsert([m])
                 reload()
                 errors[m.accountID] = error.localizedDescription
+                return
             }
+            // A refresh that began before the server moved it may still list it: out a little longer.
+            try? await Task.sleep(for: .seconds(10))
+            takingOut.remove(m.id)
         }
     }
 

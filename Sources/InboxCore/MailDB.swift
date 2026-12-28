@@ -325,6 +325,14 @@ public final class MailDB {
             """)
     }
 
+    /// The uids of a mailbox whose text is kept: one query, where asking `body(of:)` per mail reads and
+    /// decodes every body just to learn it's there.
+    public func uidsWithBody(account: String, mailbox: String = "INBOX") -> Set<UInt32> {
+        var out = Set<UInt32>()
+        query("SELECT uid FROM body WHERE account = ? AND mailbox = ?", [account, mailbox]) { row in out.insert(UInt32(row.int(0))) }
+        return out
+    }
+
     public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
         query("SELECT text, html, attachments, auth, calendar, unsubscribe, smime FROM body WHERE account = ? AND mailbox = ? AND uid = ?",

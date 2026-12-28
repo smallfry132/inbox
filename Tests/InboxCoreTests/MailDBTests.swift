@@ -19,6 +19,16 @@ import SQLite3
         #expect(db.count(account: "a") == 2)
     }
 
+    @Test func knowsWhichMailsHaveTheirText() throws {
+        let db = try MailDB(path: ":memory:")
+        let (one, two, other) = (message(1, subject: "A"), message(2, subject: "B"), message(3, subject: "C", account: "b"))
+        db.upsert([one, two, other])
+        db.saveBody(MIME.Body(text: "hello", attachments: []), for: one)
+        db.saveBody(MIME.Body(text: "there", attachments: []), for: other)
+        #expect(db.uidsWithBody(account: "a") == [1])
+        #expect(db.uidsWithBody(account: "b") == [3])
+    }
+
     @Test func upsertUpdatesFlagsWithoutDuplicates() throws {
         let db = try MailDB(path: ":memory:")
         db.upsert([message(1, subject: "Hi")])
