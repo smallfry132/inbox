@@ -428,6 +428,80 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(found.isEmpty, "\n" + found.joined(separator: "\n"))
     }
 
+    private func openSettings() {
+        app.buttons["Menu"].firstMatch.tap()
+        let settings = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 3))
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    /// Pinching in on the list makes it denser; Settings shows (and sets) the same choice.
+    func testDensityPinchAndSetting() {
+        // Set in Settings, not with a launch argument: that one would outrank every later choice.
+        let comfortable = app.buttons["Comfortable"].firstMatch
+        openSettings()
+        for _ in 0..<6 where !comfortable.isHittable { app.swipeUp() }
+        XCTAssertTrue(comfortable.exists, "no density in Settings")
+        comfortable.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Studio visit on Thursday"].firstMatch.waitForExistence(timeout: 5))
+        app.staticTexts["Studio visit on Thursday"].firstMatch.pinch(withScale: 0.4, velocity: -1)
+        sleep(1)
+        openSettings()
+        for _ in 0..<6 where !comfortable.isHittable { app.swipeUp() }
+        XCTAssertFalse(comfortable.isSelected, "pinching in didn't change the density")
+        comfortable.tap()
+        XCTAssertTrue(comfortable.isSelected)
+    }
+
+    /// Left-handed: the bar's write button moves to the left of the search, and back.
+    func testLeftHandedMirrorsTheBar() {
+        let write = app.buttons["New Message"].firstMatch
+        let search = app.textFields["Search"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(write.frame.minX, search.frame.minX)
+        openSettings()
+        let toggle = app.switches["Left-handed"].firstMatch
+        for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
+        toggle.switches.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(write.waitForExistence(timeout: 3))
+        XCTAssertLessThan(write.frame.minX, search.frame.minX, "the bar isn't mirrored")
+        openSettings()
+        for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
+        toggle.switches.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+    }
+
+    /// A sideways swipe on an open mail: the next one to the left, back to the previous to the right.
+    func testSwipeToTheNextAndPreviousMail() {
+        app.staticTexts["Studio visit on Thursday"].firstMatch.tap()
+        let mara = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "mara@studio.example")).firstMatch
+        let kenji = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "kenji@watanabe-design.example")).firstMatch
+        XCTAssertTrue(mara.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch
+        let right = window.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        let left = window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        right.press(forDuration: 0.05, thenDragTo: left, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(kenji.waitForExistence(timeout: 5), "swiping left didn't open the next mail")
+        left.press(forDuration: 0.05, thenDragTo: right, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(mara.waitForExistence(timeout: 5), "swiping right didn't open the previous mail")
+        XCTAssertTrue(app.buttons["Reply"].exists, "swiping right went back to the list instead")
+    }
+
+    /// A sideways swipe on the bar's search: the next account, as the chips go.
+    func testSwipeTheBarToSwitchAccount() {
+        let search = app.textFields["Search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.swipeLeft()
+        XCTAssertTrue(app.buttons["iCloud account"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["iCloud account"].firstMatch.isSelected, "swiping the bar didn't choose the next account")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the swipe started typing")
+        search.swipeRight()
+        XCTAssertTrue(app.buttons["All inboxes"].firstMatch.isSelected)
+    }
+
     /// Calendar search finds events by title.
     func testCalendarSearch() {
         app.buttons["Calendar"].firstMatch.tap()
