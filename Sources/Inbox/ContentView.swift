@@ -282,7 +282,6 @@ struct Sidebar: View {
     @Binding var showingOutbox: Bool
     /// The icon strip: everything the column has, as icons in one line down.
     var compact = false
-    @AppStorage("showCalendar") private var showCalendar = true
     init(addingAccount: Binding<Bool>, showingOutbox: Binding<Bool>, compact: Bool = false) {
         _addingAccount = addingAccount
         _showingOutbox = showingOutbox
@@ -340,19 +339,11 @@ struct Sidebar: View {
                     .font(size: 11).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 10).padding(.top, 10)
             }
-            // Mail above, the other places below.
-            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
-                .accessibilityHidden(true)
-            if showCalendar {
-                Button { store.calendarOpen.toggle() } label: {
-                    row("Calendar", icon: "calendar", count: 0, live: store.calendarOpen).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            // Mail above, the other places below (when there are any).
+            if !store.snoozed.isEmpty || store.hasFeed {
+                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
+                    .accessibilityHidden(true)
             }
-            Button { NotificationCenter.default.post(name: .showAttachments, object: nil) } label: {
-                row("Attachments", icon: "paperclip", count: 0, live: false).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
             if !store.snoozed.isEmpty {
                 Button { store.show(.snoozed) } label: {
                     row("Snoozed", icon: "moon.zzz", count: store.snoozed.count, live: store.place == .snoozed && !store.calendarOpen)
@@ -366,11 +357,6 @@ struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
             }
-            Button { NotificationCenter.default.post(name: .showAddresses, object: nil) } label: {
-                row("Addresses", icon: "at", count: 0, live: false).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Which address got which mail, to spot a leaked alias")
             if !store.outbox.isEmpty {
                 Button { showingOutbox = true } label: {
                     row("Outbox", icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up", count: store.outbox.count, live: false,
@@ -407,7 +393,16 @@ struct Sidebar: View {
             }
 
             Spacer()
-            // At the bottom, apart from the mail's places: senders waiting to be let in.
+            // At the bottom, apart from the mail's places: every attachment, your addresses, senders waiting.
+            Button { NotificationCenter.default.post(name: .showAttachments, object: nil) } label: {
+                row("Attachments", icon: "paperclip", count: 0, live: false).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button { NotificationCenter.default.post(name: .showAddresses, object: nil) } label: {
+                row("Addresses", icon: "at", count: 0, live: false).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Which address got which mail, to spot a leaked alias")
             if store.waitingSenders > 0 || store.place == .screener {
                 Button { store.show(.screener) } label: {
                     row("Screener", icon: "person.crop.circle.badge.questionmark", count: store.waitingSenders,
@@ -469,19 +464,6 @@ struct Sidebar: View {
             if store.hasFeed {
                 Door(icon: "newspaper", help: "Feed") { store.show(.feed) }
             }
-            if showCalendar {
-                Button { store.calendarOpen.toggle() } label: {
-                    Image(systemName: "calendar")
-                        .font(size: 14)
-                        .foregroundStyle(store.calendarOpen ? Palette.ink : Palette.muted)
-                        .frame(width: Metrics.pin, height: Metrics.pin)
-                        .background(store.calendarOpen ? Palette.hairline : Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .help("Calendar")
-                .accessibilityLabel("Calendar")
-                .accessibilityAddTraits(store.calendarOpen ? .isSelected : [])
-            }
             if !store.outbox.isEmpty {
                 Door(icon: outboxStuck ? "exclamationmark.triangle" : "tray.and.arrow.up",
                      help: outboxStuck ? "Outbox · not sent: needs attention".ui : String(format: "Outbox · %lld waiting".ui, store.outbox.count)) { showingOutbox = true }
@@ -490,6 +472,9 @@ struct Sidebar: View {
                 Door(icon: "doc.text", help: String(format: "Drafts · %lld".ui, store.drafts.count)) { store.showingDrafts = true }
             }
             Spacer()
+            // The strip has them too, so they're a click away at any width.
+            Door(icon: "paperclip", help: "Attachments") { NotificationCenter.default.post(name: .showAttachments, object: nil) }
+            Door(icon: "at", help: "Addresses") { NotificationCenter.default.post(name: .showAddresses, object: nil) }
             if store.waitingSenders > 0 {
                 Door(icon: "person.crop.circle.badge.questionmark", help: String(format: "Screener · %lld".ui, store.waitingSenders)) { store.show(.screener) }
             }

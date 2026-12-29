@@ -383,7 +383,11 @@ struct AccountChips: View {
                     chip(Self.name(a, in: store.accounts), id: a.id, name: String(format: "%@ account".ui, Self.name(a, in: store.accounts)),
                          color: store.accountColor(a.id))
                         .contextMenu {
-                            Button("Choose Icon…".ui, systemImage: "photo") { choosingFor = a.id; picking = true }
+                            Button("Choose Icon…".ui, systemImage: "photo") {
+                                // Once the menu has gone: a picker asked for while it closes never came up.
+                                choosingFor = a.id
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { picking = true }
+                            }
                             if icons[a.id] != nil {
                                 Button("Remove Icon".ui, systemImage: "trash", role: .destructive) { try? AccountIcons.set(nil, for: a.id); load() }
                             }
