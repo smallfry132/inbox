@@ -455,6 +455,9 @@ final class PhoneShellUITests: XCTestCase {
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 160)))
         sleep(1)
         XCTAssertGreaterThanOrEqual(days.count, 28, "scrolling over the month folded it to the week")
+        // Back to the week, as the other tests expect to find it.
+        title.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
     }
 
     /// A tap on a zone's chip shows the events' times in that zone; a tap on yours goes back.

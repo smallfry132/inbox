@@ -556,6 +556,8 @@ struct MailRow: View {
         let cal = Calendar.current
         if cal.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
         if cal.isDateInYesterday(date) { return "Yesterday".ui }
+        // Another year's mail says so: "22 Dec" alone read as this year's.
+        if !cal.isDate(date, equalTo: Date(), toGranularity: .year) { return date.formatted(date: .numeric, time: .omitted) }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 

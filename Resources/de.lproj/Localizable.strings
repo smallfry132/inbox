@@ -1314,3 +1314,4 @@
 "Your own name for this account. Empty, it's called by its provider." = "Dein eigener Name für dieses Konto. Leer heißt es wie sein Anbieter.";
 "Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "Dein eigener Name für dieses Konto, zum Beispiel Privat oder Arbeit. Leer heißt es wie sein Anbieter.";
 "Shows the events' times in this zone" = "Zeigt die Zeiten der Termine in dieser Zeitzone";
+"Couldn't delete the event" = "Der Termin konnte nicht gelöscht werden";

@@ -93,6 +93,7 @@ struct CalendarTab: View {
                     }
                 } else { padToolbar }
             }
+            .onChange(of: calendar.failure) { _, why in if let why { store.notice = why; calendar.failure = nil } }
             // New Event from the bar at the root.
             .onChange(of: store.addingEvent) { _, now in if now { adding = true; store.addingEvent = false } }
             // `-month`, `-names`: the month, with event names, for screenshots.

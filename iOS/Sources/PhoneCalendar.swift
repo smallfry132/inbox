@@ -119,6 +119,7 @@ final class PhoneCalendar {
         let cals = store.calendars(for: .event).filter { !hidden.contains($0.calendarIdentifier) }
         guard !cals.isEmpty else { return [] }
         return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: cals)).map(Self.make)
+            .filter { !removing.contains($0.id) }
     }
 
     func days(with events: [Event]) -> Set<Date> {
@@ -277,9 +278,31 @@ final class PhoneCalendar {
     func delete(_ e: Event, future: Bool = false) throws {
         if demo { demoEvents.removeAll { $0.id == e.id }; revision += 1; return }
         guard let ek = occurrence(e) else { return }
-        try store.remove(ek, span: future ? .futureEvents : .thisEvent, commit: true)
+        // Out of every list at once; EventKit's own removing (it saves and syncs) runs beside the screen.
+        // On the main thread it held the calendar still until it was done.
+        removing.insert(e.id)
         revision += 1
+        nonisolated(unsafe) let event = ek
+        nonisolated(unsafe) let store = store
+        let id = e.id
+        DispatchQueue.global(qos: .userInitiated).async {
+            var message: String?
+            do { try store.remove(event, span: future ? .futureEvents : .thisEvent, commit: true) } catch { message = error.localizedDescription }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // Refused: it shows again, and the calendar says why.
+                    self.removing.remove(id)
+                    self.failure = message
+                    self.revision += 1
+                }
+            }
+        }
     }
+
+    /// Events being deleted: hidden while EventKit removes them.
+    @ObservationIgnored private var removing: Set<String> = []
+    /// Why a delete didn't go through, for the calendar to say once.
+    var failure: String?
 
     /// A copy at the same time, in the same calendar, with the same alert.
     func duplicate(_ e: Event) throws {

@@ -816,6 +816,8 @@ struct MessageRow: View, Equatable {
         if cal.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
         if cal.isDateInYesterday(date) { return "Yesterday".ui }
         if let days = cal.dateComponents([.day], from: date, to: Date()).day, days < 7 { return date.formatted(.dateTime.weekday(.abbreviated)) }
+        // Another year's mail says so: "22 Dec" alone read as this year's.
+        if !cal.isDate(date, equalTo: Date(), toGranularity: .year) { return date.formatted(date: .numeric, time: .omitted) }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 }

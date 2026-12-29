@@ -17,6 +17,11 @@ final class CalendarModel {
     /// Goes up whenever calendars change, so the week and month ask again.
     private(set) var revision = 0
     private var shown: [EKCalendar] = []
+    /// Events being deleted: hidden while EventKit removes them (see remove).
+    @ObservationIgnored private var removing: Set<String> = []
+    /// Why a delete didn't go through, for the calendar page to say once.
+    var failure: String?
+    private static func key(_ e: EKEvent) -> String { "\(e.calendarItemIdentifier)|\(e.startDate.timeIntervalSince1970)" }
     /// Calendar IDs you turned off here (only in Inbox, not in Calendar).
     var hidden: Set<String> = MailStore.demo ? [] : Set((UserDefaults.standard.string(forKey: "hiddenCalendars") ?? "").split(separator: ",").map(String.init)) {
         didSet {
@@ -87,6 +92,7 @@ final class CalendarModel {
         }
         guard allowed, !shown.isEmpty else { return [] }
         return events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: shown))
+            .filter { removing.isEmpty || !removing.contains(Self.key($0)) }
             .sorted { $0.startDate < $1.startDate }
     }
 }
@@ -108,9 +114,30 @@ extension CalendarModel {
     }
 
     func remove(_ e: EKEvent, span: EKSpan) throws {
-        guard MailStore.demo else { try events.remove(e, span: span, commit: true); return }
-        demoEvents.removeAll { $0 === e }
-        load()
+        guard !MailStore.demo else {
+            demoEvents.removeAll { $0 === e }
+            load()
+            return
+        }
+        // Out of the calendar at once; EventKit's own removing (it saves and syncs) runs beside the window.
+        // On the main thread it held the calendar still until it was done.
+        let key = Self.key(e)
+        removing.insert(key)
+        revision += 1
+        nonisolated(unsafe) let event = e
+        nonisolated(unsafe) let store = events
+        DispatchQueue.global(qos: .userInitiated).async {
+            var message: String?
+            do { try store.remove(event, span: span, commit: true) } catch { message = error.localizedDescription }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // Refused: it shows again, and the page says why.
+                    self.removing.remove(key)
+                    self.failure = message
+                    self.revision += 1
+                }
+            }
+        }
     }
 
     // MARK: Invitations
@@ -235,6 +262,9 @@ struct CalendarPage: View {
             }
         }
         .onAppear { model.load() }
+        .alert("Couldn't delete the event", isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })) {
+            Button("OK") { model.failure = nil }
+        } message: { Text(model.failure ?? "") }
     }
 
     private var ask: some View {
