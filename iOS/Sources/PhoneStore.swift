@@ -28,7 +28,7 @@ final class PhoneStore {
         let (from, to) = (ids.firstIndex(of: selectedAccount) ?? 0, ids.firstIndex(of: id) ?? 0)
         guard from != to else { return }
         accountStep = to > from ? 1 : -1
-        withAnimation(Motion.or(Motion.switching)) { selectedAccount = id }
+        withAnimation(Motion.or(Motion.nav)) { selectedAccount = id }
     }
     /// A line shown for a moment at the top: "Reminder set for Tue 15 Dec, 08:00."
     var notice: String?

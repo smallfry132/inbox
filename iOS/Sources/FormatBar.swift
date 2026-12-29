@@ -83,10 +83,9 @@ struct RichTextEditor: UIViewRepresentable {
     }
 }
 
-/// "Aa": fonts, sizes, styles, colour, lists, alignment, quote level and link, in one scrolling row.
+/// Fonts, sizes, styles, colour, lists, alignment, quote level and link, in one scrolling row.
 struct FormatBar: View {
     let editor: RichEditor
-    @AppStorage("composeFormatBar") private var shown = false
     @State private var linking = false
     @State private var linkText = ""
     @State private var linkURL = ""
@@ -95,15 +94,7 @@ struct FormatBar: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                // Next turn of the run loop: inside the Form row's own tap handling the change had no animation.
-                Button { DispatchQueue.main.async { withAnimation(Motion.quick) { shown.toggle() } } } label: {
-                    Text(verbatim: "Aa").font(.ui(size: 16, weight: .semibold)).frame(minWidth: 36, minHeight: 36)
-                        .background(shown ? Ink.chip : .clear, in: Capsule())
-                }
-                .accessibilityLabel(shown ? "Hide Formatting".ui : "Show Formatting".ui)
-                if shown { buttons }
-            }
+            HStack(spacing: 4) { buttons }
             .buttonStyle(.borderless)
             .foregroundStyle(Ink.ink)
         }

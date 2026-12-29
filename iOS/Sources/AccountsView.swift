@@ -14,8 +14,7 @@ struct AccountsView: View {
     @AppStorage("listDensity") private var density = ListDensity.comfortable
     @AppStorage("leftHanded") private var leftHanded = false
     @AppStorage("accountChips") private var accountChips = true
-    @AppStorage("labSwitch") private var labSwitch = 0
-    @AppStorage("labPinch") private var labPinch = 0
+    @AppStorage("labPinch2") private var labPinch = 0
     @AppStorage("websiteIcons") private var websiteIcons = false
     @AppStorage("findCodes") private var findCodes = true
     @AppStorage("codeInNotification") private var codeInNotification = true
@@ -123,11 +122,8 @@ struct AccountsView: View {
                 }
                 // To try out on the device; goes once a variant is chosen.
                 Section {
-                    Picker(selection: $labSwitch) {
-                        Text(verbatim: "In place").tag(0); Text(verbatim: "Slide").tag(4); Text(verbatim: "Depth").tag(1); Text(verbatim: "Cube").tag(2); Text(verbatim: "Zoom").tag(3)
-                    } label: { Text(verbatim: "Switching accounts") }
                     Picker(selection: $labPinch) {
-                        Text(verbatim: "Quick").tag(0); Text(verbatim: "Calm").tag(1); Text(verbatim: "Heavy").tag(2)
+                        Text(verbatim: "Smooth").tag(0); Text(verbatim: "Follows the fingers").tag(1); Text(verbatim: "Quick (old)").tag(2)
                     } label: { Text(verbatim: "Calendar pinch") }
                 } header: { Text(verbatim: "Animation (test)") }
                 if store.accounts.count > 1 {

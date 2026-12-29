@@ -32,7 +32,8 @@ struct ComposeView: View {
     enum Field { case to, cc, bcc, subject, body }
     /// Everyone in your mail, best first, for the address suggestions.
     @State private var people: [Address] = []
-    /// Bcc stays folded until asked for (or already filled, as in a draft).
+    /// Cc and Bcc stay folded until asked for (or already filled, as in a draft), as on the Mac.
+    @State private var showCc = false
     @State private var showBcc = false
     /// Sending with an empty subject asks once; `sendingAt` is the Send Later time it was asked for.
     @State private var confirmNoSubject = false
@@ -71,15 +72,19 @@ struct ComposeView: View {
                             ForEach(store.accounts) { Text($0.email).tag($0.id) }
                         }
                     }
-                    row("To".ui, $to, .to)
                     HStack {
-                        row("Cc".ui, $cc, .cc)
+                        row("To".ui, $to, .to)
+                        if !showCc && cc.isEmpty {
+                            Button("Cc".ui) { showCc = true; field = .cc }
+                                .buttonStyle(.borderless).foregroundStyle(Ink.muted)
+                        }
                         if !showBcc && bcc.isEmpty {
                             Button("Bcc".ui) { showBcc = true; field = .bcc }
                                 .buttonStyle(.borderless).foregroundStyle(Ink.muted)
                                 .accessibilityHint("Add people the others won't see".ui)
                         }
                     }
+                    if showCc || !cc.isEmpty { row("Cc".ui, $cc, .cc) }
                     if showBcc || !bcc.isEmpty { row("Bcc".ui, $bcc, .bcc) }
                     if !suggestions.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -106,27 +111,27 @@ struct ComposeView: View {
                     TextField("Subject".ui, text: oneLine($subject), axis: .vertical).focused($field, equals: .subject)
                 }
                 Section {
-                    ForEach(attachments, id: \.self) { Label($0.lastPathComponent, systemImage: "paperclip").foregroundStyle(Ink.ink) }
-                        .onDelete { attachments.remove(atOffsets: $0) }
-                    Menu {
-                        Button("Photos".ui, systemImage: "photo.on.rectangle") { pickingPhotos = true }
-                        Button("Files".ui, systemImage: "folder") { importing = true }
-                    } label: { Label("Attach".ui, systemImage: "paperclip") }
-                } footer: {
-                    if let tooBig { Text(tooBig).foregroundStyle(.red) }
-                }
-                Section {
-                    FormatBar(editor: editor)
+                    // The files going along: a small icon each; a tap names it and can take it out.
+                    if !attachments.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(attachments, id: \.self) { file in
+                                    Menu {
+                                        Section(file.lastPathComponent) {
+                                            Button("Remove".ui, systemImage: "trash", role: .destructive) { attachments.removeAll { $0 == file } }
+                                        }
+                                    } label: {
+                                        Image(systemName: Self.icon(file)).font(.ui(size: 17)).foregroundStyle(Ink.ink)
+                                            .frame(width: 40, height: 40).background(Ink.chip, in: RoundedRectangle(cornerRadius: 10))
+                                    }
+                                    .accessibilityLabel(file.lastPathComponent)
+                                }
+                            }
+                        }
+                        if let tooBig { Text(tooBig).font(.footnote).foregroundStyle(.red) }
+                    }
                     RichTextEditor(text: $text, html: $html, editor: editor, focused: $focusBody)
                         .frame(minHeight: 280)
-                    Button {
-                        Task {
-                            guard let free = await calendar.freeTimesText() else { error = "No free hours found in the next working days, or Calendar isn't allowed.".ui; return }
-                            let at = FreeTimes.insertionPoint(in: text)
-                            let before = text[..<at]
-                            text.insert(contentsOf: (before.isEmpty || before.hasSuffix("\n") ? "" : "\n") + free + "\n", at: at)
-                        }
-                    } label: { Label("Offer Free Times".ui, systemImage: "calendar.badge.clock") }
                 }
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }
@@ -136,6 +141,30 @@ struct ComposeView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Ink.ground)
+            // Attach, free times and the text's formatting: always here, above the keyboard, however long the mail.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: 4) {
+                    Menu {
+                        Button("Photos".ui, systemImage: "photo.on.rectangle") { pickingPhotos = true }
+                        Button("Files".ui, systemImage: "folder") { importing = true }
+                    } label: { barIcon("paperclip") }
+                    .accessibilityLabel("Attach".ui)
+                    Button {
+                        Task {
+                            guard let free = await calendar.freeTimesText() else { error = "No free hours found in the next working days, or Calendar isn't allowed.".ui; return }
+                            let at = FreeTimes.insertionPoint(in: text)
+                            let before = text[..<at]
+                            text.insert(contentsOf: (before.isEmpty || before.hasSuffix("\n") ? "" : "\n") + free + "\n", at: at)
+                        }
+                    } label: { barIcon("calendar.badge.clock") }
+                    .accessibilityLabel("Offer Free Times".ui)
+                    Divider().frame(height: 22)
+                    FormatBar(editor: editor)
+                }
+                .foregroundStyle(Ink.ink)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(.bar)
+            }
             .navigationTitle(subject.isEmpty ? "New Message".ui : subject)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -210,6 +239,17 @@ struct ComposeView: View {
                 .presentationDetents([.large])
             }
         }
+    }
+
+    private func barIcon(_ name: String) -> some View {
+        Image(systemName: name).font(.ui(size: 17)).frame(minWidth: 40, minHeight: 40).contentShape(Rectangle())
+    }
+
+    /// A picture for a file of this kind.
+    static func icon(_ file: URL) -> String {
+        guard let type = UTType(filenameExtension: file.pathExtension) else { return "doc" }
+        return type.conforms(to: .image) ? "photo" : type.conforms(to: .pdf) ? "doc.richtext" : type.conforms(to: .movie) ? "film"
+            : type.conforms(to: .audio) ? "waveform" : type.conforms(to: .archive) ? "doc.zipper" : "doc"
     }
 
     private func row(_ label: String, _ value: Binding<String>, _ which: Field) -> some View {
