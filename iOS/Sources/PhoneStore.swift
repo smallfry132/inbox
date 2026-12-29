@@ -525,8 +525,10 @@ final class PhoneStore {
     private func reload() {
         guard !demo else { return }
         let known = Set(accounts.map(\.id))
-        messages = db.messages().filter { known.contains($0.accountID) && $0.mailbox == "INBOX" && !takingOut.contains($0.id) }
+        let now = db.messages().filter { known.contains($0.accountID) && $0.mailbox == "INBOX" && !takingOut.contains($0.id) }
             .sorted { $0.date > $1.date }
+        // Nothing new (most refreshes): the list isn't told to build itself again.
+        if now != messages { messages = now }
         learnFirstSeen()
         settleFollowUps()
         warmRows()

@@ -176,7 +176,9 @@ struct MailList: View {
             pinchBase = 1
         })
         .sensoryFeedback(.selection, trigger: density)
-        .task { await store.refresh() }
+        // Not at every return from a mail: a refresh rebuilds the list once per account, and right after a
+        // delete that showed as a stutter (a profile on a real iPhone). The app refreshes on coming forward too.
+        .task { if store.lastRefresh.map({ Date().timeIntervalSince($0) > 60 }) ?? true { await store.refresh() } }
         // `-select`: choosing, the first two mails picked, for screenshots.
         .onAppear {
             if selection == nil, ProcessInfo.processInfo.arguments.contains("-select") {
