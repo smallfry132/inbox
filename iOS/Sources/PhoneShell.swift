@@ -376,3 +376,30 @@ struct PressStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
+
+/// A pan in from the screen's left edge: UIKit's edge recognizer, so it starts only at the very edge, and
+/// every other pan under the finger (a mail row's swipe actions, the list's scrolling) waits for it.
+/// shortcut: assumes left-to-right, as MailSwipe does; mirror the edge if an RTL language comes.
+struct EdgeOpen: UIGestureRecognizerRepresentable {
+    var enabled: Bool
+    var open: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIScreenEdgePanGestureRecognizer {
+        let pan = UIScreenEdgePanGestureRecognizer()
+        pan.edges = .left
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIScreenEdgePanGestureRecognizer, context: Context) { pan.isEnabled = enabled }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func handleUIGestureRecognizerAction(_ pan: UIScreenEdgePanGestureRecognizer, context: Context) {
+        if pan.state == .began { open() }
+    }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
+    }
+}

@@ -442,6 +442,17 @@ final class PhoneShellUITests: XCTestCase {
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
     private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 
+    /// A swipe in from the left edge opens the side menu, and doesn't pull out a mail row's own actions.
+    func testEdgeSwipeOpensTheMenu() {
+        let row = app.staticTexts["Studio visit on Thursday"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let y = row.frame.midY
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: 1, dy: y)).press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 180, dy: y)))
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 3), "the edge swipe didn't open the menu")
+        XCTAssertFalse(app.buttons["Snooze"].firstMatch.exists, "the edge swipe pulled out the row's actions")
+    }
+
     /// A tap just beside or above the bar's date button does nothing: it doesn't reach the mail behind
     /// (whose picture would start choosing).
     func testTapsBesideTheBarButtonsDoNothing() {

@@ -85,6 +85,12 @@ struct RootView: View {
                     }
                     SideMenu()
                 }
+                // A swipe in from the left edge opens the menu, at a place's root (inside a mail or an event
+                // that edge is iOS's back swipe). It goes before a mail row's own swipe, which used to catch it.
+                .gesture(EdgeOpen(enabled: !store.menuOpen && !store.selecting
+                                  && (store.place == .mail ? path.isEmpty : store.place == .calendar ? store.calendarPath.isEmpty : true)) {
+                    withAnimation(Motion.or(Motion.nav)) { store.menuOpen = true }
+                })
                 .onAppear { KeyboardDismisser.install() }
                     // `-demo -open`: straight to the first mail, for screenshots.
                     // `-open 3`: the fourth mail; `-open` alone the first.
