@@ -22,8 +22,19 @@ struct InboxPhoneApp: App {
                 // preferredColorScheme, only the inbox behind it did.
                 .onChange(of: appearance, initial: true) { _, now in
                     let style: UIUserInterfaceStyle = now == "light" ? .light : now == "dark" ? .dark : .unspecified
-                    for scene in UIApplication.shared.connectedScenes {
-                        (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+                    // Each open sheet's own controller as well, once SwiftUI has done its part: a sheet keeps
+                    // the style it was given when it opened (dark stayed dark after a change to light).
+                    DispatchQueue.main.async {
+                        for scene in UIApplication.shared.connectedScenes {
+                            for window in (scene as? UIWindowScene)?.windows ?? [] {
+                                window.overrideUserInterfaceStyle = style
+                                var shown = window.rootViewController?.presentedViewController
+                                while let sheet = shown {
+                                    sheet.overrideUserInterfaceStyle = style
+                                    shown = sheet.presentedViewController
+                                }
+                            }
+                        }
                     }
                 }
                 // The widgets and the Watch follow the inbox.
