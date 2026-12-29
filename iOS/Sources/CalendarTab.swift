@@ -380,6 +380,23 @@ struct CalendarStrip: View {
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
             .enumerated().filter { columns.contains($0.offset) }.map(\.element)
         let weekRow: CGFloat = 56
+        let drag = DragGesture(minimumDistance: 20)
+            .onChanged { g in
+                guard !month, !pinching, abs(g.translation.height) > abs(g.translation.width) else { return }
+                unfold = min(1, max(0, g.translation.height / 160))
+            }
+            .onEnded { g in
+                guard !pinching else { return }
+                let dx = g.translation.width, dy = g.translation.height
+                if abs(dy) > abs(dx) {
+                    guard !month else { return }
+                    // Where the swipe was heading, momentum included.
+                    Self.fold(to: g.predictedEndTranslation.height / 160 > 0.5, month: $month, unfold: $unfold, with: Motion.settle)
+                } else if abs(dx) > 40 {
+                    unfold = nil
+                    withAnimation(Motion.or(Motion.nav)) { day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)! }
+                }
+            }
         // Redrawn for every frame of the fold: animating `unfold` alone only cross-faded the weeks in, late
         // (the chevron's tap had no fingers driving it frame by frame, as a pinch or a drag does).
         FoldDriver(p: progress) { p in
@@ -434,24 +451,11 @@ struct CalendarStrip: View {
             withAnimation(Motion.or(Motion.settle)) { rowHeight = names ? 48 : CalendarTab.tallest }
         }
         .contentShape(Rectangle())
-        // Before the page's scrolling: a swipe that starts on the strip folds the month, as in Calendar.
-        .highPriorityGesture(DragGesture(minimumDistance: 20)
-            .onChanged { g in
-                guard !pinching, abs(g.translation.height) > abs(g.translation.width) else { return }
-                unfold = min(1, max(0, (month ? 1 : 0) + g.translation.height / 160))
-            }
-            .onEnded { g in
-                guard !pinching else { return }
-                let dx = g.translation.width, dy = g.translation.height
-                if abs(dy) > abs(dx) {
-                    // Where the swipe was heading, momentum included.
-                    let heading = (month ? 1 : 0) + g.predictedEndTranslation.height / 160
-                    Self.fold(to: heading > 0.5, month: $month, unfold: $unfold, with: Motion.settle)
-                } else {
-                    unfold = nil
-                    withAnimation(Motion.or(Motion.nav)) { day = cal.date(byAdding: month ? .month : .weekOfYear, value: dx < 0 ? 1 : -1, to: day)! }
-                }
-            })
+        // The week's strip: a swipe down pulls it open into the month, before the page's scrolling.
+        // The month: up and down is the page scrolling (a scroll that began on the month used to fold it back
+        // to the week); only sideways counts, beside the scrolling. Back to the week by the arrow.
+        .highPriorityGesture(month ? nil : drag)
+        .simultaneousGesture(month ? drag : nil)
         .accessibilityAction(named: month ? "Next month".ui : "Next week".ui) {
             day = cal.date(byAdding: month ? .month : .weekOfYear, value: 1, to: day)!
         }
@@ -555,22 +559,33 @@ struct ZoneChips: View {
         TimelineView(.everyMinute) { context in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(.current, name: Zones.short(calendar.here), at: context.date, mine: true)
+                    // A tap shows the events' times in that zone (the filled one); yours, or the same one again, goes back.
+                    chip(.current, name: Zones.short(calendar.here), at: context.date, entry: nil)
                     ForEach(calendar.zones, id: \.self) { entry in
-                        if let z = Zones.zone(entry) { chip(z, name: Zones.short(entry), at: context.date, mine: false) }
+                        if let z = Zones.zone(entry) { chip(z, name: Zones.short(entry), at: context.date, entry: entry) }
                     }
                 }
             }
         }
     }
 
-    private func chip(_ zone: TimeZone, name: String, at date: Date, mine: Bool) -> some View {
-        Text("\(name) \(Zones.time(date, in: zone))")
-            .font(.ui(size: 13, weight: .semibold).monospacedDigit())
-            .padding(.horizontal, 12).frame(height: 28)
-            .foregroundStyle(mine ? Ink.onInk : Ink.ink)
-            .background(mine ? Ink.ink : Ink.chip, in: Capsule())
-            .accessibilityLabel("\(name) \(Zones.time(date, in: zone))")
+    private func chip(_ zone: TimeZone, name: String, at date: Date, entry: String?) -> some View {
+        let on = calendar.shownZone == entry
+        return Button {
+            withAnimation(Motion.or(Motion.quick)) { calendar.shownZone = on ? nil : entry }
+        } label: {
+            Text("\(name) \(Zones.time(date, in: zone))")
+                .font(.ui(size: 13, weight: .semibold).monospacedDigit())
+                .padding(.horizontal, 12).frame(height: 28)
+                .foregroundStyle(on ? Ink.onInk : Ink.ink)
+                .background(on ? Ink.ink : Ink.chip, in: Capsule())
+                // 44 points to tap, the 28-pt capsule as it looks.
+                .padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(name) \(Zones.time(date, in: zone))")
+        .accessibilityHint("Shows the events' times in this zone".ui)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -611,17 +626,28 @@ struct EventCard: View {
 
     var body: some View {
         let fg = highlighted ? Ink.onInk : Ink.ink, muted = highlighted ? Ink.onInk.opacity(0.7) : Ink.muted
+        // The zone tapped among the chips leads; yours and the others follow in the small line.
+        // shortcut: the time only; a start that falls on another day there isn't said. Add the weekday if that's missed.
+        let home = (Zones.short(calendar.here), TimeZone.current)
+        let named = calendar.zones.compactMap { e in Zones.zone(e).map { (e, Zones.short(e), $0) } }
+        let lead = named.first { $0.0 == calendar.shownZone }.map { ($0.1, $0.2) }
+        let main = lead ?? home
+        let others = ([home] + named.map { ($0.1, $0.2) })
+            .filter { $0.1.secondsFromGMT(for: event.start) != main.1.secondsFromGMT(for: event.start) }
         HStack(alignment: .top, spacing: 12) {
             RoundedRectangle(cornerRadius: 2).fill(Color(event.color)).frame(width: 4).frame(minHeight: 36)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(event.title).font(.ui(size: 16, weight: .semibold)).foregroundStyle(fg).lineLimit(2)
                     Spacer(minLength: 8)
-                    Text(event.allDay ? "all day".ui : event.start.formatted(date: .omitted, time: .shortened))
-                        .font(.ui(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(fg)
+                    Group {
+                        if event.allDay { Text("all day".ui) }
+                        else if lead != nil { ZoneTime(prefix: main.0 + " ", date: event.start, zone: main.1) }
+                        else { Text(event.start.formatted(date: .omitted, time: .shortened)) }
+                    }
+                    .font(.ui(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(fg)
                 }
                 if !event.allDay {
-                    let others = Zones.others(event.start, calendar.zones)
                     if !others.isEmpty {
                         // Space between cities, no "·": a lone dot glyph fails the contrast audit.
                         HStack(spacing: 12) {

@@ -1313,3 +1313,4 @@
 "Personal, Work…" = "Cá nhân, Công việc…";
 "Your own name for this account. Empty, it's called by its provider." = "Tên riêng của bạn cho tài khoản này. Để trống thì gọi theo nhà cung cấp.";
 "Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "Tên riêng của bạn cho tài khoản này, ví dụ Cá nhân hoặc Công việc. Để trống thì gọi theo nhà cung cấp.";
+"Shows the events' times in this zone" = "Hiển thị giờ của các sự kiện theo múi giờ này";

@@ -43,6 +43,9 @@ final class PhoneCalendar {
     private(set) var asked = EKEventStore.authorizationStatus(for: .event) != .notDetermined
     private(set) var groups: [Group] = []
     private(set) var revision = 0
+    /// The zone the events' times are shown in: one of `zones`, tapped among the chips; nil, yours.
+    /// Until Inbox is closed: a look at a partner's day, not a setting.
+    var shownZone: String?
     private var demoEvents: [Event] = []
     /// Invitations put in the calendar from this iPhone, by UID (Invitation.savedKey). Demo: in memory only.
     var saved: [String: Invitation.Saved] = ProcessInfo.processInfo.arguments.contains("-demo") ? [:]

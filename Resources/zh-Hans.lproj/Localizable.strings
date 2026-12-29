@@ -1313,3 +1313,4 @@
 "Personal, Work…" = "个人、工作…";
 "Your own name for this account. Empty, it's called by its provider." = "你为此账户起的名称。留空则使用服务商名称。";
 "Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "你为此账户起的名称，例如“个人”或“工作”。留空则使用服务商名称。";
+"Shows the events' times in this zone" = "以此时区显示日程时间";

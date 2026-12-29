@@ -439,6 +439,39 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Calendars"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// In the month, scrolling up and down over the days scrolls the page: the month doesn't fold back to the week.
+    func testScrollingOverTheMonthKeepsTheMonth() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let days = app.buttons.matching(Self.dayLabel)
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
+        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.month(.wide)))).firstMatch
+        if days.count == 7 { title.tap(); wait(for: [expectation(for: NSPredicate(format: "count >= 28"), evaluatedWith: days)], timeout: 3) }
+        sleep(1)
+        let day = days.element(boundBy: 10)
+        day.tap()
+        let from = day.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -160)))
+        sleep(1)
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 160)))
+        sleep(1)
+        XCTAssertGreaterThanOrEqual(days.count, 28, "scrolling over the month folded it to the week")
+    }
+
+    /// A tap on a zone's chip shows the events' times in that zone; a tap on yours goes back.
+    func testTapAZoneToSeeItsTimes() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let tokyo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "TYO ")).firstMatch
+        XCTAssertTrue(tokyo.waitForExistence(timeout: 5), "the demo's Tokyo chip isn't there")
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Standup,")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertFalse(card.label.hasPrefix("Standup, TYO"), "Tokyo's time leads before it was tapped")
+        tokyo.tap()
+        XCTAssertTrue(tokyo.isSelected)
+        wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH %@", "Standup, TYO"), evaluatedWith: card)], timeout: 3)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "BER ")).firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "NOT (label BEGINSWITH %@)", "Standup, TYO"), evaluatedWith: card)], timeout: 3)
+    }
+
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
     private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 

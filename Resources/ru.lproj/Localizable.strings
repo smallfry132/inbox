@@ -1313,3 +1313,4 @@
 "Personal, Work…" = "Личная, Работа…";
 "Your own name for this account. Empty, it's called by its provider." = "Ваше название для этой учётной записи. Если пусто, используется название провайдера.";
 "Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "Ваше название для этой учётной записи, например «Личная» или «Работа». Если пусто, используется название провайдера.";
+"Shows the events' times in this zone" = "Показывает время событий в этом часовом поясе";
