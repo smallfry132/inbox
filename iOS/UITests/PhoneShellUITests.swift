@@ -365,26 +365,25 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(days.count, 28, "pinching in left the month")
     }
 
-    /// Holding an account's chip gives it a picture of your own, from Photos; it can be taken away again.
-    func testOwnAccountIcon() {
-        let chip = app.buttons["iCloud account"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 10))
-        chip.press(forDuration: 1)
-        let choose = app.buttons["Choose Icon…"].firstMatch
-        XCTAssertTrue(choose.waitForExistence(timeout: 3), "holding the chip gave no menu")
+    /// Settings › an account › Icon: a picture from Photos, and away again.
+    func testAccountIconInSettings() {
+        XCTAssertTrue(app.buttons["Menu"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch.tap()
+        let account = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "you@icloud.com")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        account.tap()
+        let choose = app.buttons["Choose from Photos"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 5), "the account's page has no way to choose a picture")
+        XCTAssertTrue(app.buttons["Paste from Clipboard"].firstMatch.exists)
         choose.tap()
-        // The system's photo picker: its first picture.
-        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 8) || app.navigationBars["Photos"].firstMatch.exists,
-                      "the photo picker didn't open")
         let picture = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo")).firstMatch
-        XCTAssertTrue(picture.waitForExistence(timeout: 8), "no picture to pick")
+        XCTAssertTrue(picture.waitForExistence(timeout: 8), "the photo picker didn't open")
         picture.tap()
-        XCTAssertTrue(chip.waitForExistence(timeout: 8))
-        sleep(4)   // the picker closes, the picture is read and kept
-        chip.press(forDuration: 1)
         let remove = app.buttons["Remove Icon"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 3), "the picture wasn't kept")
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "the picture wasn't kept")
         remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 3))
     }
 
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.

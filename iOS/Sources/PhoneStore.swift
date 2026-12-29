@@ -355,6 +355,8 @@ final class PhoneStore {
 
     /// Senders whose mail loads its images by itself ("Always Load from This Sender"), as on the Mac.
     /// Tracking pixels stay out.
+    /// Counts up when an account's own picture changes (Settings), so the accounts row reads them again.
+    var iconsChanged = 0
     private(set) var imageSenders: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "imageSenders") ?? [])
 
     /// Both ways a sender can show: the real one behind Hide My Email and the From address.

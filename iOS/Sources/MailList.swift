@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import Contacts
 import ContactsUI
 import InboxCore
@@ -367,11 +366,8 @@ struct TitleRow: View {
 /// "All", then each account's mark: the chosen one filled black.
 struct AccountChips: View {
     @Environment(PhoneStore.self) private var store
-    /// Pictures you chose for accounts (hold a chip), read once and after a change.
+    /// Pictures you chose for accounts (Settings › the account › Icon), read once and after a change.
     @State private var icons: [String: UIImage] = [:]
-    @State private var choosingFor: String?
-    @State private var picking = false
-    @State private var photo: PhotosPickerItem?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -382,31 +378,11 @@ struct AccountChips: View {
                 ForEach(store.accounts) { a in
                     chip(Self.name(a, in: store.accounts), id: a.id, name: String(format: "%@ account".ui, Self.name(a, in: store.accounts)),
                          color: store.accountColor(a.id))
-                        .contextMenu {
-                            Button("Choose Icon…".ui, systemImage: "photo") {
-                                // Once the menu has gone: a picker asked for while it closes never came up.
-                                choosingFor = a.id
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { picking = true }
-                            }
-                            if icons[a.id] != nil {
-                                Button("Remove Icon".ui, systemImage: "trash", role: .destructive) { try? AccountIcons.set(nil, for: a.id); load() }
-                            }
-                        }
                 }
             }
         }
         .onAppear(perform: load)
-        .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
-        .onChange(of: photo) { _, item in
-            guard let item, let id = choosingFor else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let picture = UIImage(data: data) {
-                    try? AccountIcons.set(Self.small(picture), for: id)
-                    load()
-                }
-                photo = nil
-            }
-        }
+        .onChange(of: store.iconsChanged) { load() }
     }
 
     /// "iCloud", "Gmail"; the address when two accounts share a provider (the bar's swipe names it the same).

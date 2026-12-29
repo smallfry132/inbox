@@ -21,7 +21,11 @@ struct AccountBar: View {
                     item(id: a.id, mark: a.provider.mark, name: store.accountLabel(a.id))
                         .contextMenu {
                             Button("Choose Icon…") { choose(for: a.id) }
-                            if icons[a.id] != nil { Button("Remove Icon") { try? AccountIcons.set(nil, for: a.id); load() } }
+                            if let picture = icons[a.id] {
+                                // For the iPhone: its Settings › the account › Paste from Clipboard.
+                                Button("Copy Icon") { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([picture]) }
+                                Button("Remove Icon") { try? AccountIcons.set(nil, for: a.id); load() }
+                            }
                         }
                 }
             }

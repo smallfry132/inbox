@@ -1,5 +1,6 @@
 import AuthenticationServices
 import SwiftUI
+import PhotosUI
 import InboxCore
 
 /// i6 · Settings: your name, accounts, codes, opening mail, about.
@@ -532,10 +533,47 @@ struct AccountDetail: View {
     @State private var checking = false
     @State private var found: [Breaches.Breach]?
     @State private var failed: String?
+    /// A picture of your own for this account (the accounts row shows it).
+    @State private var icon: UIImage?
+    @State private var photo: PhotosPickerItem?
+
+    private func setIcon(_ picture: UIImage?) {
+        try? AccountIcons.set(picture.flatMap { AccountChips.small($0) }, for: account.id)
+        icon = AccountIcons.data(account.id).flatMap(UIImage.init(data:))
+        store.iconsChanged += 1
+    }
 
     var body: some View {
         Form {
           Group {
+            Section {
+                PhotosPicker(selection: $photo, matching: .images) {
+                    HStack(spacing: 12) {
+                        if let icon {
+                            Image(uiImage: icon).resizable().aspectRatio(contentMode: .fill).frame(width: 32, height: 32)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        Text("Choose from Photos".ui)
+                    }
+                }
+                // From the Mac: right-click the account there › Copy Icon, then this (the clipboard your devices share).
+                Button("Paste from Clipboard".ui) {
+                    if let picture = UIPasteboard.general.image { setIcon(picture) } else { store.notice = "There's no picture on the clipboard.".ui }
+                }
+                if icon != nil { Button("Remove Icon".ui, role: .destructive) { setIcon(nil) } }
+            } header: {
+                Text("Icon".ui)
+            } footer: {
+                Text("Your own picture for this account. To take the Mac's: right-click the account there, Copy Icon, then paste here.".ui)
+            }
+            .onAppear { icon = AccountIcons.data(account.id).flatMap(UIImage.init(data:)) }
+            .onChange(of: photo) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let picture = UIImage(data: data) { setIcon(picture) }
+                    photo = nil
+                }
+            }
             Section {
                 // The palette's colours a tap away; any other in the picker.
                 HStack(spacing: 10) {
