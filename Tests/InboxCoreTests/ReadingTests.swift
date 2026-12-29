@@ -151,5 +151,12 @@ import SQLite3
         db.saveBody(MIME.Body(text: "", attachments: ["a.pdf", "b.jpg"]), for: m)
         #expect(db.attachments().map(\.name) == ["a.pdf", "b.jpg"])
         #expect(db.attachments().first?.id == "a/INBOX/3")
+        #expect(db.attachments().allSatisfy { !$0.inline })
+        // A mail that places its own pictures: its pictures count as inline, its other files don't.
+        let n = MessageSummary(accountID: "a", uid: 4, from: Address(name: "", email: "x@y.z"), to: [], subject: "s",
+                               date: Date().addingTimeInterval(10), seen: true, flagged: false, messageID: "")
+        db.upsert([n])
+        db.saveBody(MIME.Body(text: "", html: "<img src=\"cid:logo@x\">", attachments: ["logo.png", "invoice.pdf"]), for: n)
+        #expect(db.attachments().filter(\.inline).map(\.name) == ["logo.png"])
     }
 }

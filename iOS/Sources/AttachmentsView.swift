@@ -8,6 +8,8 @@ struct AttachmentsView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    /// Logos and icons a mail's own layout brings along: out of the list unless asked for.
+    @AppStorage("attachmentsInline") private var showInline = false
     @State private var all: [PhoneStore.Attached] = []
     @State private var previewing: URL?
     @State private var loading: String?
@@ -15,7 +17,7 @@ struct AttachmentsView: View {
 
     private var shown: [PhoneStore.Attached] {
         let t = typed.trimmingCharacters(in: .whitespaces).lowercased()
-        return t.isEmpty ? all : all.filter { $0.name.lowercased().contains(t) || $0.message.from.display.lowercased().contains(t) }
+        return all.filter { (showInline || !$0.inline) && (t.isEmpty || $0.name.lowercased().contains(t) || $0.message.from.display.lowercased().contains(t)) }
     }
 
     var body: some View {
@@ -48,7 +50,15 @@ struct AttachmentsView: View {
             .searchable(text: $typed, prompt: "Name or sender".ui)
             .navigationTitle("Attachments".ui)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Toggle("Pictures inside mails".ui, isOn: $showInline)
+                    } label: { Image(systemName: showInline ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                    .accessibilityLabel("Filter".ui)
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } }
+            }
             .quickLookPreview($previewing)
             .onAppear { all = store.allAttachments() }
         }

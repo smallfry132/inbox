@@ -302,9 +302,9 @@ final class MailStore {
     // MARK: Attachments
 
     /// Attachments named in mail kept on the Mac, newest first.
-    func allAttachments() -> [(message: MessageSummary, name: String)] {
+    func allAttachments() -> [(message: MessageSummary, name: String, inline: Bool)] {
         let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return db.attachments().compactMap { entry in byID[entry.id].map { ($0, entry.name) } }
+        return db.attachments().compactMap { entry in byID[entry.id].map { ($0, entry.name, entry.inline) } }
     }
 
     enum AttachmentAction { case preview, open, reveal }

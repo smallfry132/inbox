@@ -395,6 +395,12 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Attachments"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["floor-plan.pdf"].firstMatch.waitForExistence(timeout: 3), "the demo's attachment isn't listed")
         app.buttons["Done"].firstMatch.tap()
+        // Your addresses, beside it.
+        app.buttons["Menu"].firstMatch.tap()
+        app.buttons["Addresses"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Your addresses"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "@")).firstMatch.waitForExistence(timeout: 3), "no address is listed")
+        app.buttons["Done"].firstMatch.tap()
         app.buttons["Calendar"].firstMatch.tap()
         let calendars = app.buttons["Calendars"].firstMatch
         XCTAssertTrue(calendars.waitForExistence(timeout: 5), "the calendar has no Calendars button")

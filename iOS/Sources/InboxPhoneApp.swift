@@ -104,6 +104,7 @@ struct RootView: View {
             case .settings: AccountsView()
             case .folders: FoldersView()
             case .attachments: AttachmentsView()
+            case .addresses: AddressesView()
             case .zones: ZonesView()
             }
         }

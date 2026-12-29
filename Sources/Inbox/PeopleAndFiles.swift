@@ -7,9 +7,12 @@ struct AttachmentsSheet: View {
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    /// Logos and icons a mail's own layout brings along: out of the list unless asked for.
+    @AppStorage("attachmentsInline") private var showInline = false
 
     var body: some View {
         let all = store.allAttachments().filter { entry in
+            guard showInline || !entry.inline else { return false }
             let t = typed.trimmingCharacters(in: .whitespaces).lowercased()
             return t.isEmpty || entry.name.lowercased().contains(t) || entry.message.from.display.lowercased().contains(t)
         }
@@ -17,6 +20,8 @@ struct AttachmentsSheet: View {
             HStack {
                 Text("Attachments").font(size: 18, weight: .semibold)
                 Spacer()
+                Toggle("Pictures inside mails", isOn: $showInline).toggleStyle(.checkbox)
+                    .help("Logos and icons that a mail's own layout brings along")
                 TextField("Name or sender", text: $typed).textFieldStyle(.roundedBorder).frame(width: 200)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }

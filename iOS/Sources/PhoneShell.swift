@@ -8,7 +8,7 @@ import InboxCore
 enum PhonePlace: Hashable { case mail, calendar, codes }
 
 /// The sheets the menu opens, shown from the root so the menu can close behind them.
-enum PhoneSheet: String, Identifiable { case settings, folders, attachments, zones; var id: String { rawValue } }
+enum PhoneSheet: String, Identifiable { case settings, folders, attachments, addresses, zones; var id: String { rawValue } }
 
 /// The menu button every screen puts at the top left.
 struct MenuButton: View {
@@ -231,7 +231,7 @@ struct SearchField: View {
 }
 
 /// The menu from the top left: your inboxes, then Folders and Codes;
-/// Settings at the bottom left, Attachments at the bottom right.
+/// Settings at the bottom left, your addresses and Attachments at the bottom right.
 struct SideMenu: View {
     @Environment(PhoneStore.self) private var store
     @Environment(PhoneCalendar.self) private var calendar
@@ -279,10 +279,11 @@ struct SideMenu: View {
                 .padding(.horizontal, 8)
             }
             Spacer(minLength: 0)
-            // Settings: a glass gear in the bottom left corner; every attachment, in the right one.
-            HStack {
+            // Settings: a glass gear in the bottom left corner; your addresses and every attachment, in the right one.
+            HStack(spacing: 10) {
                 BarButton(title: "Settings".ui, icon: "gearshape") { open(.settings) }
                 Spacer()
+                BarButton(title: "Addresses".ui, icon: "at") { open(.addresses) }
                 BarButton(title: "Attachments".ui, icon: "paperclip") { open(.attachments) }
             }
             .padding(.horizontal, 16).padding(.bottom, 8)

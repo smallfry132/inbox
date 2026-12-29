@@ -1302,3 +1302,8 @@
 "There's no picture on the clipboard." = "剪贴板中没有图片。";
 "Your own picture for this account. To take the Mac's: right-click the account there, Copy Icon, then paste here." = "此账户的自定图片。若要使用 Mac 上的：在那里右键点按账户，选择“拷贝图标”，然后在此粘贴。";
 "Couldn't read the clipboard's picture." = "无法读取剪贴板中的图片。";
+"Pictures inside mails" = "邮件版式中的图片";
+"Logos and icons that a mail's own layout brings along" = "邮件版式自带的标志和图标";
+"First: %@ · %lld mails" = "最早：%@ · %lld 封邮件";
+"%lld other sites" = "另有 %lld 个网站";
+"Which address each mail came to, and who wrote to it. An alias you gave one site that others write to means that site shared or leaked it." = "每封邮件寄到了哪个地址，以及谁给它写过信。只给过一个网站的别名收到其他网站的来信，说明该网站共享或泄露了它。";

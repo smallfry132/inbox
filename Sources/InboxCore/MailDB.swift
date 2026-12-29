@@ -364,17 +364,24 @@ public final class MailDB {
 
     // MARK: Attachments
 
+    public static func isPicture(_ name: String) -> Bool {
+        ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "tif", "tiff"].contains((name as NSString).pathExtension.lowercased())
+    }
+
     /// Every attachment named in a kept body: the message's id and the
-    /// file's name, newest mail first.
-    public func attachments(limit: Int = 2000) -> [(id: String, name: String)] {
-        var out: [(String, String)] = []
+    /// file's name, newest mail first. `inline`: a picture in a mail whose HTML places pictures of its
+    /// own (cid:), so most likely a logo or an icon of the mail's layout, not a file sent along.
+    /// shortcut: by the mail, not by the part (parts' Content-IDs aren't kept); a photo attached to such a
+    /// mail counts as inline too. Keep each part's Content-ID with the body if that hides real files.
+    public func attachments(limit: Int = 2000) -> [(id: String, name: String, inline: Bool)] {
+        var out: [(String, String, Bool)] = []
         query("""
-            SELECT b.account, b.mailbox, b.uid, b.attachments FROM body b
+            SELECT b.account, b.mailbox, b.uid, b.attachments, (b.html LIKE '%cid:%') FROM body b
             JOIN message m ON m.account = b.account AND m.mailbox = b.mailbox AND m.uid = b.uid
             WHERE b.attachments != '[]' ORDER BY m.date DESC LIMIT ?
             """, [Int64(limit)]) { row in
             let names = (try? JSONDecoder().decode([String].self, from: Data(row.text(3).utf8))) ?? []
-            for name in names { out.append(("\(row.text(0))/\(row.text(1))/\(row.int(2))", name)) }
+            for name in names { out.append(("\(row.text(0))/\(row.text(1))/\(row.int(2))", name, row.int(4) != 0 && Self.isPicture(name))) }
         }
         return out
     }

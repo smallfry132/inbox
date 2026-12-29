@@ -1302,3 +1302,8 @@
 "There's no picture on the clipboard." = "In der Zwischenablage ist kein Bild.";
 "Your own picture for this account. To take the Mac's: right-click the account there, Copy Icon, then paste here." = "Dein eigenes Bild für dieses Konto. Vom Mac übernehmen: dort Rechtsklick auf das Konto, „Symbol kopieren“, dann hier einfügen.";
 "Couldn't read the clipboard's picture." = "Das Bild in der Zwischenablage konnte nicht gelesen werden.";
+"Pictures inside mails" = "Bilder aus dem Mail-Layout";
+"Logos and icons that a mail's own layout brings along" = "Logos und Symbole, die das Layout einer Mail mitbringt";
+"First: %@ · %lld mails" = "Zuerst: %@ · %lld E-Mails";
+"%lld other sites" = "%lld andere Websites";
+"Which address each mail came to, and who wrote to it. An alias you gave one site that others write to means that site shared or leaked it." = "An welche Adresse jede E-Mail ging und wer an sie geschrieben hat. Ein Alias, den du einer Website gegeben hast und an den andere schreiben, heißt: Diese Website hat ihn weitergegeben oder verloren.";

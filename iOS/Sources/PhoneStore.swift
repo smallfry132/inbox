@@ -300,6 +300,8 @@ final class PhoneStore {
     struct Attached: Identifiable {
         let message: MessageSummary
         let name: String
+        /// A picture of the mail's own layout (a logo, an icon), not a file sent along.
+        var inline = false
         var id: String { message.id + "/" + name }
     }
 
@@ -307,7 +309,7 @@ final class PhoneStore {
     func allAttachments() -> [Attached] {
         if demo { return messages.flatMap { m in (bodies[m.id]?.attachments ?? []).map { Attached(message: m, name: $0) } } }
         let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return db.attachments().compactMap { e in byID[e.id].map { Attached(message: $0, name: e.name) } }
+        return db.attachments().compactMap { e in byID[e.id].map { Attached(message: $0, name: e.name, inline: e.inline) } }
     }
 
     /// An attachment as a file for Quick Look: the whole mail fetched once (not marked read), the
@@ -1263,6 +1265,7 @@ final class PhoneStore {
         func mail(_ uid: UInt32, _ account: Int, _ name: String, _ email: String, _ subject: String, minutes: Double, seen: Bool, _ text: String,
                   mailbox: String = "INBOX", id: String = "", replyTo: String? = nil, html: String? = nil, calendar: String? = nil) {
             var m = MessageSummary(accountID: accounts[account].id, mailbox: mailbox, uid: uid, from: Address(name: name, email: email),
+                                   to: [Address(name: "", email: accounts[account].email)],
                                    subject: subject, date: now.addingTimeInterval(-minutes * 60), seen: seen, messageID: id)
             m.inReplyTo = replyTo
             messages.append(m)
