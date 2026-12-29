@@ -30,7 +30,9 @@ struct AttachmentsView: View {
                             Image(systemName: ComposeView.icon(URL(fileURLWithPath: e.name))).font(.ui(size: 17)).foregroundStyle(Ink.muted).frame(width: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(e.name).font(.ui(size: 16)).foregroundStyle(Ink.ink).lineLimit(1)
-                                Text("\(e.message.from.display) · \(e.message.subject)").font(.ui(size: 13)).foregroundStyle(Ink.muted).lineLimit(1)
+                                Text(([e.bytes.map { Int64($0).formatted(.byteCount(style: .file)) }, e.message.from.display, e.message.subject] as [String?])
+                                    .compactMap { $0 }.joined(separator: " · "))
+                                    .font(.ui(size: 13)).foregroundStyle(Ink.muted).lineLimit(1)
                             }
                             Spacer(minLength: 4)
                             if loading == e.id { ProgressView().controlSize(.small) }

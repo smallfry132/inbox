@@ -76,6 +76,9 @@ public enum MIME {
         /// The text/html part as the sender wrote it, when there is one.
         public var html: String?
         public var attachments: [String]
+        /// The same files with what the list of all attachments needs: how big each is, and whether the
+        /// mail's own layout places it (a logo, an icon). nil for a body kept before this was read.
+        public var files: [File]?
         /// What the receiving provider found about the sender, when it said.
         public var auth: MailAuth.Result?
         /// The first text/calendar part (an invitation), as text.
@@ -97,26 +100,56 @@ public enum MIME {
         }
     }
 
+    /// One attached file: `inline` when it's a picture the mail's HTML shows by its Content-ID, or one the
+    /// sender marked as part of the text.
+    public struct File: Codable, Equatable, Sendable {
+        public var name: String
+        public var bytes: Int
+        public var inline: Bool
+        public init(name: String, bytes: Int, inline: Bool) { self.name = name; self.bytes = bytes; self.inline = inline }
+    }
+
     public static func body(of raw: Data) -> Body {
         let part = Part(raw)
         var plain: String?
         var html: String?
         var attachments: [String] = []
+        var found: [(name: String, bytes: Int, cid: String?, marked: Bool, picture: Bool)] = []
         var calendar: String?
         part.walk { p in
             let isICS = p.contentType.lowercased() == "text/calendar" || p.contentType.lowercased() == "application/ics"
                 || p.filename?.lowercased().hasSuffix(".ics") == true
             if isICS, calendar == nil { calendar = p.decodedText }
-            if let name = p.filename { if !SMIME.isSignatureFile(name) { attachments.append(name) }; return }
+            if let name = p.filename {
+                if !SMIME.isSignatureFile(name) {
+                    attachments.append(name)
+                    // Base64 carries three bytes in four characters; near enough without decoding the file.
+                    let base64 = p.headers["content-transfer-encoding"]?.lowercased() == "base64"
+                    let cid = p.headers["content-id"]?.trimmingCharacters(in: CharacterSet(charactersIn: "<> \t"))
+                    found.append((name, base64 ? p.body.count * 3 / 4 : p.body.count, cid.flatMap { $0.isEmpty ? nil : $0 },
+                                  p.headers["content-disposition"]?.lowercased().hasPrefix("inline") == true,
+                                  p.contentType.lowercased().hasPrefix("image/")))
+                }
+                return
+            }
             if isICS { return }
             let type = p.contentType.lowercased()
             if type == "text/plain", plain == nil { plain = p.decodedText }
             if type == "text/html", html == nil { html = p.decodedText }
         }
         let text = plain ?? html.map(stripHTML) ?? ""
-        return Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments,
-                    auth: MailAuth.check(raw), calendar: calendar, unsubscribe: Unsubscribe.parse(raw),
-                    smime: SMIME.kind(of: raw).map { SMIME(kind: $0) })
+        var body = Body(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments,
+                        auth: MailAuth.check(raw), calendar: calendar, unsubscribe: Unsubscribe.parse(raw),
+                        smime: SMIME.kind(of: raw).map { SMIME(kind: $0) })
+        // A picture counts as the layout's own when the HTML shows it (cid:…), or, with HTML that shows
+        // pictures of its own at all, when the sender marked it as part of the text. A photo sent along
+        // in the same mail has neither.
+        let shown = html?.lowercased() ?? ""
+        body.files = found.map { f in
+            let placed = f.cid.map { shown.contains("cid:" + $0.lowercased()) } ?? false
+            return File(name: f.name, bytes: f.bytes, inline: f.picture && (placed || (f.marked && f.cid != nil && shown.contains("cid:"))))
+        }
+        return body
     }
 
     /// The bytes of the attachment called `name`, decoded.

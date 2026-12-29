@@ -158,5 +158,36 @@ import SQLite3
         db.upsert([n])
         db.saveBody(MIME.Body(text: "", html: "<img src=\"cid:logo@x\">", attachments: ["logo.png", "invoice.pdf"]), for: n)
         #expect(db.attachments().filter(\.inline).map(\.name) == ["logo.png"])
+        #expect(db.attachments().allSatisfy { $0.bytes == nil })
+        // Read since files are kept: by the file itself. The photo sent along in a mail with a logo stays.
+        let o = MessageSummary(accountID: "a", uid: 5, from: Address(name: "", email: "x@y.z"), to: [], subject: "s",
+                               date: Date().addingTimeInterval(20), seen: true, flagged: false, messageID: "")
+        db.upsert([o])
+        var kept = MIME.Body(text: "", html: "<img src=\"cid:logo@x\">", attachments: ["logo.png", "holiday.jpg"])
+        kept.files = [MIME.File(name: "logo.png", bytes: 9_000, inline: true), MIME.File(name: "holiday.jpg", bytes: 2_400_000, inline: false)]
+        db.saveBody(kept, for: o)
+        let newest = db.attachments().filter { $0.id == "a/INBOX/5" }
+        #expect(newest.map(\.inline) == [true, false])
+        #expect(newest.map(\.bytes) == [9_000, 2_400_000])
+        #expect(db.body(of: o)?.files == kept.files)
+    }
+
+    /// A mail with a logo its HTML shows and a photo sent along: only the logo is the layout's own.
+    @Test func tellsALogoFromAPhotoSentAlong() {
+        let raw = [
+            "From: a@b.c", "Subject: s", "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=X", "",
+            "--X", "Content-Type: text/html; charset=utf-8", "", "<p>Hello</p><img src=\"cid:logo123@shop\">",
+            "--X", "Content-Type: image/png; name=logo.png", "Content-ID: <logo123@shop>", "Content-Disposition: inline; filename=logo.png",
+            "Content-Transfer-Encoding: base64", "", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+            "--X", "Content-Type: image/jpeg; name=holiday.jpg", "Content-Disposition: attachment; filename=holiday.jpg",
+            "Content-Transfer-Encoding: base64", "", "/9j/4AAQSkZJRgABAQ==",
+            "--X", "Content-Type: application/pdf; name=invoice.pdf", "Content-Disposition: attachment; filename=invoice.pdf",
+            "Content-Transfer-Encoding: base64", "", "JVBERi0xLjQK",
+            "--X--", "",
+        ].joined(separator: "\r\n")
+        let files = MIME.body(of: Data(raw.utf8)).files ?? []
+        #expect(files.map(\.name) == ["logo.png", "holiday.jpg", "invoice.pdf"])
+        #expect(files.map(\.inline) == [true, false, false])
+        #expect(files[0].bytes > 50 && files[0].bytes < 80)
     }
 }

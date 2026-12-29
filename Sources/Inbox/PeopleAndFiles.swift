@@ -31,7 +31,12 @@ struct AttachmentsSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: Self.icon(entry.name)).frame(width: 22).foregroundStyle(Palette.muted)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.name).font(size: 13).lineLimit(1)
+                                HStack(spacing: 6) {
+                                    Text(entry.name).font(size: 13).lineLimit(1)
+                                    if let bytes = entry.bytes {
+                                        Text(Int64(bytes).formatted(.byteCount(style: .file))).font(size: 11.5).foregroundStyle(Palette.muted)
+                                    }
+                                }
                                 Text("\(entry.message.from.display) · \(MessageRow.time(entry.message.date)) · \(entry.message.subject)")
                                     .font(size: 11.5).foregroundStyle(Palette.muted).lineLimit(1)
                             }

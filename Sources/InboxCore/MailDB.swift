@@ -67,6 +67,7 @@ public final class MailDB {
         addColumn("body", "calendar TEXT")
         addColumn("body", "unsubscribe TEXT")
         addColumn("body", "smime TEXT")
+        addColumn("body", "files TEXT")
         // 0.12: when the server got it (a sender can't fake it), and the Screener's lookup by sender.
         addColumn("message", "received REAL")
         try? exec("CREATE INDEX IF NOT EXISTS message_sender ON message (lower(from_email))")
@@ -303,9 +304,9 @@ public final class MailDB {
 
     public func saveBody(_ body: MIME.Body, for m: MessageSummary) {
         transaction {
-            run("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, auth, calendar, unsubscribe, smime) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            run("INSERT OR REPLACE INTO body (account, mailbox, uid, text, html, attachments, auth, calendar, unsubscribe, smime, files) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 m.accountID, m.mailbox, Int64(m.uid), body.text, body.html, Self.json(body.attachments), body.auth.map(Self.json), body.calendar,
-                body.unsubscribe.map(Self.json), body.smime.map(Self.json))
+                body.unsubscribe.map(Self.json), body.smime.map(Self.json), body.files.map(Self.json))
             index(m, body: body.text)
         }
     }
@@ -350,7 +351,7 @@ public final class MailDB {
 
     public func body(of m: MessageSummary) -> MIME.Body? {
         var out: MIME.Body?
-        query("SELECT text, html, attachments, auth, calendar, unsubscribe, smime FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
+        query("SELECT text, html, attachments, auth, calendar, unsubscribe, smime, files FROM body WHERE account = ? AND mailbox = ? AND uid = ?",
               [m.accountID, m.mailbox, Int64(m.uid)]) { row in
             out = MIME.Body(text: row.text(0), html: row.optionalText(1),
                             attachments: (try? JSONDecoder().decode([String].self, from: Data(row.text(2).utf8))) ?? [],
@@ -358,6 +359,7 @@ public final class MailDB {
                             calendar: row.optionalText(4),
                             unsubscribe: row.optionalText(5).flatMap { try? JSONDecoder().decode(Unsubscribe.self, from: Data($0.utf8)) },
                             smime: row.optionalText(6).flatMap { try? JSONDecoder().decode(SMIME.self, from: Data($0.utf8)) })
+            out?.files = row.optionalText(7).flatMap { try? JSONDecoder().decode([MIME.File].self, from: Data($0.utf8)) }
         }
         return out
     }
@@ -370,18 +372,23 @@ public final class MailDB {
 
     /// Every attachment named in a kept body: the message's id and the
     /// file's name, newest mail first. `inline`: a picture in a mail whose HTML places pictures of its
-    /// own (cid:), so most likely a logo or an icon of the mail's layout, not a file sent along.
-    /// shortcut: by the mail, not by the part (parts' Content-IDs aren't kept); a photo attached to such a
-    /// mail counts as inline too. Keep each part's Content-ID with the body if that hides real files.
-    public func attachments(limit: Int = 2000) -> [(id: String, name: String, inline: Bool)] {
-        var out: [(String, String, Bool)] = []
+    /// own (cid:), so most likely a logo or an icon of the mail's layout, not a file sent along; `bytes`
+    /// its size. Both by the file itself for mail read since files are kept (MIME.File). For a body kept
+    /// before, by the mail (any picture in a mail that places pictures), and no size.
+    public func attachments(limit: Int = 2000) -> [(id: String, name: String, inline: Bool, bytes: Int?)] {
+        var out: [(String, String, Bool, Int?)] = []
         query("""
-            SELECT b.account, b.mailbox, b.uid, b.attachments, (b.html LIKE '%cid:%') FROM body b
+            SELECT b.account, b.mailbox, b.uid, b.attachments, (b.html LIKE '%cid:%'), b.files FROM body b
             JOIN message m ON m.account = b.account AND m.mailbox = b.mailbox AND m.uid = b.uid
             WHERE b.attachments != '[]' ORDER BY m.date DESC LIMIT ?
             """, [Int64(limit)]) { row in
             let names = (try? JSONDecoder().decode([String].self, from: Data(row.text(3).utf8))) ?? []
-            for name in names { out.append(("\(row.text(0))/\(row.text(1))/\(row.int(2))", name, row.int(4) != 0 && Self.isPicture(name))) }
+            let id = "\(row.text(0))/\(row.text(1))/\(row.int(2))"
+            if let files = row.optionalText(5).flatMap({ try? JSONDecoder().decode([MIME.File].self, from: Data($0.utf8)) }), files.map(\.name) == names {
+                for f in files { out.append((id, f.name, f.inline, f.bytes)) }
+            } else {
+                for name in names { out.append((id, name, row.int(4) != 0 && Self.isPicture(name), nil)) }
+            }
         }
         return out
     }
