@@ -306,10 +306,17 @@ final class PhoneStore {
         var id: String { message.id + "/" + name }
     }
 
-    /// Every attachment named in the inbox's mail whose text is kept here, newest mail first.
+    /// All mail kept on this iPhone, in every folder it has read (the list holds the inbox only).
+    var keptMessages: [MessageSummary] {
+        guard !demo else { return messages }
+        let known = Set(accounts.map(\.id))
+        return db.messages().filter { known.contains($0.accountID) }
+    }
+
+    /// Every attachment named in mail whose text is kept here, in any folder, newest mail first.
     func allAttachments() -> [Attached] {
         if demo { return messages.flatMap { m in (bodies[m.id]?.attachments ?? []).map { Attached(message: m, name: $0) } } }
-        let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let byID = Dictionary(keptMessages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return db.attachments().compactMap { e in byID[e.id].map { Attached(message: $0, name: e.name, inline: e.inline, bytes: e.bytes) } }
     }
 

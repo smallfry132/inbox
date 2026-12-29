@@ -2,7 +2,7 @@ import SwiftUI
 import QuickLook
 import InboxCore
 
-/// Every attachment in the inbox's mail kept on this iPhone, newest first; a tap previews it.
+/// Every attachment in the mail kept on this iPhone, in any folder, newest first; a tap previews it.
 /// The Mac's Attachments, from the side menu's bottom corner.
 struct AttachmentsView: View {
     @Environment(PhoneStore.self) private var store

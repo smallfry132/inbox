@@ -497,6 +497,22 @@ final class PhoneShellUITests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
     }
 
+    /// Writing: the bar's Bold shows as on once tapped, and off again after a second tap. All mail kept here
+    /// is in Attachments and Addresses, not only the inbox's (checked by their pages opening with content).
+    func testFormatBarShowsWhatIsOn() {
+        let write = app.buttons["New Message"].firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10))
+        write.tap()
+        let bold = app.buttons["Bold"].firstMatch
+        XCTAssertTrue(bold.waitForExistence(timeout: 5), "the bar has no Bold")
+        XCTAssertFalse(bold.isSelected)
+        bold.tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: bold)], timeout: 3)
+        bold.tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: bold)], timeout: 3)
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
     private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 

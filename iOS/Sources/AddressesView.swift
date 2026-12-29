@@ -55,7 +55,7 @@ struct AddressesView: View {
             .navigationTitle("Your addresses".ui)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
-            .onAppear { reports = Leaks.report(store.messages) { id in store.account(id)?.email } }
+            .onAppear { reports = Leaks.report(store.keptMessages) { id in store.account(id)?.email } }
         }
     }
 }

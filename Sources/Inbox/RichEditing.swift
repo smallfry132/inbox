@@ -1,6 +1,7 @@
 // Formatting in compose, the same on the Mac (NSTextView) and the iPhone (UITextView): the iPhone
 // project builds this file too (iOS/project.yml). It turns the text view's attributed text into
 // InboxCore's RichParagraph, which makes the mail's HTML, and back for a draft.
+import Observation
 import SwiftUI
 import InboxCore
 #if os(macOS)
@@ -17,9 +18,29 @@ typealias PFontDescriptor = UIFontDescriptor
 typealias PTextView = UITextView
 #endif
 
+/// How the text at the cursor is styled, for the bar's buttons to show which are on.
+@MainActor @Observable final class RichActive {
+    var bold = false
+    var italic = false
+    var underline = false
+    var strike = false
+}
+
 /// The text view's formatting commands, for the formatting bar and the keyboard.
 @MainActor final class RichEditor {
     weak var view: PTextView?
+    let active = RichActive()
+
+    /// After the cursor moved or a style changed: the bar shows what's on there.
+    func noteStyle() {
+        let style = current, font = traits(style[.font] as? PFont)
+        let underline = (style[.underlineStyle] as? Int ?? 0) != 0, strike = (style[.strikethroughStyle] as? Int ?? 0) != 0
+        // Only when it differs: this runs at every move of the cursor.
+        if active.bold != font.bold { active.bold = font.bold }
+        if active.italic != font.italic { active.italic = font.italic }
+        if active.underline != underline { active.underline = underline }
+        if active.strike != strike { active.strike = strike }
+    }
     /// Points on screen for the mail's normal 13.
     let scale: CGFloat
     /// After every change: publishes the text and its HTML.
@@ -56,6 +77,7 @@ typealias PTextView = UITextView
     /// The selection, or the typing attributes when nothing is selected.
     private func restyle(_ apply: (inout [NSAttributedString.Key: Any]) -> Void) {
         guard let view, let storage else { return }
+        defer { noteStyle() }
         let range = view.selectedRange
         if range.length == 0 {
             var attrs = view.typingAttributes

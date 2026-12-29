@@ -27,6 +27,7 @@ struct RichTextEditor: NSViewRepresentable {
         init(_ parent: RichTextEditor) { self.parent = parent }
 
         func textDidChange(_ notification: Notification) { parent.editor.changed() }
+        func textViewDidChangeSelection(_ notification: Notification) { parent.editor.noteStyle() }
 
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
             if selector == #selector(NSResponder.insertTab(_:)) { return parent.onTab() }
@@ -151,10 +152,11 @@ struct FormatBar: View {
             } label: { Image(systemName: "textformat.size").accessibilityLabel("Text Size".ui) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Text Size (⌘+, ⌘-)".ui)
             gap
-            Door(icon: "bold", help: "Bold (⌘B)") { editor.toggleBold() }
-            Door(icon: "italic", help: "Italic (⌘I)") { editor.toggleItalic() }
-            Door(icon: "underline", help: "Underline (⌘U)") { editor.toggleUnderline() }
-            Door(icon: "strikethrough", help: "Strikethrough") { editor.toggleStrike() }
+            // Filled while the style is on where the cursor is.
+            Door(icon: "bold", help: "Bold (⌘B)") { editor.toggleBold() }.modifier(Lit(on: editor.active.bold))
+            Door(icon: "italic", help: "Italic (⌘I)") { editor.toggleItalic() }.modifier(Lit(on: editor.active.italic))
+            Door(icon: "underline", help: "Underline (⌘U)") { editor.toggleUnderline() }.modifier(Lit(on: editor.active.underline))
+            Door(icon: "strikethrough", help: "Strikethrough") { editor.toggleStrike() }.modifier(Lit(on: editor.active.strike))
             Menu {
                 Button("Default Colour".ui) { editor.setColor(nil) }
                 ForEach(Array(zip(RichText.swatches, ["Red", "Orange", "Green", "Blue", "Purple", "Grey"])), id: \.0) { hex, name in
@@ -179,6 +181,15 @@ struct FormatBar: View {
     }
 
     private var gap: some View { Divider().frame(height: 16).padding(.horizontal, 4) }
+
+    private struct Lit: ViewModifier {
+        let on: Bool
+        func body(content: Content) -> some View {
+            content
+                .background(on ? Palette.hairline : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .accessibilityAddTraits(on ? .isSelected : [])
+        }
+    }
 
     private var linkSheet: some View {
         VStack(alignment: .trailing, spacing: 10) {

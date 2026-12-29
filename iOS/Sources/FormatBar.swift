@@ -16,6 +16,7 @@ struct RichTextEditor: UIViewRepresentable {
         init(_ parent: RichTextEditor) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) { parent.editor.changed() }
+        func textViewDidChangeSelection(_ view: UITextView) { parent.editor.noteStyle() }
 
         /// Return in a list item: the next item's marker; in an empty one, the list ends.
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText typed: String) -> Bool {
@@ -115,10 +116,10 @@ struct FormatBar: View {
         Menu {
             ForEach(Array(zip(RichText.sizes, Self.sizeNames)), id: \.0) { size, name in Button(name.ui) { editor.setSize(size) } }
         } label: { icon("textformat.size", "Text Size") }
-        Button { editor.toggleBold() } label: { icon("bold", "Bold") }
-        Button { editor.toggleItalic() } label: { icon("italic", "Italic") }
-        Button { editor.toggleUnderline() } label: { icon("underline", "Underline") }
-        Button { editor.toggleStrike() } label: { icon("strikethrough", "Strikethrough") }
+        Button { editor.toggleBold() } label: { icon("bold", "Bold", on: editor.active.bold) }
+        Button { editor.toggleItalic() } label: { icon("italic", "Italic", on: editor.active.italic) }
+        Button { editor.toggleUnderline() } label: { icon("underline", "Underline", on: editor.active.underline) }
+        Button { editor.toggleStrike() } label: { icon("strikethrough", "Strikethrough", on: editor.active.strike) }
         Menu {
             Button("Default Colour".ui) { editor.setColor(nil) }
             ForEach(Array(zip(RichText.swatches, ["Red", "Orange", "Green", "Blue", "Purple", "Grey"])), id: \.0) { hex, name in
@@ -140,7 +141,11 @@ struct FormatBar: View {
         Button { editor.clear() } label: { icon("eraser", "Clear Formatting") }
     }
 
-    private func icon(_ name: String, _ label: String) -> some View {
-        Image(systemName: name).font(.ui(size: 16)).frame(width: 36, height: 36).accessibilityLabel(label.ui)
+    /// `on`: the style is on where the cursor is; the button is filled, and read out as selected.
+    private func icon(_ name: String, _ label: String, on: Bool = false) -> some View {
+        Image(systemName: name).font(.ui(size: 16, weight: on ? .bold : .regular)).frame(width: 36, height: 36)
+            .background(on ? Ink.chip : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .accessibilityLabel(label.ui)
+            .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
