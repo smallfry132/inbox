@@ -33,13 +33,15 @@ struct AccountBar: View {
     }
 
     private func item(id: String?, mark: String?, name: String) -> some View {
-        let live = store.selectedAccount == id
+        let live = store.selectedAccount == id && !store.calendarOpen
         // Holding ⌘ shows each one's number, as Search does with its tabs: ⌘1 All, ⌘2 the first account…
         let number = id == nil ? 1 : (store.pinnedAccounts.firstIndex { $0.id == id }).map { $0 + 2 }
-        let showNumber = commandKey.held && (number ?? 10) <= 9
+        // Not in the calendar, where ⌘1–⌘3 are its views.
+        let showNumber = commandKey.held && !store.calendarOpen && (number ?? 10) <= 9
         let color: Color? = id.flatMap { store.accounts.count > 1 ? store.accountColor($0) : nil }
         let failing = id.map { store.errors[$0] != nil } ?? false
-        return Button { store.selectedAccount = id } label: {
+        // From the calendar, an account is also the way back to its mail.
+        return Button { store.calendarOpen = false; store.selectedAccount = id } label: {
             HStack(spacing: 6) {
                 Group {
                     if showNumber {
@@ -98,5 +100,36 @@ struct AccountBar: View {
             return true
         }
         return out.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
+    }
+}
+
+/// Mail or Calendar, at the end of the top bar over both pages: one click there and back, as the iPhone's switch.
+struct PlaceSwitch: View {
+    @Environment(MailStore.self) private var store
+    @AppStorage("showCalendar") private var showCalendar = true
+
+    var body: some View {
+        if showCalendar {
+            HStack(spacing: 2) {
+                side("Mail", icon: "tray", on: !store.calendarOpen) { store.calendarOpen = false }
+                side("Calendar", icon: "calendar", on: store.calendarOpen) { store.calendarOpen = true }
+            }
+            .padding(2)
+            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+    }
+
+    private func side(_ name: String, icon: String, on: Bool, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Image(systemName: icon).font(size: 12)
+                .foregroundStyle(on ? Palette.ink : Palette.muted)
+                .frame(width: 30, height: 22)
+                .background(on ? Palette.hairline : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(name.ui)
+        .accessibilityLabel(name.ui)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

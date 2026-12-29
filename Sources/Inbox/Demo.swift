@@ -34,6 +34,8 @@ extension MailStore {
                 Task { @MainActor in try? await Task.sleep(for: .milliseconds(400)); await self.open(pick) }
             }
         }
+        // INBOX_DEMO_CALENDAR=1: starts on the calendar page, for screenshots and checks.
+        if ProcessInfo.processInfo.environment["INBOX_DEMO_CALENDAR"] == "1" { calendarOpen = true }
         mail(gmail, "GitHub", "noreply@github.com", "[GitHub] Your sign-in code", minutes: 2, seen: false,
              "Here is your GitHub sign-in code:\n\n482913\n\nIt expires in 10 minutes. If you didn't try to sign in, you can ignore this mail.",
              auth: verified)

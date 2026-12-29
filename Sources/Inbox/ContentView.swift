@@ -35,23 +35,31 @@ struct ContentView: View {
                 Welcome(addingAccount: $addingAccount)
                     .card()
                     .padding(.top, Metrics.cardGap)
-            } else if store.calendarOpen {
-                CalendarPage()
-                    .padding(.top, Metrics.cardGap)
-                    .transition(.opacity.combined(with: .scale(scale: 0.99)))
             } else {
-                // The accounts across the top of the window, the list and the mail under them.
+                // The accounts and the Mail/Calendar switch across the top of the window, the same over both
+                // pages: the page under them keeps its place when you switch.
                 VStack(spacing: 0) {
-                    AccountBar().padding(.top, 6)
-                    HStack(spacing: 0) {
-                        // Gives way down to 260 when the window is too narrow for every width at once.
-                        MessageList()
-                            .frame(minWidth: 300, idealWidth: listWidth, maxWidth: max(listWidth, 300))
-                            .card()
-                        ResizeGrip(width: $listWidth, range: 300...640) { $0 } toggle: { listWidth = 360 }
-                        MessageView()
-                            .frame(minWidth: 340, maxWidth: .infinity)
-                            .card()
+                    HStack(spacing: 8) {
+                        AccountBar()
+                        PlaceSwitch()
+                    }
+                    .padding(.top, 6)
+                    Group {
+                        if store.calendarOpen {
+                            CalendarPage()
+                                .transition(.opacity.combined(with: .scale(scale: 0.99)))
+                        } else {
+                            HStack(spacing: 0) {
+                                // Gives way down to 260 when the window is too narrow for every width at once.
+                                MessageList()
+                                    .frame(minWidth: 300, idealWidth: listWidth, maxWidth: max(listWidth, 300))
+                                    .card()
+                                ResizeGrip(width: $listWidth, range: 300...640) { $0 } toggle: { listWidth = 360 }
+                                MessageView()
+                                    .frame(minWidth: 340, maxWidth: .infinity)
+                                    .card()
+                            }
+                        }
                     }
                     .padding(.top, 4)
                 }
@@ -336,7 +344,7 @@ struct Sidebar: View {
             Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
                 .accessibilityHidden(true)
             if showCalendar {
-                Button { store.calendarOpen = true } label: {
+                Button { store.calendarOpen.toggle() } label: {
                     row("Calendar", icon: "calendar", count: 0, live: store.calendarOpen).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -348,14 +356,6 @@ struct Sidebar: View {
             if !store.snoozed.isEmpty {
                 Button { store.show(.snoozed) } label: {
                     row("Snoozed", icon: "moon.zzz", count: store.snoozed.count, live: store.place == .snoozed && !store.calendarOpen)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            if store.waitingSenders > 0 || store.place == .screener {
-                Button { store.show(.screener) } label: {
-                    row("Screener", icon: "person.crop.circle.badge.questionmark", count: store.waitingSenders,
-                        live: store.place == .screener && !store.calendarOpen)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -407,6 +407,15 @@ struct Sidebar: View {
             }
 
             Spacer()
+            // At the bottom, apart from the mail's places: senders waiting to be let in.
+            if store.waitingSenders > 0 || store.place == .screener {
+                Button { store.show(.screener) } label: {
+                    row("Screener", icon: "person.crop.circle.badge.questionmark", count: store.waitingSenders,
+                        live: store.place == .screener && !store.calendarOpen)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             HStack(spacing: 6) {
                 settingsDoor
                 Text(footer)
@@ -457,14 +466,11 @@ struct Sidebar: View {
             if !store.snoozed.isEmpty {
                 Door(icon: "moon.zzz", help: String(format: "Snoozed · %lld".ui, store.snoozed.count)) { store.show(.snoozed) }
             }
-            if store.waitingSenders > 0 {
-                Door(icon: "person.crop.circle.badge.questionmark", help: String(format: "Screener · %lld".ui, store.waitingSenders)) { store.show(.screener) }
-            }
             if store.hasFeed {
                 Door(icon: "newspaper", help: "Feed") { store.show(.feed) }
             }
             if showCalendar {
-                Button { store.calendarOpen = true } label: {
+                Button { store.calendarOpen.toggle() } label: {
                     Image(systemName: "calendar")
                         .font(size: 14)
                         .foregroundStyle(store.calendarOpen ? Palette.ink : Palette.muted)
@@ -484,6 +490,9 @@ struct Sidebar: View {
                 Door(icon: "doc.text", help: String(format: "Drafts · %lld".ui, store.drafts.count)) { store.showingDrafts = true }
             }
             Spacer()
+            if store.waitingSenders > 0 {
+                Door(icon: "person.crop.circle.badge.questionmark", help: String(format: "Screener · %lld".ui, store.waitingSenders)) { store.show(.screener) }
+            }
             settingsDoor
         }
         .frame(maxWidth: .infinity)
