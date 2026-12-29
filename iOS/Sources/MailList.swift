@@ -29,10 +29,16 @@ struct MailList: View {
     @AppStorage("accountChips") private var accountChips = true
     /// The large title (the first row) has scrolled under the bar: the small one shows.
     @State private var titleScrolled = false
+    /// How many mails the list holds: more as it's scrolled. Every change to the list (and another account's
+    /// list sliding in) walks all its mails; with a whole inbox that showed as stutter on a real iPhone.
+    @State private var shown = 200
 
     var body: some View {
         // Fetched texts arriving redraw the list with their previews.
         let _ = store.previewRevision
+        // Once per draw: it filters and sorts the whole inbox.
+        let all = store.visible
+        let visible = all.prefix(shown)
         // A selection only while choosing: with one, a tap picks the row instead of opening it.
         List {
           Group {
@@ -61,7 +67,7 @@ struct MailList: View {
             ForEach(Array(store.errors.keys.sorted()), id: \.self) { id in
                 AccountErrorCard(id: id).listRowSeparator(.hidden)
             }
-            ForEach(store.visible) { m in
+            ForEach(visible) { m in
                 let row = MailRow(message: m, mark: store.accounts.count > 1 && store.selectedAccount == nil ? store.account(m.accountID)?.provider.mark : nil,
                                   markColor: store.accountColor(m.accountID),
                                   code: store.code(for: m), preview: store.preview(m), copy: { store.copyCode($0, from: m) },
@@ -124,7 +130,10 @@ struct MailList: View {
                     }
                 }
             }
-            if store.visible.isEmpty {
+            if all.count > shown {
+                Color.clear.frame(height: 1).listRowSeparator(.hidden).accessibilityHidden(true).onAppear { shown += 200 }
+            }
+            if all.isEmpty {
                 // As on Codes: the system's empty state, a picture and a word.
                 Group {
                     if store.refreshing { ProgressView("Checking for mail…".ui).frame(maxWidth: .infinity).padding(.top, 40) }
@@ -161,7 +170,8 @@ struct MailList: View {
         }
         .refreshable { await store.refresh(); store.buzz(.impact(weight: .light)) }
         // A mail leaving (swipe, menu, Undo back) springs the rows together; a fade with Reduce Motion.
-        .animation(reduceMotion ? Motion.fade : Motion.nav, value: store.visible.map(\.id))
+        .animation(reduceMotion ? Motion.fade : Motion.nav, value: visible.map(\.id))
+        .onChange(of: store.selectedAccount) { shown = 200 }
         // UIKit's pinch: SwiftUI's own never reaches the list's rows.
         // A modest pinch is enough: 0.9× in, 1.12× out as UIKit counts it (from where it recognised the pinch,
         // so about a finger's 0.85× and 1.2×); a quick small one counts by where it was heading.

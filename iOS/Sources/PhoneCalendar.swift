@@ -96,7 +96,20 @@ final class PhoneCalendar {
             .sorted { $0.title < $1.title }
     }
 
+    /// Asked for at every draw of the strip and the day (each frame of a swipe or a pinch); EventKit took
+    /// its time each time. Kept until the calendars change (`revision`).
+    @ObservationIgnored private var kept: (revision: Int, events: [ClosedRange<Date>: [Event]]) = (0, [:])
+
     func events(from: Date, to: Date) -> [Event] {
+        guard from <= to else { return [] }
+        if kept.revision != revision || kept.events.count > 60 { kept = (revision, [:]) }
+        if let known = kept.events[from...to] { return known }
+        let found = fetch(from: from, to: to)
+        kept.events[from...to] = found
+        return found
+    }
+
+    private func fetch(from: Date, to: Date) -> [Event] {
         _ = revision
         if demo { return demoEvents.filter { $0.start < to && $0.end > from && !hidden.contains($0.calendarID) }.sorted { $0.start < $1.start } }
         guard allowed else { return [] }

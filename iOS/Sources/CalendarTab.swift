@@ -368,6 +368,9 @@ struct CalendarStrip: View {
         let current = cal.dateInterval(of: .weekOfYear, for: day)!.start
         let shown = calendar.events(from: first, to: cal.date(byAdding: .day, value: 7, to: last)!)
         let busy = calendar.days(with: shown)
+        // Each day's events once, not at every frame of the fold.
+        let onDay = Dictionary(uniqueKeysWithValues: weeks.flatMap { w in (0..<7).map { cal.date(byAdding: .day, value: $0, to: w)! } }.map { d in
+            (d, shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d }) })
         // Settings › Calendar › Show weekends off: the weekend columns go, in every week.
         let columns = (0..<7).filter { weekends || !cal.isDateInWeekend(cal.date(byAdding: .day, value: $0, to: first)!) }
         let symbols = Array(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1)...] + cal.veryShortStandaloneWeekdaySymbols[..<(cal.firstWeekday - 1)])
@@ -392,7 +395,7 @@ struct CalendarStrip: View {
                     let monthRow = HStack(spacing: 0) {
                         ForEach(columns, id: \.self) { i in
                             let d = cal.date(byAdding: .day, value: i, to: w)!
-                            monthCell(d, events: shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d },
+                            monthCell(d, events: onDay[d] ?? [],
                                       inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
                         }
                     }
