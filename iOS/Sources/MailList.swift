@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import Contacts
 import ContactsUI
 import InboxCore
@@ -366,6 +367,11 @@ struct TitleRow: View {
 /// "All", then each account's mark: the chosen one filled black.
 struct AccountChips: View {
     @Environment(PhoneStore.self) private var store
+    /// Pictures you chose for accounts (hold a chip), read once and after a change.
+    @State private var icons: [String: UIImage] = [:]
+    @State private var choosingFor: String?
+    @State private var picking = false
+    @State private var photo: PhotosPickerItem?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -376,7 +382,25 @@ struct AccountChips: View {
                 ForEach(store.accounts) { a in
                     chip(Self.name(a, in: store.accounts), id: a.id, name: String(format: "%@ account".ui, Self.name(a, in: store.accounts)),
                          color: store.accountColor(a.id))
+                        .contextMenu {
+                            Button("Choose Icon…".ui, systemImage: "photo") { choosingFor = a.id; picking = true }
+                            if icons[a.id] != nil {
+                                Button("Remove Icon".ui, systemImage: "trash", role: .destructive) { try? AccountIcons.set(nil, for: a.id); load() }
+                            }
+                        }
                 }
+            }
+        }
+        .onAppear(perform: load)
+        .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
+        .onChange(of: photo) { _, item in
+            guard let item, let id = choosingFor else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let picture = UIImage(data: data) {
+                    try? AccountIcons.set(Self.small(picture), for: id)
+                    load()
+                }
+                photo = nil
             }
         }
     }
@@ -386,11 +410,31 @@ struct AccountChips: View {
         accounts.filter { $0.provider.name == a.provider.name }.count > 1 ? a.email : a.provider.name
     }
 
+    private func load() {
+        icons = Dictionary(uniqueKeysWithValues: store.accounts.compactMap { a in
+            AccountIcons.data(a.id).flatMap(UIImage.init(data:)).map { (a.id, $0) }
+        })
+    }
+
+    /// The picture's middle square at 64 points, as PNG: all the chip ever shows.
+    static func small(_ picture: UIImage, side: CGFloat = 64) -> Data? {
+        let crop = min(picture.size.width, picture.size.height)
+        guard crop > 0 else { return nil }
+        let scale = side / crop
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).pngData { _ in
+            picture.draw(in: CGRect(x: (side - picture.size.width * scale) / 2, y: (side - picture.size.height * scale) / 2,
+                                    width: picture.size.width * scale, height: picture.size.height * scale))
+        }
+    }
+
     private func chip(_ text: String, id: String?, name: String, color: Color? = nil) -> some View {
         let on = store.selectedAccount == id
         return Button { store.show(account: id) } label: {
             HStack(spacing: 6) {
-                if let color { Circle().fill(color).frame(width: 8, height: 8) }
+                if let id, let picture = icons[id] {
+                    Image(uiImage: picture).resizable().aspectRatio(contentMode: .fill).frame(width: 18, height: 18)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                } else if let color { Circle().fill(color).frame(width: 8, height: 8) }
                 Text(text).font(.ui(size: 13, weight: .semibold)).lineLimit(1)
             }
                 .foregroundStyle(on ? Ink.onInk : Ink.muted)

@@ -40,16 +40,21 @@ struct ContentView: View {
                     .padding(.top, Metrics.cardGap)
                     .transition(.opacity.combined(with: .scale(scale: 0.99)))
             } else {
-                // Gives way down to 260 when the window is too narrow for every width at once.
-                MessageList()
-                    .frame(minWidth: 300, idealWidth: listWidth, maxWidth: max(listWidth, 300))
-                    .card()
-                    .padding(.top, Metrics.cardGap)
-                ResizeGrip(width: $listWidth, range: 300...640) { $0 } toggle: { listWidth = 360 }
-                MessageView()
-                    .frame(minWidth: 340, maxWidth: .infinity)
-                    .card()
-                    .padding(.top, Metrics.cardGap)
+                // The accounts across the top of the window, the list and the mail under them.
+                VStack(spacing: 0) {
+                    AccountBar().padding(.top, 6)
+                    HStack(spacing: 0) {
+                        // Gives way down to 260 when the window is too narrow for every width at once.
+                        MessageList()
+                            .frame(minWidth: 300, idealWidth: listWidth, maxWidth: max(listWidth, 300))
+                            .card()
+                        ResizeGrip(width: $listWidth, range: 300...640) { $0 } toggle: { listWidth = 360 }
+                        MessageView()
+                            .frame(minWidth: 340, maxWidth: .infinity)
+                            .card()
+                    }
+                    .padding(.top, 4)
+                }
             }
         }
         .animation(Motion.quick(reduceMotion), value: store.calendarOpen)
@@ -270,9 +275,6 @@ struct Sidebar: View {
     /// The icon strip: everything the column has, as icons in one line down.
     var compact = false
     @AppStorage("showCalendar") private var showCalendar = true
-    private var commandKey = CommandKey.shared
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    /// Spelled out: Swift before 6.3 makes the memberwise one private (commandKey is private).
     init(addingAccount: Binding<Bool>, showingOutbox: Binding<Bool>, compact: Bool = false) {
         _addingAccount = addingAccount
         _showingOutbox = showingOutbox
@@ -292,12 +294,6 @@ struct Sidebar: View {
                 Door(icon: "plus", help: "Add an account") { addingAccount = true }
             }
             .frame(height: Metrics.strip)
-
-            HStack(spacing: 6) {
-                pin("All", id: nil, name: "All accounts")
-                ForEach(store.pinnedAccounts) { a in pin(a.provider.mark, id: a.id, name: a.email) }
-            }
-            .padding(.bottom, 10)
 
             ForEach(store.roles, id: \.self) { role in
                 Button { store.show(.role(role)) } label: {
@@ -433,19 +429,6 @@ struct Sidebar: View {
             refreshDoor
             Door(icon: "plus", help: "Add an account") { addingAccount = true }
             Divider().frame(width: 24).padding(.vertical, 4)
-            pin("All", id: nil, name: "All accounts")
-            ForEach(store.pinnedAccounts) { a in
-                pin(a.provider.mark, id: a.id, name: a.email)
-                    .overlay(alignment: .topTrailing) {
-                        if store.errors[a.id] != nil {
-                            Circle().fill(Palette.unsafe).frame(width: 8, height: 8)
-                                .overlay(Circle().strokeBorder(Palette.frame, lineWidth: 1.5))
-                                .offset(x: 2, y: -2)
-                                .accessibilityHidden(true)  // said by the square itself
-                        }
-                    }
-            }
-            Divider().frame(width: 24).padding(.vertical, 4)
             ForEach(store.roles, id: \.self) { role in
                 Button { store.show(.role(role)) } label: {
                     Image(systemName: role.symbol)
@@ -547,30 +530,6 @@ struct Sidebar: View {
         if store.refreshing { return "\(accounts) · checking…" }
         guard let last = store.lastRefresh else { return accounts }
         return "\(accounts) · updated \(last.formatted(date: .omitted, time: .shortened))"
-    }
-
-    private func pin(_ mark: String, id: String?, name: String) -> some View {
-        let live = store.selectedAccount == id
-        // Holding ⌘ shows each one's number, as Search does with its tabs: ⌘1 All, ⌘2 the first account…
-        let number = id == nil ? 1 : (store.pinnedAccounts.firstIndex { $0.id == id }).map { $0 + 2 }
-        // Not in the calendar, where ⌘1–⌘3 are its views.
-        let showNumber = commandKey.held && !store.calendarOpen && (number ?? 10) <= 9
-        // The chosen account's square takes its colour, a little see-through; the letter stays plain.
-        let color: Color? = id.flatMap { store.accounts.count > 1 ? store.accountColor($0) : nil }
-        return Button { store.selectedAccount = id } label: {
-            Text(showNumber ? "\(number ?? 0)" : mark)
-                .font(size: 11.5, weight: .semibold)
-                .foregroundStyle(live || showNumber ? Palette.ink : Palette.muted)
-                .frame(width: Metrics.pin, height: Metrics.pin)
-                .background(live ? (color?.opacity(0.45) ?? Palette.hairline) : Palette.wash,
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .animation(Motion.quick(reduce), value: showNumber)
-        }
-        .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(live ? .isSelected : [])
-        .accessibilityValue(id.flatMap { store.errors[$0] != nil ? "Needs attention".ui : nil } ?? "")
     }
 
     /// `value`: what VoiceOver says the number is, where it isn't unread mail.

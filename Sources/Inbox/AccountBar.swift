@@ -1,0 +1,102 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import InboxCore
+
+/// The accounts in one line across the top of the window, as a browser's bookmarks: a picture and a name
+/// each, the chosen one tinted. A right click gives an account a picture of your own.
+struct AccountBar: View {
+    @Environment(MailStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var commandKey = CommandKey.shared
+    /// The pictures chosen, read from disk once and after a change.
+    @State private var icons: [String: NSImage] = [:]
+    init() {}
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                item(id: nil, mark: nil, name: "All inboxes".ui)
+                ForEach(store.pinnedAccounts) { a in
+                    item(id: a.id, mark: a.provider.mark, name: store.accountLabel(a.id))
+                        .contextMenu {
+                            Button("Choose Icon…") { choose(for: a.id) }
+                            if icons[a.id] != nil { Button("Remove Icon") { try? AccountIcons.set(nil, for: a.id); load() } }
+                        }
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .frame(height: 30)
+        .onAppear(perform: load)
+        .onChange(of: store.accounts.map(\.id)) { load() }
+    }
+
+    private func item(id: String?, mark: String?, name: String) -> some View {
+        let live = store.selectedAccount == id
+        // Holding ⌘ shows each one's number, as Search does with its tabs: ⌘1 All, ⌘2 the first account…
+        let number = id == nil ? 1 : (store.pinnedAccounts.firstIndex { $0.id == id }).map { $0 + 2 }
+        let showNumber = commandKey.held && (number ?? 10) <= 9
+        let color: Color? = id.flatMap { store.accounts.count > 1 ? store.accountColor($0) : nil }
+        let failing = id.map { store.errors[$0] != nil } ?? false
+        return Button { store.selectedAccount = id } label: {
+            HStack(spacing: 6) {
+                Group {
+                    if showNumber {
+                        Text("\(number ?? 0)").font(size: 10.5, weight: .bold)
+                    } else if let id, let picture = icons[id] {
+                        Image(nsImage: picture).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    } else if let mark {
+                        Text(mark).font(size: 9.5, weight: .bold)
+                            .frame(width: 16, height: 16)
+                            .background((color ?? Palette.hairline).opacity(0.45), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    } else {
+                        Image(systemName: "tray.2").font(size: 11)
+                    }
+                }
+                .frame(width: 16, height: 16)
+                .animation(Motion.quick(reduce), value: showNumber)
+                Text(name).font(size: 12.5, weight: live ? .semibold : .regular).lineLimit(1)
+                if failing { Circle().fill(Palette.unsafe).frame(width: 6, height: 6).accessibilityHidden(true) }
+            }
+            .foregroundStyle(live ? Palette.ink : Palette.muted)
+            .padding(.horizontal, 9).frame(height: 26)
+            .background(live ? Palette.hairline : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(id.flatMap { store.account($0)?.email } ?? name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(live ? .isSelected : [])
+        .accessibilityValue(failing ? "Needs attention".ui : "")
+    }
+
+    private func load() {
+        icons = Dictionary(uniqueKeysWithValues: store.accounts.compactMap { a in
+            AccountIcons.data(a.id).flatMap(NSImage.init(data:)).map { (a.id, $0) }
+        })
+    }
+
+    private func choose(for id: String) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url, let picture = NSImage(contentsOf: url) else { return }
+        try? AccountIcons.set(Self.small(picture), for: id)
+        load()
+    }
+
+    /// The picture's middle square at 64 points, as PNG: all the bar ever shows.
+    static func small(_ picture: NSImage, side: CGFloat = 64) -> Data? {
+        let from = picture.size
+        guard from.width > 0, from.height > 0 else { return nil }
+        let crop = min(from.width, from.height)
+        let out = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            picture.draw(in: rect, from: NSRect(x: (from.width - crop) / 2, y: (from.height - crop) / 2, width: crop, height: crop),
+                         operation: .copy, fraction: 1)
+            return true
+        }
+        return out.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
+    }
+}
