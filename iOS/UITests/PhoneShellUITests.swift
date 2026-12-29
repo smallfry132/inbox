@@ -340,25 +340,29 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 3), "the event is still there")
     }
 
-    /// Pinch anywhere on the calendar: out from the week to the month, in (twice: names, dots) back to the week.
-    /// A modest pinch is enough (1.25× out, 0.8× in); a tiny one (1.05×) changes nothing.
-    func testPinchBetweenWeekAndMonth() {
+    /// The pinch stays within the month, as in Calendar: out for the events' names (taller rows), in for the dots.
+    /// It never switches week and month; the title does.
+    func testPinchInTheMonth() {
         app.buttons["Calendar"].firstMatch.tap()
         let days = app.buttons.matching(Self.dayLabel)
         XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
-        let page = app.scrollViews.firstMatch
-        // From wherever it was left: in until it's the week.
-        for _ in 0..<3 where days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.8, velocity: -0.6); sleep(1) }
-        XCTAssertEqual(days.count, 7, "pinching in didn't come back to the week")
-        page.pinch(withScale: 1.05, velocity: 0.2); sleep(1)
-        XCTAssertEqual(days.count, 7, "a tiny pinch opened the month")
-        page.pinch(withScale: 1.25, velocity: 0.6)
+        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.month(.wide)))).firstMatch
+        // From wherever it was left, to the week: a pinch out there opens nothing.
+        if days.count > 7 { title.tap(); wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3) }
+        app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 0.8); sleep(1)
+        XCTAssertEqual(days.count, 7, "a pinch opened the month")
+        title.tap()
         wait(for: [expectation(for: NSPredicate(format: "count >= 28"), evaluatedWith: days)], timeout: 3)
         sleep(1)   // the month settles
-        // On the month itself, as fingers would: from names (if they were left on) to dots, then to the week.
-        days.element(boundBy: 10).pinch(withScale: 0.8, velocity: -0.6); sleep(1)
-        if days.count > 7 { days.element(boundBy: 10).pinch(withScale: 0.8, velocity: -0.6); sleep(1) }
-        wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
+        let day = days.element(boundBy: 10)
+        // To dots first (names may have been left on), then out to names and back.
+        day.pinch(withScale: 0.5, velocity: -1); sleep(1)
+        let low = day.frame.height
+        day.pinch(withScale: 2, velocity: 1); sleep(1)
+        XCTAssertGreaterThan(day.frame.height, low + 30, "pinching out didn't open the rows for the names")
+        day.pinch(withScale: 0.5, velocity: -1); sleep(1)
+        XCTAssertEqual(day.frame.height, low, accuracy: 1, "pinching in didn't come back to dots")
+        XCTAssertGreaterThanOrEqual(days.count, 28, "pinching in left the month")
     }
 
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.

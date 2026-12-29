@@ -96,6 +96,8 @@ struct CalendarTab: View {
                 if args.contains("-month") { month = true }
                 // `-unfold 0.5`: the fold held halfway, to check its in-between layout.
                 if let i = args.firstIndex(of: "-unfold"), i + 1 < args.count { unfold = Double(args[i + 1]) }
+                // `-pinch 70`: the month's rows held at a height mid-pinch, to check the dots turning into bars.
+                if let i = args.firstIndex(of: "-pinch"), i + 1 < args.count { pinch = Double(args[i + 1]) }
                 if args.contains("-names") { UserDefaults.standard.set(100.0, forKey: "monthRowHeight") }
             }
             .sheet(isPresented: $adding) {
@@ -147,13 +149,9 @@ struct CalendarTab: View {
     /// week (one switch per pinch); within the month, the rows follow the fingers from dots to names.
     private func zoom(_ magnification: CGFloat) {
         pinching = true
-        // Week ↔ month follows the fingers from the first movement; half a step (openBy, closeBy) commits.
-        if !month, magnification > 1 || unfold != nil {
-            unfold = min(1, max(0, (magnification - 1) / Self.openBy))
-        } else if month, rowHeight < 60, magnification < 1 || unfold != nil {
-            pinch = nil
-            unfold = min(1, max(0, 1 - (1 - magnification) / Self.closeBy))
-        } else if month {
+        // Only within the month, as in Calendar: week and month switch by the arrow or a swipe on the strip.
+        // (The pinch going through week, dots and names in one go felt rushed.)
+        if month {
             // Dots ↔ names by the same modest pinch, not the rows' own ratio (that took 2×);
             // past the ends it gives less and less, then springs back: a boundary you can feel.
             let span = Self.tallest - 48
@@ -369,7 +367,6 @@ struct CalendarStrip: View {
             .map { cal.date(byAdding: .weekOfYear, value: $0, to: first)! }
         let current = cal.dateInterval(of: .weekOfYear, for: day)!.start
         let shown = calendar.events(from: first, to: cal.date(byAdding: .day, value: 7, to: last)!)
-        let busy = calendar.days(with: shown)
         // Each day's events once, not at every frame of the fold.
         let onDay = Dictionary(uniqueKeysWithValues: weeks.flatMap { w in (0..<7).map { cal.date(byAdding: .day, value: $0, to: w)! } }.map { d in
             (d, shown.filter { $0.start < cal.date(byAdding: .day, value: 1, to: d)! && $0.end > d }) })
@@ -409,7 +406,7 @@ struct CalendarStrip: View {
                                 HStack(spacing: 6) {
                                     ForEach(columns, id: \.self) { i in
                                         let d = cal.date(byAdding: .day, value: i, to: w)!
-                                        cell(d, busy: busy.contains(d), inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
+                                        cell(d, events: onDay[d] ?? [], inMonth: cal.isDate(d, equalTo: day, toGranularity: .month))
                                     }
                                 }
                                 .opacity(max(0, 1 - p / 0.45))   // gone before the month's numbers come
@@ -464,10 +461,16 @@ struct CalendarStrip: View {
     /// as the row holds, and how many more. One cell for all heights, so a pinch never swaps layouts.
     private func monthCell(_ d: Date, events: [PhoneCalendar.Event], inMonth: Bool) -> some View {
         let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
-        let t = detail
+        // 0 at dots, 1 at the tallest rows, following the fingers all the way.
+        let t = min(1, max(0, (height - 48) / (CalendarTab.tallest - 48)))
         let circle = 36 - 10 * t
-        let fit = max(1, Int((height - 30) / 15))
+        // As many names as the tallest row holds (a lower row clips the rest), so nothing pops in mid-pinch.
+        let fit = max(1, Int((CalendarTab.tallest - 30) / 15))
         let shown = events.count > fit ? fit - 1 : fit
+        // One dot an event, in its calendar's colour, side by side (four at most). Pinched open they first
+        // line up under each other (a), then widen into bars that take the events' names (b).
+        let dots = min(events.count, 4)
+        let a = min(1, t / 0.4), b = max(0, (t - 0.4) / 0.6)
         return Button { withAnimation(Motion.or(Motion.nav)) { day = d } } label: {
             VStack(spacing: 2) {
                 Text(d.formatted(.dateTime.day())).font(.ui(size: 17, weight: on || today ? .semibold : .regular).monospacedDigit())
@@ -475,25 +478,28 @@ struct CalendarStrip: View {
                     .foregroundStyle(on ? Ink.onInk : today ? Ink.accent : inMonth ? Ink.ink : Ink.muted)
                     .frame(width: circle, height: circle)
                     .background(on ? Ink.ink : .clear, in: Circle())
-                ZStack(alignment: .top) {
-                    Circle().fill(events.isEmpty ? .clear : Ink.muted).frame(width: 4, height: 4)
-                        .opacity(max(0, 1 - t / 0.35))
-                    if t > 0 {
-                        VStack(spacing: 2) {
-                            ForEach(events.prefix(shown)) { e in
-                                Text(e.title).font(.ui(size: 9.5, weight: .medium)).lineLimit(1)
-                                    .foregroundStyle(Ink.ink)
-                                    .padding(.horizontal, 3).frame(maxWidth: .infinity, alignment: .leading).frame(height: 13)
-                                    .background(Color(e.color).opacity(0.3), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-                            }
-                            if events.count > shown {
-                                Text("+\(events.count - shown)").font(.ui(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
-                            }
+                GeometryReader { g in
+                    let w = g.size.width
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(events.prefix(max(dots, shown)).enumerated()), id: \.element.id) { i, e in
+                            let inRow = (w - CGFloat(dots) * 7 + 2) / 2 + CGFloat(i) * 7
+                            RoundedRectangle(cornerRadius: 2.5 + 0.5 * b, style: .continuous)
+                                .fill(Color(e.color).opacity(1 - 0.7 * b))
+                                .overlay(alignment: .leading) {
+                                    Text(e.title).font(.ui(size: 9.5, weight: .medium)).lineLimit(1).foregroundStyle(Ink.ink)
+                                        .padding(.horizontal, 3).opacity(max(0, (b - 0.5) / 0.5))
+                                }
+                                .frame(width: 5 + (w - 5) * b, height: 5 + 8 * b).clipped()
+                                .offset(x: inRow * (1 - a) + (w - 5) / 2 * a * (1 - b), y: CGFloat(i) * (7 * a * (1 - b) + 15 * b))
+                                // A dot with no name's place goes as the bars come; a name with no dot comes with the column.
+                                .opacity(i >= shown ? 1 - b : i >= dots ? a : 1)
                         }
-                        .opacity(min(1, max(0, (t - 0.4) / 0.6)))
+                        if events.count > shown {
+                            Text("+\(events.count - shown)").font(.ui(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
+                                .frame(width: w).offset(y: CGFloat(shown) * 15).opacity(max(0, (b - 0.6) / 0.4))
+                        }
                     }
                 }
-                Spacer(minLength: 0)
             }
             // Always from the top: at 48 points the number and dot sit as they always did, centred.
             .padding(.horizontal, 1).padding(.top, 3)
@@ -507,7 +513,7 @@ struct CalendarStrip: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func cell(_ d: Date, busy: Bool, inMonth: Bool) -> some View {
+    private func cell(_ d: Date, events: [PhoneCalendar.Event], inMonth: Bool) -> some View {
         let month = false   // the week's tile; the month draws monthCell
         let on = cal.isDate(d, inSameDayAs: day), today = cal.isDateInToday(d)
         let number = on && month ? Ink.onInk : on ? Ink.onInk : today ? Ink.accent : (month && !inMonth ? Ink.muted : Ink.ink)
@@ -521,7 +527,10 @@ struct CalendarStrip: View {
                     .foregroundStyle(number)
                     .frame(width: 36, height: month ? 36 : 22)
                     .background(on && month ? Ink.ink : .clear, in: Circle())
-                Circle().fill(busy ? (on && !month ? Ink.onInk : Ink.muted) : .clear).frame(width: 4, height: 4)
+                HStack(spacing: 2) {
+                    ForEach(events.prefix(4)) { e in Circle().fill(Color(e.color)).frame(width: 5, height: 5) }
+                }
+                .frame(height: 5)
             }
             .frame(maxWidth: .infinity).frame(height: month ? 48 : 56)
             .background(month ? Color.clear : (on ? Ink.ink : Ink.card), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
