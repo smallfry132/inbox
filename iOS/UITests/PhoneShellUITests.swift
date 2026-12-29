@@ -475,6 +475,28 @@ final class PhoneShellUITests: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "NOT (label BEGINSWITH %@)", "Standup, TYO"), evaluatedWith: card)], timeout: 3)
     }
 
+    /// Searching events with the month open: the days step aside, so a result is on screen above the keyboard.
+    func testCalendarSearchWithTheMonthOpen() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let days = app.buttons.matching(Self.dayLabel)
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
+        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.month(.wide)))).firstMatch
+        if days.count == 7 { title.tap(); wait(for: [expectation(for: NSPredicate(format: "count >= 28"), evaluatedWith: days)], timeout: 3) }
+        let field = app.textFields["Search events"].firstMatch
+        field.tap()
+        field.typeText("Dinner")
+        let card = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Dinner at Priya")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertTrue(card.isHittable, "the result is off screen")
+        XCTAssertLessThan(card.frame.midY, app.frame.height / 2, "the result isn't in the upper half, above the keyboard")
+        // The search emptied, the month is back; then to the week, as the other tests expect to find it.
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
+        wait(for: [expectation(for: NSPredicate(format: "count >= 28"), evaluatedWith: days)], timeout: 3)
+        app.swipeDown()
+        title.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 7"), evaluatedWith: days)], timeout: 3)
+    }
+
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
     private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 

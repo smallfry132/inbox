@@ -40,12 +40,16 @@ struct CalendarTab: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if bar {
                         header
+                        // While searching the days step aside: under an open month the results lay below the
+                        // screen's end, behind the keyboard.
+                        if store.calendarQuery.trimmingCharacters(in: .whitespaces).isEmpty {
                         // The week, or the month around it: pull down or tap the title for the month.
                         // Another week or month pushes in from the side it lies on (one over the other, not stacked).
                         ZStack(alignment: .top) {
                             CalendarStrip(day: stepping, month: $month, pinch: $pinch, pinching: $pinching, unfold: $unfold)
                                 .id(stripKey)
                                 .transition(Motion.push(from: dayStep > 0 ? .trailing : .leading))
+                        }
                         }
                     } else {
                         WeekStrip(day: stepping)
@@ -625,10 +629,20 @@ struct EventCard: View {
     let event: PhoneCalendar.Event
     var highlighted = false
 
+    /// "Wed " when `date` is another day in `zone` than here, else nothing: 23:00 in Berlin is Wednesday in Tokyo.
+    static func otherDay(_ date: Date, in zone: TimeZone, here: TimeZone = .current) -> String {
+        var there = Calendar(identifier: .gregorian), mine = Calendar(identifier: .gregorian)
+        there.timeZone = zone; mine.timeZone = here
+        guard there.dateComponents([.year, .month, .day], from: date) != mine.dateComponents([.year, .month, .day], from: date) else { return "" }
+        var style = Date.FormatStyle().weekday(.abbreviated)
+        style.timeZone = zone
+        return date.formatted(style) + " "
+    }
+
     var body: some View {
         let fg = highlighted ? Ink.onInk : Ink.ink, muted = highlighted ? Ink.onInk.opacity(0.7) : Ink.muted
-        // The zone tapped among the chips leads; yours and the others follow in the small line.
-        // shortcut: the time only; a start that falls on another day there isn't said. Add the weekday if that's missed.
+        // The zone tapped among the chips leads (with its weekday when the event falls on another day there);
+        // yours and the others follow in the small line.
         let home = (Zones.short(calendar.here), TimeZone.current)
         let named = calendar.zones.compactMap { e in Zones.zone(e).map { (e, Zones.short(e), $0) } }
         let lead = named.first { $0.0 == calendar.shownZone }.map { ($0.1, $0.2) }
@@ -643,7 +657,7 @@ struct EventCard: View {
                     Spacer(minLength: 8)
                     Group {
                         if event.allDay { Text("all day".ui) }
-                        else if lead != nil { ZoneTime(prefix: main.0 + " ", date: event.start, zone: main.1) }
+                        else if lead != nil { ZoneTime(prefix: main.0 + " " + Self.otherDay(event.start, in: main.1), date: event.start, zone: main.1) }
                         else { Text(event.start.formatted(date: .omitted, time: .shortened)) }
                     }
                     .font(.ui(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(fg)
