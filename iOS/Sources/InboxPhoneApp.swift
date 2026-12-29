@@ -18,6 +18,14 @@ struct InboxPhoneApp: App {
             RootView().environment(store).environment(calendar).tint(Ink.ink)
                 .background(Ink.ground)
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+                // The windows too: a sheet already open (Settings itself, where this is changed) didn't follow
+                // preferredColorScheme, only the inbox behind it did.
+                .onChange(of: appearance, initial: true) { _, now in
+                    let style: UIUserInterfaceStyle = now == "light" ? .light : now == "dark" ? .dark : .unspecified
+                    for scene in UIApplication.shared.connectedScenes {
+                        (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+                    }
+                }
                 // The widgets and the Watch follow the inbox.
                 .onAppear { GlanceLink.shared.calendar = calendar; GlanceLink.shared.publish() }
                 .onChange(of: store.messages) { GlanceLink.shared.publish() }
