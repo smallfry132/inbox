@@ -124,7 +124,7 @@ struct AccountsView: View {
                 // To try out on the device; goes once a variant is chosen.
                 Section {
                     Picker(selection: $labSwitch) {
-                        Text(verbatim: "Slide").tag(0); Text(verbatim: "Depth").tag(1); Text(verbatim: "Cube").tag(2); Text(verbatim: "Zoom").tag(3)
+                        Text(verbatim: "In place").tag(0); Text(verbatim: "Slide").tag(4); Text(verbatim: "Depth").tag(1); Text(verbatim: "Cube").tag(2); Text(verbatim: "Zoom").tag(3)
                     } label: { Text(verbatim: "Switching accounts") }
                     Picker(selection: $labPinch) {
                         Text(verbatim: "Quick").tag(0); Text(verbatim: "Calm").tag(1); Text(verbatim: "Heavy").tag(2)
