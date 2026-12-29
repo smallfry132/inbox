@@ -365,6 +365,37 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(days.count, 28, "pinching in left the month")
     }
 
+    /// Settings › an account › Name: your own name for it shows on its chip; emptied, the provider's is back.
+    func testRenameAnAccount() {
+        func openAccount() -> XCUIElement {
+            app.buttons["Menu"].firstMatch.tap()
+            app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch.tap()
+            let account = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "you@icloud.com")).firstMatch
+            XCTAssertTrue(account.waitForExistence(timeout: 5))
+            account.tap()
+            // By its placeholder (the provider's name): the search field under the sheet is a text field too.
+            let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "iCloud")).firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "the account's page has no name field")
+            return field
+        }
+        func close() {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.buttons["Done"].firstMatch.tap()
+        }
+        XCTAssertTrue(app.buttons["Menu"].firstMatch.waitForExistence(timeout: 10))
+        var field = openAccount()
+        field.tap()
+        field.typeText("Personal")
+        close()
+        XCTAssertTrue(app.buttons["Personal account"].firstMatch.waitForExistence(timeout: 5), "the chip doesn't show the new name")
+        // Back to the provider's name, for the other tests too.
+        field = openAccount()
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+        close()
+        XCTAssertTrue(app.buttons["iCloud account"].firstMatch.waitForExistence(timeout: 5), "emptying the name didn't bring the provider's back")
+    }
+
     /// Settings › an account › Icon: a picture from Photos, and away again.
     func testAccountIconInSettings() {
         XCTAssertTrue(app.buttons["Menu"].firstMatch.waitForExistence(timeout: 10))

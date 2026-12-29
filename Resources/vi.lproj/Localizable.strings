@@ -1307,3 +1307,9 @@
 "First: %@ · %lld mails" = "Đầu tiên: %@ · %lld thư";
 "%lld other sites" = "%lld trang khác";
 "Which address each mail came to, and who wrote to it. An alias you gave one site that others write to means that site shared or leaked it." = "Mỗi thư đến địa chỉ nào và ai đã gửi tới đó. Một bí danh bạn chỉ đưa cho một trang mà trang khác cũng gửi tới nghĩa là trang đó đã chia sẻ hoặc làm lộ nó.";
+"Rename…" = "Đổi tên…";
+"Rename" = "Đổi tên";
+"Rename Account" = "Đổi tên tài khoản";
+"Personal, Work…" = "Cá nhân, Công việc…";
+"Your own name for this account. Empty, it's called by its provider." = "Tên riêng của bạn cho tài khoản này. Để trống thì gọi theo nhà cung cấp.";
+"Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "Tên riêng của bạn cho tài khoản này, ví dụ Cá nhân hoặc Công việc. Để trống thì gọi theo nhà cung cấp.";

@@ -1307,3 +1307,9 @@
 "First: %@ · %lld mails" = "Zuerst: %@ · %lld E-Mails";
 "%lld other sites" = "%lld andere Websites";
 "Which address each mail came to, and who wrote to it. An alias you gave one site that others write to means that site shared or leaked it." = "An welche Adresse jede E-Mail ging und wer an sie geschrieben hat. Ein Alias, den du einer Website gegeben hast und an den andere schreiben, heißt: Diese Website hat ihn weitergegeben oder verloren.";
+"Rename…" = "Umbenennen…";
+"Rename" = "Umbenennen";
+"Rename Account" = "Konto umbenennen";
+"Personal, Work…" = "Privat, Arbeit…";
+"Your own name for this account. Empty, it's called by its provider." = "Dein eigener Name für dieses Konto. Leer heißt es wie sein Anbieter.";
+"Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "Dein eigener Name für dieses Konto, zum Beispiel Privat oder Arbeit. Leer heißt es wie sein Anbieter.";

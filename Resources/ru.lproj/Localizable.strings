@@ -1307,3 +1307,9 @@
 "First: %@ · %lld mails" = "Сначала: %@ · писем: %lld";
 "%lld other sites" = "Других сайтов: %lld";
 "Which address each mail came to, and who wrote to it. An alias you gave one site that others write to means that site shared or leaked it." = "На какой адрес пришло каждое письмо и кто на него писал. Если на псевдоним, выданный одному сайту, пишут другие, значит, этот сайт передал его или допустил утечку.";
+"Rename…" = "Переименовать…";
+"Rename" = "Переименовать";
+"Rename Account" = "Переименовать учётную запись";
+"Personal, Work…" = "Личная, Работа…";
+"Your own name for this account. Empty, it's called by its provider." = "Ваше название для этой учётной записи. Если пусто, используется название провайдера.";
+"Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "Ваше название для этой учётной записи, например «Личная» или «Работа». Если пусто, используется название провайдера.";

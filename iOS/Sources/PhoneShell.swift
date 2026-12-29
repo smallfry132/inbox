@@ -95,7 +95,7 @@ struct PhoneBar: View {
         store.show(account: id)
         let account = id.flatMap { id in store.accounts.first { $0.id == id } }
         withAnimation(Motion.or(Motion.nav)) {
-            flash = (account.map { AccountChips.name($0, in: store.accounts) } ?? "All inboxes".ui, account.map { store.accountColor($0.id) })
+            flash = (account.map(store.name(of:)) ?? "All inboxes".ui, account.map { store.accountColor($0.id) })
         }
     }
 }
@@ -268,7 +268,7 @@ struct SideMenu: View {
                         store.show(account: nil); go(.mail)
                     }
                     ForEach(store.accounts) { a in
-                        row(a.email, mark: a.provider.mark, picture: icons[a.id], count: unread(a.id), on: store.place == .mail && store.selectedAccount == a.id) {
+                        row(store.accountNames[a.id] ?? a.email, mark: a.provider.mark, picture: icons[a.id], count: unread(a.id), on: store.place == .mail && store.selectedAccount == a.id) {
                             store.show(account: a.id); go(.mail)
                         }
                     }

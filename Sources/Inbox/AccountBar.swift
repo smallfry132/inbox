@@ -11,6 +11,9 @@ struct AccountBar: View {
     private var commandKey = CommandKey.shared
     /// The pictures chosen, read from disk once and after a change.
     @State private var icons: [String: NSImage] = [:]
+    /// The account being renamed, and what's typed for it.
+    @State private var renaming: String?
+    @State private var typed = ""
     init() {}
 
     var body: some View {
@@ -20,6 +23,7 @@ struct AccountBar: View {
                 ForEach(store.pinnedAccounts) { a in
                     item(id: a.id, mark: a.provider.mark, name: store.accountLabel(a.id))
                         .contextMenu {
+                            Button("Rename…") { typed = store.accountNames[a.id] ?? ""; renaming = a.id }
                             Button("Choose Icon…") { choose(for: a.id) }
                             if let picture = icons[a.id] {
                                 // For the iPhone: its Settings › the account › Paste from Clipboard.
@@ -38,6 +42,13 @@ struct AccountBar: View {
             .padding(.horizontal, 2)
         }
         .frame(height: 30)
+        .alert("Rename Account", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Personal, Work…", text: $typed)
+            Button("Rename") { if let id = renaming { store.setAccountName(id, typed) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your own name for this account. Empty, it's called by its provider.")
+        }
         .onAppear(perform: load)
         .onChange(of: store.accounts.map(\.id)) { load() }
     }

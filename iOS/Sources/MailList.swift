@@ -329,7 +329,7 @@ struct MailList: View {
     private var heading: String { selecting ? String(format: "%lld selected".ui, picked.count) : title }
 
     private var title: String {
-        store.selectedAccount.flatMap { store.account($0)?.provider.name } ?? "Inbox".ui
+        store.selectedAccount.flatMap { store.account($0) }.map(store.name(of:)) ?? "Inbox".ui
     }
 
     /// "12 unread · updated just now"
@@ -376,7 +376,7 @@ struct AccountChips: View {
                 // The provider's name ("iCloud", "Gmail") by the account's colour; the address when two share a provider.
                 // Read out as "iCloud account", not as the address spelled letter by letter.
                 ForEach(store.accounts) { a in
-                    chip(Self.name(a, in: store.accounts), id: a.id, name: String(format: "%@ account".ui, Self.name(a, in: store.accounts)),
+                    chip(store.name(of: a), id: a.id, name: String(format: "%@ account".ui, store.name(of: a)),
                          color: store.accountColor(a.id))
                 }
             }

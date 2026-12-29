@@ -370,6 +370,18 @@ final class PhoneStore {
 
     /// Senders whose mail loads its images by itself ("Always Load from This Sender"), as on the Mac.
     /// Tracking pixels stay out.
+    /// Your own names for accounts ("Personal", "Work"), on this iPhone.
+    private(set) var accountNames: [String: String] = UserDefaults.standard.dictionary(forKey: "accountNames") as? [String: String] ?? [:]
+
+    func setAccountName(_ id: String, _ name: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        accountNames[id] = name.isEmpty ? nil : name
+        UserDefaults.standard.set(accountNames, forKey: "accountNames")
+    }
+
+    /// What an account is called: your name for it, else its provider ("iCloud"), or its address when two share one.
+    func name(of a: Account) -> String { accountNames[a.id] ?? AccountChips.name(a, in: accounts) }
+
     /// Counts up when an account's own picture changes (Settings), so the accounts row reads them again.
     var iconsChanged = 0
     private(set) var imageSenders: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "imageSenders") ?? [])
@@ -423,7 +435,7 @@ final class PhoneStore {
         snoozed[m.id] = until
         resurfaced[m.id] = nil
         saveSnooze()
-        PhoneNotifier.snoozed(m, until: until, account: account(m.accountID)?.provider.name ?? "")
+        PhoneNotifier.snoozed(m, until: until, account: account(m.accountID).map(name(of:)) ?? "")
         removal = Removal(message: m, what: String(format: "Snoozed until %@".ui,
                                                    until.formatted(.dateTime.weekday(.abbreviated).hour().minute())), work: nil)
         let r = removal!
@@ -740,9 +752,9 @@ final class PhoneStore {
             }
             codes[m.id] = nil
             if let code = code(for: m) {
-                PhoneNotifier.code(code, in: m, account: account.provider.name)
+                PhoneNotifier.code(code, in: m, account: name(of: account))
             } else if verdict(m) == .yes {
-                PhoneNotifier.mail(m, account: account.provider.name)
+                PhoneNotifier.mail(m, account: name(of: account))
             }
         }
     }
@@ -996,21 +1008,30 @@ final class PhoneStore {
         messages.sort { $0.date > $1.date }
     }
 
+    @ObservationIgnored private let lane = ServerLane<Removal>()
+
     private func commit(_ r: Removal) {
         if removal?.id == r.id { removal = nil }
-        guard !demo, let work = r.work else { return }
-        let m = r.message
-        Task {
-            do { try await onServer(m, work) } catch {
-                takingOut.remove(m.id)
-                db.upsert([m])
+        guard !demo, r.work != nil else { return }
+        // One connection at a time per account, everything waiting on the same one (see ServerLane).
+        lane.add(r, lane: r.message.accountID) { [weak self] batch in await self?.carryOut(batch) }
+    }
+
+    /// The removals waiting for one account, a connection per folder they are in; back if the server says no.
+    private func carryOut(_ batch: [Removal]) async {
+        for (_, group) in Dictionary(grouping: batch, by: \.message.mailbox) {
+            let works = group.compactMap(\.work)
+            do {
+                try await onServer(group[0].message) { client in for work in works { try await work(client) } }
+            } catch {
+                for r in group { takingOut.remove(r.message.id); db.upsert([r.message]) }
                 reload()
-                errors[m.accountID] = error.localizedDescription
-                return
+                errors[group[0].message.accountID] = error.localizedDescription
+                continue
             }
-            // A refresh that began before the server moved it may still list it: out a little longer.
-            try? await Task.sleep(for: .seconds(10))
-            takingOut.remove(m.id)
+            // A refresh that began before the server moved them may still list them: out a little longer.
+            let ids = group.map(\.message.id)
+            Task { try? await Task.sleep(for: .seconds(10)); for id in ids { takingOut.remove(id) } }
         }
     }
 

@@ -536,6 +536,7 @@ struct AccountDetail: View {
     /// A picture of your own for this account (the accounts row shows it).
     @State private var icon: UIImage?
     @State private var photo: PhotosPickerItem?
+    @State private var name = ""
     /// What the paste came to, said here on the page (a notice on the list is behind Settings).
     @State private var pasteNote: String?
     @State private var pasting = false
@@ -568,6 +569,15 @@ struct AccountDetail: View {
     var body: some View {
         Form {
           Group {
+            Section {
+                TextField(AccountChips.name(account, in: store.accounts), text: $name)
+                    .onAppear { name = store.accountNames[account.id] ?? "" }
+                    .onChange(of: name) { _, new in store.setAccountName(account.id, new) }
+            } header: {
+                Text("Name".ui)
+            } footer: {
+                Text("Your own name for this account, for example Personal or Work. Empty, it's called by its provider.".ui)
+            }
             Section {
                 PhotosPicker(selection: $photo, matching: .images) {
                     HStack(spacing: 12) {

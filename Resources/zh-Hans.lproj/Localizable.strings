@@ -1307,3 +1307,9 @@
 "First: %@ · %lld mails" = "最早：%@ · %lld 封邮件";
 "%lld other sites" = "另有 %lld 个网站";
 "Which address each mail came to, and who wrote to it. An alias you gave one site that others write to means that site shared or leaked it." = "每封邮件寄到了哪个地址，以及谁给它写过信。只给过一个网站的别名收到其他网站的来信，说明该网站共享或泄露了它。";
+"Rename…" = "重新命名…";
+"Rename" = "重新命名";
+"Rename Account" = "重新命名账户";
+"Personal, Work…" = "个人、工作…";
+"Your own name for this account. Empty, it's called by its provider." = "你为此账户起的名称。留空则使用服务商名称。";
+"Your own name for this account, for example Personal or Work. Empty, it's called by its provider." = "你为此账户起的名称，例如“个人”或“工作”。留空则使用服务商名称。";

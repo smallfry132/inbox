@@ -235,10 +235,20 @@ final class MailStore {
     /// What the list calls an account: its provider ("iCloud"), or with two of the
     /// same provider, also the start of its address ("Gmail · work").
     func accountLabel(_ id: String) -> String {
+        if let own = accountNames[id] { return own }
         guard let a = account(id) else { return "" }
         let same = accounts.filter { $0.providerID == a.providerID }.count > 1
         let local = a.email.split(separator: "@").first.map(String.init) ?? a.email
         return same ? "\(a.provider.name) · \(local.prefix(12))" : a.provider.name
+    }
+
+    /// Your own names for accounts ("Personal", "Work"), on this Mac.
+    private(set) var accountNames: [String: String] = UserDefaults.standard.dictionary(forKey: "accountNames") as? [String: String] ?? [:]
+
+    func setAccountName(_ id: String, _ name: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        accountNames[id] = name.isEmpty ? nil : name
+        UserDefaults.standard.set(accountNames, forKey: "accountNames")
     }
 
     func setAccountColor(_ id: String, _ color: Color) {
@@ -1112,19 +1122,29 @@ final class MailStore {
             try? await Task.sleep(for: .seconds(Self.removalSeconds))
             if removal?.id == r.id { removal = nil }
             guard undone.remove(r.id) == nil else { return }
+            // One connection at a time per account, everything waiting on the same one (see ServerLane).
+            lane.add(Pending(message: m, change: change), lane: m.accountID) { [weak self] batch in await self?.carryOut(batch) }
+        }
+    }
+
+    private struct Pending { let message: MessageSummary; let change: @Sendable (IMAPClient) async throws -> Void }
+    @ObservationIgnored private let lane = ServerLane<Pending>()
+
+    /// The removals waiting for one account, a connection per folder they are in; back if the server says no.
+    private func carryOut(_ batch: [Pending]) async {
+        for (mailbox, group) in Dictionary(grouping: batch, by: \.message.mailbox) {
+            let changes = group.map(\.change)
             do {
-                try await onServer(m, change)
+                try await onServer(account: group[0].message.accountID, mailbox: mailbox) { client in for change in changes { try await change(client) } }
             } catch {
-                takingOut.remove(m.id)
-                db.upsert([m])
+                for p in group { takingOut.remove(p.message.id); db.upsert([p.message]) }
                 reloadMessages()
                 notice = "Couldn't do that: \(error.localizedDescription)"
-                return
+                continue
             }
-            // A refresh that started before the server moved it may still
-            // bring it back; keep it out a little longer.
-            try? await Task.sleep(for: .seconds(10))
-            takingOut.remove(m.id)
+            // A refresh that started before the server moved them may still bring them back; out a little longer.
+            let ids = group.map(\.message.id)
+            Task { try? await Task.sleep(for: .seconds(10)); for id in ids { takingOut.remove(id) } }
         }
     }
 
