@@ -150,9 +150,7 @@ struct MailList: View {
         // Another account's inbox slides in from the side it lies on, the old one out the other way (iPhone;
         // on the iPad the sidebar picks). With Reduce Motion it cross-fades.
         .id(selection == nil ? store.selectedAccount ?? "all" : "ipad")
-        .transition(reduceMotion ? .opacity : .asymmetric(
-            insertion: .move(edge: store.accountStep > 0 ? .trailing : .leading),
-            removal: .move(edge: store.accountStep > 0 ? .leading : .trailing)))
+        .transition(Motion.switchTransition(step: store.accountStep))
         // Room after the last mail, as after a mail's end: it scrolls up clear of the bar.
         .contentMargins(.bottom, 120, for: .scrollContent)
         .scrollContentBackground(.hidden)

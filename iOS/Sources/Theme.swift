@@ -50,6 +50,57 @@ enum Motion {
     static func or(_ animation: Animation) -> Animation { reduced ? fade : animation }
     /// In from `edge` (the old one out the other side), or a cross-fade with Reduce Motion.
     static func push(from edge: Edge) -> AnyTransition { reduced ? .opacity : .push(from: edge) }
+
+    // Settings › Animation (to try out): variants to pick from on the device; the losers go once one is chosen.
+    static var switchStyle: Int { UserDefaults.standard.integer(forKey: "labSwitch") }
+    static var pinchStyle: Int { UserDefaults.standard.integer(forKey: "labPinch") }
+
+    /// Another account's inbox coming in (`step` +1: from the trailing side).
+    static var switching: Animation {
+        switch switchStyle {
+        case 1: .spring(duration: 0.5, bounce: 0.12)
+        case 2: .spring(duration: 0.6, bounce: 0.1)
+        case 3: .spring(duration: 0.45, bounce: 0.18)
+        default: nav
+        }
+    }
+    static func switchTransition(step: Int) -> AnyTransition {
+        let d: CGFloat = step > 0 ? 1 : -1
+        func fx(_ x: CGFloat, scale: CGFloat = 1, opacity: Double = 1, angle: Double = 0, anchor: UnitPoint = .center) -> SwitchFX {
+            SwitchFX(x: x, scale: scale, opacity: opacity, angle: angle, anchor: anchor)
+        }
+        func pair(_ coming: SwitchFX, _ going: SwitchFX) -> AnyTransition {
+            .asymmetric(insertion: .modifier(active: coming, identity: fx(0)), removal: .modifier(active: going, identity: fx(0)))
+        }
+        if reduced { return .opacity }
+        switch switchStyle {
+        // Depth: the old inbox sinks back and dims, the new one slides over it.
+        case 1: return pair(fx(d), fx(-d * 0.3, scale: 0.88, opacity: 0))
+        // Cube: the two inboxes as faces of a box turning.
+        case 2: return pair(fx(d, angle: d * 80, anchor: d > 0 ? .leading : .trailing), fx(-d, angle: -d * 80, anchor: d > 0 ? .trailing : .leading))
+        // Zoom: the old one grows past you and fades, the new one comes up from behind.
+        case 3: return pair(fx(d * 0.12, scale: 0.86, opacity: 0), fx(-d * 0.12, scale: 1.12, opacity: 0))
+        default: return pair(fx(d), fx(-d))
+        }
+    }
+
+    /// The calendar's pinch: how far the fingers go for a whole step (out, in), and the spring after letting go.
+    static var pinchOpen: Double { [0.16, 0.3, 0.45][min(2, pinchStyle)] }
+    static var pinchClose: Double { [0.12, 0.22, 0.32][min(2, pinchStyle)] }
+    static var pinchSettle: Animation {
+        [settle, .spring(duration: 0.7, bounce: 0.12), .spring(duration: 0.9, bounce: 0.22)][min(2, pinchStyle)]
+    }
+}
+
+struct SwitchFX: ViewModifier {
+    var x: CGFloat, scale: CGFloat, opacity: Double, angle: Double, anchor: UnitPoint
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale)
+            .rotation3DEffect(.degrees(angle), axis: (0, 1, 0), anchor: anchor, perspective: 0.4)
+            .visualEffect { [x] c, g in c.offset(x: x * g.size.width) }
+            .opacity(opacity)
+    }
 }
 
 /// The text size: iOS's own (Settings › Display & Brightness › Text Size, or Accessibility) times Inbox's

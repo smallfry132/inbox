@@ -121,7 +121,8 @@ struct CalendarTab: View {
                             .contentTransition(.numericText(countsDown: dayStep < 0))
                     }
                     Image(systemName: "chevron.down").font(.ui(size: 17, weight: .semibold)).foregroundStyle(Ink.muted)
-                        .rotationEffect(.degrees(month ? 180 : 0))
+                        // With the fold from the tap on, not once it has landed (`month` changes only then).
+                        .rotationEffect(.degrees(180 * (unfold ?? (month ? 1 : 0))))
                 }
                 .foregroundStyle(Ink.ink)
                 .contentShape(Rectangle())
@@ -164,7 +165,8 @@ struct CalendarTab: View {
 
     /// How far a pinch goes for a whole step, as UIKit counts it: from where it recognised the pinch, so a
     /// finger's 1.2× out reads about 1.1× and 0.85× in about 0.88× (measured on the simulator's pinches).
-    static let openBy = 0.16, closeBy = 0.12
+    static var openBy: Double { Motion.pinchOpen }
+    static var closeBy: Double { Motion.pinchClose }
 
     /// The month's tallest rows: four names a day, and the whole month (six weeks) still on screen.
     static let tallest = 100.0
@@ -179,12 +181,12 @@ struct CalendarTab: View {
     private func settle(_ velocity: CGFloat) {
         let ahead = Double(velocity) * 0.15
         if let u = unfold {
-            CalendarStrip.fold(to: u + ahead / (month ? Self.closeBy : Self.openBy) > 0.5, month: $month, unfold: $unfold, with: Motion.settle)
+            CalendarStrip.fold(to: u + ahead / (month ? Self.closeBy : Self.openBy) > 0.5, month: $month, unfold: $unfold, with: Motion.pinchSettle)
         }
         if let p = pinch {
             let heading = p + (Self.tallest - 48) * ahead / (rowHeight < 60 ? Self.openBy : Self.closeBy)
             // One transaction: the rows go from where the fingers left them to dots or names, on a soft spring.
-            withAnimation(Motion.or(Motion.settle)) {
+            withAnimation(Motion.or(Motion.pinchSettle)) {
                 rowHeight = heading < 74 ? 48 : Self.tallest
                 pinch = nil
             }
