@@ -1301,3 +1301,4 @@
 "Copy Icon" = "Скопировать значок";
 "There's no picture on the clipboard." = "В буфере обмена нет изображения.";
 "Your own picture for this account. To take the Mac's: right-click the account there, Copy Icon, then paste here." = "Ваше изображение для этой учётной записи. Чтобы взять с Mac: щёлкните там правой кнопкой по учётной записи, «Скопировать значок», затем вставьте здесь.";
+"Couldn't read the clipboard's picture." = "Не удалось прочитать изображение из буфера обмена.";

@@ -386,6 +386,22 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(remove.waitForNonExistence(timeout: 3))
     }
 
+    /// The side menu's bottom right corner opens every attachment; the calendar's own settings are an icon at its top right.
+    func testAttachmentsAndCalendarsPlaces() {
+        XCTAssertTrue(app.buttons["Menu"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Menu"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Calendars"].firstMatch.exists, "Calendars is still in the side menu")
+        app.buttons["Attachments"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Attachments"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["floor-plan.pdf"].firstMatch.waitForExistence(timeout: 3), "the demo's attachment isn't listed")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Calendar"].firstMatch.tap()
+        let calendars = app.buttons["Calendars"].firstMatch
+        XCTAssertTrue(calendars.waitForExistence(timeout: 5), "the calendar has no Calendars button")
+        calendars.tap()
+        XCTAssertTrue(app.navigationBars["Calendars"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
     private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 

@@ -536,6 +536,28 @@ struct AccountDetail: View {
     /// A picture of your own for this account (the accounts row shows it).
     @State private var icon: UIImage?
     @State private var photo: PhotosPickerItem?
+    /// What the paste came to, said here on the page (a notice on the list is behind Settings).
+    @State private var pasteNote: String?
+    @State private var pasting = false
+
+    /// The clipboard's picture, also one copied on the Mac (it arrives when asked for, so not at once).
+    private func paste() {
+        pasteNote = nil
+        if let picture = UIPasteboard.general.image { setIcon(picture); return }
+        guard let provider = UIPasteboard.general.itemProviders.first(where: { $0.canLoadObject(ofClass: UIImage.self) }) else {
+            pasteNote = "There's no picture on the clipboard.".ui
+            return
+        }
+        pasting = true
+        _ = provider.loadObject(ofClass: UIImage.self) { object, _ in
+            let png = (object as? UIImage)?.pngData()
+            Task { @MainActor in
+                pasting = false
+                if let picture = png.flatMap(UIImage.init(data:)) { setIcon(picture) }
+                else { pasteNote = "Couldn't read the clipboard's picture.".ui }
+            }
+        }
+    }
 
     private func setIcon(_ picture: UIImage?) {
         try? AccountIcons.set(picture.flatMap { AccountChips.small($0) }, for: account.id)
@@ -557,9 +579,11 @@ struct AccountDetail: View {
                     }
                 }
                 // From the Mac: right-click the account there › Copy Icon, then this (the clipboard your devices share).
-                Button("Paste from Clipboard".ui) {
-                    if let picture = UIPasteboard.general.image { setIcon(picture) } else { store.notice = "There's no picture on the clipboard.".ui }
+                Button { paste() } label: {
+                    HStack { Text("Paste from Clipboard".ui); Spacer(); if pasting { ProgressView().controlSize(.small) } }
                 }
+                .disabled(pasting)
+                if let pasteNote { Text(pasteNote).font(.footnote).foregroundStyle(.red) }
                 if icon != nil { Button("Remove Icon".ui, role: .destructive) { setIcon(nil) } }
             } header: {
                 Text("Icon".ui)

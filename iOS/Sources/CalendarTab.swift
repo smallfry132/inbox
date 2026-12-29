@@ -86,6 +86,11 @@ struct CalendarTab: View {
             .toolbar {
                 if bar {
                     ToolbarItem(placement: .topBarLeading) { MenuButton() }
+                    // Which calendars show: here, where it applies, not in the side menu.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showingCalendars = true } label: { Image(systemName: "square.stack") }
+                            .accessibilityLabel("Calendars".ui)
+                    }
                 } else { padToolbar }
             }
             // New Event from the bar at the root.

@@ -23,7 +23,13 @@ struct AccountBar: View {
                             Button("Choose Icon…") { choose(for: a.id) }
                             if let picture = icons[a.id] {
                                 // For the iPhone: its Settings › the account › Paste from Clipboard.
-                                Button("Copy Icon") { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([picture]) }
+                                Button("Copy Icon") {
+                                    // As PNG and TIFF, spelled out: the iPhone reads either from the shared clipboard.
+                                    let board = NSPasteboard.general
+                                    board.declareTypes([.png, .tiff], owner: nil)
+                                    if let png = AccountIcons.data(a.id) { board.setData(png, forType: .png) }
+                                    if let tiff = picture.tiffRepresentation { board.setData(tiff, forType: .tiff) }
+                                }
                                 Button("Remove Icon") { try? AccountIcons.set(nil, for: a.id); load() }
                             }
                         }

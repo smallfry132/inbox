@@ -1,0 +1,64 @@
+import SwiftUI
+import QuickLook
+import InboxCore
+
+/// Every attachment in the inbox's mail kept on this iPhone, newest first; a tap previews it.
+/// The Mac's Attachments, from the side menu's bottom corner.
+struct AttachmentsView: View {
+    @Environment(PhoneStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed = ""
+    @State private var all: [PhoneStore.Attached] = []
+    @State private var previewing: URL?
+    @State private var loading: String?
+    @State private var failed: String?
+
+    private var shown: [PhoneStore.Attached] {
+        let t = typed.trimmingCharacters(in: .whitespaces).lowercased()
+        return t.isEmpty ? all : all.filter { $0.name.lowercased().contains(t) || $0.message.from.display.lowercased().contains(t) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let failed { Text(failed).font(.footnote).foregroundStyle(.red) }
+                ForEach(shown) { e in
+                    Button { Task { await open(e) } } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: ComposeView.icon(URL(fileURLWithPath: e.name))).font(.ui(size: 17)).foregroundStyle(Ink.muted).frame(width: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.name).font(.ui(size: 16)).foregroundStyle(Ink.ink).lineLimit(1)
+                                Text("\(e.message.from.display) · \(e.message.subject)").font(.ui(size: 13)).foregroundStyle(Ink.muted).lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            if loading == e.id { ProgressView().controlSize(.small) }
+                        }
+                    }
+                    .listRowBackground(Ink.card)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Ink.ground)
+            .overlay {
+                if shown.isEmpty {
+                    Text(typed.isEmpty ? "Attachments of mails you've opened show here.".ui : "Nothing matches.".ui)
+                        .font(.ui(size: 15)).foregroundStyle(Ink.muted).multilineTextAlignment(.center).padding(40)
+                }
+            }
+            .searchable(text: $typed, prompt: "Name or sender".ui)
+            .navigationTitle("Attachments".ui)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
+            .quickLookPreview($previewing)
+            .onAppear { all = store.allAttachments() }
+        }
+    }
+
+    private func open(_ e: PhoneStore.Attached) async {
+        loading = e.id; failed = nil
+        defer { loading = nil }
+        do { previewing = try await store.attachment(e.name, of: e.message) } catch {
+            failed = String(format: "Couldn't open %@: %@".ui, e.name, error.localizedDescription)
+        }
+    }
+}

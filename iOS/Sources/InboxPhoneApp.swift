@@ -103,7 +103,7 @@ struct RootView: View {
             switch sheet {
             case .settings: AccountsView()
             case .folders: FoldersView()
-            case .calendars: CalendarsView()
+            case .attachments: AttachmentsView()
             case .zones: ZonesView()
             }
         }

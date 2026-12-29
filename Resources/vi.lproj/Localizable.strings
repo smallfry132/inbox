@@ -1301,3 +1301,4 @@
 "Copy Icon" = "Sao chép biểu tượng";
 "There's no picture on the clipboard." = "Không có ảnh nào trong bảng nhớ tạm.";
 "Your own picture for this account. To take the Mac's: right-click the account there, Copy Icon, then paste here." = "Ảnh của riêng bạn cho tài khoản này. Để lấy từ máy Mac: bấm chuột phải vào tài khoản ở đó, Sao chép biểu tượng, rồi dán ở đây.";
+"Couldn't read the clipboard's picture." = "Không đọc được ảnh trong bảng nhớ tạm.";

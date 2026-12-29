@@ -297,6 +297,19 @@ final class PhoneStore {
 
     // MARK: Attachments
 
+    struct Attached: Identifiable {
+        let message: MessageSummary
+        let name: String
+        var id: String { message.id + "/" + name }
+    }
+
+    /// Every attachment named in the inbox's mail whose text is kept here, newest mail first.
+    func allAttachments() -> [Attached] {
+        if demo { return messages.flatMap { m in (bodies[m.id]?.attachments ?? []).map { Attached(message: m, name: $0) } } }
+        let byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return db.attachments().compactMap { e in byID[e.id].map { Attached(message: $0, name: e.name) } }
+    }
+
     /// An attachment as a file for Quick Look: the whole mail fetched once (not marked read), the
     /// part decoded, written to a folder of its own in Caches that iOS may clear.
     func attachment(_ name: String, of m: MessageSummary) async throws -> URL {

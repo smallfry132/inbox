@@ -1301,3 +1301,4 @@
 "Copy Icon" = "拷贝图标";
 "There's no picture on the clipboard." = "剪贴板中没有图片。";
 "Your own picture for this account. To take the Mac's: right-click the account there, Copy Icon, then paste here." = "此账户的自定图片。若要使用 Mac 上的：在那里右键点按账户，选择“拷贝图标”，然后在此粘贴。";
+"Couldn't read the clipboard's picture." = "无法读取剪贴板中的图片。";

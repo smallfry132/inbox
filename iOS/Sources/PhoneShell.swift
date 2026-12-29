@@ -8,7 +8,7 @@ import InboxCore
 enum PhonePlace: Hashable { case mail, calendar, codes }
 
 /// The sheets the menu opens, shown from the root so the menu can close behind them.
-enum PhoneSheet: String, Identifiable { case settings, folders, calendars, zones; var id: String { rawValue } }
+enum PhoneSheet: String, Identifiable { case settings, folders, attachments, zones; var id: String { rawValue } }
 
 /// The menu button every screen puts at the top left.
 struct MenuButton: View {
@@ -223,11 +223,13 @@ struct SearchField: View {
     }
 }
 
-/// The menu from the top left: your inboxes, then Folders, Codes and the calendar's settings;
-/// Settings at the bottom left.
+/// The menu from the top left: your inboxes, then Folders and Codes;
+/// Settings at the bottom left, Attachments at the bottom right.
 struct SideMenu: View {
     @Environment(PhoneStore.self) private var store
     @Environment(PhoneCalendar.self) private var calendar
+    /// Pictures you chose for accounts (Settings › the account › Icon), read when the menu opens.
+    @State private var icons: [String: UIImage] = [:]
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -242,6 +244,12 @@ struct SideMenu: View {
             }
         }
         .animation(Motion.or(Motion.nav), value: store.menuOpen)
+        .onChange(of: store.menuOpen, initial: true) { _, open in
+            guard open else { return }
+            icons = Dictionary(uniqueKeysWithValues: store.accounts.compactMap { a in
+                AccountIcons.data(a.id).flatMap(UIImage.init(data:)).map { (a.id, $0) }
+            })
+        }
     }
 
     private var panel: some View {
@@ -253,22 +261,24 @@ struct SideMenu: View {
                         store.show(account: nil); go(.mail)
                     }
                     ForEach(store.accounts) { a in
-                        row(a.email, mark: a.provider.mark, count: unread(a.id), on: store.place == .mail && store.selectedAccount == a.id) {
+                        row(a.email, mark: a.provider.mark, picture: icons[a.id], count: unread(a.id), on: store.place == .mail && store.selectedAccount == a.id) {
                             store.show(account: a.id); go(.mail)
                         }
                     }
                     Divider().overlay(Ink.hairline).padding(.vertical, 8).padding(.horizontal, 12)
                     row("Folders".ui, icon: "folder") { open(.folders) }
                     row("Codes".ui, icon: "number", on: store.place == .codes) { go(.codes) }
-                    Divider().overlay(Ink.hairline).padding(.vertical, 8).padding(.horizontal, 12)
-                    row("Calendars".ui, icon: "square.stack") { open(.calendars) }
                 }
                 .padding(.horizontal, 8)
             }
             Spacer(minLength: 0)
-            // Settings: a glass gear in the bottom left corner.
-            BarButton(title: "Settings".ui, icon: "gearshape") { open(.settings) }
-                .padding(.leading, 16).padding(.bottom, 8)
+            // Settings: a glass gear in the bottom left corner; every attachment, in the right one.
+            HStack {
+                BarButton(title: "Settings".ui, icon: "gearshape") { open(.settings) }
+                Spacer()
+                BarButton(title: "Attachments".ui, icon: "paperclip") { open(.attachments) }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 8)
         }
         .frame(width: 300)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -281,11 +291,15 @@ struct SideMenu: View {
         store.inboxUnread.filter { account == nil || $0.accountID == account }.count
     }
 
-    private func row(_ title: String, icon: String? = nil, mark: String? = nil, count: Int = 0, on: Bool = false, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, icon: String? = nil, mark: String? = nil, picture: UIImage? = nil, count: Int = 0, on: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Group {
                     if let icon { Image(systemName: icon).font(.ui(size: 17)) }
+                    else if let picture {
+                        Image(uiImage: picture).resizable().aspectRatio(contentMode: .fill).frame(width: 26, height: 26)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
                     else if let mark {
                         Text(mark).font(.ui(size: 12, weight: .bold)).foregroundStyle(Ink.muted)
                             .frame(width: 26, height: 26).background(Ink.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
