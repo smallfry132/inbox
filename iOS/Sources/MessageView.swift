@@ -113,13 +113,23 @@ struct MessageView: View {
                     }
                     Spacer(minLength: 0)
                     // The mail's own actions together on the right: Load images, then Translate.
-                    if let shown, !remoteAlways, !remoteHere, MailHTML.hasRemoteContent(shown) {
-                        Button {
-                            remoteHere = true
-                            let kept = Trackers.remove(from: shown).removed
-                            if kept > 0 { store.notice = String(format: kept == 1 ? "Images loaded. 1 tracker kept out.".ui : "Images loaded. %lld trackers kept out.".ui, kept) }
-                        } label: { Image(systemName: "photo") }
-                            .modifier(IconChip())
+                    if let shown, !remoteAlways, MailHTML.hasRemoteContent(shown) {
+                        let always = store.imagesFrom(message)
+                        // This once, or for this sender from now on; a sender always loaded can be stopped here.
+                        Menu {
+                            if !always, !remoteHere {
+                                Button("Load images".ui, systemImage: "photo") {
+                                    remoteHere = true
+                                    let kept = Trackers.remove(from: shown).removed
+                                    if kept > 0 { store.notice = String(format: kept == 1 ? "Images loaded. 1 tracker kept out.".ui : "Images loaded. %lld trackers kept out.".ui, kept) }
+                                }
+                            }
+                            if always {
+                                Button("Stop Loading from This Sender".ui, systemImage: "photo.badge.minus") { store.loadImages(from: message, false) }
+                            } else {
+                                Button("Always Load from This Sender".ui, systemImage: "photo.badge.checkmark") { store.loadImages(from: message) }
+                            }
+                        } label: { Image(systemName: always || remoteHere ? "photo.fill" : "photo").modifier(IconChip()) }
                             .accessibilityLabel("Load images".ui)
                             .accessibilityHint("Images from the web are off, so the sender can't see that you opened this.".ui)
                     }
@@ -156,7 +166,7 @@ struct MessageView: View {
                     // Not on a booking, order or sign-in mail, which often carries the header too.
                     if let how = body.unsubscribe, !how.isEmpty, !Transactional.check(subject: message.subject) { unsubscribeRow }
                     if let html = shown {
-                        MailWeb(html: html, allowRemote: remoteAlways || remoteHere, height: $webHeight)
+                        MailWeb(html: html, allowRemote: remoteAlways || remoteHere || store.imagesFrom(message), height: $webHeight)
                             .frame(height: webHeight)
                             .clipShape(RoundedRectangle(cornerRadius: edgeToEdge ? 0 : 16, style: .continuous))
                             // Out over the page's 20-pt margins: the whole width for the mail.

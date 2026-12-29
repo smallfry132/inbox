@@ -352,6 +352,23 @@ final class PhoneStore {
 
     /// Senders you said are genuine: no warning for them again (the same list as the Mac keeps).
     private(set) var genuine: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "genuineSenders") ?? [])
+
+    /// Senders whose mail loads its images by itself ("Always Load from This Sender"), as on the Mac.
+    /// Tracking pixels stay out.
+    private(set) var imageSenders: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "imageSenders") ?? [])
+
+    /// Both ways a sender can show: the real one behind Hide My Email and the From address.
+    private func senderKeys(_ m: MessageSummary) -> Set<String> {
+        Set([bodies[m.id]?.auth?.relayedFrom ?? HideMyEmail.sender(of: m.from.email) ?? m.from.email, m.from.email]
+            .map { $0.lowercased() }.filter { !$0.isEmpty })
+    }
+
+    func imagesFrom(_ m: MessageSummary) -> Bool { !imageSenders.isDisjoint(with: senderKeys(m)) }
+
+    func loadImages(from m: MessageSummary, _ on: Bool = true) {
+        if on { imageSenders.formUnion(senderKeys(m)) } else { imageSenders.subtract(senderKeys(m)) }
+        UserDefaults.standard.set(Array(imageSenders), forKey: "imageSenders")
+    }
     private var phishingSigns: [String: [String]] = [:]
 
     func trust(_ email: String) {
