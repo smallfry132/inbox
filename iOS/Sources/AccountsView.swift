@@ -3,7 +3,7 @@ import SwiftUI
 import PhotosUI
 import InboxCore
 
-/// i6 · Settings: your name, accounts, codes, opening mail, about.
+/// i6 · Settings: accounts and your name, then a page each for the list, reading, codes, the calendar and the look.
 struct AccountsView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(PhoneCalendar.self) private var calendar
@@ -46,98 +46,13 @@ struct AccountsView: View {
                 } header: {
                     Text("Your name".ui)
                 }
+                // The rest by what it's about, a page each: one long page had grown past finding things in.
                 Section {
-                    Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(Ink.accent)
-                    Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes).tint(Ink.accent)
-                    Toggle("Delete the mail after copying its code".ui, isOn: $deleteAfterCopy).disabled(!findCodes).tint(Ink.accent)
-                    Button("Notification previews".ui) {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
-                    }
-                } header: {
-                    Text("Codes".ui)
-                }
-                Section {
-                    Toggle("Website icons".ui, isOn: $websiteIcons).tint(Ink.accent)
-                    Toggle("From Contacts".ui, isOn: $fromContacts).tint(Ink.accent)
-                        .onChange(of: fromContacts) { _, on in
-                            guard on else { return }
-                            Task {
-                                if await ContactPhotos.allow() { ContactPhotos.shared.reset() } else { fromContacts = false }
-                            }
-                        }
-                } header: {
-                    Text("Sender pictures".ui)
-                } footer: {
-                    Text("Contact photos stay on this iPhone. Icons come from the company's own website.".ui)
-                }
-                Section {
-                    Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(Ink.accent)
-                    Toggle("Translate automatically".ui, isOn: $autoTranslate).tint(Ink.accent)
-                    Toggle("Find dates in mail".ui, isOn: $findDates).tint(Ink.accent)
-                    Toggle("Answer invitations here".ui, isOn: $answerInvites).tint(Ink.accent)
-                } header: {
-                    Text("Opening mail".ui)
-                } footer: {
-                    Text("Off: senders can't see when you open their mail.".ui)
-                }
-                Section {
-                    Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 })).tint(Ink.accent)
-                } header: {
-                    Text("Screener".ui)
-                } footer: {
-                    Text("A new sender's first mail waits until you decide.".ui)
-                }
-                Section {
-                    NavigationLink {
-                        RulesView()
-                    } label: {
-                        LabeledContent("Rules".ui, value: store.rules.isEmpty ? "None".ui : String(store.rules.filter(\.on).count))
-                    }
-                }
-                Section {
-                    swipePicker("Swipe left, long".ui, $left)
-                    swipePicker("Swipe left, also shows".ui, $left2)
-                    swipePicker("Swipe right, long".ui, $right)
-                    swipePicker("Swipe right, also shows".ui, $right2)
-                } header: {
-                    Text("Swipe actions".ui)
-                }
-                Section {
-                    Picker("Lines per mail".ui, selection: $listLines) {
-                        ForEach([4, 3, 2], id: \.self) { Text("\($0)").tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("Lines per mail".ui)
-                }
-                // The pinch on the list, for whoever can't or won't pinch.
-                Section {
-                    Picker("Density".ui, selection: $density) {
-                        ForEach(ListDensity.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("Density".ui)
-                } footer: {
-                    Text("Pinch the mail list to change it.".ui)
-                }
-                // To try out on the device; goes once a variant is chosen.
-                Section {
-                    Picker(selection: $labPinch) {
-                        Text(verbatim: "Smooth").tag(0); Text(verbatim: "Follows the fingers").tag(1); Text(verbatim: "Quick (old)").tag(2)
-                    } label: { Text(verbatim: "Calendar pinch") }
-                } header: { Text(verbatim: "Animation (test)") }
-                if store.accounts.count > 1 {
-                    Section {
-                        Toggle("Accounts row above the list".ui, isOn: $accountChips).tint(Ink.accent)
-                    } footer: {
-                        Text("Off, you switch accounts by swiping the search field left or right, or from the menu.".ui)
-                    }
-                }
-                Section {
-                    Toggle("Left-handed".ui, isOn: $leftHanded).tint(Ink.accent)
-                } footer: {
-                    Text("The bottom bars' main buttons move to the left, under your thumb.".ui)
+                    page("Mail list".ui, icon: "list.bullet") { listPage }
+                    page("Reading".ui, icon: "envelope.open") { readingPage }
+                    page("Codes".ui, icon: "number") { codesPage }
+                    page("Calendar".ui, icon: "calendar") { calendarPage }
+                    page("Appearance".ui, icon: "paintbrush") { lookPage }
                 }
                 Section {
                     Picker("Undo send".ui, selection: $undoSeconds) {
@@ -150,23 +65,6 @@ struct AccountsView: View {
                 } footer: {
                     Text("A sent mail waits this long in the Outbox, so you can take it back.".ui)
                 }
-                Section {
-                    Toggle("Show weekends".ui, isOn: $weekends).tint(Ink.accent)
-                    // Set once and left alone: here, not in the menu beside the inboxes.
-                    Button { showingZones = true } label: {
-                        HStack {
-                            Text("Time zones".ui).foregroundStyle(Ink.ink)
-                            Spacer()
-                            Text(String(format: "%lld zones".ui, calendar.zones.count + 1)).foregroundStyle(Ink.muted)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Ink.muted)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                } header: {
-                    Text("Calendar".ui)
-                }
-                themeSection
                 Section {
                     Picker("Keep mail on this iPhone".ui, selection: $keepMail) {
                         ForEach(PhoneStore.Keep.allCases) { Text($0.title).tag($0.rawValue) }
@@ -193,6 +91,149 @@ struct AccountsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
             .sheet(isPresented: $adding) { AddAccountView() }
             .sheet(isPresented: $showingZones) { ZonesView() }
+        }
+    }
+
+    /// A row to one of Settings' pages, drawn as the first page is.
+    private func page<C: View>(_ title: String, icon: String, @ViewBuilder _ content: @escaping () -> C) -> some View {
+        NavigationLink {
+            List { Group(content: content).listRowBackground(Ink.card) }
+                .scrollContentBackground(.hidden)
+                .background(Ink.ground)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done".ui) { dismiss() } } }
+        } label: {
+            // Not a Label: the accessibility audit read a Label's title here as clipped.
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundStyle(Ink.muted).frame(width: 26).accessibilityHidden(true)
+                Text(title).foregroundStyle(Ink.ink)
+            }
+        }
+    }
+
+    @ViewBuilder private var listPage: some View {
+        Section {
+            swipePicker("Swipe left, long".ui, $left)
+            swipePicker("Swipe left, also shows".ui, $left2)
+            swipePicker("Swipe right, long".ui, $right)
+            swipePicker("Swipe right, also shows".ui, $right2)
+        } header: {
+            Text("Swipe actions".ui)
+        }
+        Section {
+            Picker("Lines per mail".ui, selection: $listLines) {
+                ForEach([4, 3, 2], id: \.self) { Text("\($0)").tag($0) }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Lines per mail".ui)
+        }
+        // The pinch on the list, for whoever can't or won't pinch.
+        Section {
+            Picker("Density".ui, selection: $density) {
+                ForEach(ListDensity.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Density".ui)
+        } footer: {
+            Text("Pinch the mail list to change it.".ui)
+        }
+        if store.accounts.count > 1 {
+            Section {
+                Toggle("Accounts row above the list".ui, isOn: $accountChips).tint(Ink.accent)
+            } footer: {
+                Text("Off, you switch accounts by swiping the search field left or right, or from the menu.".ui)
+            }
+        }
+        Section {
+            Toggle("Website icons".ui, isOn: $websiteIcons).tint(Ink.accent)
+            Toggle("From Contacts".ui, isOn: $fromContacts).tint(Ink.accent)
+                .onChange(of: fromContacts) { _, on in
+                    guard on else { return }
+                    Task {
+                        if await ContactPhotos.allow() { ContactPhotos.shared.reset() } else { fromContacts = false }
+                    }
+                }
+        } header: {
+            Text("Sender pictures".ui)
+        } footer: {
+            Text("Contact photos stay on this iPhone. Icons come from the company's own website.".ui)
+        }
+    }
+
+    @ViewBuilder private var readingPage: some View {
+        Section {
+            Toggle("Load images from the web".ui, isOn: $loadRemoteImages).tint(Ink.accent)
+            Toggle("Translate automatically".ui, isOn: $autoTranslate).tint(Ink.accent)
+            Toggle("Find dates in mail".ui, isOn: $findDates).tint(Ink.accent)
+            Toggle("Answer invitations here".ui, isOn: $answerInvites).tint(Ink.accent)
+        } header: {
+            Text("Opening mail".ui)
+        } footer: {
+            Text("Off: senders can't see when you open their mail.".ui)
+        }
+        Section {
+            Toggle("Screen new senders".ui, isOn: Binding(get: { store.screenOn }, set: { store.screenOn = $0 })).tint(Ink.accent)
+        } header: {
+            Text("Screener".ui)
+        } footer: {
+            Text("A new sender's first mail waits until you decide.".ui)
+        }
+        Section {
+            NavigationLink {
+                RulesView()
+            } label: {
+                LabeledContent("Rules".ui, value: store.rules.isEmpty ? "None".ui : String(store.rules.filter(\.on).count))
+            }
+        }
+    }
+
+    @ViewBuilder private var codesPage: some View {
+        Section {
+            Toggle("Find codes in new mail".ui, isOn: $findCodes).tint(Ink.accent)
+            Toggle("Show the code in the notification".ui, isOn: $codeInNotification).disabled(!findCodes).tint(Ink.accent)
+            Toggle("Delete the mail after copying its code".ui, isOn: $deleteAfterCopy).disabled(!findCodes).tint(Ink.accent)
+            Button("Notification previews".ui) {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        } header: {
+            Text("Codes".ui)
+        }
+    }
+
+    @ViewBuilder private var calendarPage: some View {
+        Section {
+            Toggle("Show weekends".ui, isOn: $weekends).tint(Ink.accent)
+            // Set once and left alone: here, not in the menu beside the inboxes.
+            Button { showingZones = true } label: {
+                HStack {
+                    Text("Time zones".ui).foregroundStyle(Ink.ink)
+                    Spacer()
+                    Text(String(format: "%lld zones".ui, calendar.zones.count + 1)).foregroundStyle(Ink.muted)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Ink.muted)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } header: {
+            Text("Calendar".ui)
+        }
+        // To try out on the device; goes once a variant is chosen.
+        Section {
+            Picker(selection: $labPinch) {
+                Text(verbatim: "Smooth").tag(0); Text(verbatim: "Follows the fingers").tag(1); Text(verbatim: "Quick (old)").tag(2)
+            } label: { Text(verbatim: "Calendar pinch") }
+        } header: { Text(verbatim: "Animation (test)") }
+    }
+
+    @ViewBuilder private var lookPage: some View {
+        themeSection
+        Section {
+            Toggle("Left-handed".ui, isOn: $leftHanded).tint(Ink.accent)
+        } footer: {
+            Text("The bottom bars' main buttons move to the left, under your thumb.".ui)
         }
     }
 
@@ -259,7 +300,7 @@ struct AccountRow: View {
             Circle().fill(store.accountColor(account.id)).frame(width: 12, height: 12).padding(.top, 5)
             VStack(alignment: .leading) {
                 Text(account.email)
-                Text(account.provider.name).font(.footnote).foregroundStyle(.secondary)
+                Text(account.provider.name).font(.footnote).foregroundStyle(Ink.muted)
                 if store.refusals.refused.contains(account.id) {
                     if let text = error ?? store.errors[account.id] { Text(text.ui).font(.footnote).foregroundStyle(.red) }
                     SignInAgainButton(account: account, error: $error).buttonStyle(.borderless)

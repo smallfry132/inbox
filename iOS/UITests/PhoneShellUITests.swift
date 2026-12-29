@@ -215,6 +215,7 @@ final class PhoneShellUITests: XCTestCase {
     private func openTimeZones() {
         app.buttons["Menu"].firstMatch.tap()
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch.tap()
+        openPage("Calendar")
         let zones = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "zones")).firstMatch
         for _ in 0..<8 where !zones.isHittable { app.swipeUp() }
         XCTAssertTrue(zones.waitForExistence(timeout: 3), "no Time zones row in Settings")
@@ -558,8 +559,9 @@ final class PhoneShellUITests: XCTestCase {
         let settings = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 3))
         settings.tap()
+        openPage("Appearance")
         let midnight = app.buttons["Midnight"].firstMatch
-        // Themes sit below the accounts and mail settings now.
+        // Themes are on Settings' Appearance page.
         for _ in 0..<6 where !midnight.isHittable { app.swipeUp() }
         XCTAssertTrue(midnight.waitForExistence(timeout: 3), "no themes in Settings")
         midnight.tap()
@@ -618,19 +620,31 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(found.isEmpty, "\n" + found.joined(separator: "\n"))
     }
 
-    private func openSettings() {
+    /// `page`: one of Settings' pages ("Mail list", "Appearance"…), opened too.
+    private func openSettings(_ page: String? = nil) {
         app.buttons["Menu"].firstMatch.tap()
         let settings = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Settings")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 3))
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        if let page { openPage(page) }
+    }
+
+    /// In Settings: the row to one of its pages, scrolled to if need be.
+    private func openPage(_ name: String) {
+        // In the list: the bar under the sheet has a Calendar button of its own.
+        let row = app.collectionViews.buttons[name].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Settings has no \(name) page")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
     }
 
     /// Pinching in on the list makes it denser; Settings shows (and sets) the same choice.
     func testDensityPinchAndSetting() {
         // Set in Settings, not with a launch argument: that one would outrank every later choice.
         let comfortable = app.buttons["Comfortable"].firstMatch
-        openSettings()
+        openSettings("Mail list")
         for _ in 0..<6 where !comfortable.isHittable { app.swipeUp() }
         XCTAssertTrue(comfortable.exists, "no density in Settings")
         comfortable.tap()
@@ -638,7 +652,7 @@ final class PhoneShellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Studio visit on Thursday"].firstMatch.waitForExistence(timeout: 5))
         app.staticTexts["Studio visit on Thursday"].firstMatch.pinch(withScale: 0.8, velocity: -0.6)   // a modest pinch is enough
         sleep(1)
-        openSettings()
+        openSettings("Mail list")
         for _ in 0..<6 where !comfortable.isHittable { app.swipeUp() }
         XCTAssertFalse(comfortable.isSelected, "pinching in didn't change the density")
         comfortable.tap()
@@ -651,14 +665,14 @@ final class PhoneShellUITests: XCTestCase {
         let search = app.textFields["Search"].firstMatch
         XCTAssertTrue(write.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(write.frame.minX, search.frame.minX)
-        openSettings()
+        openSettings("Appearance")
         let toggle = app.switches["Left-handed"].firstMatch
         for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
         toggle.switches.firstMatch.tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(write.waitForExistence(timeout: 3))
         XCTAssertLessThan(write.frame.minX, search.frame.minX, "the bar isn't mirrored")
-        openSettings()
+        openSettings("Appearance")
         for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
         toggle.switches.firstMatch.tap()
         app.buttons["Done"].firstMatch.tap()
