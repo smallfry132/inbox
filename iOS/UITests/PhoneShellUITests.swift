@@ -405,6 +405,20 @@ final class PhoneShellUITests: XCTestCase {
     /// The calendar's days, read out with their full date ("Monday, December 28, 2026"), whatever the year.
     private static let dayLabel = NSPredicate(format: "label MATCHES %@", ".*, 2[0-9]{3}$")
 
+    /// A tap just beside or above the bar's date button does nothing: it doesn't reach the mail behind
+    /// (whose picture would start choosing).
+    func testTapsBesideTheBarButtonsDoNothing() {
+        let date = app.buttons["Calendar"].firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 10))
+        let f = date.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for point in [CGVector(dx: f.maxX + 5, dy: f.midY), CGVector(dx: f.midX, dy: f.minY - 6), CGVector(dx: f.minX - 6, dy: f.midY)] {
+            origin.withOffset(point).tap()
+            XCTAssertFalse(app.staticTexts["1 selected"].firstMatch.waitForExistence(timeout: 1), "a tap beside the date button started choosing")
+            XCTAssertTrue(app.buttons["Select"].firstMatch.exists, "a tap beside the date button left the list")
+        }
+    }
+
     /// A tap on a mail's picture starts choosing, with that mail picked; the mail doesn't open.
     func testTapPictureToSelect() {
         let picture = app.buttons["Select mail from Mara Lindqvist"].firstMatch

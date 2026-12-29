@@ -56,6 +56,13 @@ struct PhoneBar: View {
         }
         .sensoryFeedback(.selection, trigger: store.selectedAccount)
         .padding(.horizontal, 14).padding(.bottom, 4)
+        // The whole strip takes its taps: one just beside a button went through to the mail row behind it
+        // (its picture, which starts choosing). From a little above the buttons down to the screen's edge.
+        .background {
+            Color.clear.contentShape(Rectangle()).padding(.top, -10).ignoresSafeArea(edges: .bottom)
+                .onTapGesture {}
+                .accessibilityHidden(true)
+        }
         // What scrolls under the bar blurs away toward the bottom edge, as iOS does under its bars.
         .background(alignment: .bottom) {
             // Strong enough that rows under the search don't read through it as text.
